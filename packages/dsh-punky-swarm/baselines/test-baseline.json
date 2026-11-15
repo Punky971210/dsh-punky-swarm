@@ -1512,6 +1512,14 @@
       "tests": 13,
       "todos": 0
     },
+    "test/panel-gov-config.test.js": {
+      "asserts": 55,
+      "blankLines": 24,
+      "lines": 187,
+      "tautologies": 0,
+      "tests": 10,
+      "todos": 0
+    },
     "test/panel-render.test.js": {
       "asserts": 104,
       "blankLines": 50,
@@ -2177,7 +2185,7 @@
       "todos": 0
     }
   },
-  "generatedAt": "2026-11-15T14:45:17Z",
+  "generatedAt": "2026-11-15T15:26:25Z",
   "generatedBy": "scripts/baseline-snapshot.mjs",
   "kind": "test-baseline",
   "metricSemantics": {
@@ -2188,15 +2196,15 @@
     "tests": "top-level `test(` call sites in code region (test.todo excluded)",
     "todos": "`test.todo(` call sites in code region"
   },
-  "reason": "新增 F-01 护栏活体冒烟探针（test/f01-guard-row-live.test.js，3 例）；删除 AC-pack2-12 整例（用户裁决 Q-1=B）",
+  "reason": "治理配置页行为测试：新增 test/panel-gov-config.test.js（10 例），覆盖 formPresetOf/presetWireOf/deriveForm/hookSig/appliedMatches 等纯逻辑；同批修复 compose 兼容救生索未实现（注释承诺 vs 实现缺失）",
   "schema": 1,
   "totals": {
-    "asserts": 11921,
-    "blankLines": 6852,
-    "files": 272,
-    "lines": 72388,
+    "asserts": 11976,
+    "blankLines": 6876,
+    "files": 273,
+    "lines": 72575,
     "tautologies": 0,
-    "tests": 2458,
+    "tests": 2468,
     "todos": 0
   }
 }

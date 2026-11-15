@@ -1973,7 +1973,12 @@ window.__ModuleLoader__.load({
     }
     function formPresetOf(pv) {
       if (pv === undefined || pv === null || pv === '') return null;
-      if (!Array.isArray(pv)) return { custom: pv }; // 单值字符串等旧形态：不再自动迁移，交用户改勾选
+      // 【兼容救生索 · 本段 L45/L130 承诺的迁移，2026-11-16 补实现】已废除的组合项 `'compose'`
+      //   （`compose` 注册 id 已从引擎注册表移除）→ 回显为 l1 + l2 两项勾选，用户保存即归一为合法数组。
+      //   **不迁移的后果**（此前真实存在）：旧值走下方 `{ custom: pv }` 分支、保存时被后端
+      //   `unknown-preset` 400 拒 ⇒ 旧用户卡死在该页无法保存。属「注释承诺了兼容层、实现里没有」。
+      if (pv === 'compose') return ['l1-sensitive', 'l2-resource'];
+      if (!Array.isArray(pv)) return { custom: pv }; // 其余单值字符串等旧形态：不自动迁移，交用户改勾选
       const opts = presetOptionIds();
       const sel = [];
       for (const id of pv) {
