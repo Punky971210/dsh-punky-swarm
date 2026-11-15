@@ -15,6 +15,11 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 
+// ⚠ 【已弃用面 · 冻结中】watch / heartbeat
+//   裁定 2026-11-15：新引擎将使用新的监控架构（尚未设计），旧内容决定弃用。
+//   禁令：禁加功能 · 禁扩测试 · 禁修非阻断级缺陷（仅允许阻断级修复）。
+//   删本目录 ≠ 删能力：heartbeat 渗透到 lib/ 内 14 个文件，9 个不在本目录 ⇒ docs/frozen-surfaces.md
+
 import { join } from 'node:path';
 import { mailboxRootOf as mailboxRootOfAt } from '../../mailbox-paths.js'; // mailbox 落盘根单点（A1-P2-10）
 import { resolveArtifactIn, engineRootOf } from '../../state/batch-paths.js'; // 产物声明路径解析单点（WD-3b P6；逃逸 ⇒ throw）＋引擎根推导单点（A2-G08）

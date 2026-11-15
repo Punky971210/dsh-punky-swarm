@@ -15,6 +15,11 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 
+// ⚠ 【已弃用面 · 冻结中】watch / heartbeat
+//   裁定 2026-11-15：新引擎将使用新的监控架构（尚未设计），旧内容决定弃用。
+//   禁令：禁加功能 · 禁扩测试 · 禁修非阻断级缺陷（仅允许阻断级修复）。
+//   删本目录 ≠ 删能力：heartbeat 渗透到 lib/ 内 14 个文件，9 个不在本目录 ⇒ docs/frozen-surfaces.md
+
 // 心跳探针 `reason` 常量与状态阈值键映射的**无环叶子**（A1-P2-01 补丁①）：
 //   本文件**零 import**（唯一一条「谁都依赖、谁都不被依赖」的叶子）⇒ 任何模块在**模块顶层**读它都安全。
 //   为什么必须单独成文件：原实装住在 `heartbeat/primitives.js`，而 `primitives` 反向依赖聚合器

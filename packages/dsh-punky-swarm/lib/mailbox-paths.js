@@ -15,6 +15,11 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 
+// ⚠ 【已弃用面 · 冻结中】mailbox
+//   裁定 2026-11-15：旧设计，新引擎将使用新的监控架构（尚未设计），旧内容决定弃用。
+//   禁令：禁加功能 · 禁扩测试 · 禁修非阻断级缺陷（仅允许阻断级修复）。
+//   本面被 21 个 lib 模块引用，是 watch 删除的硬前置 ⇒ docs/frozen-surfaces.md
+
 // mailbox 落盘根的**单一派生点**（`(lib-root)` 中立件，A1-P2-10）。
 //
 // 为什么落 `(lib-root)` 而**不落** `lib/comms/`：`.punky/arch.yml` 的 `allowed` 含

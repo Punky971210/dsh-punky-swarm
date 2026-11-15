@@ -60,6 +60,15 @@ packages/dsh-punky-swarm/docs/**
 #   可回滚性核法规范（替代「7 个物理 commit」的不可达判据），不随工作区清理丢失才有约束力。
 !packages/dsh-punky-swarm/docs/core-ports-rollback-verification.md
 #
+# ⚠ 弃用面冻结登记例外（2026-11-16）：`frozen-surfaces.md` 是 19 个已弃用文件的**唯一真源**。
+#   那 19 个文件（lib/watch/** · mailbox 3 件 · lib/aip/**）头部只有 4 行短头指向本文件；
+#   若本文件不入库，所有冻结标记立刻变成悬空引用 —— 这正是本仓反复出现的「注释引用了
+#   不存在的文档」那类问题（参 scripts/README.md §5.1 的 8 处陈旧行号引用）。
+#   ⇒ 必须入库：不随工作区清理丢失，多 clone 者才能读到完整裁定、渗透点清单与删除前置。
+#   注：本文件是**新增**，不是从别处移入；且被 lib/ 头注引用，不被 test/ 读盘，
+#      故不触及上方「移出 docs 前先核依赖面」那条约束。
+!packages/dsh-punky-swarm/docs/frozen-surfaces.md
+#
 # ⚠ 例外 —— 以下文档**必须保留在仓库内**（故显式反取回）：
 #   test/integration-comfyui-glue.test.js 直接读盘它们做「声明文档防漂移」断言，
 #   移出会让 CI 直接红（实测：A2-1 missing declaration doc: docs/integrations/comfyui-glue.md）。

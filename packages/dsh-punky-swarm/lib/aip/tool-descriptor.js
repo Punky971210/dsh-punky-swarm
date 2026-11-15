@@ -15,6 +15,11 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 
+// ⚠ 【已弃用面 · 冻结中】aip
+//   裁定 2026-11-16（Q-2=A）：ACPs 面已于 411b99a 整面删除，本面是剩下的尾巴；删留待 ACPs 重规划。
+//   禁令：禁加功能 · 禁扩测试 · 禁修非阻断级缺陷（仅允许阻断级修复）。
+//   注意 lib/comms/aip-format.js 是 AIP 消息格式，不属本面 ⇒ docs/frozen-surfaces.md
+
 import { readFileSync } from 'node:fs';
 
 export function engineVersion() {

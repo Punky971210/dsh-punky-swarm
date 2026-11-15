@@ -15,6 +15,11 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 
+// ⚠ 【已弃用面 · 冻结中】watch / heartbeat
+//   裁定 2026-11-15：新引擎将使用新的监控架构（尚未设计），旧内容决定弃用。
+//   禁令：禁加功能 · 禁扩测试 · 禁修非阻断级缺陷（仅允许阻断级修复）。
+//   删本目录 ≠ 删能力：heartbeat 渗透到 lib/ 内 14 个文件，9 个不在本目录 ⇒ docs/frozen-surfaces.md
+
 // watch 域 · 判定本体：`blindRunVerdict` + `judgeLongrun`（状态面一态一判据）。
 // 只依赖 verdict.js 的读数原语，不反向依赖分片或门面。
 

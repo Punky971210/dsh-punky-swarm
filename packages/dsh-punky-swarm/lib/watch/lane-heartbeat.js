@@ -15,6 +15,11 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 
+// ⚠ 【已弃用面 · 冻结中】watch / heartbeat
+//   裁定 2026-11-15：新引擎将使用新的监控架构（尚未设计），旧内容决定弃用。
+//   禁令：禁加功能 · 禁扩测试 · 禁修非阻断级缺陷（仅允许阻断级修复）。
+//   删本目录 ≠ 删能力：heartbeat 渗透到 lib/ 内 14 个文件，9 个不在本目录 ⇒ docs/frozen-surfaces.md
+
 // watch 域 · 门面与装配：`createLaneHeartbeat`（唯一对外构造入口）+ 对外 re-export。
 // 判定逻辑已下沉 `heartbeat/verdict.js` / `heartbeat/judge.js`（⑨-2：拆掉 5 个循环 import）。
 
