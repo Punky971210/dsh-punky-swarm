@@ -47,6 +47,18 @@ jobs:
       #   放在 install 之前：脚本只用 node 内置模块，无需 node_modules。
       - name: Check root package.json in sync
         run: node scripts/gen-root-pkg.mjs --check
+      # 注释债门（`fragility --check`）：blocking = **未登记的 P1 命中**（四族 F-path / F-line /
+      #   F-list / F-count）。登记豁免与理由见 `scripts/audit/fragility-registry.json`（每条必须带
+      #   note）；判据口径与维护纪律见 `scripts/README.md` §5。
+      #   放在 Run tests 之前：纯 node 只读扫描（约 3 秒、不依赖 node_modules），早失败能省掉
+      #   后面的全量测试。用户 2026-11-16 裁决「接 CI 独立 step」——不挂 `npm test`，避免让每次
+      #   本地跑测试都多等几秒；注释债在 PR/push 时拦一次足够。
+      #   ⚠ registry 按被引用行的内容 sha8 登记 ⇒ 改动被登记的那行注释会让登记失效、该 P1 重新
+      #     计入 blocking。改注释后跑 `node scripts/audit/fragility.mjs --print-registry-candidates`
+      #     重新登记（判据详情见 scripts/README.md §5.4）。
+      - name: Check comment debt (fragility --check)
+        working-directory: packages/dsh-punky-swarm
+        run: npm run fragility:check
       - name: Run tests
         working-directory: packages/dsh-punky-swarm
         run: npm test

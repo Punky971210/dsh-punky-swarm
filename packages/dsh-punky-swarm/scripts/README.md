@@ -182,7 +182,10 @@ node scripts/audit/fragility.mjs --selftest   # ⇒ 正样本 13/13，全绿
                                              # stale-missing 命中：0 条（原 17）
 ```
 
-**未做（留待裁决）**：`fragility:check` 已进 `package.json`，但**未接 CI、未挂 `npm test`**。接线位置三选一（挂 `npm test` 末尾 / CI 独立 step / 只保留手动）需裁决——本批只把门做完并验证它真的能绿，不擅自决定拦谁。
+**接线（2026-11-16 用户裁决 = 接 CI 独立 step）**：`.github/workflows/ci.yml` 的
+`Check comment debt (fragility --check)` 一步，位于 `Run tests` **之前**（纯 node 只读扫描、约 3 秒、
+不依赖 node_modules ⇒ 早失败可省掉后面的全量测试）。**不挂 `npm test`**：本地跑测试不必为注释债多等几秒，
+PR/push 时拦一次足够。本地仍需手跑 `npm run fragility:check` 的场景：大批量改注释引用之后。
 
 ### 5.4 registry 的维护口径（重要）
 
