@@ -47,7 +47,8 @@ import { writeSyntheticTeam } from './helpers/team-fixture.mjs';
 import { collectSourceFiles } from '../scripts/lib/source-face.mjs';
 
 const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const REPO_ROOT = path.resolve(PKG_ROOT, '..', '..');
+// 【2026-11-15 删除】原 `const REPO_ROOT = path.resolve(PKG_ROOT, '..', '..');` ——
+//   唯一使用者是 `AC-pack2-12` 的 `git status` 调用（该例已按用户裁决 Q-1=B 整例删除）⇒ 孤儿常量，一并移除。
 // 【本批删除】原 `const BASELINE = 'bfb9b0c';` —— 全文件**零引用**（`grep -c BASELINE` = 1，即定义行本身），
 //   属死常量；且它误导读者以为本件「锚历史基线字节」（本件的窗口判据在 `AC-pack2-12`，与 bfb9b0c 无关）。
 //   删除性检验：零引用 ⇒ 不承载任何判据；删后本件 12/12 仍绿（见 progress/02）。
@@ -425,106 +426,15 @@ test('AC-pack2-9 机检脚本对 `counts` 零判定性引用；test/ 内无「co
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// AC-10 build 产物归属（生成物同批，禁只改源）
-// ═══════════════════════════════════════════════════════════════════════════════
-// ═══════════════════════════════════════════════════════════════════════════════
-// AC-10 porcelain 每行可归属声明写域
+// 【2026-11-15 用户裁决 Q-1=B · AC-pack2-12 整例删除】
+//   本例原判两件事：① `baselines/ docs/ reports/` 零未提交变更（**文档目录守卫**）；
+//   ② 每行脏项须落在已知面内（`FACE_RULES` 前缀分类 + `RELEASE_RE` 发行面）。
+//   前一轮我只删了 ① 而保留 ②（理由：② 判的是「脏项摆在哪个目录」，不读文档内容、也不限文档目录，
+//   属通用写域治理）；用户复核后裁定**整例删除**，② 一并移除 —— 本文件按此执行。
 //
-// 【2026-11-15 用户裁决「测试件不再检验文档，手动维护文档」· 本例**只删文档守卫半边**，留痕如下】
-//   原判据两半：① `baselines/ docs/ reports/` 零变更（**文档目录守卫**）→ **已删**（见函数体内留痕）；
-//   ② 每行脏项须落在已知面内（`FACE_RULES` 前缀分类 + `RELEASE_RE` 发行面）→ **保留**。
-//   保留理由：② 的判定对象是「这条脏项**摆在哪个目录**」，不读任何文档内容，也不针对文档目录
-//   （它覆盖 lib/ scripts/ test/ skills/ presets/ baselines/ 与发行面元数据）—— 那是通用写域治理，
-//   不属「检验文档」。若按字面把整例删掉，会连带丢掉「脏项落在无法归属的未知路径」这条唯一告警。
-//   ⇒ 只清文档守卫，不删通用判据。（若日后判定 ② 也应删，删整例即可，勿只删其中的文档相关前缀。）
+//   ⚠ 代价（已知并接受）：往后往仓里摆一个不属于任何已知面的新目录 / 新文件（例如新建 `tooling/`）
+//     **不再有任何机检提醒**，写域归属全靠 review / audit 人工把关。
+//   ⚠ 连带孤儿清理（均只被本例使用）：`FACE_RULES` / `FACE_ORDER` / `KNOWN_FACES` / `RELEASE_RE` /
+//     `classifyFace` / `REPO_ROOT`。`spawnSync` 仍被 `AC-pack2-2` / `AC-pack2-5` 使用，导入保留。
 // ═══════════════════════════════════════════════════════════════════════════════
-test('AC-pack2-12 porcelain 每行可归属声明写域（文档目录守卫半段已于 2026-11-15 按裁决移除）', () => {
 
-  // 失败条件：出现无法归属声明写域的脏项（脏项落在任何已知面之外 ⇒ 越界，须 Leader 裁）。
-  //   （原「写了基线/文档/报告」半段已于 2026-11-15 按「测试件不再检验文档」裁决移除，见上方留痕。）
-  //   注：`presets/**` `skills/**` `package.json` 等**同批他包**会合法变更 ⇒ 本件不用它们判 pack2 越界，
-  //   改用「联合写域可归属」，以免并行窗口假红。
-  // 目录约定分类器（R-27 根治，取代原 `PACK_DOMAINS` 批次清单）
-  // 判据面 = 「脏项是否落在某个**已知面**内」。**不判**「归属哪一批 / 哪一 lane」——
-  //   跨批归属由 audit / handoff 承载（本判据不承担，也不应承担：它没有批次账本可读）。
-  // 为什么换掉清单：那张表已连续 4 次把新出现的合法路径误判成「无法归属 = 越界」，
-  //   每次补救都是「再塞一条」⇒ 判据本身成了维护负担，且判据面与真实写域永远追不上。
-  //
-  // ⚠ **有意放宽，逐条登记**（2026-10-25 r1 实测：旧表 × 新分类器对 22 条路径 ≈ 旧红→新放行 6 类、
-  //   收紧 0 类。这不是回归，是换机制的必然结果——那 6 类在老表下红的唯一原因是「还没人改过、
-  //   所以没被塞进清单」，属**待发假红**）。各类的兜底在右：
-  //   ① `presets/**`（含**注入面** `agent.cordis.yml`）→ 指引面放行。兜底：改动必然进 porcelain 并
-  //      暴露在 audit 面；注入面另有「手工同步两侧」纪律（2026-11-15 起无机检，见 `SKILL.md` 注入面声明纪律）。
-  //   ② `scripts/**` 任意新脚本 → 引擎脚本面放行（旧表只放行 2 个精确文件）。兜底：脚本是引擎可执行面，
-  //      任何脚本改动都会进 review/audit 证据面；**本判据不再承担「脚本白名单」职责**。
-  //   ③ `skills/<其他 team>/**` → 能力层放行。兜底：`check-guidance-sync` 校 repo↔live 逐字节。（已废：该脚本已退役，本行仅存历史）
-  //   ④ `test/helpers/**`、`test/nested/**` → 测试面放行（旧 `test-maintenance` 只放行单层 `test/<x>.test.js`）。
-  //      兜底：新增/删除 test 文件仍撞 `baselines/test-baseline.json` 计数棘轮。
-  //   ⑤ `baselines/**` → 分类器判「基线面」放行；原「下方 `forbidden` 是独立第二防线」已于 2026-11-15
-  //      随文档守卫一并移除 ⇒ 现**无**机检兜底（`baselines/**` 单写者 = Leader 仍是纪律，靠人工守）。
-  // ⑥ 已知盲区：包内 `docs/**` 被 `.gitignore:50` 整体忽略 ⇒ 变更**不进** `git status` ⇒ 本判据
-  //   **结构上收不到**该路径（非本批引入，改 `--ignored` 会拖入 49 件既有 docs 致恒红）。
-  const FACE_RULES = [
-    { face: '能力层',     prefix: 'packages/dsh-punky-swarm/skills/' },
-    { face: '测试面',     prefix: 'packages/dsh-punky-swarm/test/' },
-    { face: '引擎脚本面', prefix: 'packages/dsh-punky-swarm/scripts/' },
-    { face: '引擎面',     prefix: 'packages/dsh-punky-swarm/lib/' },
-    { face: '基线面',     prefix: 'packages/dsh-punky-swarm/baselines/' },
-    // 2026-10-25 Lead 裁决（选项 B）：`presets/**` 是**指引面**，属常规已知面。
-    //   依据：改 `presets/…/references/discipline.md` 在 `punky-iter-a-20261024` 是**合法批次动作**；
-    //   若按越界处理，新判据会对合法动作**恒红**，而补救方式是「Leader 显式裁 ＋ 加一行规则」——
-    //   那正是本判据要根治的「每批塞一条」。⇒ 视为常规面，不再需要每次开闸。
-    //   `docs/` `reports/` 的「脏写」自 2026-11-15 起**已无机检**（原下方 `forbidden` 禁区已按裁决移除），改由人工把关。
-    { face: '指引面',     prefix: 'packages/dsh-punky-swarm/presets/' },
-    // 2026-11-01 Lead 裁定（窄规则，必须**窄到文件**）：`cordis.patch.yml` 是**注入面副本之一**，
-    //   与 `presets/punky-preset/agent.cordis.yml` 同族（两者都由脚本同步进宿主 preset）。
-    //   ⇒ 分类学上它属「**注入面**」，不是「发行面」（发行面 = package.json / CHANGELOG / README 这类元数据）。
-    //
-    // 为什么以前漏登（**结构性原因，不是笔误**）：这张表是**前缀维**而非文件维，而两件注入面副本
-    //   **深度不同** —— 一件在 `presets/` 下（命中上面的『指引面』前缀，属"碰巧合规"），
-    //   一件在**包根**（不落任何前缀，也不匹配 RELEASE_RE）⇒ 判越界。
-    //   该文件历史上**从未被改过** ⇒ 从未进 porcelain ⇒ 本判据从未跑过它 ⇒ **潜伏假红**
-    //   （本文件 :495-500 已自述「待发假红」模式；`punky-g5l-deviation-2026-10-31` 的 `e2-guidance`
-    //   首次改它 —— AC 明列的合法批次动作 —— 红才浮出。**合法动作被判越界 = 判据错，不是动作错**）。
-    //   另：`assembly-schema` / `governance-config` / `hot-config` / `patch-preset-duplicate-consistency`
-    //   四个测试都已把该文件当一等产物引用。
-    //
-    // ⚠ 反「改判据换绿」约束：前缀写**整路径** ⇒ `startsWith` 语义下等同**精确文件**；
-    //   **禁**写成 `packages/dsh-punky-swarm/`（开目录）或 `cordis.patch.*`（开模式）。
-    //   判据 = 除该文件外任何未知路径仍必须判越界（已用「临时未知文件」反例验证过）。
-    { face: '注入面',     prefix: 'packages/dsh-punky-swarm/cordis.patch.yml' },
-  ];
-  // 【2026-11-09】`package-lock.json` 补入发行面：本轮把 devDeps 实装到 0.2.2-rc.1
-  //   （`npm install` 会重写锁文件），而锁文件与 `package.json` 同属发行面元数据。
-  //   与「注入面」不同：它不携带任何装配语义，不构成越界。
-  const RELEASE_RE = /^(packages\/dsh-punky-swarm\/)?(package\.json|package-lock\.json|tsconfig\.json|CHANGELOG\.md|README\.md|README\.en\.md)$/;
-  // 长前缀优先：**显式按字面前缀长度降序排序**，不依赖书写顺序（防后人插队改变语义）。
-  const FACE_ORDER = [...FACE_RULES].sort((a, b) => b.prefix.length - a.prefix.length);
-  const KNOWN_FACES = [...FACE_RULES.map((r) => r.face), '发行面'];
-  /** @returns {string|null} 命中的面名；null = 不在任何已知面内（越界） */
-  const classifyFace = (p) => {
-    if (RELEASE_RE.test(p)) return '发行面';
-    for (const r of FACE_ORDER) if (p.startsWith(r.prefix)) return r.face;
-    return null;
-  };
-  const r = spawnSync('git', ['status', '--porcelain', '-uall'], { cwd: REPO_ROOT, encoding: 'utf8' });
-  assert.equal(r.status, 0, 'git status 必须可用');
-  const paths = (r.stdout ?? '').split(/\r?\n/).filter(Boolean).map((line) => {
-    const m = /^(..)\s(.*)$/.exec(line);
-    assert.ok(m, 'porcelain 行无法解析：' + JSON.stringify(line));
-    let p = m[2];
-    if (p.includes(' -> ')) p = p.split(' -> ').pop();
-    return p.replace(/^"|"$/g, '');
-  });
-  // 【2026-11-15 裁决删除 · 文档目录守卫半段】此处原有 `BASELINE_REFRESH_ALLOWED` 单文件放行
-  //   ＋ `forbidden` 断言（`baselines/ docs/ reports/` 零未提交变更，`baselines/test-baseline.json`
-  //   作为「基线单写者 = Leader」的受控重冻例外）。判定对象 = **文档/基线目录是否被脏写**，
-  //   按「测试件不再检验文档」一并移除：这两处的维护改由人工把关（`baselines/**` 单写者 = Leader
-  //   仍是**纪律**，只是不再有机检兜底）。
-  const unrouted = paths.filter((p) => classifyFace(p) === null);
-  assert.deepEqual(
-    unrouted,
-    [],
-    `越界：以下路径不落在任何已知面内。\n  已知面：${KNOWN_FACES.join(' / ')}\n  越界项：${JSON.stringify(unrouted)}`,
-  );
-});

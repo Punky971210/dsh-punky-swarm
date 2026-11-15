@@ -17,11 +17,11 @@
       "todos": 0
     },
     "test/accept-pack2-vocabulary.test.js": {
-      "asserts": 36,
+      "asserts": 33,
       "blankLines": 37,
-      "lines": 531,
+      "lines": 441,
       "tautologies": 0,
-      "tests": 8,
+      "tests": 7,
       "todos": 0
     },
     "test/accept-pack3-spec-contract.test.js": {
@@ -622,6 +622,14 @@
       "lines": 111,
       "tautologies": 0,
       "tests": 8,
+      "todos": 0
+    },
+    "test/f01-guard-row-live.test.js": {
+      "asserts": 15,
+      "blankLines": 19,
+      "lines": 152,
+      "tautologies": 0,
+      "tests": 3,
       "todos": 0
     },
     "test/f1-apply-root-guard.test.js": {
@@ -2169,7 +2177,7 @@
       "todos": 0
     }
   },
-  "generatedAt": "2026-11-15T11:14:41Z",
+  "generatedAt": "2026-11-15T14:45:17Z",
   "generatedBy": "scripts/baseline-snapshot.mjs",
   "kind": "test-baseline",
   "metricSemantics": {
@@ -2180,15 +2188,15 @@
     "tests": "top-level `test(` call sites in code region (test.todo excluded)",
     "todos": "`test.todo(` call sites in code region"
   },
-  "reason": "2026-11-15 用户裁决「测试件不再检验文档」全库推广：删 accept-pack1-guidance.test.js 与 patch-preset-duplicate-consistency.test.js 两件、删 accept-pack3 7 例 / engine-dispatch RO-13 / accept-pack2-12 文档守卫半段",
+  "reason": "新增 F-01 护栏活体冒烟探针（test/f01-guard-row-live.test.js，3 例）；删除 AC-pack2-12 整例（用户裁决 Q-1=B）",
   "schema": 1,
   "totals": {
-    "asserts": 11909,
-    "blankLines": 6833,
-    "files": 271,
-    "lines": 72326,
+    "asserts": 11921,
+    "blankLines": 6852,
+    "files": 272,
+    "lines": 72388,
     "tautologies": 0,
-    "tests": 2456,
+    "tests": 2458,
     "todos": 0
   }
 }
