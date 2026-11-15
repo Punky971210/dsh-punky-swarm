@@ -23,9 +23,11 @@ import fs from 'node:fs';
 import { createStore } from './state/store.js';
 import { loadRules } from './state/machine-rules.js'; // 棘轮规则表（config.ratchet）装配期解析——见下方 createStore 注入点
 import { ratchetHotGuard } from './hot/config-watch.js'; // ratchet 热更守卫（重启生效面：只校验+告警，不应用）——见 applyConfigChange ⑥
-// 【P0 端口化】core 端口注册表（X-1 … X-7 的唯一登记面）：
-//   登记段 = X-2 `store`（本文件 `createEngineStore`）、X-4 `presets`、X-5 `toolFace`；
-//   消费侧 = X-4 的 HTTP 注入 getter（读 `corePort('presets').list()`）。X-1 `config` 自登记在 `hot/config-watch.js`。
+// 【P0 端口化】core 端口注册表（键清单与登记点全表见 `lib/core-ports.js` 头注释，**改一处必须改两处**）：
+//   **本文件登记 6 个** —— X-2 `store`（`createEngineStore`）/ X-3 `hooks`（`createHooksPort`）/
+//   X-4 `presets` / X-5 `toolFace` / X-6 `httpSurface` / X-7 `batchFeed`；
+//   **外部登记 3 个** —— X-1 `config`（`hot/config-watch.js`）/ `panelSurface`（`lib/panel/index.js`）/
+//   `guard`（`lib/guard/index.js`）。消费侧示例：X-4 的 HTTP 注入 getter 读 `corePort('presets').list()`。
 import { corePort, hasCorePort, registerCorePort, unregisterCorePort } from './core-ports.js';
 // L1 拆分（批 `punky-panel-split-20261114`）后的**静态依赖面**：本文件不再静态 import `lib/panel/**`。
 //   HTTP 面装配体（`/api` 12 路由 + `/mcp` 入口 A + 发现服务 + `/config` 写通道 + SSE hub）已整体迁到

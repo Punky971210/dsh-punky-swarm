@@ -30,8 +30,25 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //   ④ **零依赖**：本模块**不得** import 任何东西（含 node 内建）——它是全仓 import 图上的叶子，
 //      否则 `hot/config-watch.js` 与 `lib/index.js` 同时 import 它就会引入首求值环（`esm-first-eval` 冻结 SCC = 0）。
 //
-// 七个键（本批全部登记，逐名冻结）：`config` / `store` / `hooks` / `presets` / `toolFace` / `httpSurface` / `batchFeed`。
-//   本文件**不**定义任何端口实现：实现归各装配点（`hot/config-watch.js#start`、`lib/index.js#createEngineStore` …），
+// **端口键清单（9 个，逐名冻结）**——前 7 个是 P0 端口化 X-1…X-7 的计划键，后 2 个是拆分批（L1 面板 / 护栏）
+//   追加的键；追加同样走本表登记，**不得**在别处另起一套「谁读谁是唯一」的口头约定。
+//
+//   | # | 键 | 对应单点 | 登记点（实现归属） |
+//   |---|---|---|---|
+//   | 1 | `config` | X-1 runtime.json 快照 | `lib/hot/config-watch.js#start` |
+//   | 2 | `store` | X-2 批状态与事件流 | `lib/index.js`（`createStorePort`，见 `createEngineStore`） |
+//   | 3 | `hooks` | X-3 三订阅者冻结节序 | `lib/index.js`（`createHooksPort`） |
+//   | 4 | `presets` | X-4 presetCatalog | `lib/index.js`（`loadPresetTable` 之后） |
+//   | 5 | `toolFace` | X-5 常驻工具名单 | `lib/index.js`（`registerResident` 之前） |
+//   | 6 | `httpSurface` | X-6 延迟绑定 HTTP 面 | `lib/index.js`（`bindHttpSurfaceDeferred`） |
+//   | 7 | `batchFeed` | X-7 批次文件读面 | `lib/index.js`（`createBatchFeed`） |
+//   | 8 | `panelSurface` | L1 面板装配体 | `lib/panel/index.js#apply` |
+//   | 9 | `guard` | 护栏装配入口 | `lib/guard/index.js#apply` |
+//
+//   ⚠ 改本表必须同时核 `lib/index.js` 顶部导入段的「登记段 = …」那一行：两处是同一份事实的两份抄写，
+//   **历史上已分叉过一次**（表列 7 键、实现已 9 键，而 `index.js` 只写了 3 键）。
+//
+//   本文件**不**定义任何端口实现：实现归各装配点，
 //   本模块只管「登记 / 读 / 在场判定 / 摘除」四件事。
 
 /** 登记表：键 → 能力实现对象。进程内唯一（ESM 模块单例）。 */
