@@ -21,8 +21,10 @@
 //   F-name        ❌ 裁掉   未知蛇形串 67 个中真旧名 ≈1 ⇒ 误报 ≈98%
 //
 // 【与既有扫描器的边界（各自只管一轴，本器不重做）】
-//   scripts/audit/reachability.mjs   门禁码 union / 迁移边的 prod-test 命中次数
-//   scripts/audit/strength.mjs       断言强度四分（title/exact/weak/other）
+//   注：下列路径含**已归档**工具（指向 `scripts/_archive/scripts-cleanup-2026111[56]/`），
+//       保留是为了解释「本器为何不做这些轴」，不代表它们仍在役。
+//   scripts/_archive/scripts-cleanup-20261116/reachability.mjs   门禁码 union / 迁移边的 prod-test 命中次数
+//   scripts/_archive/scripts-cleanup-20261116/strength.mjs       断言强度四分（title/exact/weak/other）
 //   scripts/readings-consistency.mjs runner 与 guard 的用例数恒等式
 //   scripts/neighbor-scan.mjs        **运行期** `.length/.size` 的邻位身份（F1/F2/F3）
 //     → 边界：neighbor-scan 判「运行期这条计数断言旁边有没有身份兜底」；
@@ -31,13 +33,14 @@
 //   scripts/evidence-guard.mjs       用例覆盖完整性（目标集 ≡ 完成事件集）
 //   scripts/docs-consistency.mjs     `.md` 文档面的旧词归零 + 计数一致性（本器扫 .md 一律排除）
 //   scripts/build-sync-guard.mjs     `.ts ↔ .js` 源↔产物符号同步
-//   scripts/tool-face-*.mjs          工具定义三面（声明↔注册↔消费）
+//   scripts/tool-face-{audit,diff}.mjs   工具定义三面（声明↔注册↔消费）
+//   scripts/_archive/scripts-cleanup-20261116/tool-face-count.mjs  同上（旧版尺子，已归档）
 //     本器不碰工具定义语义，只在「工具名被写进字面名单」时报 F-list。
 //
 // 【纪律】单文件、只读、零第三方依赖、不启子进程、不调 git（HEAD 由 .git 文件直读）。
 //   register/更新 registry 是**人工**动作，本器绝不代劳（防「自动登记」把脆点洗白）。
 //
-// 【判别力自证（硬性）】本仓铁律见 scripts/audit/strength.mjs:10-11：
+// 【判别力自证（硬性）】本仓铁律见 scripts/_archive/scripts-cleanup-20261116/strength.mjs:10-11：
 //   「任何 detector 类工具都必须自带**判别力自证**，否则它本身可能就是空转（R3-4 教训）」。
 //   `--selftest` 对内联固定样本集（正 / 负 / 干扰项）双向断言，并用 `--mutate <k>`
 //   证明自测有杀伤力（关掉第 k 条去误报规则 ⇒ 自测必须转红并点名）。
@@ -1247,7 +1250,7 @@ const SELFTEST_SAMPLES = [
   {
     id: 'SF-2',
     kind: 'noise',
-    file: 'scripts/audit/tool-face-count.mjs',
+    file: 'scripts/_archive/scripts-cleanup-20261116/tool-face-count.mjs',
     expectNoCandidate: true,
     text: '//   · **锚定 `HEAD:<path>`**（`git show` / `git ls-tree`）—— **零工作树 grep**（`.tmp-a2-audit/` 是',
   },

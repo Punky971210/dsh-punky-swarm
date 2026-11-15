@@ -111,7 +111,7 @@ function collectTestFiles(dir = TEST_DIR) {
 /**
  * 明文规则：**同一行**同时出现写入调用与 `team-asset.<ext>` 文件名 ⇒ 直接写。
  * ⚠ 用 `team-asset.`（带点）而非裸 `team-asset` —— 后者会误命中目录名 `sessions/…/team-assets`。
- * ⚠ 已知边界：把路径拆成多行书写的调用可绕过本判据（本仓当前无此形态；`scripts/audit/fixtures.mjs` 另有线索面）。
+ * ⚠ 已知边界：把路径拆成多行书写的调用可绕过本判据（本仓当前无此形态；`scripts/_archive/scripts-cleanup-20261116/fixtures.mjs` 另有线索面，已归档）。
  */
 function directTeamAssetWriters() {
   const hit = [];
