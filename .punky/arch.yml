@@ -7,17 +7,24 @@
 # 口径 = **棘轮（ratchet）**：白名单**冻结当前实测现状**，只阻止「新增坏边」，不追溯历史。
 #   ⇒ 初始即 GREEN（零误报），工程上可落地；历史债务登记在 rules.debt，不阻断、只登记。
 #
+# ⚠ **注意与引擎的 `config.ratchet` 区分**（两者同名不同物，勿混）：
+#   本文件的 `mode: ratchet` = 架构依赖白名单的**检查模式**（只许收紧不许放宽）；
+#   引擎的 `config.ratchet`（`lib/state/machine-rules.js`）= **状态迁移规则表**，装配期 fail-closed，
+#   与本文件无关。改本文件**不会**影响引擎运行模式。
+#
 # 生成依据（★实测，可复跑）：
 #   探针 = 静态 import 扫描 `lib/**`（相对路径解析），归并到域
-#   目标仓 = packages/dsh-punky-swarm @ HEAD c17c5e1（v0.5.1）
-#   读数 = 173 文件 / 640 specifier / 204 条跨域边 / 63 个域对 / 15 对双向依赖
-#   复跑 = `node arch-probe.mjs <repoRoot> [out.json]`（本文件 allowed 段即矩阵逐对导出）
+#   目标仓 = packages/dsh-punky-swarm @ HEAD 922b9e0（v0.6.1）
+#   历史读数（c17c5e1 / v0.5.1）：173 文件 / 640 specifier / 204 条跨域边 / 63 个域对 / 15 对双向依赖
+#   当前读数（922b9e0 / v0.6.1）：195 文件 / 668 specifier / **247 条跨域边 / 72 个 allowed 域对**
+#     （arch-check 实跑：`[arch-check] mode=ratchet files=195 specifiers=668 crossEdges=247 allowedPairs=72`）
+#   增量归因：ACPs 面删除（−4503 行）与 guard/panel 拆分带来的域重划，净增 14 个域对、43 条跨域边。
 #
 # 维护纪律：新增白名单条目**必须**在提交信息里给出理由；本文件改动应由人/Leader 审核。
 
 version: 1
-generated_at: "2026-10-20"
-basis_head: "c17c5e1"
+generated_at: "2026-11-16"
+basis_head: "922b9e0"
 domain_root: "packages/dsh-punky-swarm/lib"
 mode: ratchet
 
@@ -32,13 +39,14 @@ domains:
   watch: "监管探针（心跳 lane-heartbeat / 长跑 longrun）"
   bridge: "桥接（lane-handle / dispatch-register / agent-teams seam）"
   governance: "治理规则（hook-rules / preset-loader / tool-ban）"
-  panel: "Web UI 面板后端（gov-config 等）"
-  webui: "Web UI 装配"
+  panel: "Web UI 面板后端（gov-config 等；原 webui / discovery 两域已整体并入此处）"
+  guard: "工具护栏执行面（kernel / classify / narrow / tool-ban / wiring / allowlist / denial / state-store）"
   aip: "AIP 身份与能力"
   hot: "热更快照"
   verify: "校验"
-  discovery: "发现"
   auditlog: "审计日志（sink 等）"
+  exec: "受限子进程执行（bounded）"
+  provider-dsh: "dsh 宿主适配 provider（工具 / HTTP / agent / roster）"
   types: "类型契约（叶子域：只被依赖、不依赖他人）"
 
 # ── 规则 ───────────────────────────────────────────────────────────────────────
@@ -66,7 +74,6 @@ rules:
     - "(lib-root) -> engine"
     - "(lib-root) -> assembly"
     - "(lib-root) -> panel"
-    - "(lib-root) -> webui"
     - "bridge -> state"
     - "engine -> (lib-root)"
     - "(lib-root) -> hot"
@@ -89,7 +96,6 @@ rules:
     - "hot -> assembly"
     - "hot -> state"
     - "(lib-root) -> watch"
-    - "(lib-root) -> discovery"
     - "(lib-root) -> verify"
     - "(lib-root) -> auditlog"
     - "panel -> comms"
@@ -102,8 +108,37 @@ rules:
     - "watch -> engine"
     - "watch -> tools"
     - "watch -> bridge"
-    - "webui -> hot"
-    - "webui -> governance"
+
+    # ── 0.6.1 重构后新增的 9 对（基线 c17c5e1 → 922b9e0）────────────────────────
+    # 背景：`lib/guard/` 从 `lib/governance/` 拆出成独立域（a44ef18）、
+    #   `lib/panel/` 吸收原 `webui` + `discovery`（05b3e79）、`lib/core-ports.js` 新增（d259385）、
+    #   `lib/provider-dsh/` 与 `lib/exec/` 从未登记为域。原白名单不含这些边 ⇒ 21 条误报。
+    # 判据：以下每一对都是**重构后真实存在且方向合理**的依赖，不是放宽：
+    #   · guard 是执行面，依赖策略/收据面（governance）与状态常量（state）是设计方向；
+    #   · guard / hot 都要读写 core-ports（端口注册表是全仓叶子）；
+    #   · engine 装配 worktree 工具与 bounded 执行、派发 provider-dsh 的 agent；
+    #   · bridge 读 provider-dsh 的 roster；lib-root 装配 provider-dsh。
+    - "guard -> (lib-root)"
+    - "guard -> governance"
+    - "guard -> state"
+    - "hot -> (lib-root)"
+    - "engine -> exec"
+    - "engine -> tools"
+    - "engine -> provider-dsh"
+    - "bridge -> provider-dsh"
+    - "(lib-root) -> provider-dsh"
+    # 第二批（域清单扩充后才可见的真实边）：`panel` 吸收了原 webui + discovery + mcp + api，
+    #   它本来就依赖 state / engine / governance / (lib-root) / provider-dsh；
+    #   `provider-dsh` 与 `exec` 首次登记为域，故 tools / panel 对它们的既有依赖也一并登记。
+    - "panel -> (lib-root)"
+    - "panel -> state"
+    - "panel -> engine"
+    - "panel -> governance"
+    - "panel -> provider-dsh"
+    - "provider-dsh -> engine"
+    - "tools -> verify"
+    - "tools -> provider-dsh"
+    - "tools -> governance"
 
   # 已知双向依赖（环）——**登记不阻断**，只作为"想拆环时从哪下手"的清单
   debt:
