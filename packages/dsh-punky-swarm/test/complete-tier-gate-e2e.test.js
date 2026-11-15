@@ -30,7 +30,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //   （`lib/state/store.js` 是唯一写者），**不**用 `createGates(...).checkCompleteGate(batch)` 直调。
 //   白盒直调「绿」正是本波要治的病：白盒绿 ≠ 生产路径走过。
 //
-// 威胁模型来源（A1 用例的正当性）：`lib/wave-plan.ts:465` 逐字「§11.A（A1 双点：主防线 = 建批期，
+// 威胁模型来源（A1 用例的正当性）：`lib/wave-plan.js` 注释逐字「§11.A（A1 双点：主防线 = 建批期，
 //   二级防线 = 运行期 `checkCompleteGate`）」⇒ 收口门存在的意义就是拦「建批后被改图 / 存量漂移」形态的批，
 //   A1 用例**只改持久化 `wavePlan`**（`layersOf` 只读 `wavePlan`）正是该形态的最小复现。
 //
@@ -129,7 +129,7 @@ test('R3-1-A1：批内无 audit 层 ⇒ complete 拒 GATE_COMPLETE_NO_AUDIT（�
   assert.equal(store.readBatch(SESS_ID, batchId).phase, 'running', '前置：批仍处 running');
 
   // 只改**持久化 `wavePlan`**：剔除全部 audit task（模拟「建批后被改图 / 存量漂移」形态）。
-  // `gates.layersOf` 逐字只读 `batch.wavePlan`（`lib/state/gates.ts:611-615`）⇒ 这是该形态的最小复现。
+  // `gates.layersOf` 逐字只读 `batch.wavePlan`（`lib/state/gates.js` 的 `layersOf`）⇒ 这是该形态的最小复现。
   // 主防线（建批期）在 A2 已证会先拦 ⇒ 此处只能经漂移到达，正是二级防线的被检面。
   const bf = batchFileOf(root, batchId);
   const raw = JSON.parse(fs.readFileSync(bf, 'utf8'));

@@ -26,8 +26,9 @@
 //
 // 扫描面 = **源件面**，单点实现 = `scripts/lib/source-face.mjs`（`collectSourceFiles`）。
 //   · 收 `{.ts, .js, .mjs}`：手写 `.js` 是**源**不是 `tsc` 产物（重建后逐字节全不同），`.mjs` 同样手写。
-//   · 排 `*.d.ts`：其 `code:` 命中是**类型位**不是发射位（样本 `lib/wave-plan.d.ts:43`），纳入即假发射；
-//     且实测纳入增量 0。排目录 `node_modules` / `.git` / `.tsbuild` / `out` 由单点负责。
+//   · 排 `*.d.ts`：其 `code:` 命中是**类型位**不是发射位，纳入即假发射（`.d.ts` 已随批 B1「取消 TS
+//     双载体」整体删除 ⇒ 当前实测命中 0；本排除规则**保留防回流**）。
+//     排目录 `node_modules` / `.git` / `.tsbuild` / `out` 由单点负责。
 //   · 排「有同名 `.ts` 孪生」的 `.js`：那 31 件是镜像，同 stem 再计一次会把同一码数两次。
 //
 // 【加宽史 · 批 `punky-adapter-split-20261031` / lane `w4-ts-gate`】加宽前本件只扫 `lib/**/*.ts`，

@@ -40,8 +40,8 @@ import { createStore } from '../lib/state/store.js';
 import { buildWavePlan } from '../lib/wave-plan.js';
 import { createGates } from '../lib/state/gates.js';
 // 直引 `gates/detect.js`（**单点**）：新增函数不经 `gates.js` 的 re-export 面转发 ——
-//   `lib/state/gates.ts:68` 的转发清单**不在本 lane 写域**（写域 4 件不含 gates.ts）⇒ 不越界改它；
-//   `command.ts` 亦直引 `./detect.js`（同一路径口径）。
+//   `lib/state/gates.js` 的转发清单**不在本 lane 写域**（写域不含它）⇒ 不越界改它；
+//   `command` 面亦直引 `./detect.js`（同一路径口径）。
 import { detectScriptAnchors, scriptTokensOf, normalizeScriptKey, GATE_SCRIPT_SHA_RE } from '../lib/state/gates/detect.js';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'punky-l8-script-'));

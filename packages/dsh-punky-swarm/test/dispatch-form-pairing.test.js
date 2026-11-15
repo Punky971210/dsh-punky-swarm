@@ -135,8 +135,8 @@ test('S-3a activation 宿主：统一派发入口成功（宿主 activation 入�
 //   【W3 落地】量具换真读数（`w3-meter`）：`presetFor` 给出见证、`canNarrow(ask)` 按
 //   `deny ∩ covers = ∅` + 非空判；裸 id ⇒ 无见证 ⇒ 闸拒派。todo 已摘除（registry 同步收紧）。
 test('S-3a-R activation + 裸 agentPreset（无 presetCoverage 见证）⇒ 必须拒派', async () => {
-    // 【D-1 · lane `impl-d2` 迁移】本闸在 `lib/engine/dispatch.js:1148`（canNarrow）⇒ **返回** `mode:'rejected'`，不抛。
-    //   ⚠ 纠一处易错点：拒码在**字段 `code`** 上，`spawnNote` 文案（`:1171`）里**不含** `GATE_DISPATCH_…` 字面
+    // 【D-1 · lane `impl-d2` 迁移】本闸由 `lib/provider-dsh/agent.js` 的 `canNarrow` 判定 ⇒ **返回** `mode:'rejected'`，不抛。
+    //   ⚠ 纠一处易错点：拒码在**字段 `code`** 上，`spawnNote` 文案里**不含** `GATE_DISPATCH_…` 字面
     //   ⇒「码族」断言须读 `r.code`（把码族写成 match(spawnNote) 会假红）。
     const { result } = await dispatchWith('activation', { agentPreset: PRESET });
     assertRejected(result, 'S-3a-R 无见证');

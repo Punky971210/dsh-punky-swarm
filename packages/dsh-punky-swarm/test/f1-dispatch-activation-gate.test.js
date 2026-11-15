@@ -118,8 +118,8 @@ test('T-1.1 A1-P1-01 宿主仅提供 activation 形态 ⇒ 前置 fail-closed �
     startActivation: async () => { activationCalls += 1; return { childId: 'child-A', result: Promise.resolve({}) }; },
   });
   const ld = laneToolOf(ctx, store, root, { dispatch: { provider: 'spawn' } });
-  // 【D-1 · lane `impl-d2` 迁移】本闸在 `lib/engine/dispatch.js:1148`（canNarrow）⇒ **返回** `mode:'rejected'`（不抛）。
-  //   ⚠ 纠一处易错点：**码族在字段 `code` 上**，`spawnNote` 文案（`:1171`/`:1177`）里**不含** `GATE_DISPATCH_…` 字面
+  // 【D-1 · lane `impl-d2` 迁移】本闸由 `lib/provider-dsh/agent.js` 的 `canNarrow` 判定 ⇒ **返回** `mode:'rejected'`（不抛）。
+  //   ⚠ 纠一处易错点：**码族在字段 `code` 上**，`spawnNote` 文案里**不含** `GATE_DISPATCH_…` 字面
   //   ⇒ 若把码族写成 `assert.match(spawnNote, /GATE_DISPATCH_…/)` 会**假红**。四条语义钉（收窄/不以弱换强/agentPreset/成因）才读 `spawnNote`。
   const r = await ld.execute({ batchId: 'b-f1a', lane: 'l1' }, execOf('sess-f1a'));
   assertRejected(r, 'T-1.1 activation-only');

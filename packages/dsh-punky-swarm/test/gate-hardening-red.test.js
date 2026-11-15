@@ -782,7 +782,8 @@ test('T25 (G-1) idle lane 不满足严进条件 ⇒ 放行 + escape 留痕；首
 });
 
 test('T36 【r2 新增 / R-36 G-1】`idle` 且 consume 严进条件不满足 ⇒ 恢复重派**不得硬拒**（放行 + `gate.escape` 告警留痕）；对照 `pending` 仍严拒', (t) => {
-  // 文档依据：`docs/governance-technical.md:96`「**恢复机制**：…崩溃后 idle 归位重派…」
+  // 文档依据：`docs/governance-technical.md`（该文档**不入库**——包内 `docs/**` 被 `.gitignore:50`
+  //   整体忽略）「**恢复机制**：…崩溃后 idle 归位重派…」
   //   ⇒ 恢复路径**永不可堵**（G-1）。收紧 entry 门时若误伤 `idle`，该 lane 四条出边全堵（僵尸批次）。
   // 与 T25 的分工：T25 用 `GATE_AUDIT_INPUT_MISSING`（无 plan 锚点）面；本用例用**consume 缺件**面，
   //   并**同时**给出「放行 + 告警留痕」两半判据（T25 只覆盖前半）。
@@ -807,8 +808,8 @@ test('T36 【r2 新增 / R-36 G-1】`idle` 且 consume 严进条件不满足 ⇒
     '前置：只让 `exec/not-yet/` 缺件（plan/spec.md 在场）——实测=' + JSON.stringify(rIdle));
 
   assertAccepted(rIdle,
-    'G-1 违规：`idle` 是恢复路径（docs/governance-technical.md:96「崩溃后 idle 归位重派」），'
-    + '严进不满足时**不得硬拒** —— 硬拒使 idle 无出边（schema.ts:42 的 idle→running 是唯一出边）⇒ 僵尸批次；实测='
+    'G-1 违规：`idle` 是恢复路径（`docs/governance-technical.md` 不入库，「崩溃后 idle 归位重派」），'
+    + '严进不满足时**不得硬拒** —— 硬拒使 idle 无出边（`lib/schema.js` 的 idle→running 是唯一出边）⇒ 僵尸批次；实测='
     + JSON.stringify(rIdle));
   assert.ok(rIdle.escape && rIdle.escape.kind === 'idle-recovery-passthrough',
     '恢复放行**必须留痕**（不得静默放宽）：escape{kind:"idle-recovery-passthrough"}——实测='

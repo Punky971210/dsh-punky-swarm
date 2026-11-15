@@ -26,7 +26,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //     但 `lib/wave-plan.ts` **代码面零 `ctx`**」（`buildWavePlan` 至今零 ctx 纯函数）。
 //
 // 两个面必须分清（混为一谈就是本文件的全部意义）：
-//   · `GATE_ROSTER_INVALID` = roster **词法**非法（含空格/大写）⇒ 建批期 **throw**（`lib/wave-plan.ts:1152-1157`）
+//   · `GATE_ROSTER_INVALID` = roster **词法**非法（含空格/大写）⇒ 建批期 **throw**（`lib/wave-plan.js` 的建批期校验）
 //     —— 本文件 RU-3 是它的**不得放宽**锁。
 //   · `WARN_ROSTER_UNKNOWN` = 词法合法但**两侧都不含**（不在 `BUILTIN_ROLES`、也不在宿主 roster）
 //     ⇒ **只落 `warnings[]`、零事件、建批成功**（RU-1 / RU-6 / RU-7）。

@@ -18,7 +18,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 // 并发闸（concurrency gate）单测 —— 批 `concurrency-gate-20260917` · lane `exec-concurrency-gate`。
 // ─────────────────────────────────────────────────────────────────────────────
 // 【2026-09-18 · Q-B 取消并发闸 —— 本文件**语义反转**为「退役锁」（批 `engine-retire-chain-20260918`）】
-// 上游裁决：`docs/engine-design-adjudication-20260918.md:182`（Q-B）——`concurrency` 不再作运行期准入判定，
+// 上游裁决：`docs/engine-design-adjudication-20260918.md` 的 Q-B 条（该裁决文档**不入库**——
+//   包内 `docs/**` 被 `.gitignore:50` 整体忽略，只留少数白名单例外；原文见当时的批次提交记录）——
+//   `concurrency` 不再作运行期准入判定，
 //   高并发不得被限流；`batch.concurrency` 保留为**纯声明 + 回显、零判定**。
 // 本文件原判据来源 = `plan/gate-spec.md`（§3 判据 / §4 留痕 / §9 用例表 T1-T14 / §验收标准 A1-A12）；
 //   实现面（`lib/engine/dispatch.js` 的判据纯函数 + 拒码 + 执行点 + 三条派发面接入）**已整体删除**。

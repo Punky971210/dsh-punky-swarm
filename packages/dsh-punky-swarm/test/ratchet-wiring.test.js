@@ -28,7 +28,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //       `invalid member transition: pending -> running`（`lib/state/store.js:462-463`，**先于** entry 门 `:485`）。
 //   未修复态下（rules 未注入）注入面恒为默认表 ⇒ 两种装配都落 `GATE_ENTRY_MISSING` ⇒ E1-b 必红。
 //   ⚠ 判据口径修正（与规格 core-spec §落点 的差异，以代码为准）：规格示例写 `pending: ['running']`，
-//     但 `MEMBER_TRANSITIONS.pending = ['running','failed','skipped']`（`lib/schema.ts:39`）⇒ 该覆盖表
+//     但 `MEMBER_TRANSITIONS.pending = ['running','failed','skipped']`（`lib/schema.js`）⇒ 该覆盖表
 //     **仍允许** pending -> running（是「删掉 failed/skipped」，不是收紧 running）。故本用例取
 //     `pending: ['failed']`（合法子集 + 真删掉 running 出口），判别性由此成立。
 //

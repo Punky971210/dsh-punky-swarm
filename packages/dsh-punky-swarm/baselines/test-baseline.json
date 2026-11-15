@@ -11,7 +11,7 @@
     "test/ac16-push-unconfirmed.test.js": {
       "asserts": 16,
       "blankLines": 16,
-      "lines": 166,
+      "lines": 170,
       "tautologies": 0,
       "tests": 6,
       "todos": 0
@@ -443,7 +443,7 @@
     "test/concurrency-gate.test.js": {
       "asserts": 63,
       "blankLines": 40,
-      "lines": 498,
+      "lines": 500,
       "tautologies": 0,
       "tests": 16,
       "todos": 0
@@ -795,7 +795,7 @@
     "test/g2-t4-stop-reason-source.test.js": {
       "asserts": 3,
       "blankLines": 12,
-      "lines": 92,
+      "lines": 93,
       "tautologies": 0,
       "tests": 1,
       "todos": 0
@@ -843,7 +843,7 @@
     "test/gate-hardening-red.test.js": {
       "asserts": 59,
       "blankLines": 126,
-      "lines": 1144,
+      "lines": 1145,
       "tautologies": 0,
       "tests": 36,
       "todos": 0
@@ -907,7 +907,7 @@
     "test/gate-techdebt-red.test.js": {
       "asserts": 99,
       "blankLines": 77,
-      "lines": 1108,
+      "lines": 1109,
       "tautologies": 0,
       "tests": 39,
       "todos": 0
@@ -2185,7 +2185,7 @@
       "todos": 0
     }
   },
-  "generatedAt": "2026-11-15T15:26:25Z",
+  "generatedAt": "2026-11-15T17:10:58Z",
   "generatedBy": "scripts/baseline-snapshot.mjs",
   "kind": "test-baseline",
   "metricSemantics": {
@@ -2196,13 +2196,13 @@
     "tests": "top-level `test(` call sites in code region (test.todo excluded)",
     "todos": "`test.todo(` call sites in code region"
   },
-  "reason": "治理配置页行为测试：新增 test/panel-gov-config.test.js（10 例），覆盖 formPresetOf/presetWireOf/deriveForm/hookSig/appliedMatches 等纯逻辑；同批修复 compose 兼容救生索未实现（注释承诺 vs 实现缺失）",
+  "reason": "批 quality-governance-20261116：fragility 门化 —— 17 条 F-line 真债修注释 + 8 处 dispatch.js 行号引用改符号名（5 个 test 文件行数漂移）",
   "schema": 1,
   "totals": {
     "asserts": 11976,
     "blankLines": 6876,
     "files": 273,
-    "lines": 72575,
+    "lines": 72584,
     "tautologies": 0,
     "tests": 2468,
     "todos": 0

@@ -31,7 +31,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //
 // ⚠ **过渡期双名（本 lane 登记，非笔误）**：本批禁在 `e1-red` 跑 `npm run build`（`e3-contracts` 并行，
 //   build 会回拷覆盖手改）⇒ 运行时 `wave_plan` 读的是**生成物** `lib/wave-plan.js`，其码字面量此刻仍是旧名
-//   `GATE_ROSTER_UNKNOWN`，而源码单点 `lib/wave-plan.ts:1195` 已改名 `WARN_ROSTER_UNKNOWN`
+//   `GATE_ROSTER_UNKNOWN`，而源码单点 `lib/wave-plan.js` 已改名 `WARN_ROSTER_UNKNOWN`
 //   （`e2-f8` 的 build 生效后运行时才切到新名）。故本文件用**双名候选集**判身份，
 //   使结论在 build 前 / build 后**同真**，不靠「哪一天跑的」定绿红。
 //

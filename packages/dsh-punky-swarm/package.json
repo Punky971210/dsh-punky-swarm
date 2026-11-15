@@ -34,6 +34,7 @@
     "check": "tsc -p tsconfig.json",
     "test": "node --import ./test/helpers/isolated-home.preload.mjs --test test/*.test.js && node scripts/evidence-guard.mjs",
     "fragility": "node scripts/audit/fragility.mjs",
+    "fragility:check": "node scripts/audit/fragility.mjs --check",
     "fragility:selftest": "node scripts/audit/fragility.mjs --selftest",
     "smoke:host": "node scripts/smoke/host-smoke.mjs",
     "quantity:scan": "node scripts/neighbor-scan.mjs"

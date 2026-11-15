@@ -229,7 +229,8 @@ async function runMain() {
   const { createStore } = await import(pathToFileURL(path.join(entryBase, 'state', 'store.js')).href);
   const sink = await import(pathToFileURL(path.join(entryBase, 'auditlog', 'sink.js')).href);
   // 【2026-11-07 修 · 假红】原取 `dispatch.subagentRuntimeProbeOf` —— 该符号已从 `lib/**` **删除**
-  //   （`lib/engine/dispatch.js:1075`/`:1085` 注释明示「零剩余消费者」；成因判定已搬进 provider，
+  //   （`lib/engine/dispatch.js` 原注释曾明示「零剩余消费者」，该注释随 provider 拆分重构已不在
+  //    本文件内；成因判定已搬进 provider，
   //    见 `lib/provider-dsh/agent.js:183`）⇒ 冒烟引用已删符号，H-07 恒红（假红）。
   //   改取 **provider 侧功能面读数** `createAgentPort(ctx).canNarrow(ask)`：
   //     · 它按设计**不暴露宿主形态**（`agent.js:188`「是哪一形态仍不外泄」）⇒ 不能再断言 `form`；

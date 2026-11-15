@@ -31,8 +31,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //   · 假缺口·断言松动 → 收紧**既有**断言，不在本文件（governance.test.js ×4 行 / handoff-gate.test.js ×1 处）
 //   · 假缺口·不可达内部分支 → `GATE_NO_DECLARATION`：`presenceJudge` 的内部 code，两处调用点
 //       恒传 `declared:[p]`（长度 1），建批期空声明更早被 `GATE_PLAN_PRESENCE_MISSING` 拦下
-//       （`lib/wave-plan.ts:519-522`）；其**外显形态**为 `GATE_PLAN_PRESENCE_MISSING`（建批期）
-//       与 `GATE_EXIT_NO_DECLARATION`（运行期，`lib/state/gates.ts:1079`），二者均已有断言
+//       （`lib/wave-plan.js` 的 `presenceJudge` 调用点）；其**外显形态**为 `GATE_PLAN_PRESENCE_MISSING`（建批期）
+//       与 `GATE_EXIT_NO_DECLARATION`（运行期，`lib/state/gates.js`），二者均已有断言
 //       （`test/gate-lite-smoke.test.js:92` · `test/gate-hardening-red.test.js:351,365,366,945,766`）。
 //
 // 纪律（本波）：**纯增量**——零生产代码改动（`lib/**` 零 diff）、零解冻、零门禁行为变更。

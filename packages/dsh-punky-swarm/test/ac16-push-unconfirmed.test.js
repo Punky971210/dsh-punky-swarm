@@ -5,7 +5,7 @@
 // ## 这条用例咬的是什么
 //   `pushViaAgentTeam`（`lib/provider-dsh/agent.js`）在「**工具 ok 但名册反查未命中**」时
 //   返回 `errorCode:'PUSH_UNCONFIRMED'` + `sessionId:null` —— 这是「**不可确认**」，
-//   **不是**失败也不是成功；上层（`lib/engine/dispatch.js:1333-1335`）据此**不写 member.dispatch**
+//   **不是**失败也不是成功；上层（`lib/engine/dispatch-core.js` 的 `PUSH_UNCONFIRMED` 分支）据此**不写 member.dispatch**
 //   （防幽灵绑定）。
 //
 // ## 夹具（**真 provider + 假宿主 ctx**，对 `lib/**` 零改动）
@@ -17,12 +17,16 @@
 // ## ⚠ 覆盖面边界（如实登记，见 `exec/ac16.md` §可达性）
 //   本用例断言的是**provider 侧**（`push_execute` 的两通道实现与「不可确认」契约）。
 //   **`dispatchLaneCore` 侧的 ②-1/②-2/②-3/②-4 当前不可达** —— 根因：
-//     · `lib/engine/dispatch.js:1294` `bindingMap instanceof Map ? bindingMap.get(lane) : null`，
-//       而 `laneBindingOf`（同文件 `:1455`）返回的是**普通对象**（`{sessionId,batchId,lane}`）**不是 Map**
+//     · `lib/engine/dispatch.js` 的 lane 绑定读取 `bindingMap instanceof Map ? bindingMap.get(lane) : null`，
+//       而 `laneBindingOf`（同文件）返回的是**普通对象**（`{sessionId,batchId,lane}`）**不是 Map**
 //       ⇒ `boundSessionId` **恒 null** ⇒ `pickChannelOf` 的「有绑定 ⇒ agentTeam」规则**永不成立**；
-//     · 于是：C 可用 ⇒ 必选 `subagent`；C 不可用 ⇒ `dispatch.js:1186` 早退（`spawned:false`）
+//     · 于是：C 可用 ⇒ 必选 `subagent`；C 不可用 ⇒ 派发早退（`spawned:false`，见
+//       `lib/engine/dispatch-core.js` 的 degraded 分支）
 //       ⇒ **`pushViaAgentTeam` 在 `dispatchLaneCore` 路径上结构不可达**
-//       ⇒ `:1333-1335` 的短路在该路径上是**死码**。
+//       ⇒ 上述短路在该路径上是**死码**。
+//   ⚠ 本段是**当时快照**：`bindingMap` 与 `laneBindingOf` 两个符号在后续重构中已不存在于
+//      `lib/engine/dispatch.js`（该文件现为 80 行派发面 barrel，实现拆到 6 个模块），
+//      故只保留语义登记、不再挂行号，以免留下易腐引用。
 //   ⇒ 故本用例**不**假装覆盖 ②-2/②-3（那需要改 `lib/**`，越本 lane 写域）。已回报 Lead。
 import test from 'node:test';
 import assert from 'node:assert/strict';

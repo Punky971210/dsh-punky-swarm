@@ -7,7 +7,7 @@
 
 ---
 
-## 一、台账（26 个 / 8873 行）
+## 一、台账（26 个 / 8885 行）
 
 状态枚举：
 
@@ -30,7 +30,7 @@
 | 脚本 | 行 | 定位 | 触发 | 状态 |
 |---|---|---|---|---|
 | `evidence-guard.mjs` | 711 | 用例覆盖完整性（目标集 ≡ 完成事件集） | **`npm test` 末尾钩子** | `自动化` |
-| `audit/fragility.mjs` | 1535 | 脆点扫描（F-path / F-line / F-list / F-count 四族）+ `--selftest` 判别力自证 | `npm run fragility` / `fragility:selftest` | `有入口·需手动` ⚠ **当前自测红，见 §5** |
+| `audit/fragility.mjs` | 1544 | 脆点扫描（四族）+ `--selftest` 判别力自证 + `--check` 门（blocking = 未登记的 P1） | `npm run fragility` / `fragility:check` / `fragility:selftest` | `有入口·需手动`（门已绿；接线位置待裁，见 §5.3） |
 | `neighbor-scan.mjs` | 570 | 运行期 `.length/.size` 的邻位身份（F1/F2/F3） | `npm run quantity:scan` | `有入口·需手动` |
 | `smoke/host-smoke.mjs` | 417 | 宿主级生效冒烟 | `npm run smoke:host` | `有入口·需手动` |
 | `arch-check.mjs` | 277 | 架构越界门（`.punky/arch.yml` 白名单外新增跨域依赖即拒，棘轮口径） | 手动 | `手动·常设` |
@@ -101,10 +101,10 @@
 | 面 | 文件 | 行数 | 相对 `lib/` |
 |---|---|---|---|
 | `lib/`（生产） | 194 | 35499 | 1.000 |
-| `test/`（判据） | 300 | 75341 | 2.122 |
-| `scripts/`（判据工具链，在役） | 26 | 8873 | 0.250 |
-| 判据合计 | 326 | 84214 | **2.372** |
-| 生产占全仓代码 | — | — | **29.7%** |
+| `test/`（判据） | 300 | 75351 | 2.123 |
+| `scripts/`（判据工具链，在役） | 26 | 8885 | 0.250 |
+| 判据合计 | 326 | 84236 | **2.373** |
+| 生产占全仓代码 | — | — | **29.6%** |
 
 口径注记：`lib/` 的 35499 行含 95 行冻结头（19 个弃用面文件 × 5 行）——**是注释不是逻辑**，与归档前的 35404 行差额即此。
 归档前为 `scripts/` 37 文件 11140 行、判据/生产 **2.443**。
@@ -112,9 +112,11 @@
 
 ---
 
-## 五、已知红与陈旧引用（2026-11-16 侦查发现，**未修**）
+## 五、fragility 门化（2026-11-16 完成 · 原「已知红」已清零）
 
-### 5.1 `npm run fragility:selftest` 当前红 —— 预存在，非本批造成
+> 本节 5.1–5.2 保留的是**修复前的原状记录**（作为「判据假活」的实例证据）；修复动作与现状见 **5.3**。
+
+### 5.1 原状（修复前）：`fragility:selftest` 红 —— 预存在，非归档动作造成
 
 **读数**（可重跑）：
 
@@ -157,7 +159,41 @@ F-line 判据会把这个 `路径:NNN` 解析成对**真实文件**的引用。�
 
 推荐 **B**：行号引用是天然易腐的，符号名引用抗漂移；A 只是把下一次腐化推迟。
 
-### 5.2 其他已知红
+### 5.2 原状（修复前）：`--check` 也红，但没人知道
+
+`fragility` 是完整的「报告 + 门 + 登记豁免」三件套：默认模式 exit 0（纯报告），`--check` / `--strict-all` 才可能 exit 1，`blocking = unregisteredOf(hits, new Set(['P1']))`。**但 `package.json` 里只有 `fragility` 与 `fragility:selftest`，没有 `fragility:check`** ⇒ 门能力建好、从未启用。
+
+修复前实测 `--check` **exit 1**，blocking = **80 条未登记 P1**：F-path 60 / F-line 17 / F-count 3。
+
+### 5.3 修复动作与现状
+
+| 步 | 动作 | 效果 |
+|---|---|---|
+| 1 | 批量登记 live P1 的 F-path（60）与 F-count（3），reason `authoritative-source` / `behavior-count`，**每条带 note** | blocking 80 → 17 |
+| 2 | 修 17 条 F-line 真债：`lib/*.ts` 引用改指现存 `.js` 并**去掉行号**（`.ts` 已随批 B1「取消 TS 双载体」整体删除）；2 处 `docs/**` 引用改叙述（该目录不入库）；1 处 `team-asset.js` 已删 → 改指 `flows.js` | blocking 17 → **0** |
+| 3 | `SCAN_SKIP_DIRS` 加 `_archive`（归档面按定义不维护，其 6 条 P1 曾使门恒红；口径与 `asset-ratio.mjs` 一致） | 报告面 352 → 312 |
+| 4 | SP-5 自测样本换成真实有效引用；8 处 `dispatch.js` 行号引用改为符号名引用（其中 2 处目标代码已消失→改历史陈述，1 处本就是历史陈述→不动） | selftest 12/13 → **13/13** |
+
+**现状（可重跑）**：
+
+```
+node scripts/audit/fragility.mjs --check      # ⇒ exit 0
+node scripts/audit/fragility.mjs --selftest   # ⇒ 正样本 13/13，全绿
+                                             # stale-missing 命中：0 条（原 17）
+```
+
+**未做（留待裁决）**：`fragility:check` 已进 `package.json`，但**未接 CI、未挂 `npm test`**。接线位置三选一（挂 `npm test` 末尾 / CI 独立 step / 只保留手动）需裁决——本批只把门做完并验证它真的能绿，不擅自决定拦谁。
+
+### 5.4 registry 的维护口径（重要）
+
+registry 现 **76 条**（原 19 + 本批 63，去重后）。判据是**按被引用行的内容 sha8 登记** ⇒ **那一行注释一改，登记自动失效**。本批就遇到：`test/auditlog-mount.test.js#14067c44` 因内容变化而失效，其 P1 重新计入 blocking。
+
+维护要点：
+- 改动了被登记的行 ⇒ 重跑 `--print-registry-candidates` 重新登记
+- 每条必须有 `note`（无 note 的登记被工具视为无效并打 `registryWarning: incomplete`）
+- `review` 字段本批统一填 `2027-02-16`（3 个月后复查）
+
+### 5.5 另一处仍然已知的红
 
 | 项 | 读法 | 状态 |
 |---|---|---|

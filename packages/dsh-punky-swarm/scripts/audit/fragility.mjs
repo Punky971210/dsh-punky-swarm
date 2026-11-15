@@ -65,7 +65,11 @@ const FAMILY_NAME_REVERSE = Object.fromEntries(Object.entries(FAMILY_NAME).map((
 const SCAN_ROOTS = ['test', 'scripts'];
 const SCAN_EXTS = ['.js', '.mjs', '.ts'];
 const TEXT_EXTS = ['.js', '.mjs', '.ts', '.json', '.md'];
-const SCAN_SKIP_DIRS = new Set(['node_modules', '.git', '.tsbuild', '.wip-backup', 'out', 'baselines', 'reports', 'docs']);
+// 【面分层 · 批 quality-governance-20261116】`_archive` 与 `docs` 同理排除：
+//   归档目录按定义**不维护、不建议运行**（见 `scripts/_archive/*/README.md`），扫它只会让
+//   `--check` 的 blocking 被历史残留长期占住（实测：接线前归档面贡献 6 条 P1，使门恒红）。
+//   口径与 `scripts/asset-ratio.mjs` 一致（该件同样排除 `_archive`）。
+const SCAN_SKIP_DIRS = new Set(['node_modules', '.git', '.tsbuild', '.wip-backup', 'out', 'baselines', 'reports', 'docs', '_archive']);
 const INDEX_SKIP_DIRS = new Set(['node_modules', '.git', '.tsbuild', '.wip-backup', 'out']);
 
 // 读动词（§3.3 判据 ①）。readFileSync 必须排在 readFile 之前（交替式有序）。
@@ -1102,13 +1106,18 @@ const SELFTEST_SAMPLES = [
     text: '//          `lib/tools/core.js:996`（`artifact_types` 工具）。',
   },
   {
+    // 【2026-11-16 修 · 批 quality-governance-20261116】原样本引用 `dispatch.js:1333-1335`，
+    //   而该文件已缩为 80 行派发面 barrel（实现拆到 6 个模块）⇒ 期望的 at-risk 恶化为
+    //   stale-out-of-range，自测恒红。**样本没错**——它忠实反映了真实世界已恶化；
+    //   改法取「换成真实有效且仍在余量小的引用」，以保住 at-risk 分支的正样本覆盖
+    //   （out-of-range 分支由 SP-4 独立覆盖，不受影响）。
     id: 'SP-5',
     kind: 'positive',
     family: 'F-line',
     file: 'test/ac16-push-unconfirmed.test.js',
     expectStatus: 'at-risk',
     expectSeverity: 'P3',
-    text: '//   **不是**失败也不是成功；上层（`lib/engine/dispatch.js:1333-1335`）据此**不写 member.dispatch**',
+    text: '//   **不是**失败也不是成功；上层（`lib/engine/dispatch.js:78`）据此**不写 member.dispatch**',
   },
   {
     id: 'SP-6',

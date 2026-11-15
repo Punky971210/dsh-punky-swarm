@@ -110,7 +110,7 @@ async function h07(sm) {
     expect(before && before.lanes.e1 === 'pending', '阳性对照失败：' + sm.h07BatchId + '.e1 初始态不是 pending');
 
     // 【2026-11-07 修 · 假红②】拒派语义已从 **throw 改为返回**（D-1 批 `punky-d1d2-impl-20261103`
-    //   「统一返回形状 · 方案乙」；见 `lib/engine/dispatch.js:1234` 与 `rejectedOf()`（:1240）——
+    //   「统一返回形状 · 方案乙」；见 `lib/engine/dispatch-core.js` 的 `rejectedOf()` ——
     //   该路径手写字段、无 token/firstLine/ttlMs，因为「无句柄」是事实而拒派本就打在状态变更之前）。
     //   原断言用 `expectThrow(...)` 期望**抛错** ⇒ 实现改为**返回**后本项**恒红**（假红）。
     //   改断言**返回形状**：mode='rejected' + code + spawned=false + status='pending' + 文案含「状态变更之前」。

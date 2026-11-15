@@ -23,7 +23,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //   · （另有 `lib/schema.d.ts` 的 `export declare const` = **声明**，非定义）
 // ⇒ 正确口径 = **三分**：手写源 1 ＋ 生成物**不计入**（但不得假装它不存在）＋ `auto-settle` 零本地副本。
 //
-// 【B2 驳回 blocking① 修复】本文件原先**冻结了 `lib/schema.ts:501` 这个行号**：B2 在 schema.ts 上方
+// 【B2 驳回 blocking① 修复】本文件原先**冻结了一个行号字符串**（指向当时 TS 载体的第 501 行；
+//   该载体已随后续批 B1「取消 TS 双载体」删除，定义位现仅在 `lib/schema.js`）：B2 在 schema 上方
 //   净 +1 行注释（内容一字未变）就把 T4-a 打红 —— 行号是**位移**，不是语义。现改为**内容锚定**：
 //   定位「定义语句本身」，断言 文件集 / 逐字内容 / 白名单值集 / 与 StopReason 的先后顺序；
 //   行号只进**诊断**输出、不参与相等比较。判据单点实现见 `helpers/stop-reason-source.mjs`。

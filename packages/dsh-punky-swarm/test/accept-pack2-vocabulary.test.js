@@ -111,7 +111,7 @@ function unionMembers() {
  *  加宽前本函数只扫 `lib/` 下的 `.ts` ⇒ `lib/engine/dispatch.js`、`lib/tools/assign-tools.js`、
  *  `lib/state/store` 下各 `.js` 等**手写 `.js`** 的 `GATE_*` 发射点**恒在面外**，「发射码 ⊆ 词表」对该族**恒真**
  *  （假绿：实测 12 个真发射码全部只在本批加宽前的面外）。面内排除两条：`*.d.ts` 的 `code:` 命中是**类型位**
- *  不是发射位（样本 `lib/wave-plan.d.ts:43`）；`.ts` 的镜像 `.js` 若再计一次会把同一码数两次。
+ *  不是发射位（`.d.ts` 已随批 B1「取消 TS 双载体」删除，排除规则保留防回流）；`.ts` 的镜像 `.js` 若再计一次会把同一码数两次。
  *  **面共享 ≠ 自证自己**：断言比的是**词表**，码提取仍在本件独立实现（与 `check-vocab-counts.mjs` 各自一份）。
  */
 function emittedCodes() {

@@ -916,7 +916,8 @@ ARCHIVED_CASES['R-27 显式禁用命令行 ⇒ 放行 ＋ escape{kind:"command-d
 
 // 复活记录（批次 core-pending-a-20260915 · lane e2 · Leader 裁决：走 **P-1** 合规最小可判别形态）：
 //   ① 原构造为何**不可达**（本 lane 逐条复核）：`flows.exec.consume_field='inputs'` 会被资产校验白名单拒 ——
-//      `CONSUME_FIELDS` 是**双源真源**（`lib/assembly/flows.js:255` ＋ `lib/assembly/team-asset.js:51`，值均为 `['consume']`）
+//      `CONSUME_FIELDS` 曾为**双源真源**（`lib/assembly/flows.js` ＋ `lib/assembly/team-asset.js`，值均为 `['consume']`；
+//      后者已随后续重构删除，现单源仅在 `lib/assembly/flows.js`）
 //      ⇒ 【退役面等值反转 · R2-1】原说明已集中 ⇒ `docs/retired-faces-ledger.md` §1（原文逐字归档）
 //      ⇒ `flows=null` ⇒ `consumeFieldOf` 只能回落 `'consume'`（`flows.js:263-267`）⇒ 门禁按 `consume` 检
 //      （该 lane 无 `consume`）⇒ 原用例第 2/3 条断言在合规资产下**恒不成立**（不是「未实现」，是「构造非法」）。

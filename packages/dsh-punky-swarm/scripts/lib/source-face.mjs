@@ -27,8 +27,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 // 「面」的三条判定（每条都有实测理由，见 `exec/ts-gate.md`）：
 //   ① **收** `{.ts, .js, .mjs}`：手写 `.js`（147 件）是源不是产物 —— 实测 `tsc -p tsconfig.build.json`
 //      重建后与之逐字节**全部不同**；`.mjs`（`lib/bus/selftest.mjs`）同样手写。
-//   ② **排** `*.d.ts`：它的 `code:` 命中是**类型位**不是发射位（实测样本 `lib/wave-plan.d.ts:43` 的
-//      `code: 'GATE_ROLE_ASSEMBLY_MISSING';` 是函数返回类型字面量）⇒ 纳入即**假发射**。且实测纳入增量 **0**。
+//   ② **排** `*.d.ts`：它的 `code:` 命中是**类型位**不是发射位（如函数返回类型字面量
+//      `code: 'GATE_ROLE_ASSEMBLY_MISSING';`）⇒ 纳入即**假发射**。`.d.ts` 已随批 B1「取消 TS
+//      双载体」整体删除 ⇒ 当前实测命中 0；本排除规则**保留防回流**。
 //   ③ **排**「有同名 `.ts` 孪生」的 `.js`：那 31 件是 `tsc` 逐字节可重建的镜像（实测 `same=62`：
 //      31 `.js` + 31 `.d.ts`），同 stem 再计入 `.js` 会把同一码数两次。
 //
