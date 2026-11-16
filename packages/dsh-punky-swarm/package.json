@@ -36,8 +36,7 @@
     "fragility": "node scripts/audit/fragility.mjs",
     "fragility:check": "node scripts/audit/fragility.mjs --check",
     "fragility:selftest": "node scripts/audit/fragility.mjs --selftest",
-    "smoke:host": "node scripts/smoke/host-smoke.mjs",
-    "quantity:scan": "node scripts/neighbor-scan.mjs"
+    "smoke:host": "node scripts/smoke/host-smoke.mjs"
   },
   "keywords": [
     "dsh",

@@ -54,11 +54,11 @@
 
 | # | 族 | 载体 | 触发 | Q1 | Q2 | Q3 | 类型 | 处置 |
 |---|---|---|---|---|---|---|---|---|
-| B1 | `fragility` 报告面 | 同 A5 | `npm run fragility` | 同 A5 | **基本没人**：报告面 `未登记 P2/P3 = 212` 条，无任何消费方 | 实算 | 结构断言 | **待裁**：报告面 212 条是纯噪声。要么给人看的过滤视图，要么关掉。**不要**为了清零去批量登记（那会让登记失去意义） |
-| B2 | `neighbor-scan` | `scripts/neighbor-scan.mjs` 570 行 | `npm run quantity:scan` | **未核**：未验证它是否有「能红的构造」 | **没人**：无 CI、无 test 依赖 | 未核 | 数量断言（邻位身份） | **待裁**：与 A3 的基线棘轮功能重叠度需先核。若重叠 ⇒ 归档（按 `scripts/README.md` §二 准入规则第 1 条：写不出「何时跑」就不该提交） |
+| B1 | `fragility` 报告面 | 同 A5 | `npm run fragility` | 同 A5 | **基本没人**：报告面 `未登记 P2/P3 = 215` 条，无任何消费方 | 实算 | 结构断言 | **已处置（2026-11-16）**：默认**只展开 P1**（能 blocking 的那档），P2/P3 只给计数，明细改 `--p2p3` 显式索取。实测默认输出 **30+ 行 → 11 行**（`--p2p3` 63 行）。`--check` 语义未动。**没有**采用「批量登记清零」——那会让登记失去意义 |
+| B2 | ~~`neighbor-scan`~~ | `scripts/neighbor-scan.mjs` 570 行 | `npm run quantity:scan` | **未核**：未验证它是否有「能红的构造」 | **没人**：无 CI、无 test 依赖 | 未核 | 数量断言（邻位身份） | **已归档（2026-11-16）** → `_archive/scripts-cleanup-20261116b/`。理由：写不出「何时跑」（`scripts/README.md` §二 准入规则第 1 条）+ 与 A3 baseline 棘轮疑似重叠。`quantity:scan` 入口已从 `package.json` 移除 |
 | B3 | `host-smoke` | `scripts/smoke/host-smoke.mjs` 417 行 | `npm run smoke:host` | **未核** | **没人**：无 CI、无 test 依赖 | 未核 | 宿主级冒烟 | **待裁**：`H-02` 预存在常红（用户 2026-11-15 裁「不动行为，仅留痕」）。常红的冒烟等于没有冒烟 |
 | B4 | `arch-check` | `scripts/arch-check.mjs` 277 行 | 手动 | **有**：fail-closed 设计（白名单外新增跨域依赖即拒） | **没人**：用户已裁「结构未定型，不进 CI」 | 未核 | 结构断言 | 保留（用户已裁）。但需在台账里承认：**这条判据当前事实上不生效** |
-| B5 | `tsc` 类型检查 | `npm run check` | 手动 | **有**：类型错误即 exit≠0 | **没人**：不在 CI、不在 `npm test` | **是**（类型是机器判定的） | 类型检查 | **待裁**：V-4 明确「类型检查 ≠ 行为测试」不得替代，但反过来「完全不在 CI」也是遗漏。至少该进 CI |
+| B5 | `tsc` 类型检查 | `npm run check` = `tsc -p tsconfig.json` | **假的**：`tsconfig.json` 是 `checkJs:false` + `strict:false` + `include` 仅 **15 个文件**（`lib/` 共 194）⇒ **不检查 .js 的类型**，只做语法解析；且本机未装 `typescript` ⇒ 本地跑直接 exit 1（报 `'tsc' 不是内部或外部命令`） | **没人**：不在 CI、不在 `npm test` | **不成立**——它不产出类型判定 | 语法检查（冒充类型检查） | **订正（2026-11-16）**：本行原判「**是**（类型是机器判定的）」——**错**。落地前验证发现它是**假门**，故**撤回**已加的 CI step（提交前撤销，`ci.yml` 只留一段说明）。真要做类型门须先 `checkJs:true` + 扩 `include`，那是独立工程（预计数百处报错），本轮不做 |
 
 ### 1.3 test 依赖（被 `test/` import 或 spawn ⇒ `npm test` 红）
 
@@ -81,7 +81,7 @@
 | D2 | panel 拼装 | `assemble-panel.mjs` 127 | **有**：`panel-render.test.js` 的 T-S1 断言段↔bundle 逐字节一致 | `npm test` 红（经 T-S1） | 是 | 结构断言 | 保留 |
 | D3 | SpecLang 薄壳 | `speclang-validate.mjs` 167 | 未核 | 无人自动跑 | 是（薄壳不是第二校验器） | 外部校验器 | 保留 |
 | D4 | id 锚定计数模板 | `id-anchor-count.mjs` 178 | 无（是模板，不是判据） | — | 是（整行锚定，禁子串匹配） | 模板 | 保留。**它是「怎么数数才不算数数判据」的写法样例** |
-| D5 | 工具面止损 | `tool-face-audit.mjs` 169 | 未核 | **没人**：自述「⚠ 无明确复跑时机」 | 未核 | 结构断言 | **待裁**：写不出「何时跑」⇒ 按 `scripts/README.md` §二 准入规则第 1 条，应归档 |
+| D5 | ~~工具面止损~~ | `tool-face-audit.mjs` 169 | 未核 | **没人**：自述「⚠ 无明确复跑时机」 | 未核 | 结构断言 | **已归档（2026-11-16）** → `_archive/scripts-cleanup-20261116b/`。连带：`tool-face-diff.mjs` 因此**零消费者**，已在 `scripts/README.md` 台账标注待裁（本轮不动它，超出裁决范围） |
 
 ### 1.5 判据类型分族（跨载体，回答「哪种判据最容易失真」）
 

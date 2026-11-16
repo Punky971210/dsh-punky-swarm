@@ -26,14 +26,15 @@
 //   scripts/_archive/scripts-cleanup-20261116/reachability.mjs   门禁码 union / 迁移边的 prod-test 命中次数
 //   scripts/_archive/scripts-cleanup-20261116/strength.mjs       断言强度四分（title/exact/weak/other）
 //   scripts/readings-consistency.mjs runner 与 guard 的用例数恒等式
-//   scripts/neighbor-scan.mjs        **运行期** `.length/.size` 的邻位身份（F1/F2/F3）
+//   scripts/_archive/scripts-cleanup-20261116b/neighbor-scan.mjs  **运行期** `.length/.size` 的邻位身份（F1/F2/F3）
+//     ← 2026-11-16 归档（判据可信度台账 B2 + 用户裁决）；此处保留仅用于说明本器与它的**边界**
 //     → 边界：neighbor-scan 判「运行期这条计数断言旁边有没有身份兜底」；
 //       本器判「源码里这个数量/名单字面量从哪来、会在什么改动下失真」。
 //       本器**不做邻位判定、不产 census-table**（identity gate 只降级，不裁决）。
 //   scripts/evidence-guard.mjs       用例覆盖完整性（目标集 ≡ 完成事件集）
 //   scripts/_archive/scripts-cleanup-20261115/docs-consistency.mjs  `.md` 文档面的旧词归零 + 计数一致性（本器扫 .md 一律排除）
 //   （`build-sync-guard.mjs` —— `.ts ↔ .js` 源↔产物符号同步 —— 已随 TS 双载体取消而**整体删除**，无归档件）
-//   scripts/tool-face-{audit,diff}.mjs   工具定义三面（声明↔注册↔消费）
+//   scripts/tool-face-diff.mjs   工具定义三面（声明↔注册↔消费）· 已归档件：`_archive/scripts-cleanup-20261116b/tool-face-audit.mjs`（2026-11-16）
 //   scripts/_archive/scripts-cleanup-20261116/tool-face-count.mjs  同上（旧版尺子，已归档）
 //     本器不碰工具定义语义，只在「工具名被写进字面名单」时报 F-list。
 //
@@ -105,6 +106,7 @@ const USAGE = `用法：node scripts/audit/fragility.mjs [选项]
   --registry <path>            白名单文件（缺省 scripts/audit/fragility-registry.json；不存在=空表）
   --print-registry-candidates  把全部未登记命中打印成 registry 骨架到 stdout（不落盘）
   --top <n>                    人读模式每族最多展开 n 条（缺省 20；-1 = 全部）
+  --p2p3                       人读模式也展开 P2/P3 明细（缺省**只展开 P1**，P2/P3 只给计数）
   --selftest                   跑判别力自证（不得与 --check 并用）
   --mutate <1..5>              仅与 --selftest 连用：关掉第 k 条去误报规则，断言自测转红
   -h, --help                   本用法（零副作用）
@@ -1021,16 +1023,21 @@ function humanReport(report, opts) {
   const top = opts.top;
   for (const fam of order) {
     if (!report.families.includes(FAMILY_NAME_REVERSE[fam])) continue;
-    const famHits = report.hits.filter((h) => h.family === fam && !h.registered);
+    // 【2026-11-16 · B1 过滤器（用户裁决）】默认**只列 P1**（能 blocking 的那一档）。
+    //   原默认把 P2/P3 也逐条列出 ⇒ 空转时刷 200+ 行无关细节，成了「存在但没人读」的又一实例
+    //   （判据可信度台账 一、1.2 的 B1）。P2/P3 明细改由 `--p2p3` 显式索取；计数仍在汇总行给出，
+    //   不会被藏起来。`--check` 语义不受影响（它只看未登记 P1）。
+    const famHits = report.hits.filter((h) => h.family === fam && !h.registered && (opts.p23 || h.severity === 'P1'));
     if (!famHits.length) continue;
     const shown = top < 0 ? famHits : famHits.slice(0, top);
-    if (opts.top !== 0) lines.push(`  ${fam} 前 ${shown.length} 条（未登记）：`);
+    if (opts.top !== 0) lines.push(`  ${fam} 前 ${shown.length} 条（未登记${opts.p23 ? '' : ' · 仅 P1'}）：`);
     for (const h of shown) {
       const tgt = h.target && h.target.path ? ` → ${h.target.path}${h.target.status && h.target.status !== 'n/a' ? `(${h.target.status}${h.target.lines !== null ? `, ${h.target.lines} 行` : ''})` : ''}` : '';
       lines.push(`    ${h.file}:${h.line}  [${h.severity}]${tgt}  ${h.hit.slice(0, 110)}`);
     }
   }
-  lines.push('  提示：全量用 --json；登记骨架用 --print-registry-candidates');
+  if (!opts.p23 && unregP23 > 0) lines.push(`  （P2/P3 明细已折叠：加 --p2p3 展开 ${unregP23} 条）`);
+  lines.push('  提示：P2/P3 明细用 --p2p3；全量用 --json；登记骨架用 --print-registry-candidates');
   return lines.join('\n');
 }
 
@@ -1472,6 +1479,7 @@ function parseArgs(argv) {
     else if (a === '--strict-all') opts.strictAll = true;
     else if (a === '--stats') opts.stats = true;
     else if (a === '--print-registry-candidates') opts.printCandidates = true;
+    else if (a === '--p2p3') opts.p23 = true;
     else if (a === '--selftest') opts.selftest = true;
     else if (a === '-h' || a === '--help') opts.help = true;
     else fail(`未知参数 ${a}`);

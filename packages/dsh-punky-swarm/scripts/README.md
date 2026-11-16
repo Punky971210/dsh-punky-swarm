@@ -7,7 +7,7 @@
 
 ---
 
-## 一、台账（26 个 / 8908 行）
+## 一、台账（24 个 / 8171 行）
 
 状态枚举：
 
@@ -25,13 +25,12 @@
 > 全仓真正的 `自动化` 只有 1 个：`evidence-guard.mjs`（挂在 `npm test` 末尾钩子）。
 > CI（`.github/workflows/ci.yml`）另跑 `gen-root-pkg.mjs --check`，那是根 `package.json` 同步检查，不属于本目录。
 
-### 1.1 自动化与有入口需手动（5 个）
+### 1.1 自动化与有入口需手动（4 个）
 
 | 脚本 | 行 | 定位 | 触发 | 状态 |
 |---|---|---|---|---|
 | `evidence-guard.mjs` | 711 | 用例覆盖完整性（目标集 ≡ 完成事件集） | **`npm test` 末尾钩子** | `自动化` |
 | `audit/fragility.mjs` | 1567 | 脆点扫描（四族）+ `--selftest` 判别力自证 + `--check` 门（blocking = 未登记的 P1） | `npm run fragility` / `fragility:check` / `fragility:selftest` | `有入口·需手动`（**门已接 CI 独立 step**，本地仍需手跑，见 §5.3） |
-| `neighbor-scan.mjs` | 570 | 运行期 `.length/.size` 的邻位身份（F1/F2/F3） | `npm run quantity:scan` | `有入口·需手动` |
 | `smoke/host-smoke.mjs` | 417 | 宿主级生效冒烟 | `npm run smoke:host` | `有入口·需手动` |
 | `arch-check.mjs` | 277 | 架构越界门（`.punky/arch.yml` 白名单外新增跨域依赖即拒，棘轮口径） | 手动 | `手动·常设` |
 
@@ -61,7 +60,7 @@
 | `smoke/lib/checks-x.mjs` | 271 | 冒烟检查 X 组（H-13 删除处、H-14 修复处） | `host-smoke` | `库模块` |
 | `smoke/lib/checks-k.mjs` | 228 | 冒烟检查 K 组（H-02 常红留痕处） | `host-smoke` | `库模块` |
 | `smoke/isolate.preload.mjs` | 115 | 宿主冒烟隔离 preload（`node --import`，与 `test/helpers/isolated-home.preload.mjs` 同契约的第二实现） | `host-smoke` | `库模块` |
-| `tool-face-diff.mjs` | 210 | 工具面差异（只读、不写盘、不调 git） | `tool-face-audit.mjs` import | `库模块` |
+| `tool-face-diff.mjs` | 210 | 工具面差异（只读、不写盘、不调 git） | 原消费者 `tool-face-audit.mjs` **已归档**（见 §三）⇒ **当前零消费者，待裁** | `库模块`（待裁） |
 
 ### 1.4 手动工具（4 个）
 
@@ -71,7 +70,6 @@
 | `assemble-panel.mjs` | 127 | 把 `lib/panel/*.js` 19 段拼装成 `lib/client.js` bundle | **改任何 panel 段之后必须跑**（`panel-render.test.js` 的 T-S1 断言段↔bundle 逐字节一致） | `手动·常设` |
 | `speclang-validate.mjs` | 167 | SpecLang 机械校验器的 **node 薄壳**（定位 rb 原件、找 ruby、透传参数与退出码；**薄壳不是第二校验器**） | 校验 SpecLang 规范文件时 | `手动·常设` |
 | `id-anchor-count.mjs` | 178 | id 锚定计数**模板**（整行锚定 `^\s*- id: <id>\s*$`，**禁子串匹配**——前缀同族 id 会假阳） | 需要数某 id 在名单里出现几次时，照此改 | `模板` |
-| `tool-face-audit.mjs` | 169 | 工具面止损判据执行器（H-1 / H-2 / H-3），落 `reports/tool-face-audit.json` | ⚠ 无明确复跑时机 | `手动·未接线` |
 
 ---
 
@@ -93,6 +91,7 @@
 |---|---|---|---|
 | `scripts-cleanup-20261115` | 10 | 2055 | 冗余同步脚本 + 一次性探针 |
 | `scripts-cleanup-20261116` | 12 | 2356 | `scripts/audit/` 零入口审计工具链 + 自述一次性工具 |
+| `scripts-cleanup-20261116b` | 2 | 739 | **判据可信度台账清理批**：`neighbor-scan.mjs`（无可复跑时机、与 baseline 棘轮疑似重叠）+ `tool-face-audit.mjs`（自述无复跑时机、零消费方）。依据 `docs/criteria-ledger.md` B2/D5 + 用户 2026-11-16 裁决 |
 
 ---
 
@@ -100,14 +99,14 @@
 
 | 面 | 文件 | 行数 | 相对 `lib/` |
 |---|---|---|---|
-| `lib/`（生产） | 194 | 35500 | 1.000 |
-| `test/`（判据） | 294（273 `.test.js` + 21 helper） | 74458 | 2.097 |
-| `scripts/`（判据工具链，在役） | 26 | 8908 | 0.251 |
-| 判据合计 | 320 | 83366 | **2.348** |
-| 生产占全仓代码 | — | — | **29.9%** |
+| `lib/`（生产） | 194 | 35522 | 1.000 |
+| `test/`（判据） | 294（273 `.test.js` + 21 helper） | 74507 | 2.097 |
+| `scripts/`（判据工具链，在役） | 24 | 8171 | 0.230 |
+| 判据合计 | 318 | 82678 | **2.328** |
+| 生产占全仓代码 | — | — | **30.1%** |
 
-口径注记：`lib/` 的 35500 行含 95 行冻结头（19 个弃用面文件 × 5 行）——**是注释不是逻辑**，与归档前的 35404 行差额即此。
-归档前为 `scripts/` 37 文件 11140 行、判据/生产 **2.443**。
+口径注记：`lib/` 的 35522 行含 95 行冻结头（19 个弃用面文件 × 5 行）——**是注释不是逻辑**。
+演化：`scripts/` 37 文件 11140 行 / 判据 **2.443**（归档前）→ 26 / 8908 / **2.348**（2026-11-16 首批清理）→ **24 / 8171 / 2.328**（本批 B2+D5 归档）。
 复算：`node scripts/asset-ratio.mjs`（口径：排除 `_archive` / `out` / `node_modules`，行数按 `\n` 计数）。
 **本表是唯一读数真源**；其它文档引用本仓规模时须与本表一致，口径不得改宽（改宽即等于换了一把尺子）。
 

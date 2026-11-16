@@ -321,14 +321,12 @@ test('T-1 归档写面已归一：归档推进 rev 且经 commitBatch（原 D-2 
   //   该单点的**缺省回退**里（恰 1 处），且文件内必须引用注入的 `commitBatch`。
   const archiveSrc = fs.readFileSync(path.join(PKG_ROOT, 'lib', 'state', 'archive.js'), 'utf8');
   assert.ok(archiveSrc.includes('commitBatch'), '结构面：归档须接线 commitBatch（经注入）');
-  // P4-b 不可改造（Leader 裁定）：期望值来自**源码形态**（"唯一实现/单点定义"契约），匹配结果只有次数、无身份面；改 identity 无处可取 ⇒ 归 P4-b。
-  // map 出身份即原文 = 第二真源，matchAll 位置仍是运行时。保留计数。
-  // P4-b 不可改造（Leader 裁定）：期望值来自**源码形态**（"唯一实现/单点定义"契约），匹配结果只有次数、无身份面；改 identity 无处可取 ⇒ 归 P4-b。
-  // map 出身份即原文 = 第二真源，matchAll 位置仍是运行时。保留计数。
-  // P4-b 不可改造（Leader 裁定）：期望值来自**源码形态**（"唯一实现/单点定义"契约），匹配结果只有次数、无身份面；无处可取 identity ⇒ 归 P4-b。
-  // map 出身份即原文 = 第二真源，matchAll 位置仍是运行时。保留计数。
-  // P4-b 不可改造（Leader 裁定）：期望值来自**源码形态**（"唯一实现/单点定义"契约），匹配结果只有次数、无身份面；无处可取 identity ⇒ 归 P4-b。
-  // map 出身份即原文 = 第二真源，matchAll 位置仍是运行时。保留计数。
+  // P4-b 不可改造（Leader 裁定）：期望值来自**源码形态**（"唯一实现/单点定义"契约），匹配结果只有次数、无身份面；
+  //   map 出身份即原文 = 第二真源，matchAll 位置仍是运行时 ⇒ 保留计数。
+  // 【2026-11-16 瘦身评估 S6】下面这条（写点计数 ≥2）**暂不删**：
+  //   本条测试只驱动 `archiveBatch` 一条路径，`archive.js` 的**第二个**写点未被行为覆盖
+  //   ⇒ 删掉会掉覆盖，而不是消除实现绑定。改写前提 = 先补出第二个写点的行为驱动
+  //   （`test/f3-rev-cas.test.js` 顶部 TODO(S6)）。
   assert.equal((archiveSrc.match(/atomicWrite\(batchFileOf\(/g) ?? []).length, 1,
     '结构面：atomicWrite 直写只允许 1 处（= writeBatchJson 的未注入回退），不得散落在两个写点');
   assert.ok((archiveSrc.match(/writeBatchJson\(/g) ?? []).length >= 2,

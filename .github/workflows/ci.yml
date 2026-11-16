@@ -60,6 +60,13 @@ jobs:
       - name: Check comment debt (fragility --check)
         working-directory: packages/dsh-punky-swarm
         run: npm run fragility:check
+      # ⚠ 已撤回「tsc 进 CI」一步（2026-11-16，落地前验证发现它是假门）：
+      #   `npm run check` = `tsc -p tsconfig.json`，而该 tsconfig
+      #     ① `checkJs: false` + `strict: false` ⇒ **不检查 .js 的类型**，只做语法解析；
+      #     ② `include` 只列 15 个文件（`lib/` 共 194 个）；
+      #     ③ 本机 `node_modules` 未安装 typescript ⇒ 本地跑 `npm run check` 直接 exit 1（报「'tsc' 不是内部或外部命令」）。
+      #   ⇒ 它不是「机器判定、零误报」的类型门，而是近乎空转。接进 CI 只会多一个假绿灯。
+      #   处置见 packages/dsh-punky-swarm/docs/criteria-ledger.md §V-1/B5 与 §5.x 的真实判定。
       - name: Run tests
         working-directory: packages/dsh-punky-swarm
         run: npm test

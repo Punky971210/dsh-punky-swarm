@@ -90,10 +90,10 @@
     },
     "test/api-evt.test.js": {
       "asserts": 4,
-      "blankLines": 7,
-      "lines": 38,
+      "blankLines": 8,
+      "lines": 57,
       "tautologies": 0,
-      "tests": 1,
+      "tests": 2,
       "todos": 0
     },
     "test/api.test.js": {
@@ -723,7 +723,7 @@
     "test/f3-rev-cas.test.js": {
       "asserts": 74,
       "blankLines": 33,
-      "lines": 400,
+      "lines": 398,
       "tautologies": 0,
       "tests": 9,
       "todos": 0
@@ -2185,7 +2185,7 @@
       "todos": 0
     }
   },
-  "generatedAt": "2026-11-16T20:13:49Z",
+  "generatedAt": "2026-11-16T21:04:49Z",
   "generatedBy": "scripts/baseline-snapshot.mjs",
   "kind": "test-baseline",
   "metricSemantics": {
@@ -2196,15 +2196,15 @@
     "tests": "top-level `test(` call sites in code region (test.todo excluded)",
     "todos": "`test.todo(` call sites in code region"
   },
-  "reason": "新增 S-3c（rc.3 扁平 spec 契约回归，+1 用例 / +8 断言）+ 订正 S-3a 断言口径（spec.request.agentPreset → spec.agentPreset）；修复 dsh-subagent 0.2.2-rc.3 下 lane_dispatch 的 TypeError(reading id)",
+  "reason": "瘦身 S6 区域清理：f3-rev-cas 删除 4 份重复注释（8→3 行），断言未变；连同 S2/S3 处置与 B1 过滤视图",
   "schema": 1,
   "totals": {
     "asserts": 11964,
-    "blankLines": 6880,
+    "blankLines": 6881,
     "files": 273,
-    "lines": 72612,
+    "lines": 72629,
     "tautologies": 0,
-    "tests": 2467,
+    "tests": 2468,
     "todos": 0
   }
 }

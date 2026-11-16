@@ -17,7 +17,8 @@ License, or (at your option) any later version.
 //
 // 纪律（三条，均来自任务包）：
 //   · **判据主体是身份集合**（哪些名字、往哪个方向多/少），不是总数；`39/34/31/26` 只作展示位（禁作判据）。
-//   · **只读**：不写任何文件、不调 git、无第三方依赖（写盘面在 `tool-face-audit.mjs`，一次一份 JSON）。
+//   · **只读**：不写任何文件、不调 git、无第三方依赖（写盘面原在 `tool-face-audit.mjs`，
+//     该件已于 2026-11-16 归档至 `_archive/scripts-cleanup-20261116b/` ⇒ 本件当前**零消费者**，处置待裁）。
 //   · **导出纯函数 + CLI 门**：`diffToolFace()` 供测试/审计单独 import，**import 即执行是禁止的**
 //     （否则下游 `audit` 与 `e2` 的复用面直接失效）。
 import fs from 'node:fs';
