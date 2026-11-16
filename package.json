@@ -1,6 +1,6 @@
 {
   "name": "dsh-punky-swarm",
-  "version": "0.6.0",
+  "version": "0.6.2",
   "type": "module",
   "description": "dsh-punky-swarm — dsh 插件（DeepSeek Harness）· punky 署名 · 集群治理（swarm governance）引擎：单机多子 agent 治理，wavePlan 三层 DAG + 引擎级门禁（Entry / Plan Contract / Exit / Complete）+ 状态机 + 单写者锁 + 会话隔离 + 国标 AIP 兼容 + 全能力治理增强。附蟛蜞模式预设与 software-team 角色指引。",
   "license": "AGPL-3.0-only",
@@ -12,6 +12,8 @@
     },
     "./client": "./packages/dsh-punky-swarm/lib/client.js",
     "./provider-dsh": "./packages/dsh-punky-swarm/lib/provider-dsh/index.js",
+    "./panel": "./packages/dsh-punky-swarm/lib/panel/index.js",
+    "./guard": "./packages/dsh-punky-swarm/lib/guard/index.js",
     "./package.json": "./package.json"
   },
   "files": [
@@ -33,6 +35,7 @@
     "check": "tsc -p ./packages/dsh-punky-swarm/tsconfig.json",
     "test": "node --import ./packages/dsh-punky-swarm/test/helpers/isolated-home.preload.mjs --test ./packages/dsh-punky-swarm/test/*.test.js && node ./packages/dsh-punky-swarm/scripts/evidence-guard.mjs",
     "fragility": "node ./packages/dsh-punky-swarm/scripts/audit/fragility.mjs",
+    "fragility:check": "node ./packages/dsh-punky-swarm/scripts/audit/fragility.mjs --check",
     "fragility:selftest": "node ./packages/dsh-punky-swarm/scripts/audit/fragility.mjs --selftest",
     "smoke:host": "node ./packages/dsh-punky-swarm/scripts/smoke/host-smoke.mjs",
     "quantity:scan": "node ./packages/dsh-punky-swarm/scripts/neighbor-scan.mjs"

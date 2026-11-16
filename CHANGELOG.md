@@ -3,6 +3,24 @@
 
 按版本倒序记录变更。变更日志允许描述技术细节（模块、字段、事件、拒码、脚本）；内部批次编号、裁决过程与验证读数不入本文件。
 
+## 0.6.2（2026-11-16）
+
+### 判据面治理：归档零入口脚本、fragility 门化、弃用面冻结、清理实现绑定断言
+
+- **归档 12 个零外部入口的审计脚本**：`scripts/audit/` 的 `gen-register` / `reachability` / `dead-code2` / `classify` / `plan-lists` / `prune-c1` / `strip-dead-tests` / `fixtures` / `gates` / `strength` / `tool-face-count` 与 `scripts/lib/probe-ctx.mjs` 移入 `scripts/_archive/scripts-cleanup-20261116/`。判断依据三类：产出的文档已不存在（`gen-register` 的输出目标与 `reachability` 引的判读表均已无）、脚本头自述「一次性工具」、或从未接入任何入口。在役脚本 37 → 26。
+- **新增 `scripts/README.md` 脚本生命周期台账**：逐个登记「定位 / 触发时机 / 状态」，状态枚举以**改坏了谁会知道**为准 —— `自动化` 仅 `evidence-guard`（挂 `npm test` 钩子）一个，有 npm script 但无人自动跑的记为「有入口·需手动」。附新增脚本准入三条（写不出「何时跑」不提交、一次性工具直接进 `_archive/`、新增后必须登记）。
+- **`fragility` 增加 `--check` 门并接入 CI**：`package.json` 新增 `fragility:check`；`.github/workflows/ci.yml` 在 `Run tests` **之前**独立成一步（不挂 `npm test`，本地不为注释债多等）。`blocking` 口径 = **未登记的 P1** 命中。
+- **`fragility` 扫描面分层**：`SCAN_SKIP_DIRS` 增加 `_archive`（归档面按定义不维护，其 P1 曾使门恒红）。
+- **批量登记脆点豁免**：F-path 60 项 / F-count 3 项写入 `fragility-registry.json`（reason `authoritative-source` / `behavior-count`，逐条带 `note`；登记按被引用行的内容 sha8 匹配）。
+- **清理 17 处指向已删除目标的陈旧引用**：`lib/*.ts` 系列引用改指现存 `.js` 并**去掉行号**（TS 双载体已取消，行号必然漂移）；2 处 `docs/**` 引用改叙述（该目录不入库）；`lib/assembly/team-asset.js` 改指 `flows.js`。
+- **修正 `lib/state/gates.js` 的过时构建说明**：原文称「本文件与 `gates/**/*.ts` 是手写源、对应 `.js` 由 `tsc` + `copy-ts-built.mjs` 生成 ⇒ 只改 `.ts`，手改 `.js` 会被构建静默回退」。该构建链已不存在（`tsconfig.build.json` 与 `copy-ts-built.mjs` 均无、包内零 `.ts` 文件、`npm run check` 只做类型检查不产出），现改为「本文件与 `gates/**/*.js` 都是手写源，改 `.js` 不会被任何构建回退」。
+- **新增 `scripts/asset-ratio.mjs`**：判据资产 vs 生产资产的**非阻断读数**（不设阈值、不阻断、不落盘、不进 CI）；口径为 `lib/**` 对 `test/** + scripts/**`，排除 `node_modules` / `.git` / `_archive` / `out`。
+- **三个已弃用面冻结登记**：`lib/watch/**`（14 件）、mailbox 3 件（`lib/comms/mailbox.js` / `lib/comms/mailbox-paths.js` / `lib/mailbox-paths.js`）、`lib/aip/**`（2 件）加统一 4 行短头，指向新增的 `docs/frozen-surfaces.md`（记裁定、禁令、删除前置、**渗透点清单** —— heartbeat 渗透到 `lib/` 内 14 个文件而 9 个不在 `lib/watch/`，删目录 ≠ 删能力）。该文档经 `.gitignore` 例外入库。
+- **归档 `test/` 下 6 个不参与测试的探针**：`g10-{accept,reach,toolface,toolface2}-probe.mjs` / `g10-toolface-accept-smoke.mjs` / `smoke-gate-v14.mjs` 移入 `test/_archive/g10-probes-20261012/`。它们扩展名为 `.mjs`，不匹配 `npm test` 的 `test/*.test.js` 通配符，**从未被执行**，且零外部引用。
+- **按「实现方式绑定」判据清理 5 处源码文本断言**：删除「断言实现没有做某内部动作」的测试 —— 以 `indexOf` 偏移断言调用位置与顺序、以外部 bind 探测推断内部端口尝试历史、读源码文本断言某定义/文案不在某文件。处置要么由既有更强的行为断言覆盖（同一函数引用相等、输出逐字相等、负控必红），要么直接删除；**保留三类架构约束**：零 import 防环、imports 面固定、单点取值（两套口径在单一输入上结果可能相同，行为面看不出）。
+- **修复根 `package.json` 与真源不同步**：根 `package.json`（派生层，供仓库根直接安装）此前停在旧版本，缺 `./guard` 与 `./panel` 两个子插件导出，`gen-root-pkg --check` 置红。已按真源重新生成。
+- **测试基线重冻**：asserts 11976 → 11957、tests 2468 → 2466、lines 72589 → 72558。
+
 ## 0.6.1（2026-11-15）
 
 ### 移除 ACPs 面；core 端口化；面板与护栏拆为独立子插件入口
