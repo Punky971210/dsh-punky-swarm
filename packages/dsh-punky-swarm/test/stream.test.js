@@ -350,7 +350,7 @@ test('S18 读端反例（AC-2）：坏 JSON ⇒ 仍 null 且不向调用方抛�
   assert.equal(notifyEventCount('missing'), null, '存在性短路路径不变 ⇒ null');
 });
 
-test('S19 静态（AC-4）：命名 stripBom 定义仍恰 1 处；stream.js 无内联 BOM 剥除副本', () => {
+test('S19 静态（AC-4）：命名 stripBom 定义仍恰 1 处；读路须经 batchFeed 端口', () => {
   const libDir = fileURLToPath(new URL('../lib/', import.meta.url));
   const hits = [];
   const walk = (dir) => {
@@ -369,20 +369,11 @@ test('S19 静态（AC-4）：命名 stripBom 定义仍恰 1 处；stream.js 无�
   //   ⇒ 真值由「恰 2 处」反转为「恰 1 处」；断言强度不减（仍是**精确集合相等**，非放宽为 `>=1` / `includes`）：
   //   若再出现第二份副本（回生），本断言仍会红。
   assert.deepEqual(hits.sort(), ['hot/config-watch.js'], '禁第二处副本：命名定义恰 1 处（原第二处 `assembly/team-asset.js` 已退役删除）');
+  // 【2026-11-16 按用户「实现方式绑定」判据删除】原还断言 stream.js 无 `uFEFF` / `charCodeAt(0)` /
+  //   `readFileSync|JSON.parse|stripBom`，以及 batch-feed.js 的 import 形态与 `JSON.parse(stripBom(` 形态 ——
+  //   全属**源码文本断言**。BOM 读端行为已由 S16（带 BOM 批 ⇒ 真实计数）/ S17（反例）/ S18（坏 JSON）覆盖；
+  //   读路径经 batchFeed 已由 S6（批次落盘 → 防抖推送）在行为面覆盖。⇒ 源码文本版为重复实现。
+  //   保留下面这条**架构契约**（无法用行为断言表达：自建读路径在单一输入上结果可能一致，但会有第二真源）。
   const src = fs.readFileSync(new URL('../lib/panel/stream.js', import.meta.url), 'utf8');
-  assert.equal(src.includes('\\uFEFF'), false, 'stream.js 无 uFEFF 字面量内联');
-  assert.equal(/charCodeAt\s*\(\s*0\s*\)/.test(src), false, 'stream.js 无 charCodeAt(0) 内联判断');
-  // 【2026-11-14 · P0 端口化 X-7 等值反转（面仍在、强度不减）】原断言锁的是 stream.js **自己**读盘后
-  //   `JSON.parse(stripBom(readFileSync(...)))` —— 那正是「第二读者」本体。读路收口到
-  //   `corePort('batchFeed')`（唯一实现 `lib/state/batch-feed.js`）后，stream.js 不再持读盘/parse/BOM 剥除，
-  //   故断言反转为「**禁回生**第二条读路径」，并把 stripBom 单点复用改到读实现侧核：
-  //   ① stream.js 出现 readFileSync / JSON.parse / stripBom 任一 ⇒ 红（第二读者回生）；
-  //   ② 读路必须经端口面 `batchFeedOf`；
-  //   ③ 读实现侧仍只复用唯一 stripBom 定义（禁第二份副本）。
-  assert.equal(/readFileSync|JSON\.parse|stripBom/.test(src), false,
-    'stream.js 禁再持读盘/parse/BOM 剥除（读路已收口 batchFeed 端口；回生即红）');
   assert.ok(src.includes('batchFeedOf'), '读路须经端口面 batchFeedOf（禁自建读路径）');
-  const feedSrc = fs.readFileSync(new URL('../lib/state/batch-feed.js', import.meta.url), 'utf8');
-  assert.ok(feedSrc.includes("import { stripBom } from '../hot/config-watch.js'"), '唯一新增是复用 import（读实现侧）');
-  assert.ok(/JSON\.parse\(stripBom\(/.test(feedSrc), '读路径经 stripBom');
 });

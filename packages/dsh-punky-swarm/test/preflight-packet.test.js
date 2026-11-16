@@ -328,13 +328,10 @@ test('AC-X6 渲染文案不掺元信息（批次号 / 版本号 / 来源追溯�
   }
 });
 
-test('单点唯一性：`role_guide` 侧零模板（不复制段头/占位文案），只调 `renderPreflightBlock`', () => {
-  const qt = fs.readFileSync(new URL('../lib/tools/query-tools.js', import.meta.url), 'utf8');
-  assert.equal(qt.includes('renderPreflightBlock'), true, '工具面须调用引擎渲染单点');
-  for (const literal of [H1, H2, H3, H4, '（本任务未声明此项）', '本任务未声明开工前必做项']) {
-    assert.equal(qt.includes(literal), false, '工具面不得内联段文案（禁复制一份）：' + literal);
-  }
-});
+// 【2026-11-16 按用户「实现方式绑定」判据删除】原「单点唯一性」用例断言 `query-tools.js` 源码里
+//   `includes('renderPreflightBlock')` 且**不包含**四段头字面量 —— 属源码文本断言（实现位置）。
+//   同一契约已由上方案例以**行为**覆盖：`withPf.preflight` 必须与 `preflightSectionOf(prompt)` 逐字相等
+//   （两处共用同一单点）、空声明形态与引擎同形。⇒ 源码文本版为重复实现，删除。
 
 test('`preflightOf` 判定表：仅 plain object 算已声明（null/undefined/数组/标量 ⇒ 未声明）', () => {
   assert.deepEqual(preflightOf({ preflight: FULL }), { declared: true, decl: FULL });

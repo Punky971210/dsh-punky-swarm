@@ -262,21 +262,20 @@ test('P2-1 · 范围精确：非 gate.* 事件**不得**被加 lanes（未越界
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// 源码面锚：机制被删 ⇒ 本测试红（覆盖「实现整段被移除」这一负控盲区）
+// 单点契约（源码面）：快照读端只许一套 lane 态口径
 // ═══════════════════════════════════════════════════════════════════════════════
 
-test('P2-1【源码面锚】戳记调用须落在 commitBatch 内、且在统一 atomicWrite 之前', () => {
+test('P2-1【源码面锚】快照须经 `laneStateOf` 单点取值（禁第二套 lane 态口径）', () => {
+  // 【2026-11-16 按用户「实现方式绑定」判据删除】原还断言「`commitBatch` 仍在 `lib/state/store.js`」
+  //   「`stampGateLaneSnapshot(batch);` 调用存在」「戳记在 commitBatch 内且早于 atomicWrite」——
+  //   这三条都是**内部位置与顺序**断言（用 indexOf 比较偏移量），换一种同样正确的写法就会红。
+  //   它们要覆盖的场景已由本文件**行为面**完整覆盖：
+  //     · 机制整段被移除 ⇒ 【负控A】(拿掉 lanes 快照 ⇒ 同一判据必红) 正是该场景；
+  //     · 快照写错/写晚 ⇒ P2-1 主体（快照与 batch_status.lanesState 深等）+【负控B】(不一致 ⇒ 必红)；
+  //     · 首落盘冻结 / 纯增量 / 范围精确 ⇒ 各有独立行为用例。
+  //   保留下面这条**单点契约**：两套 lane 态口径在单一输入上可能给出相同结果（行为面看不出），
+  //   但会形成第二真源 ⇒ 只能用源码面约束。
   const src = fs.readFileSync(path.join(PKG_ROOT, 'lib/state/store.js'), 'utf8');
-  const fnAt = src.indexOf('function commitBatch(');
-  const callAt = src.indexOf('stampGateLaneSnapshot(batch);');
-  const writeAt = src.lastIndexOf('atomicWrite(batchFile(sessionId, batchId), batch)');
-  assert.notEqual(fnAt, -1, 'commitBatch 须仍在 lib/state/store.js（唯一写盘点）');
-  assert.notEqual(callAt, -1,
-    'commitBatch 内找不到 `stampGateLaneSnapshot(batch);` 调用 ⇒ 快照机制已被移除（P2-1 失效）');
-  assert.notEqual(writeAt, -1, '统一写盘点须仍在（R3-2④ 锚点）');
-  assert.ok(fnAt < callAt, '戳记须在 commitBatch 函数体内（不得提到函数外）');
-  assert.ok(callAt < writeAt, '戳记须早于 atomicWrite（否则快照会晚于落盘、落不进本次字节）');
-  // 单点复用：快照读端必须走 laneStateOf，不得在本文件另写一套 lane 态取值
   assert.match(src, /laneStateOf\(batch, laneId\)/,
     '快照须经 `laneStateOf` 单点取值（禁第二套 lane 态口径）');
 });

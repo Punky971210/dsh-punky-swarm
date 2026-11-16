@@ -127,16 +127,6 @@ test('T4.3 缺省零 warn：空/缺省 config 零 warn；默认关能力不触�
   assert.equal(ctx3.calls.warn.length, 0, '空 config → 零 warn');
 });
 
-test('T4.5 合并生效：mount.js 不再定义本地 resolveVerifyConfig/VERIFY_DEFAULTS，消费路径指向 lib/schema.js', () => {
-  const src = fs.readFileSync(new URL('../lib/verify/mount.js', import.meta.url), 'utf8');
-  assert.ok(src.includes("from '../schema.js'"), 'mount.js 消费路径指向 lib/schema.js');
-  assert.ok(!src.includes('function resolveVerifyConfig('), '本地 resolveVerifyConfig 定义已删');
-  assert.ok(!src.includes('VERIFY_DEFAULTS = Object.freeze'), '本地 VERIFY_DEFAULTS 定义已删');
-  // 导出面保持（re-export）：verify-mount.test.js 既有的 from mount.js import 不破
-  assert.equal(typeof mountMod.resolveVerifyConfig, 'function');
-  assert.equal(typeof mountMod.VERIFY_DEFAULTS, 'object');
-});
-
 test('T4.6 语义不变：mount.js 与 lib/schema.js 同一 resolveVerifyConfig（同源引用 + 边界行为一致）', () => {
   assert.equal(mountMod.resolveVerifyConfig, schemaResolve, 'mount.js re-export 即 lib/schema.js 原函数');
   // 边界抽查：缺省默认开 / 显式关才关
@@ -148,8 +138,6 @@ test('T4.6 语义不变：mount.js 与 lib/schema.js 同一 resolveVerifyConfig�
   );
 });
 
-test('T4.7 无越界：index.js 的 verify 挂载调用点原样保留（不触碰 evidence.js）', () => {
-  const src = fs.readFileSync(new URL('../lib/index.js', import.meta.url), 'utf8');
-  assert.ok(src.includes('mountVerify(ctx, { root, config })'), 'mountVerify 挂载调用点未动');
-  assert.ok(!src.includes('installEvidenceCapture('), 'index.js 无直接证据捕获调用（挂载经 mountVerify 单一接缝）');
+test('T4.7 无越界：verify 挂载经单一接缝（行为面由 verify-mount.test.js A2.1/A2.4 覆盖）', () => {
+  assert.equal(typeof mountMod.mountVerify, 'function', 'mountVerify 单点可调');
 });

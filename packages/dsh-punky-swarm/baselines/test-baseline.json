@@ -849,9 +849,9 @@
       "todos": 0
     },
     "test/gate-lane-snapshot.test.js": {
-      "asserts": 30,
+      "asserts": 25,
       "blankLines": 39,
-      "lines": 287,
+      "lines": 286,
       "tautologies": 0,
       "tests": 8,
       "todos": 0
@@ -1305,11 +1305,11 @@
       "todos": 0
     },
     "test/legacy-fix.test.js": {
-      "asserts": 19,
-      "blankLines": 16,
-      "lines": 156,
+      "asserts": 13,
+      "blankLines": 15,
+      "lines": 144,
       "tautologies": 0,
-      "tests": 6,
+      "tests": 5,
       "todos": 0
     },
     "test/lifecycle.test.js": {
@@ -1553,11 +1553,11 @@
       "todos": 0
     },
     "test/preflight-packet.test.js": {
-      "asserts": 68,
+      "asserts": 66,
       "blankLines": 31,
-      "lines": 352,
+      "lines": 349,
       "tautologies": 0,
-      "tests": 13,
+      "tests": 12,
       "todos": 0
     },
     "test/preflight-report.test.js": {
@@ -1809,9 +1809,9 @@
       "todos": 0
     },
     "test/stream.test.js": {
-      "asserts": 73,
+      "asserts": 68,
       "blankLines": 29,
-      "lines": 389,
+      "lines": 380,
       "tautologies": 0,
       "tests": 18,
       "todos": 0
@@ -2185,7 +2185,7 @@
       "todos": 0
     }
   },
-  "generatedAt": "2026-11-16T05:28:04Z",
+  "generatedAt": "2026-11-16T05:40:12Z",
   "generatedBy": "scripts/baseline-snapshot.mjs",
   "kind": "test-baseline",
   "metricSemantics": {
@@ -2196,15 +2196,15 @@
     "tests": "top-level `test(` call sites in code region (test.todo excluded)",
     "todos": "`test.todo(` call sites in code region"
   },
-  "reason": "按用户判据清理实现绑定断言：删 mcp-loopback 相邻端口 bind 探测（asserts -1），改由可观察断言覆盖",
+  "reason": "按用户实现绑定判据清理 5 处源码文本断言（legacy-fix T4.5 整例 / preflight-packet 单点唯一性整例 / stream S19 三组 / gate-lane-snapshot 位置断言），等价行为覆盖已存在",
   "schema": 1,
   "totals": {
-    "asserts": 11975,
-    "blankLines": 6876,
+    "asserts": 11957,
+    "blankLines": 6875,
     "files": 273,
-    "lines": 72583,
+    "lines": 72558,
     "tautologies": 0,
-    "tests": 2468,
+    "tests": 2466,
     "todos": 0
   }
 }
