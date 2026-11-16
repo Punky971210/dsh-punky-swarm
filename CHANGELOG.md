@@ -11,7 +11,8 @@
 - **新增 `scripts/README.md` 脚本生命周期台账**：逐个登记「定位 / 触发时机 / 状态」，状态枚举以**改坏了谁会知道**为准 —— `自动化` 仅 `evidence-guard`（挂 `npm test` 钩子）一个，有 npm script 但无人自动跑的记为「有入口·需手动」。附新增脚本准入三条（写不出「何时跑」不提交、一次性工具直接进 `_archive/`、新增后必须登记）。
 - **`fragility` 增加 `--check` 门并接入 CI**：`package.json` 新增 `fragility:check`；`.github/workflows/ci.yml` 在 `Run tests` **之前**独立成一步（不挂 `npm test`，本地不为注释债多等）。`blocking` 口径 = **未登记的 P1** 命中。
 - **`fragility` 扫描面分层**：`SCAN_SKIP_DIRS` 增加 `_archive`（归档面按定义不维护，其 P1 曾使门恒红）。
-- **批量登记脆点豁免**：F-path 60 项 / F-count 3 项写入 `fragility-registry.json`（reason `authoritative-source` / `behavior-count`，逐条带 `note`；登记按被引用行的内容 sha8 匹配）。
+- **批量登记脆点豁免**：F-path 60 项 / F-count 3 项写入 `fragility-registry.json`（reason `authoritative-source` / `behavior-count`，逐条带 `note`）。
+- **`fragility` registry 的匹配键由内容 sha8 改为 `file#family`**：原按「被引用行的内容 sha8」匹配 ⇒ 那行注释一改、登记即失效并复活为 P1（实测踩过一次，把门打红）。改为按**文件 + 族**匹配后登记稳定，无需周期性重登；代价是**同文件同族新增的坏引用会被一并豁免**（稳定优先于精确，用户裁决）。登记条目按新键去重 76 → 44；`hitSha8` 降为**记录位**，另给 `sha8Drifted` 标记「内容已变但登记仍有效」，同键多条时打 `registryConflict` 并取第一条（不静默）。
 - **清理 17 处指向已删除目标的陈旧引用**：`lib/*.ts` 系列引用改指现存 `.js` 并**去掉行号**（TS 双载体已取消，行号必然漂移）；2 处 `docs/**` 引用改叙述（该目录不入库）；`lib/assembly/team-asset.js` 改指 `flows.js`。
 - **修正 `lib/state/gates.js` 的过时构建说明**：原文称「本文件与 `gates/**/*.ts` 是手写源、对应 `.js` 由 `tsc` + `copy-ts-built.mjs` 生成 ⇒ 只改 `.ts`，手改 `.js` 会被构建静默回退」。该构建链已不存在（`tsconfig.build.json` 与 `copy-ts-built.mjs` 均无、包内零 `.ts` 文件、`npm run check` 只做类型检查不产出），现改为「本文件与 `gates/**/*.js` 都是手写源，改 `.js` 不会被任何构建回退」。
 - **新增 `scripts/asset-ratio.mjs`**：判据资产 vs 生产资产的**非阻断读数**（不设阈值、不阻断、不落盘、不进 CI）；口径为 `lib/**` 对 `test/** + scripts/**`，排除 `node_modules` / `.git` / `_archive` / `out`。

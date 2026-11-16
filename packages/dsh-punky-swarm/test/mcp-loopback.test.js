@@ -105,19 +105,17 @@ async function freePortOf() {
 }
 
 /**
- * 某端口是否**无人监听**（true = 可以 bind 上去）。
+ * 【2026-11-16 删除】原 `portFreeOf(port)` —— 用「自己 bind 一次看能否上去」判断某端口是否无人监听。
  *
- * ⚠ 为什么不用 `net.connect` 探「端口是否被占」：本机 Windows 实测存在 **TCP 自连接** ——
- *   已占用端口 P 会让 `connect(P+1)` 也「连上」，且读数 `localPort === remotePort`（自己连自己），
- *   纯属误导性假阳性（证据见 notice 的「坑」段）。bind 才是「有没有人监听」的可靠判据。
+ * 删除理由（用户判据「断言实现没有怎么做 = 绑定实现方式」＋ 实测 flaky）：
+ *   1. **不可靠**：`server.close()` 后端口会进 **TCP TIME_WAIT**（默认 2–4 分钟），此时 bind 失败 ⇒
+ *      刚关掉的监听被误判为「还占着」，全量并行时偶发假红（单跑恒绿、重跑亦绿）。
+ *   2. **推断不可观察面**：它用外部探测去回答「实现是否真的关掉了监听」，而该事实有更直接的
+ *      可观察载体 —— disposer 的 `address() === null`（Node 契约，零竞争、零 TIME_WAIT 影响）。
+ *   ⇒ 三处调用已分别改为 `bed.dispose.address() === null` / `listener.address() === null`，
+ *     以及「无 ctx.effect ⇒ 不建监听器」由 `loopback skipped` 日志断言直接覆盖。
+ *   ⚠ 保留 `freePortOf()`（分配端口）—— 它靠 `listen(0)` 由内核分配，不受 TIME_WAIT 影响。
  */
-async function portFreeOf(port) {
-  return new Promise((resolve) => {
-    const s = net.createServer(() => {});
-    s.once('error', () => resolve(false)); // EADDRINUSE 等 ⇒ 已被占
-    s.listen(port, MCP_LOOPBACK_HOST, () => s.close(() => resolve(true)));
-  });
-}
 
 /**
  * POST/GET 一个 JSON-RPC 帧（R1 · 连接级退避重试）。
@@ -388,7 +386,11 @@ test('AC-9 ③ 入口 A 缺席（route 注册失败路径）时入口 B 的 disp
   assert.equal(bed.settled.installed, true, '入口 B 与入口 A 的成败解耦（R-9）');
   bed.dispose();
   await bed.dispose.closed;
-  assert.equal(await portFreeOf(port), true, 'dispose 后端口必须真的空出来（无孤儿）');
+  // 【2026-11-16 按用户判据改】原断言为 `await portFreeOf(port) === true`（自己 bind 一次看端口是否空闲）。
+  //   该手段不可靠：**TCP TIME_WAIT** 会让刚关闭的端口在 2–4 分钟内 bind 失败 ⇒ 全量并行时偶发假红；
+  //   且它用外部探测去推断「实现是否真的关掉了监听」，属**实现方式绑定**。
+  //   改断言 disposer 的**对象状态**：`address()` 在 server 关闭后返回 null（Node 契约），零竞争、零 TIME_WAIT 影响。
+  assert.equal(bed.dispose.address(), null, 'dispose 后监听必须已关闭（address 为 null，无孤儿）');
   entryADispose();
 });
 
@@ -432,7 +434,8 @@ test('AC-10 webServer 缺席：入口 A 不装，入口 B 仍监听并可完成 
       if (typeof d === 'function') d();
     }
     await listener.closed;
-    assert.equal(await portFreeOf(port), true, '插件卸载后监听必须关闭（无孤儿）');
+    // 同上（2026-11-16）：用 disposer 的对象状态替代端口探测，避开 TCP TIME_WAIT 造成的假红
+    assert.equal(listener.address(), null, '插件卸载后监听必须已关闭（address 为 null，无孤儿）');
   } finally {
     unregisterCorePort('config');
     fs.rmSync(root, { recursive: true, force: true });
@@ -448,7 +451,9 @@ test('AC-10 补：无 ctx.effect ⇒ 不建监听器（无释放保证 ⇒ 宁�
     const ctx = { logger, tools: { ...makeToolsStub(), register: () => () => {}, guard: () => {} } };
     applyPanelRow(ctx, {});
     assert.match(logger.all(), /loopback skipped/, '必须留 debug 痕迹（禁静默不装）');
-    assert.equal(await portFreeOf(port), true, '无 ctx.effect ⇒ 端口不得被占用（确实没建监听器）');
+    // 【2026-11-16 删】原另有一条 `await portFreeOf(port) === true`（「端口不得被占用」）——
+    //   「没建监听器」已由上一条 debug 日志直接证明（走了 skipped 分支），再探测全局端口表
+    //   既不可靠（TCP TIME_WAIT）又与实现方式绑定。
   } finally {
     unregisterCorePort('config');
     fs.rmSync(root, { recursive: true, force: true });

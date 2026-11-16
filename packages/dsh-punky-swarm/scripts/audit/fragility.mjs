@@ -889,18 +889,31 @@ function registryIdOf(hit) {
   return { id: `${hit.file}#${sha8}#${hit.family}`, sha8 };
 }
 
+// 【2026-11-16 用户裁决：匹配键 sha8 → `file#family`】
+//   原按 `file#hitSha8` 匹配 ⇒ **被引用行的内容一变，登记即失效**（本批实测踩过一次：
+//   `test/auditlog-mount.test.js#14067c44` 只因那行注释改了措辞就复活为 P1，把门打红）。
+//   改为按 `file#family`：**登记粒度从「单个命中」放宽到「某文件的某一族」**。
+//   · 收益：改注释不再打红门，登记稳定，无需周期性重登。
+//   · 代价：同文件同族若新增**坏**引用，会被一并豁免（粒度变粗）。
+//     该权衡由用户 2026-11-16 明确裁决接受（稳定 > 精确）。
+//   · `hitSha8` 字段**保留为记录位**（供人查证「当初是哪一行命中登记的」），不再参与匹配。
+//   · 同 `file#family` 出现多条登记 ⇒ 打 `registryConflict` 并**取第一条**（不静默、不合并 reason）。
 function attachRegistry(hits, registry) {
   const byKey = new Map();
+  const conflictKeys = [];
   for (const e of registry.entries) {
     if (!e || !e.file || !e.hitSha8) continue;
-    byKey.set(`${e.file}#${e.hitSha8}`, e);
+    const family = e.family || (e.id ? String(e.id).split('#').pop() : '');
+    const key = `${e.file}#${family}`;
+    if (byKey.has(key)) { conflictKeys.push(key); continue; }
+    byKey.set(key, e);
   }
   const today = new Date().toISOString().slice(0, 10);
   let expired = 0;
   for (const h of hits) {
     const { id, sha8 } = registryIdOf(h);
     h.hash8 = sha8;
-    const entry = byKey.get(`${h.file}#${sha8}`) || null;
+    const entry = byKey.get(`${h.file}#${h.family}`) || null;
     h.registered = entry
       ? {
           id,
@@ -909,6 +922,9 @@ function attachRegistry(hits, registry) {
           addedAt: entry.addedAt || null,
           addedBy: entry.addedBy || null,
           review: entry.review || null,
+          // 记录位：登记时的命中指纹，与当前 sha8 不同 ⇒ 该行内容已变（但登记仍然有效）
+          registeredHitSha8: entry.hitSha8 || null,
+          sha8Drifted: Boolean(entry.hitSha8) && entry.hitSha8 !== sha8,
         }
       : null;
     if (h.registered && h.registered.review && h.registered.review < today) expired += 1;
@@ -916,7 +932,7 @@ function attachRegistry(hits, registry) {
       h.registryWarning = 'incomplete';
     }
   }
-  return { expired };
+  return { expired, conflictKeys };
 }
 
 // ── 扫描主流程 ──────────────────────────────────────────────────────────────
@@ -1517,7 +1533,14 @@ function main() {
     stats: scan.stats,
     durationMs: scan.durationMs,
     lineStatus,
-    registry: { present: registry.present, expired: registryInfo.expired, entries: registry.entries.length },
+    registry: {
+      present: registry.present,
+      expired: registryInfo.expired,
+      entries: registry.entries.length,
+      // 匹配键为 `file#family` ⇒ 同键多条只能取第一条，其余在此显式暴露（不静默）
+      conflicts: registryInfo.conflictKeys.length,
+      conflictKeys: registryInfo.conflictKeys,
+    },
   };
 
   if (opts.printCandidates) {

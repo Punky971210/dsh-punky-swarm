@@ -20,22 +20,16 @@
       "hitSha8": "e2708b53",
       "lineAtRegistration": 47,
       "reason": "authoritative-source",
-      "note": "计数为快定位层：真源是 :51-56 frozenToolNames 派生集合（集合比对兜住改名漂移），identity gate 已降 P3",
+      "note": "计数为快定位层：真源是 :51-56 frozenToolNames 派生集合（集合比对兜住改名漂移），identity gate 已降 P3（**登记已按 file#family 合并**：原另有第 48 行同族命中，2026-11-16 起匹配键不再含 sha8 ⇒ 该文件该族全部命中一并豁免）",
       "addedAt": "2026-11-07",
       "addedBy": "batch/punky-fragility-scan-20261107",
-      "review": "2026-12-07"
-    },
-    {
-      "id": "scripts/smoke/lib/checks-k.mjs#6518542a#F-count",
-      "file": "scripts/smoke/lib/checks-k.mjs",
-      "family": "F-count",
-      "hitSha8": "6518542a",
-      "lineAtRegistration": 48,
-      "reason": "authoritative-source",
-      "note": "同上（full 面）：真源同为 frozenToolNames 派生集合，计数只作快定位",
-      "addedAt": "2026-11-07",
-      "addedBy": "batch/punky-fragility-scan-20261107",
-      "review": "2026-12-07"
+      "review": "2026-12-07",
+      "mergedFrom": [
+        {
+          "hitSha8": "6518542a",
+          "lineAtRegistration": 48
+        }
+      ]
     },
     {
       "id": "test/auditlog-mount.test.js#14067c44#F-count",
@@ -56,34 +50,20 @@
       "hitSha8": "f6c3fba4",
       "lineAtRegistration": 275,
       "reason": "loud-guard",
-      "note": "T2.6 绝对上限 = 拆后实测值、余量 0：同循环内有 assert.equal(n, LIMIT) + build(LIMIT/LIMIT+1) 可达构造 ⇒ 失效响亮红，不属静默脆性",
+      "note": "T2.6 绝对上限 = 拆后实测值、余量 0：同循环内有 assert.equal(n, LIMIT) + build(LIMIT/LIMIT+1) 可达构造 ⇒ 失效响亮红，不属静默脆性（**登记已按 file#family 合并**：原另有第 276 / 277 行同族命中，2026-11-16 起匹配键不再含 sha8 ⇒ 该文件该族全部命中一并豁免）",
       "addedAt": "2026-11-07",
       "addedBy": "batch/punky-fragility-scan-20261107",
-      "review": "2026-12-07"
-    },
-    {
-      "id": "test/merge-agent.test.js#98dd9af8#F-count",
-      "file": "test/merge-agent.test.js",
-      "family": "F-count",
-      "hitSha8": "98dd9af8",
-      "lineAtRegistration": 276,
-      "reason": "loud-guard",
-      "note": "同上：lane-worktree-ops.js 的绝对上限，失效由 assert.equal 与可达构造当场叫",
-      "addedAt": "2026-11-07",
-      "addedBy": "batch/punky-fragility-scan-20261107",
-      "review": "2026-12-07"
-    },
-    {
-      "id": "test/merge-agent.test.js#de0effe7#F-count",
-      "file": "test/merge-agent.test.js",
-      "family": "F-count",
-      "hitSha8": "de0effe7",
-      "lineAtRegistration": 277,
-      "reason": "loud-guard",
-      "note": "同上：lane-worktree-tools.js 的绝对上限，失效由 assert.equal 与可达构造当场叫",
-      "addedAt": "2026-11-07",
-      "addedBy": "batch/punky-fragility-scan-20261107",
-      "review": "2026-12-07"
+      "review": "2026-12-07",
+      "mergedFrom": [
+        {
+          "hitSha8": "98dd9af8",
+          "lineAtRegistration": 276
+        },
+        {
+          "hitSha8": "de0effe7",
+          "lineAtRegistration": 277
+        }
+      ]
     },
     {
       "id": "scripts/audit/fragility.mjs#9dace858#F-line",
@@ -92,58 +72,28 @@
       "hitSha8": "9dace858",
       "lineAtRegistration": 40,
       "reason": "fixture",
-      "note": "自证语料：F-line 样本的注释形态（SELFTEST_SAMPLES 内逐字存放的坏形态）；本器不做自我消音，--selftest 只判内联样本",
+      "note": "自证语料：F-line 样本的注释形态（SELFTEST_SAMPLES 内逐字存放的坏形态）；本器不做自我消音，--selftest 只判内联样本（**登记已按 file#family 合并**：原另有第 1099 / 1108 / 1116 / 1232 行同族命中，2026-11-16 起匹配键不再含 sha8 ⇒ 该文件该族全部命中一并豁免）",
       "addedAt": "2026-11-07",
       "addedBy": "batch/punky-fragility-scan-20261107",
-      "review": "2026-12-07"
-    },
-    {
-      "id": "scripts/audit/fragility.mjs#db2e47ef#F-line",
-      "file": "scripts/audit/fragility.mjs",
-      "family": "F-line",
-      "hitSha8": "db2e47ef",
-      "lineAtRegistration": 1099,
-      "reason": "fixture",
-      "note": "自证语料：SP-4 的 F-line 样本逐字文本（stale-out-of-range 的可核样本）",
-      "addedAt": "2026-11-07",
-      "addedBy": "batch/punky-fragility-scan-20261107",
-      "review": "2026-12-07"
-    },
-    {
-      "id": "scripts/audit/fragility.mjs#13a5ac6f#F-line",
-      "file": "scripts/audit/fragility.mjs",
-      "family": "F-line",
-      "hitSha8": "13a5ac6f",
-      "lineAtRegistration": 1108,
-      "reason": "fixture",
-      "note": "自证语料：SP-5 的 F-line 样本逐字文本（范围形态 -1335）",
-      "addedAt": "2026-11-07",
-      "addedBy": "batch/punky-fragility-scan-20261107",
-      "review": "2026-12-07"
-    },
-    {
-      "id": "scripts/audit/fragility.mjs#9cae1429#F-line",
-      "file": "scripts/audit/fragility.mjs",
-      "family": "F-line",
-      "hitSha8": "9cae1429",
-      "lineAtRegistration": 1116,
-      "reason": "fixture",
-      "note": "自证语料：SP-6 的 F-line 样本逐字文本（事故 #7 历史形态）",
-      "addedAt": "2026-11-07",
-      "addedBy": "batch/punky-fragility-scan-20261107",
-      "review": "2026-12-07"
-    },
-    {
-      "id": "scripts/audit/fragility.mjs#ae89cd8f#F-line",
-      "file": "scripts/audit/fragility.mjs",
-      "family": "F-line",
-      "hitSha8": "ae89cd8f",
-      "lineAtRegistration": 1232,
-      "reason": "fixture",
-      "note": "自证语料：SN-5 取舍说明里的真 F-line 站点标注（非实现代码）",
-      "addedAt": "2026-11-07",
-      "addedBy": "batch/punky-fragility-scan-20261107",
-      "review": "2026-12-07"
+      "review": "2026-12-07",
+      "mergedFrom": [
+        {
+          "hitSha8": "db2e47ef",
+          "lineAtRegistration": 1099
+        },
+        {
+          "hitSha8": "13a5ac6f",
+          "lineAtRegistration": 1108
+        },
+        {
+          "hitSha8": "9cae1429",
+          "lineAtRegistration": 1116
+        },
+        {
+          "hitSha8": "ae89cd8f",
+          "lineAtRegistration": 1232
+        }
+      ]
     },
     {
       "id": "scripts/audit/fragility.mjs#7da02efd#F-list",
@@ -152,22 +102,16 @@
       "hitSha8": "7da02efd",
       "lineAtRegistration": 1124,
       "reason": "fixture",
-      "note": "自证语料：SP-7 的 F-list 样本逐字文本（事故 #4 现址形态）",
+      "note": "自证语料：SP-7 的 F-list 样本逐字文本（事故 #4 现址形态）（**登记已按 file#family 合并**：原另有第 1132 行同族命中，2026-11-16 起匹配键不再含 sha8 ⇒ 该文件该族全部命中一并豁免）",
       "addedAt": "2026-11-07",
       "addedBy": "batch/punky-fragility-scan-20261107",
-      "review": "2026-12-07"
-    },
-    {
-      "id": "scripts/audit/fragility.mjs#4ee58337#F-list",
-      "file": "scripts/audit/fragility.mjs",
-      "family": "F-list",
-      "hitSha8": "4ee58337",
-      "lineAtRegistration": 1132,
-      "reason": "fixture",
-      "note": "自证语料：SP-8 的 F-list 样本逐字文本",
-      "addedAt": "2026-11-07",
-      "addedBy": "batch/punky-fragility-scan-20261107",
-      "review": "2026-12-07"
+      "review": "2026-12-07",
+      "mergedFrom": [
+        {
+          "hitSha8": "4ee58337",
+          "lineAtRegistration": 1132
+        }
+      ]
     },
     {
       "id": "test/tools.test.js#5ecda0ce#F-list",
@@ -188,34 +132,24 @@
       "hitSha8": "bd407935",
       "lineAtRegistration": 1074,
       "reason": "fixture",
-      "note": "自证语料：SP-1 的 F-path 样本逐字文本（坏形态本体），非实现代码",
+      "note": "自证语料：SP-1 的 F-path 样本逐字文本（坏形态本体），非实现代码（**登记已按 file#family 合并**：原另有第 1082 / 1090 / 1077 行同族命中，2026-11-16 起匹配键不再含 sha8 ⇒ 该文件该族全部命中一并豁免）",
       "addedAt": "2026-11-07",
       "addedBy": "batch/punky-fragility-scan-20261107",
-      "review": "2026-12-07"
-    },
-    {
-      "id": "scripts/audit/fragility.mjs#296c68c0#F-path",
-      "file": "scripts/audit/fragility.mjs",
-      "family": "F-path",
-      "hitSha8": "296c68c0",
-      "lineAtRegistration": 1082,
-      "reason": "fixture",
-      "note": "自证语料：SP-2 的 F-path 样本逐字文本",
-      "addedAt": "2026-11-07",
-      "addedBy": "batch/punky-fragility-scan-20261107",
-      "review": "2026-12-07"
-    },
-    {
-      "id": "scripts/audit/fragility.mjs#16e75be5#F-path",
-      "file": "scripts/audit/fragility.mjs",
-      "family": "F-path",
-      "hitSha8": "16e75be5",
-      "lineAtRegistration": 1090,
-      "reason": "fixture",
-      "note": "自证语料：SP-3 的 F-path 样本逐字文本（事故 #1 历史形态）",
-      "addedAt": "2026-11-07",
-      "addedBy": "batch/punky-fragility-scan-20261107",
-      "review": "2026-12-07"
+      "review": "2026-12-07",
+      "mergedFrom": [
+        {
+          "hitSha8": "296c68c0",
+          "lineAtRegistration": 1082
+        },
+        {
+          "hitSha8": "16e75be5",
+          "lineAtRegistration": 1090
+        },
+        {
+          "hitSha8": "466a9b73",
+          "lineAtRegistration": 1077
+        }
+      ]
     },
     {
       "id": "scripts/smoke/lib/checks-k.mjs#c7351507#F-path",
@@ -228,18 +162,6 @@
       "addedAt": "2026-11-07",
       "addedBy": "batch/punky-fragility-scan-20261107",
       "review": "2026-12-07"
-    },
-    {
-      "id": "scripts/audit/fragility.mjs#466a9b73#F-path",
-      "file": "scripts/audit/fragility.mjs",
-      "family": "F-path",
-      "hitSha8": "466a9b73",
-      "lineAtRegistration": 1077,
-      "reason": "authoritative-source",
-      "note": "按字面路径读真源做断言：目标 ../lib/panel/api.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。",
-      "addedAt": "2026-11-16",
-      "addedBy": "batch/quality-governance-20261116",
-      "review": "2027-02-16"
     },
     {
       "id": "test/api-evt.test.js#48828a86#F-path",
@@ -308,22 +230,16 @@
       "hitSha8": "b6efe1b9",
       "lineAtRegistration": 101,
       "reason": "authoritative-source",
-      "note": "按字面路径读真源做断言：目标 lib/governance/policy.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。",
+      "note": "按字面路径读真源做断言：目标 lib/governance/policy.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。（**登记已按 file#family 合并**：原另有第 103 行同族命中，2026-11-16 起匹配键不再含 sha8 ⇒ 该文件该族全部命中一并豁免）",
       "addedAt": "2026-11-16",
       "addedBy": "batch/quality-governance-20261116",
-      "review": "2027-02-16"
-    },
-    {
-      "id": "test/deny-zero-write.test.js#5c0ade87#F-path",
-      "file": "test/deny-zero-write.test.js",
-      "family": "F-path",
-      "hitSha8": "5c0ade87",
-      "lineAtRegistration": 103,
-      "reason": "authoritative-source",
-      "note": "按字面路径读真源做断言：目标 lib/state/store.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。",
-      "addedAt": "2026-11-16",
-      "addedBy": "batch/quality-governance-20261116",
-      "review": "2027-02-16"
+      "review": "2027-02-16",
+      "mergedFrom": [
+        {
+          "hitSha8": "5c0ade87",
+          "lineAtRegistration": 103
+        }
+      ]
     },
     {
       "id": "test/esm-first-eval.test.js#fa7c1484#F-count",
@@ -392,34 +308,20 @@
       "hitSha8": "52ee1532",
       "lineAtRegistration": 595,
       "reason": "authoritative-source",
-      "note": "按字面路径读真源做断言：目标 lib/state/gates.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。",
+      "note": "按字面路径读真源做断言：目标 lib/state/gates.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。（**登记已按 file#family 合并**：原另有第 596 / 1069 行同族命中，2026-11-16 起匹配键不再含 sha8 ⇒ 该文件该族全部命中一并豁免）",
       "addedAt": "2026-11-16",
       "addedBy": "batch/quality-governance-20261116",
-      "review": "2027-02-16"
-    },
-    {
-      "id": "test/gate-hardening-red.test.js#e544e724#F-path",
-      "file": "test/gate-hardening-red.test.js",
-      "family": "F-path",
-      "hitSha8": "e544e724",
-      "lineAtRegistration": 596,
-      "reason": "authoritative-source",
-      "note": "按字面路径读真源做断言：目标 lib/wave-plan.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。",
-      "addedAt": "2026-11-16",
-      "addedBy": "batch/quality-governance-20261116",
-      "review": "2027-02-16"
-    },
-    {
-      "id": "test/gate-hardening-red.test.js#f668a63e#F-path",
-      "file": "test/gate-hardening-red.test.js",
-      "family": "F-path",
-      "hitSha8": "f668a63e",
-      "lineAtRegistration": 1069,
-      "reason": "authoritative-source",
-      "note": "按字面路径读真源做断言：目标 test/gates.test.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。",
-      "addedAt": "2026-11-16",
-      "addedBy": "batch/quality-governance-20261116",
-      "review": "2027-02-16"
+      "review": "2027-02-16",
+      "mergedFrom": [
+        {
+          "hitSha8": "e544e724",
+          "lineAtRegistration": 596
+        },
+        {
+          "hitSha8": "f668a63e",
+          "lineAtRegistration": 1069
+        }
+      ]
     },
     {
       "id": "test/gate-lane-snapshot.test.js#37ec6d81#F-path",
@@ -464,22 +366,16 @@
       "hitSha8": "524d5b0d",
       "lineAtRegistration": 403,
       "reason": "authoritative-source",
-      "note": "按字面路径读真源做断言：目标 lib/tools/shared.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。",
+      "note": "按字面路径读真源做断言：目标 lib/tools/shared.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。（**登记已按 file#family 合并**：原另有第 469 行同族命中，2026-11-16 起匹配键不再含 sha8 ⇒ 该文件该族全部命中一并豁免）",
       "addedAt": "2026-11-16",
       "addedBy": "batch/quality-governance-20261116",
-      "review": "2027-02-16"
-    },
-    {
-      "id": "test/lane-session-bind.test.js#d5ef9635#F-path",
-      "file": "test/lane-session-bind.test.js",
-      "family": "F-path",
-      "hitSha8": "d5ef9635",
-      "lineAtRegistration": 469,
-      "reason": "authoritative-source",
-      "note": "按字面路径读真源做断言：目标 lib/tools/shared.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。",
-      "addedAt": "2026-11-16",
-      "addedBy": "batch/quality-governance-20261116",
-      "review": "2027-02-16"
+      "review": "2027-02-16",
+      "mergedFrom": [
+        {
+          "hitSha8": "d5ef9635",
+          "lineAtRegistration": 469
+        }
+      ]
     },
     {
       "id": "test/lane-wake-autodispatch.test.js#aec12991#F-path",
@@ -488,94 +384,40 @@
       "hitSha8": "aec12991",
       "lineAtRegistration": 336,
       "reason": "authoritative-source",
-      "note": "按字面路径读真源做断言：目标 lib/index.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。",
+      "note": "按字面路径读真源做断言：目标 lib/index.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。（**登记已按 file#family 合并**：原另有第 337 / 338 / 340 / 347 / 351 / 353 / 363 行同族命中，2026-11-16 起匹配键不再含 sha8 ⇒ 该文件该族全部命中一并豁免）",
       "addedAt": "2026-11-16",
       "addedBy": "batch/quality-governance-20261116",
-      "review": "2027-02-16"
-    },
-    {
-      "id": "test/lane-wake-autodispatch.test.js#7610270c#F-path",
-      "file": "test/lane-wake-autodispatch.test.js",
-      "family": "F-path",
-      "hitSha8": "7610270c",
-      "lineAtRegistration": 337,
-      "reason": "authoritative-source",
-      "note": "按字面路径读真源做断言：目标 lib/tools/swarm-comms.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。",
-      "addedAt": "2026-11-16",
-      "addedBy": "batch/quality-governance-20261116",
-      "review": "2027-02-16"
-    },
-    {
-      "id": "test/lane-wake-autodispatch.test.js#bed80132#F-path",
-      "file": "test/lane-wake-autodispatch.test.js",
-      "family": "F-path",
-      "hitSha8": "bed80132",
-      "lineAtRegistration": 338,
-      "reason": "authoritative-source",
-      "note": "按字面路径读真源做断言：目标 lib/tools/swarm-tools.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。",
-      "addedAt": "2026-11-16",
-      "addedBy": "batch/quality-governance-20261116",
-      "review": "2027-02-16"
-    },
-    {
-      "id": "test/lane-wake-autodispatch.test.js#d95caed5#F-path",
-      "file": "test/lane-wake-autodispatch.test.js",
-      "family": "F-path",
-      "hitSha8": "d95caed5",
-      "lineAtRegistration": 340,
-      "reason": "authoritative-source",
-      "note": "按字面路径读真源做断言：目标 lib/index.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。",
-      "addedAt": "2026-11-16",
-      "addedBy": "batch/quality-governance-20261116",
-      "review": "2027-02-16"
-    },
-    {
-      "id": "test/lane-wake-autodispatch.test.js#92c7ce48#F-path",
-      "file": "test/lane-wake-autodispatch.test.js",
-      "family": "F-path",
-      "hitSha8": "92c7ce48",
-      "lineAtRegistration": 347,
-      "reason": "authoritative-source",
-      "note": "按字面路径读真源做断言：目标 lib/tools/swarm-comms.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。",
-      "addedAt": "2026-11-16",
-      "addedBy": "batch/quality-governance-20261116",
-      "review": "2027-02-16"
-    },
-    {
-      "id": "test/lane-wake-autodispatch.test.js#37316521#F-path",
-      "file": "test/lane-wake-autodispatch.test.js",
-      "family": "F-path",
-      "hitSha8": "37316521",
-      "lineAtRegistration": 351,
-      "reason": "authoritative-source",
-      "note": "按字面路径读真源做断言：目标 lib/tools/swarm-tools.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。",
-      "addedAt": "2026-11-16",
-      "addedBy": "batch/quality-governance-20261116",
-      "review": "2027-02-16"
-    },
-    {
-      "id": "test/lane-wake-autodispatch.test.js#c1faa83b#F-path",
-      "file": "test/lane-wake-autodispatch.test.js",
-      "family": "F-path",
-      "hitSha8": "c1faa83b",
-      "lineAtRegistration": 353,
-      "reason": "authoritative-source",
-      "note": "按字面路径读真源做断言：目标 lib/state/event-types.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。",
-      "addedAt": "2026-11-16",
-      "addedBy": "batch/quality-governance-20261116",
-      "review": "2027-02-16"
-    },
-    {
-      "id": "test/lane-wake-autodispatch.test.js#420b6dec#F-path",
-      "file": "test/lane-wake-autodispatch.test.js",
-      "family": "F-path",
-      "hitSha8": "420b6dec",
-      "lineAtRegistration": 363,
-      "reason": "authoritative-source",
-      "note": "按字面路径读真源做断言：目标 lib/index.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。",
-      "addedAt": "2026-11-16",
-      "addedBy": "batch/quality-governance-20261116",
-      "review": "2027-02-16"
+      "review": "2027-02-16",
+      "mergedFrom": [
+        {
+          "hitSha8": "7610270c",
+          "lineAtRegistration": 337
+        },
+        {
+          "hitSha8": "bed80132",
+          "lineAtRegistration": 338
+        },
+        {
+          "hitSha8": "d95caed5",
+          "lineAtRegistration": 340
+        },
+        {
+          "hitSha8": "92c7ce48",
+          "lineAtRegistration": 347
+        },
+        {
+          "hitSha8": "37316521",
+          "lineAtRegistration": 351
+        },
+        {
+          "hitSha8": "c1faa83b",
+          "lineAtRegistration": 353
+        },
+        {
+          "hitSha8": "420b6dec",
+          "lineAtRegistration": 363
+        }
+      ]
     },
     {
       "id": "test/mcp-loopback.test.js#4c2e7ddd#F-path",
@@ -584,22 +426,16 @@
       "hitSha8": "4c2e7ddd",
       "lineAtRegistration": 581,
       "reason": "authoritative-source",
-      "note": "按字面路径读真源做断言：目标 lib/panel/mcp/loopback-listener.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。",
+      "note": "按字面路径读真源做断言：目标 lib/panel/mcp/loopback-listener.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。（**登记已按 file#family 合并**：原另有第 599 行同族命中，2026-11-16 起匹配键不再含 sha8 ⇒ 该文件该族全部命中一并豁免）",
       "addedAt": "2026-11-16",
       "addedBy": "batch/quality-governance-20261116",
-      "review": "2027-02-16"
-    },
-    {
-      "id": "test/mcp-loopback.test.js#e3b4e75e#F-path",
-      "file": "test/mcp-loopback.test.js",
-      "family": "F-path",
-      "hitSha8": "e3b4e75e",
-      "lineAtRegistration": 599,
-      "reason": "authoritative-source",
-      "note": "按字面路径读真源做断言：目标 lib/panel/mcp/data-plane-server.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。",
-      "addedAt": "2026-11-16",
-      "addedBy": "batch/quality-governance-20261116",
-      "review": "2027-02-16"
+      "review": "2027-02-16",
+      "mergedFrom": [
+        {
+          "hitSha8": "e3b4e75e",
+          "lineAtRegistration": 599
+        }
+      ]
     },
     {
       "id": "test/memory-stale-recommended.test.js#8487b9d6#F-path",
@@ -608,34 +444,20 @@
       "hitSha8": "8487b9d6",
       "lineAtRegistration": 134,
       "reason": "authoritative-source",
-      "note": "按字面路径读真源做断言：目标 lib/state/store/member-gates.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。",
+      "note": "按字面路径读真源做断言：目标 lib/state/store/member-gates.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。（**登记已按 file#family 合并**：原另有第 301 / 304 行同族命中，2026-11-16 起匹配键不再含 sha8 ⇒ 该文件该族全部命中一并豁免）",
       "addedAt": "2026-11-16",
       "addedBy": "batch/quality-governance-20261116",
-      "review": "2027-02-16"
-    },
-    {
-      "id": "test/memory-stale-recommended.test.js#f4576c6d#F-path",
-      "file": "test/memory-stale-recommended.test.js",
-      "family": "F-path",
-      "hitSha8": "f4576c6d",
-      "lineAtRegistration": 301,
-      "reason": "authoritative-source",
-      "note": "按字面路径读真源做断言：目标 lib/state/event-types.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。",
-      "addedAt": "2026-11-16",
-      "addedBy": "batch/quality-governance-20261116",
-      "review": "2027-02-16"
-    },
-    {
-      "id": "test/memory-stale-recommended.test.js#af852b25#F-path",
-      "file": "test/memory-stale-recommended.test.js",
-      "family": "F-path",
-      "hitSha8": "af852b25",
-      "lineAtRegistration": 304,
-      "reason": "authoritative-source",
-      "note": "按字面路径读真源做断言：目标 lib/state/store/member-gates.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。",
-      "addedAt": "2026-11-16",
-      "addedBy": "batch/quality-governance-20261116",
-      "review": "2027-02-16"
+      "review": "2027-02-16",
+      "mergedFrom": [
+        {
+          "hitSha8": "f4576c6d",
+          "lineAtRegistration": 301
+        },
+        {
+          "hitSha8": "af852b25",
+          "lineAtRegistration": 304
+        }
+      ]
     },
     {
       "id": "test/p2-deps-compat.test.js#94516313#F-path",
@@ -644,22 +466,16 @@
       "hitSha8": "94516313",
       "lineAtRegistration": 78,
       "reason": "authoritative-source",
-      "note": "按字面路径读真源做断言：目标 lib/capabilities.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。",
+      "note": "按字面路径读真源做断言：目标 lib/capabilities.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。（**登记已按 file#family 合并**：原另有第 135 行同族命中，2026-11-16 起匹配键不再含 sha8 ⇒ 该文件该族全部命中一并豁免）",
       "addedAt": "2026-11-16",
       "addedBy": "batch/quality-governance-20261116",
-      "review": "2027-02-16"
-    },
-    {
-      "id": "test/p2-deps-compat.test.js#ede46252#F-path",
-      "file": "test/p2-deps-compat.test.js",
-      "family": "F-path",
-      "hitSha8": "ede46252",
-      "lineAtRegistration": 135,
-      "reason": "authoritative-source",
-      "note": "按字面路径读真源做断言：目标 lib/panel/api.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。",
-      "addedAt": "2026-11-16",
-      "addedBy": "batch/quality-governance-20261116",
-      "review": "2027-02-16"
+      "review": "2027-02-16",
+      "mergedFrom": [
+        {
+          "hitSha8": "ede46252",
+          "lineAtRegistration": 135
+        }
+      ]
     },
     {
       "id": "test/p2-state-single.test.js#c46454b1#F-path",
@@ -716,22 +532,16 @@
       "hitSha8": "ee2cc7eb",
       "lineAtRegistration": 60,
       "reason": "authoritative-source",
-      "note": "按字面路径读真源做断言：目标 lib/index.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。",
+      "note": "按字面路径读真源做断言：目标 lib/index.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。（**登记已按 file#family 合并**：原另有第 61 行同族命中，2026-11-16 起匹配键不再含 sha8 ⇒ 该文件该族全部命中一并豁免）",
       "addedAt": "2026-11-16",
       "addedBy": "batch/quality-governance-20261116",
-      "review": "2027-02-16"
-    },
-    {
-      "id": "test/ratchet-wiring.test.js#f5eac44a#F-path",
-      "file": "test/ratchet-wiring.test.js",
-      "family": "F-path",
-      "hitSha8": "f5eac44a",
-      "lineAtRegistration": 61,
-      "reason": "authoritative-source",
-      "note": "按字面路径读真源做断言：目标 lib/state/store.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。",
-      "addedAt": "2026-11-16",
-      "addedBy": "batch/quality-governance-20261116",
-      "review": "2027-02-16"
+      "review": "2027-02-16",
+      "mergedFrom": [
+        {
+          "hitSha8": "f5eac44a",
+          "lineAtRegistration": 61
+        }
+      ]
     },
     {
       "id": "test/readings-consistency.test.js#552f7ec7#F-path",
@@ -788,58 +598,28 @@
       "hitSha8": "d95caed5",
       "lineAtRegistration": 613,
       "reason": "authoritative-source",
-      "note": "按字面路径读真源做断言：目标 lib/index.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。",
+      "note": "按字面路径读真源做断言：目标 lib/index.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。（**登记已按 file#family 合并**：原另有第 621 / 625 / 671 / 675 行同族命中，2026-11-16 起匹配键不再含 sha8 ⇒ 该文件该族全部命中一并豁免）",
       "addedAt": "2026-11-16",
       "addedBy": "batch/quality-governance-20261116",
-      "review": "2027-02-16"
-    },
-    {
-      "id": "test/swarm-wake-addressing.test.js#92c7ce48#F-path",
-      "file": "test/swarm-wake-addressing.test.js",
-      "family": "F-path",
-      "hitSha8": "92c7ce48",
-      "lineAtRegistration": 621,
-      "reason": "authoritative-source",
-      "note": "按字面路径读真源做断言：目标 lib/tools/swarm-comms.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。",
-      "addedAt": "2026-11-16",
-      "addedBy": "batch/quality-governance-20261116",
-      "review": "2027-02-16"
-    },
-    {
-      "id": "test/swarm-wake-addressing.test.js#37316521#F-path",
-      "file": "test/swarm-wake-addressing.test.js",
-      "family": "F-path",
-      "hitSha8": "37316521",
-      "lineAtRegistration": 625,
-      "reason": "authoritative-source",
-      "note": "按字面路径读真源做断言：目标 lib/tools/swarm-tools.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。",
-      "addedAt": "2026-11-16",
-      "addedBy": "batch/quality-governance-20261116",
-      "review": "2027-02-16"
-    },
-    {
-      "id": "test/swarm-wake-addressing.test.js#7d72025d#F-path",
-      "file": "test/swarm-wake-addressing.test.js",
-      "family": "F-path",
-      "hitSha8": "7d72025d",
-      "lineAtRegistration": 671,
-      "reason": "authoritative-source",
-      "note": "按字面路径读真源做断言：目标 lib/engine/auto-settle.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。",
-      "addedAt": "2026-11-16",
-      "addedBy": "batch/quality-governance-20261116",
-      "review": "2027-02-16"
-    },
-    {
-      "id": "test/swarm-wake-addressing.test.js#b8fbaca6#F-path",
-      "file": "test/swarm-wake-addressing.test.js",
-      "family": "F-path",
-      "hitSha8": "b8fbaca6",
-      "lineAtRegistration": 675,
-      "reason": "authoritative-source",
-      "note": "按字面路径读真源做断言：目标 lib/index.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。",
-      "addedAt": "2026-11-16",
-      "addedBy": "batch/quality-governance-20261116",
-      "review": "2027-02-16"
+      "review": "2027-02-16",
+      "mergedFrom": [
+        {
+          "hitSha8": "92c7ce48",
+          "lineAtRegistration": 621
+        },
+        {
+          "hitSha8": "37316521",
+          "lineAtRegistration": 625
+        },
+        {
+          "hitSha8": "7d72025d",
+          "lineAtRegistration": 671
+        },
+        {
+          "hitSha8": "b8fbaca6",
+          "lineAtRegistration": 675
+        }
+      ]
     },
     {
       "id": "test/test-evidence-guard.test.js#2b6cf642#F-path",
@@ -860,22 +640,16 @@
       "hitSha8": "b9a6948d",
       "lineAtRegistration": 128,
       "reason": "authoritative-source",
-      "note": "按字面路径读真源做断言：目标 scripts/check-vocab-counts.mjs 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。",
+      "note": "按字面路径读真源做断言：目标 scripts/check-vocab-counts.mjs 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。（**登记已按 file#family 合并**：原另有第 129 行同族命中，2026-11-16 起匹配键不再含 sha8 ⇒ 该文件该族全部命中一并豁免）",
       "addedAt": "2026-11-16",
       "addedBy": "batch/quality-governance-20261116",
-      "review": "2027-02-16"
-    },
-    {
-      "id": "test/ts-gate-face.test.js#39129b00#F-path",
-      "file": "test/ts-gate-face.test.js",
-      "family": "F-path",
-      "hitSha8": "39129b00",
-      "lineAtRegistration": 129,
-      "reason": "authoritative-source",
-      "note": "按字面路径读真源做断言：目标 test/accept-pack2-vocabulary.test.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。",
-      "addedAt": "2026-11-16",
-      "addedBy": "batch/quality-governance-20261116",
-      "review": "2027-02-16"
+      "review": "2027-02-16",
+      "mergedFrom": [
+        {
+          "hitSha8": "39129b00",
+          "lineAtRegistration": 129
+        }
+      ]
     },
     {
       "id": "test/vocabulary.test.js#e537c10b#F-path",
