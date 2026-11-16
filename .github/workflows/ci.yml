@@ -53,9 +53,10 @@ jobs:
       #   放在 Run tests 之前：纯 node 只读扫描（约 3 秒、不依赖 node_modules），早失败能省掉
       #   后面的全量测试。用户 2026-11-16 裁决「接 CI 独立 step」——不挂 `npm test`，避免让每次
       #   本地跑测试都多等几秒；注释债在 PR/push 时拦一次足够。
-      #   ⚠ registry 按被引用行的内容 sha8 登记 ⇒ 改动被登记的那行注释会让登记失效、该 P1 重新
-      #     计入 blocking。改注释后跑 `node scripts/audit/fragility.mjs --print-registry-candidates`
-      #     重新登记（判据详情见 scripts/README.md §5.4）。
+      #   ⚠ registry 匹配键 = `file#family`（2026-11-16 从 `file#hitSha8` 改来）⇒ 改动被登记的
+      #     那行注释**不再**让登记失效；但新增同族命中会被该文件已有的族级豁免覆盖，改注释时须确认
+      #     豁免对新增命中是否仍成立。同键多条登记会打 `registryConflict`（不静默）。
+      #     判据详情与维护口径见 scripts/README.md §5.4。
       - name: Check comment debt (fragility --check)
         working-directory: packages/dsh-punky-swarm
         run: npm run fragility:check

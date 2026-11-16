@@ -69,6 +69,21 @@ packages/dsh-punky-swarm/docs/**
 #      故不触及上方「移出 docs 前先核依赖面」那条约束。
 !packages/dsh-punky-swarm/docs/frozen-surfaces.md
 #
+# ⚠ 判据治理例外（2026-11-16）：以下 4 份文档是**判据可信度的唯一真源**，不入库即等于不存在。
+#   · `criteria-ledger.md` —— 判据可信度台账（三问：有无对照组 / 有没有人在读 / 断言的是不是事实）。
+#     文末自带「失效条件」，其维护义务直接指向 `scripts/README.md` 台账与 `ci.yml`，属于长期活文档。
+#   · `test-spec-compliance.md` —— 按 verification.md V-1..V-7 的合规判定与瘦身候选清单；
+#     其中「建议清理 6 条 / 明确保留 5 类」是后续删断言时的裁决依据，丢了就得重判。
+#   · `quality-remediation-plan-20261116.md` / `maintenance-plan-20261116.md` —— 本仓质量治理与维护
+#     方向的两份规划（原在仓外工作区，下一任接手者看不到；R5 已裁必须入库）。
+#     两者均含**读数口径声明**，是「同一指标为何不能换口径」的书面依据。
+#   注：这四份都**不被 lib/ 或 test/ 读盘**（已核：无 test 读 docs 这四个文件），
+#      故不触及上方「移出 docs 前先核依赖面」那条约束。
+!packages/dsh-punky-swarm/docs/criteria-ledger.md
+!packages/dsh-punky-swarm/docs/test-spec-compliance.md
+!packages/dsh-punky-swarm/docs/quality-remediation-plan-20261116.md
+!packages/dsh-punky-swarm/docs/maintenance-plan-20261116.md
+#
 # ⚠ 例外 —— 以下文档**必须保留在仓库内**（故显式反取回）：
 #   test/integration-comfyui-glue.test.js 直接读盘它们做「声明文档防漂移」断言，
 #   移出会让 CI 直接红（实测：A2-1 missing declaration doc: docs/integrations/comfyui-glue.md）。
@@ -88,3 +103,8 @@ packages/dsh-punky-swarm/docs/**
 packages/dsh-punky-swarm/.tmp-*/
 packages/dsh-punky-swarm/FINAL
 packages/dsh-punky-swarm/sess-*/
+# `tmp/` = 临时侦查/一次性核验脚本的落地目录（2026-11-16 补：实测跑一次 recon 探针
+#   就在 `git status` 里多出一条 `?? packages/dsh-punky-swarm/tmp/`，污染工作树）。
+#   与 `.tmp-*` 的区别：`.tmp-*` 是**批次级**工作目录，`tmp/` 是**单次**核验脚本；
+#   两者都不是交付物。若将来出现同名的正式文件，须先从本清单移除再提交。
+packages/dsh-punky-swarm/tmp/
