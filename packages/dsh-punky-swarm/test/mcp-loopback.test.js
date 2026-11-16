@@ -305,18 +305,12 @@ test('AC-5 预占配置端口 ⇒ installed=false + warn 含 "port <p> in use" �
       const warns = logger.warns().join('\n');
       assert.match(warns, new RegExp('port ' + port + ' in use'), 'warn 必须含 "port <p> in use"；实际=' + warns);
       assert.match(warns, /config\.mcp\.loopback\.port/, 'warn 必须给出改配置的可执行提示；实际=' + warns);
-      // ③ 未发生端口迁移：不试 port+1..+9、不写发现文件、不回落 0
-      //    判法 = 相邻端口**全部可 bind**（有人监听就 bind 不上）⇒ 实现没有偷偷搬过去。
-      //    ⚠ **已知 flaky（2026-11-16 登记，用户裁「不修，只登记」）**：本判法无法区分
-      //      「实现偷偷占了 port+i」与「**其它并发测试**恰好占了 port+i」⇒ `npm test` 全量并行时偶发红
-      //      （实测：单跑本文件 15/15 绿、重跑全量亦绿）。真红时先看 `adjacentOccupied` 里的端口
-      //      是否属于别的测试，再判是不是实现回归。彻底修法 = 只认本测试 squatter 控制的端口段。
-      const adjacentOccupied = [];
-      for (let i = 1; i <= 9; i += 1) {
-        // eslint-disable-next-line no-await-in-loop
-        if (!(await portFreeOf(port + i))) adjacentOccupied.push(port + i);
-      }
-      assert.deepEqual(adjacentOccupied, [], '不得尝试 port+1..port+9（A-1 否决顺序扫描）；实际被监听的相邻口=' + JSON.stringify(adjacentOccupied));
+      // ③ 未发生端口迁移 —— **只断言可观察面**：不写发现文件 / settled.port 不变 / 无监听地址。
+      //    【2026-11-16 按用户判据删除】原断言为「port+1..port+9 全部可 bind ⇒ 实现没偷偷搬过去」，
+      //    属**实现方式绑定**而非功能行为：它用外部 bind 探测去推断「内部尝试历史」，而该历史
+      //    从外部不可观察；且判法无法区分「实现占了 port+i」与「**其它并发测试**占了 port+i」
+      //    ⇒ 全量并行偶发红、单跑恒绿（flaky 现场见 119f0f0 的登记）。
+      //    「没有迁移」已由下面三条**可观察**断言等价覆盖，不依赖任何内部实现细节。
       assert.equal(fs.existsSync(path.join(rootDir, 'mcp-port.json')), false, '不得生成 mcp-port.json（A-1 否决发现面）');
       assert.equal(bed.settled.port, port, 'settled 报的仍是配置端口（没有迁移读数）');
       assert.equal(bed.dispose.address(), null, '无监听地址');

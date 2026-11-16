@@ -977,6 +977,91 @@
 
 **自守**：本条示例一律用可复跑读数，不写批次号 / 版本号 / 来源追溯；本条若被用作判据，同样按 §15.8 三件套（扫描面 ＋ 肯定式 / 否定式口径 ＋ 豁免面逐项列名）执行。
 
+## §16 成员干预阶梯（2026-11-16 用户裁决：B 方案 · 软建议）
+
+> **编号定义面**：本节是 `16` 的唯一权威定义面；persona 注入面只留「一句纪律 ＋ 指针」，细则一律回到本节。
+> **性质**：**软建议**（用户裁决 Q-2 = ②）。违反不触发门禁，只在复盘时回看。
+> **前提取舍**：用户裁决**不引入 `interrupt_agent`**（Q-1 = B）⇒ 本节描述的手段**只能「喊」与「记账」，不能「停」**。
+
+### §16.1 第一硬约束：B 方案不提供「停」
+
+| 层 | 能否停 | 依据 |
+|---|---|---|
+| 执行层（worker 的 turn / 进程） | **不能** | 不引入 `interrupt_agent`；引擎侧亦无 abort（`lib/engine/dispatch-core.js:51` 的 signal 注释明写「永不 abort」） |
+| 通讯层 | 能「喊」（下一步边界生效） | `send_message`（`lib/engine/suite.js:53`，`memberDeny=false`，成员与 Leader 均可） |
+| 账本层 | 能「收」 | `member_set_status` / `member_settle`（`lib/engine/suite.js:28-29`，`memberDeny=true`，仅 Leader） |
+
+⇒ **一切措辞以本表为准：`settle(failed)` 是账本收口，不是「成员已停」。**
+
+### §16.2 阶梯 L0–L4
+
+**L0 取证（必做，不可跳）**
+
+| 读数 | 工具 | 答什么 |
+|---|---|---|
+| lane 相位与成员态 | `batch_status` | 是 running 还是已终态 |
+| 最近事件序列 | `log_export`（按 lane 过滤） | 最后一条是不是**一个合法的长命令** |
+| 产物是否在长 | 产物根 glob + mtime | 是否还在写盘 |
+| worker 是否活着 | `list_agents` | **唯一的「还活着吗」读数**（`memberDeny=true`，仅 Leader 可读） |
+
+三者分工：`list_agents` 答「活着吗」，`log_export` 答「在干什么」，产物根答「有没有产出」。**缺一不下「卡死」结论。**
+
+**L1 软纠偏（默认动作）**
+
+- `send_message(agent, <自包含纠正>)`：running 目标在**下一步边界**收到；idle 目标起新轮。
+- 一条即止，内容自包含（目标 / 错在哪 / 要我怎么做 / 验收口径）。
+- 不连发：连发会在成员尚未读到第一条时堆积上下文。
+
+**L2 等一轮（B 的核心纪律）**
+
+- 一次纠偏 = 等一轮；不在同一轮叠加第二个干预动作。
+- 本 preset 已整禁 `wait_agent`（护栏 L5-W01）⇒ 等待只能靠「成员 `swarm_report` 到达」或「`list_agents` 转 `inactive`」。
+
+**L3 换档（判断「人不对」还是「题不对」）**
+
+- 题不对（brief 歧义 / 验收不可达）→ 换因重派：原 lane 账本收口 → **开新批**（不引入派发失败可恢复，不走原地重派）。
+- 人不对（能力 / 权限不足）→ 维持人工直派模式换人。
+
+**L4 账本收口（最后手段）**
+
+```
+member_set_status({ batchId, lane, status: "review" })
+member_settle({ batchId, lane, status: "failed", note: "stalled:<诊断> · 取证:<三读数>" })
+```
+
+- `running→review` 合法（`lib/tools/member-tools.js:168`）；`review→failed` 的 `note` **必填**，缺则 `GATE_SETTLE_NOTE_MISSING`（`lib/state/store/member.js:62-69`）。
+- 只许 `failed`，**永不 `merged`**。
+
+### §16.3 收口之后的三个坑
+
+1. **迟到完成被静默丢弃**：lane 已终态后再收 `subagent/end`，`auto-settle` 走 `skipped / lane-terminal`（`lib/engine/auto-settle.js:152-156`）——不报错、不污染账本，但**产物可能已经写进去了**。⇒ 账本干净 ≠ 工作区干净；收口后须 glob 产物根。
+2. **双写（最危险）**：收口后派替代者写**同一产物目标** ⇒ 两个 worker 并行写同一文件。⇒ **派替代者前必须先确认旧 worker 不再写**，满足任一即可（2026-11-16 用户裁决 Q-5 = ①宽档，接受双写风险）：
+   - `list_agents` 显示该成员 `inactive`；
+   - 产物根 mtime 静默 ≥ 一个纠偏周期；
+   - 收到其 `swarm_report`（哪怕内容是失败）。
+
+   任一都不满足 ⇒ **禁派**；宁可等，不可双写。
+3. **不要连坐**：收口一个 lane 不自动废掉下游（下游本被 `deps` 门挡住）；不顺手 `batch_control abort`，那会一次性废掉整批（且 `danglingLanes` 属预期残留）。
+
+### §16.4 五条软建议（S-1 ~ S-5）
+
+| 编号 | 建议 | 落点 |
+|---|---|---|
+| S-1 | **取证先于干预**：三读数（`batch_status` / `log_export(lane)` / 产物根 mtime）不足，不判「卡死」 | 防「凭感觉收口」 |
+| S-2 | **先喊后记**：优先 `send_message`；一轮无效且再取证仍卡，才进账本收口 | 防「一上手就记账」 |
+| S-3 | **一次一干预，纠偏要等一轮**：一条自包含消息，发完等回报或 `list_agents` 转 `inactive` | 补 `wait_agent` 被禁后的等待纪律 |
+| S-4 | **收口即陈述事实**：`settle(failed)` 只表示账本收口，**不代表成员已停止**；note 须写诊断与取证，**禁写「已终止」** | 防错误陈述 |
+| S-5 | **替代者防双写**：收口后派替代，须先满足 §16.3 坑 2 的三条件之一 | 防并行写同一目标 |
+
+### §16.5 与 BBFF 的取舍（记录来源，不作判据）
+
+- **借**：最小干预优先的次序感（纠偏 → 等 → 换档 → 最后才动账本）、反模式写法（「失败就重派」「失败就打断」= 违规）、取证顺序（先记账面、再事件面、最后才是原始日志）。
+- **不借**：其症状表数字（10min / context 75–80%）——蟛蜞已有冻结的 watchdog 阈值（60s 拍 / 10·20·30 退避 / `maxMissed=3`），纪律面再写一套即成**双真源**；`compact` 与 `job_kill`（蟛蜞未向 Leader 暴露对应能力）；`interrupt_agent`（本次裁决排除）。
+
+### §16.6 负清单
+
+不改 `lib/watch/**`（冻结）｜不改 `auto-settle.js` / `SETTLEABLE_STOP_REASONS`（`lib/schema.js:244` 明确「禁止运行期增删」）｜不新增工具｜不引入 `interrupt_agent`｜不引入派发失败可恢复｜**不给本节配门禁**（软建议，Q-2 = ②）。
+
 ## §0v 探针即证据（对照组纪律）
 
 > **编号定义面**：本节是 **`0v`** 的唯一权威定义面；persona 注入面只留「一句纪律 ＋ 指针」，细则一律回到本节。
