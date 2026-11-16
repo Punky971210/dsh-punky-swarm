@@ -90,17 +90,37 @@ function activationHost(capturedRef) {
   };
 }
 
-async function dispatchWith(kind, cfg = {}) {
+/** rc.3 **真实契约**宿主（按 `@deepseek-ai/dsh-subagent@0.2.2-rc.3` 的 `lib/index.js:3018-3024` 逐行复刻）。
+ *
+ *  宿主 `startActivation(spec)` 是**扁平** spec：`spec.provider` / `spec.parent` / `spec.maxDepth` 全在顶层，
+ *  只有 `{provider, delivery, childId, name}` 之外的键才被收进 `request`（同文件 `:1597`）。
+ *  ⇒ 旧 rc.1 的嵌套形态（`spec.request.parent`）在这里会**原生**抛 TypeError（reading 'id'）。
+ *
+ *  本桩**不做模拟**：它真的去读 `spec.parent.id`，让失败形态与宿主逐字一致。 */
+function rc3Host(capturedRef) {
+  return {
+    capabilities: {},
+    startActivation: async (spec) => {
+      const provider = spec.provider;
+      if (typeof provider !== 'string' || provider.length === 0) throw new Error('provider 缺失');
+      const parentId = spec.parent.id;                                  // ← 宿主 :3024 原样访问；缺 parent 即 TypeError
+      capturedRef.push({ spec, parentId });
+      return { id: 'ws-rc3', result: Promise.resolve({ output: [], stopReason: 'completed' }) };
+    },
+  };
+}
+
+async function dispatchWith(kind, cfg = {}, agent = { session: { id: 'sess-f' } }) {
   const { root, store, sess, batchId, lane } = seed();
   const captured = [];
-  const host = kind === 'activation' ? activationHost(captured) : startHost(captured);
+  const host = kind === 'rc3' ? rc3Host(captured) : kind === 'activation' ? activationHost(captured) : startHost(captured);
   const ctx = { on: () => () => {}, tools: { register() {} }, logger: { info() {}, warn() {}, error() {}, debug() {} }, subagents: host };
   const tools = createCoreTools(ctx, { store, root, config: { dispatch: { provider: 'spawn-in-process', ...cfg } } });
   const ld = tools.find((t) => t.name === 'lane_dispatch');
   let result = null;
   let error = null;
   try {
-    result = await ld.execute({ batchId, lane, prompt: '要点：先读规格' }, { agent: { session: { id: sess } } });
+    result = await ld.execute({ batchId, lane, prompt: '要点：先读规格' }, { agent: { ...agent, session: agent.session ?? { id: sess } } });
   } catch (e) { error = e; }
   return { captured, result, error, store, sess, batchId, lane };
 }
@@ -123,13 +143,42 @@ test('S-3a activation 宿主：统一派发入口成功（宿主 activation 入�
   assert.equal(captured.length, 1, '必须恰好调用一次宿主入口；实际=' + captured.length);
   const spec = captured[0].spec;
   assert.ok(spec, '宿主侧 activation 入口必须收到 spec（该夹具宿主只有 activation 入口）');
-  const req = spec.request;
-  assert.equal(req?.agentPreset, PRESET, 'agentPreset 必须来自 config.dispatch.agentPreset；实际=' + JSON.stringify(req?.agentPreset));
-  assert.equal('toolFilter' in (req ?? {}), false, 'activation 分支**不得**合成 toolFilter（宿主 schema 无此字段）');
-  assert.equal('persona' in (req ?? {}), false, 'activation 分支**不得**合成 persona');
+  // 【2026-11-16 订正】原断言读 `spec.request.agentPreset`，即**按适配层的信念**写桩（rc.1 嵌套形态）。
+  //   rc.3 是扁平 spec ⇒ 改读顶层；同时补 `spec.request` 必须不存在的反向锁（防回退成嵌套）。
+  assert.equal(spec.agentPreset, PRESET, 'agentPreset 必须在 spec 顶层；实际=' + JSON.stringify(spec.agentPreset));
+  assert.equal(spec.request, undefined, '不得再包一层 `request`（rc.3 会把未知键原样收进 request）');
+  assert.equal('toolFilter' in spec, false, 'activation 分支**不得**合成 toolFilter（宿主 schema 无此字段）');
+  assert.equal('persona' in spec, false, 'activation 分支**不得**合成 persona');
 });
 
-// ── S-3a-R（P0-3 前向登记 · **W3 已转绿**）裸 preset 字符串无见证 ⇒ 必须拒派 ─────────────────
+// ── S-3c rc.3 **真实契约**：父代理必须在 spec 顶层 ─────────────────────────────
+//   触发（2026-11-16 实测）：宿主 `dsh-subagent` 升到 `0.2.2-rc.3` 后，`lane_dispatch` 在真实宿主上
+//   直接抛 `TypeError: Cannot read properties of undefined (reading 'id')`，两个批次复现。
+//   根因：宿主 `startActivation(spec)` 读**顶层** `spec.parent.id`（`lib/index.js:3024`），
+//   而适配层仍按 rc.1 的嵌套形态传 `{ provider, label, request, signal, delivery }`
+//   ⇒ `spec.parent` 为 undefined ⇒ 读 `.id` 崩。
+//
+//   为什么此前没被发现：S-3a 的宿主桩 `activationHost` 写了 `spec.request.agentPreset`，
+//   即**按适配层的信念**写桩，而不是按宿主真实契约 ⇒ 断言的是「适配层认为自己传对了」。
+//   本条用 `rc3Host` 真读 `spec.parent.id` 纠正这一点。
+test('S-3c rc.3 真实契约：parent 必须在 spec 顶层（嵌套形态 ⇒ 原生 TypeError reading id）', async () => {
+  const { captured, result, error } = await dispatchWith('rc3', {
+    agentPreset: PRESET,
+    presetCoverage: { [PRESET]: { tools: ['bash', 'read', 'write', 'edit'] } },
+  }, { id: 'agent-rc3', session: { id: 'sess-f' } });
+
+  assert.equal(error, null, 'rc.3 宿主下不得抛错；实际错误=' + String(error?.message ?? ''));
+  assert.equal(result?.spawned, true, '必须真的派发（spawned:true）');
+  assert.equal(captured.length, 1, '宿主 activation 入口必须恰被调用 1 次；实际=' + captured.length);
+
+  const { spec, parentId } = captured[0];
+  assert.equal(parentId, 'agent-rc3', '宿主读到的 spec.parent.id 必须是调用方 agent 的 id（顶层 parent）');
+  assert.equal(spec.agentPreset, PRESET, 'agentPreset 必须在 spec 顶层（rc.3 扁平形态），而不是 spec.request 内');
+  assert.equal(spec.request, undefined, '不得再包一层 `request`：rc.3 会把未知键原样收进 request');
+  assert.equal(spec.provider, 'spawn-in-process', 'provider 必须在 spec 顶层');
+});
+
+
 //   真读数（p0-6 D-2 W-2）：「配了 preset id」≠「该 preset 收窄了本次工具面」——id 不含工具面内容，
 //   必须有独立覆盖声明（`presetCoverage`）才可判。⇒ 只配 id 不配覆盖 = **无见证** ⇒ 拒派（不以弱换强）。
 //   【W3 落地】量具换真读数（`w3-meter`）：`presetFor` 给出见证、`canNarrow(ask)` 按

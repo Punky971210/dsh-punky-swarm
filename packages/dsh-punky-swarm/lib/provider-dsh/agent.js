@@ -24,6 +24,12 @@ import { createRosterPort } from './roster.js';
 
 export const HOST_PORT_UNSUPPORTED = 'host-port-unsupported:';
 
+// 「宿主 spec 形态不符」的唯一识别判据：宿主取 `spec.parent` / `spec.request` 时读到 undefined。
+//   实测取值（2026-11-16，`dsh-subagent@0.2.2-rc.3`）：`Cannot read properties of undefined (reading 'id')`
+//   —— 宿主 `startActivation` 在 `:3024` 直接访问 `spec.parent.id`。
+//   只在这一类错误上做**形态回落**；其他错误必须原样上抛（不吞、不改写）。
+const SPEC_SHAPE_MISMATCH = /Cannot read properties of undefined \(reading '(?:id|parent|request)'\)/;
+
 function formOf(rt) {
   if (!rt || typeof rt !== 'object') return null;
   if (typeof rt.startActivation === 'function') return 'activation';
@@ -265,8 +271,24 @@ export function createAgentPort(ctx, opts = {}) {
         ...(cwd !== undefined ? { cwd } : {}),
         ...(maxDepth !== undefined && depthVia === 'request' ? { maxDepth } : {}),
       };
-      const spec = { provider, label, request, signal: effectiveSignal, delivery };
-      const run = await rt.startActivation(spec);
+      // 【宿主契约 · 2026-11-16 实测订正】`dsh-subagent@0.2.2-rc.3` 的 `startActivation(spec)` 是**扁平** spec：
+      //   宿主自己读顶层 `spec.parent.id`（rc.3 `lib/index.js:3024`）、`spec.maxDepth`（`:3021`），
+      //   只把 `{provider, delivery, childId, name}` 之外的键收进 `request`（`:1597`）。
+      //   rc.1 时代本适配层传的是**嵌套** `{ provider, label, request, signal, delivery }` ⇒
+      //   `spec.parent` 为 undefined ⇒ 宿主读 `.id` 原生抛 TypeError（线上表现：`GATE_DISPATCH_FAILED: …reading 'id'`）。
+      //   ⇒ 以**扁平**为主形态；仅当宿主报「形态不符」的读空错时才回落到嵌套（兼容旧 rc）。
+      //   注意：扁平化同时修好了 `maxDepth` 被吞的问题（原嵌在 request 内 ⇒ 宿主读到 undefined ⇒ 深度限制静默失效）。
+      const flatSpec = { ...request, provider, label, signal: effectiveSignal, delivery };
+      const nestedSpec = { provider, label, request, signal: effectiveSignal, delivery };
+      let run;
+      try {
+        run = await rt.startActivation(flatSpec);
+      } catch (e) {
+        if (!SPEC_SHAPE_MISMATCH.test(String(e?.message ?? e))) throw e;
+        ctx?.logger?.warn?.('[dsh-punky-swarm] startActivation: 扁平 spec 被拒（'
+          + String(e?.message ?? e) + '）⇒ 回落 rc.1 嵌套形态重试一次');
+        run = await rt.startActivation(nestedSpec);
+      }
       return { run, form, narrowVia, depthVia, preset };
     },
 
