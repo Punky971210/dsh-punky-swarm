@@ -31,8 +31,8 @@
 //       本器判「源码里这个数量/名单字面量从哪来、会在什么改动下失真」。
 //       本器**不做邻位判定、不产 census-table**（identity gate 只降级，不裁决）。
 //   scripts/evidence-guard.mjs       用例覆盖完整性（目标集 ≡ 完成事件集）
-//   scripts/docs-consistency.mjs     `.md` 文档面的旧词归零 + 计数一致性（本器扫 .md 一律排除）
-//   scripts/build-sync-guard.mjs     `.ts ↔ .js` 源↔产物符号同步
+//   scripts/_archive/scripts-cleanup-20261115/docs-consistency.mjs  `.md` 文档面的旧词归零 + 计数一致性（本器扫 .md 一律排除）
+//   （`build-sync-guard.mjs` —— `.ts ↔ .js` 源↔产物符号同步 —— 已随 TS 双载体取消而**整体删除**，无归档件）
 //   scripts/tool-face-{audit,diff}.mjs   工具定义三面（声明↔注册↔消费）
 //   scripts/_archive/scripts-cleanup-20261116/tool-face-count.mjs  同上（旧版尺子，已归档）
 //     本器不碰工具定义语义，只在「工具名被写进字面名单」时报 F-list。

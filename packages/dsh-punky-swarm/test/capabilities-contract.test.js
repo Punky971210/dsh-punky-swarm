@@ -19,7 +19,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 // ─────────────────────────────────────────────────────────────────────────────
 // 判据来源 = 批 `punky-gate-fix` · lane `e3-docs-unlink` · 修复 **R-2**（上游锚 `H-03@punky-gate-hardening`）。
 //
-// **为什么本件存在（先迁后删）**：原 `scripts/docs-consistency.mjs` 把 9 条判据混在一条链上 ——
+// **为什么本件存在（先迁后删）**：原 `scripts/docs-consistency.mjs`（已归档，见
+//   `scripts/_archive/scripts-cleanup-20261115/`）把 9 条判据混在一条链上 ——
 //   · 2 条读 **`lib/capabilities.js`**（`A-1` / `A-1·语义`，脚本 `:152-164`）= **代码面**；
 //   · 7 条读 `drift-audit.md`（`A-2` + `C×6`）= 文档面。
 //   R-2 的口径是「测试链只绑代码」，所以整节点要从 `package.json` 的 `scripts.test` 摘掉；
@@ -49,7 +50,7 @@ const PKG_ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 const CAPS_REL = 'lib/capabilities.js';
 const capsSource = () => readFileSync(join(PKG_ROOT, CAPS_REL), 'utf8');
 
-// ── ① 字面量面：逐字承接 `docs-consistency.mjs` 的 A-1 / A-1·语义 ──────────────────────
+// ── ① 字面量面：逐字承接 `docs-consistency.mjs` 的 A-1 / A-1·语义（该脚本已归档） ─────────
 test('CAP-1 `lib/capabilities.js` 的 `degraded` 字面量恰 1 处，且该行含「已废除」', () => {
   // 失败条件：`degraded` 计数 ≠ 1（删到 0 = 丢了「为什么不用降级」的唯一依据；
   //           >1 = 「半可用」中间态回生），或唯一那处所在行不再是「已废除」那句

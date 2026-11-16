@@ -20,7 +20,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //
 // 为什么要这份用例：`normalizeCheckpoints` 曾**只存在于构建产物** `lib/wave-plan.js`（提交 `0521292` 手改、
 //   未写 `.ts`）⇒ 一次 build 静默擦除后，**全量测试仍然全绿** ⇒ 功能丢失无人发现。
-//   守卫（`scripts/build-sync-guard.mjs`）只能证明「符号在两侧都在」——**证明不了行为是对的**。
+//   守卫（`scripts/build-sync-guard.mjs`，已随 TS 双载体取消而**整体删除**）只能证明「符号在两侧都在」——
+//   而且它在世时也**证明不了行为是对的**。
 //   ⇒ 本文件补上行为面：**覆盖五条语义**（未声明 / 坏项丢弃 / 绝对路径丢弃 / rounds 归一 / 零 throw）。
 import test from 'node:test';
 import assert from 'node:assert/strict';

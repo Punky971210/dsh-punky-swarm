@@ -127,6 +127,6 @@ line('  R-1 提交前置  lib/state/store/handoff.js#recordHandoff（`batch.hand
 line('  R-3 出口门并集 lib/state/gates/handoff.js#checkSettleHandoffGate（下游集合直读 wavePlan） → lib/state/**（写域外）');
 line('  R-1 入边单点  lib/state/gates/helpers.js#handoffVerdictOf / depsOf                   → lib/state/**（写域外）');
 line('  域判定（可写）lib/wave-plan.ts#consumeDepsAsymmetryOf 仅收 WaveTask[]、读 l.deps（无 handoffs 面）→ 需外部供数');
-line('  上游构建脚本 scripts/copy-ts-built.mjs 的回拷清单把 state/gates/*.js 列为**生成物** ⇒ 改 .ts 后 build 会覆盖 .js');
+line('  （原「build 回拷覆盖 .js」一节已失效：TS 双载体与 scripts/copy-ts-built.mjs 均随批 B1 取消，现 state/gates/*.js 为手写源）');
 line('');
 line('probe root: ' + root);

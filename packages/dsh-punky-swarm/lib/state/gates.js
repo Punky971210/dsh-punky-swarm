@@ -17,11 +17,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 // @ts-check
 // Gates：Tier3 层间门禁——entry（consume 前置）/ exit（outputs/produce 前置 + Plan 契约 checkPlanContract）/ complete（audit 验收前置）
-// ⚠ 本文件（`gates.ts`）与 `gates/**/*.ts` 是**手写源**；对应 `gates.js` / `gates.d.ts`（及 `gates/**` 产物）
-//   由 `tsc -p tsconfig.build.json` + `scripts/copy-ts-built.mjs` 生成 ⇒ **只改 `.ts`**
-//   （手改 `.js` / `.d.ts` 会被下一次构建静默回退）。
-//   【2026-10-02 · 内务批 波 4 改写说明】原句为「本文件（`gates.ts`）是**唯一手写源**…只改 gates.ts」——
-//   拆分后 `gates/**/*.ts` 同为手写源且同经该构建回拷，故按事实改写本段（其余注释逐字保留）。
+// ⚠ **本文件与 `gates/**/*.js` 都是手写源**（直接编辑 `.js`）。
+//   TS 双载体已随批 B1「取消 TS 双载体与构建链（乙：白名单 checkJs）」整体取消：本包内**零 `.ts` 文件**，
+//   `tsconfig.build.json` 与 `scripts/copy-ts-built.mjs` 均**已不存在**，`npm run check` 只做类型检查
+//   （`tsc -p tsconfig.json`，不产出）⇒ 改 `.js` **不会被任何构建回退**。
+//   【沿革】2026-10-02 原句为「本文件（gates.ts）是唯一手写源…只改 gates.ts」，拆分后改写为「只改 .ts」；
+//   TS 取消后按事实再改写为本段 —— 此前两条描述均已失效，**勿再依据**。
 // 纯函数闭包工厂：createGates(root) 注入 root；门禁函数签名 (sessionId, batchId, batch, lane)——batch 对象显式传入，不持有状态
 // 类型化说明：wavePlan 任务属性访问经 taskOf 单点断言（findTask 保持 JS，返回 object|null → WavePlanTask，
 //   断言依据：findTask 语义即"按 id 定位 buildWavePlan 持久形态任务"）；Batch/批事件判别联合收窄（零断言消解 TS2339）；

@@ -339,7 +339,7 @@
     "test/capabilities-contract.test.js": {
       "asserts": 11,
       "blankLines": 10,
-      "lines": 150,
+      "lines": 151,
       "tautologies": 0,
       "tests": 2,
       "todos": 0
@@ -1067,7 +1067,7 @@
     "test/governance-toolban.test.js": {
       "asserts": 99,
       "blankLines": 43,
-      "lines": 470,
+      "lines": 469,
       "tautologies": 0,
       "tests": 24,
       "todos": 0
@@ -2075,7 +2075,7 @@
     "test/wave-plan-checkpoints.test.js": {
       "asserts": 27,
       "blankLines": 15,
-      "lines": 121,
+      "lines": 122,
       "tautologies": 0,
       "tests": 6,
       "todos": 0
@@ -2185,7 +2185,7 @@
       "todos": 0
     }
   },
-  "generatedAt": "2026-11-15T17:10:58Z",
+  "generatedAt": "2026-11-16T04:30:28Z",
   "generatedBy": "scripts/baseline-snapshot.mjs",
   "kind": "test-baseline",
   "metricSemantics": {
@@ -2196,13 +2196,13 @@
     "tests": "top-level `test(` call sites in code region (test.todo excluded)",
     "todos": "`test.todo(` call sites in code region"
   },
-  "reason": "批 quality-governance-20261116：fragility 门化 —— 17 条 F-line 真债修注释 + 8 处 dispatch.js 行号引用改符号名（5 个 test 文件行数漂移）",
+  "reason": "注释清理：移除指向已归档/已删除脚本的悬空引用（断言零变化，test/ 3 文件行数 ±1）",
   "schema": 1,
   "totals": {
     "asserts": 11976,
     "blankLines": 6876,
     "files": 273,
-    "lines": 72584,
+    "lines": 72585,
     "tautologies": 0,
     "tests": 2468,
     "todos": 0
