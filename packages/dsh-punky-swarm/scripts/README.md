@@ -196,7 +196,29 @@ registry 现 **76 条**（原 19 + 本批 63，去重后）。判据是**按被�
 - 每条必须有 `note`（无 note 的登记被工具视为无效并打 `registryWarning: incomplete`）
 - `review` 字段本批统一填 `2027-02-16`（3 个月后复查）
 
-### 5.5 另一处仍然已知的红
+### 5.5 已归档 / 已删除脚本的悬空引用核定（2026-11-16）
+
+核实范围：`scripts-cleanup-20261115` 归档 10 个 + `scripts-cleanup-20261116` 归档 12 个 + 更早**整体删除** 3 个（`build-sync-guard` / `audit-dead-code` / `copy-ts-built`），全仓 45 处命中。
+
+| 面 | 处数 | 处置 |
+|---|---|---|
+| 注入面 `cordis.patch.yml` + 镜像面 `agent.cordis.yml` | 2 | **不改** —— 已明写「`sync-guidance.mjs` 已弃用（手动维护足够）」 |
+| 细则面 `references/discipline.md` | 4 | **不改** —— 均已标注「已弃用 / 已废除 / 勿再调用」 |
+| 技能面 `skills/software-team/SKILL.md` | 2 | **不改** —— 已标注「弃用并归档至 `scripts/_archive/`」 |
+| `docs/` 历史审计报告 | 17 | **不改** —— 原始读数记录，改动即篡改证据 |
+| 活代码面 | 20 → 15 | **改 11 处**；余 15 处全部带正确的归档 / 删除标注 |
+
+**活代码面 11 处的三类**：
+
+1. **过时事实（最危险，3 处）**：`lib/state/gates.js` 原写「（本文件与 `gates/**/*.ts` 是手写源，对应 `.js` 由 `tsc` + `copy-ts-built.mjs` 生成）⇒ **只改 `.ts`**（手改 `.js` 会被下一次构建静默回退）」——而 `tsconfig.build.json`、`scripts/copy-ts-built.mjs` 均**不存在**、全包**零 `.ts` 文件** ⇒ 这段话会让人以为 `gates.js` 是产物而**不敢改**。连同 `test/g10-reach-probe.mjs`、`test/governance-toolban.test.js` 同一失效机制共 3 处，已按事实改写。
+2. **已归档脚本被当「退出码约定」先例（3 处）**：`check-vocab-counts.mjs` / `smoke/host-smoke.mjs` / `speclang-validate.mjs` 原以 `sync-guidance.mjs`（或连 `pkg-hashes.mjs`）为「`2` = 无法判定」的同档先例 ⇒ 统一改指在役的 `scripts/evidence-guard.mjs`。
+3. **历史陈述（5 处）**：`fragility` 边界清单 2 处 + `capabilities-contract.test.js` 2 处 + `wave-plan-checkpoints.test.js` 1 处，语义保留、补「已归档 / 已整体删除」标注。
+
+**清理判据**：不是「零提及」，而是**每处提及都如实说明该文件的现状**。核后端活代码面 15 处全部达标 —— 没有一处指向不存在的文件却不说明。
+
+**配套**：`baselines/test-baseline.json` 重冻（断言 11976 → 11976 **零变化**、tests 2468 → 2468、tautologies 0；仅 `test/` 3 文件行数 ±1）⇒ 证明本轮只动注释、未动任何断言。
+
+### 5.6 另一处仍然已知的红
 
 | 项 | 读法 | 状态 |
 |---|---|---|
