@@ -307,6 +307,10 @@ test('AC-5 预占配置端口 ⇒ installed=false + warn 含 "port <p> in use" �
       assert.match(warns, /config\.mcp\.loopback\.port/, 'warn 必须给出改配置的可执行提示；实际=' + warns);
       // ③ 未发生端口迁移：不试 port+1..+9、不写发现文件、不回落 0
       //    判法 = 相邻端口**全部可 bind**（有人监听就 bind 不上）⇒ 实现没有偷偷搬过去。
+      //    ⚠ **已知 flaky（2026-11-16 登记，用户裁「不修，只登记」）**：本判法无法区分
+      //      「实现偷偷占了 port+i」与「**其它并发测试**恰好占了 port+i」⇒ `npm test` 全量并行时偶发红
+      //      （实测：单跑本文件 15/15 绿、重跑全量亦绿）。真红时先看 `adjacentOccupied` 里的端口
+      //      是否属于别的测试，再判是不是实现回归。彻底修法 = 只认本测试 squatter 控制的端口段。
       const adjacentOccupied = [];
       for (let i = 1; i <= 9; i += 1) {
         // eslint-disable-next-line no-await-in-loop

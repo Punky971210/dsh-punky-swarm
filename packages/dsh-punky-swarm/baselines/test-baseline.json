@@ -1379,7 +1379,7 @@
     "test/mcp-loopback.test.js": {
       "asserts": 84,
       "blankLines": 51,
-      "lines": 633,
+      "lines": 637,
       "tautologies": 0,
       "tests": 15,
       "todos": 0
@@ -2185,7 +2185,7 @@
       "todos": 0
     }
   },
-  "generatedAt": "2026-11-16T04:30:28Z",
+  "generatedAt": "2026-11-16T05:10:40Z",
   "generatedBy": "scripts/baseline-snapshot.mjs",
   "kind": "test-baseline",
   "metricSemantics": {
@@ -2196,13 +2196,13 @@
     "tests": "top-level `test(` call sites in code region (test.todo excluded)",
     "todos": "`test.todo(` call sites in code region"
   },
-  "reason": "注释清理：移除指向已归档/已删除脚本的悬空引用（断言零变化，test/ 3 文件行数 ±1）",
+  "reason": "flaky 登记：mcp-loopback 相邻端口检查注释 +4 行（断言零变化）",
   "schema": 1,
   "totals": {
     "asserts": 11976,
     "blankLines": 6876,
     "files": 273,
-    "lines": 72585,
+    "lines": 72589,
     "tautologies": 0,
     "tests": 2468,
     "todos": 0
