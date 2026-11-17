@@ -1,3 +1,16 @@
+// ⚠ 本文件当前**不参与任何自动化链路**（2026-11-17 订正）。
+//
+// 历史：`package.json` 曾有 `"check": "tsc -p tsconfig.json"`，名字叫 check，但实际：
+//   ① `checkJs: false` + `strict: false` ⇒ **不检查 .js 的类型**，只做语法解析；
+//   ② `include` 只列 15 个文件（`lib/` 共 194 个）；
+//   ③ 本机 `node_modules` 未装 `typescript` ⇒ 本地跑直接 `'tsc' 不是内部或外部命令`。
+//   ⇒ 它是一个**假门**：不检查类型、跑不起来、且语法错误本来就会被 `npm test` 在 import 阶段抓到
+//     （零独有覆盖）。用户 2026-11-17 裁决：撤掉该 script，本文件与 devDependency `typescript` 保留但**明确标注不接线**。
+//
+// **若要真正启用类型门，三步缺一不可**（不要只加回 script）：
+//   1. `checkJs: true` + 扩 `include` 到全部 `lib/**/*.js`（首次运行预计数百处报错，属独立工程）；
+//   2. 分级放行：先 `strict: false` 跑通，再逐目录收紧，不要一次性开 `strict`；
+//   3. 装 `typescript` 并把 script 重新加入（建议命名 `typecheck` 而非 `check` —— 名字要说出它查什么）。
 {
     "include":  [
                     "lib/wave-plan.js",

@@ -58,7 +58,7 @@
 | B2 | ~~`neighbor-scan`~~ | `scripts/neighbor-scan.mjs` 570 行 | `npm run quantity:scan` | **未核**：未验证它是否有「能红的构造」 | **没人**：无 CI、无 test 依赖 | 未核 | 数量断言（邻位身份） | **已归档（2026-11-16）** → `_archive/scripts-cleanup-20261116b/`。理由：写不出「何时跑」（`scripts/README.md` §二 准入规则第 1 条）+ 与 A3 baseline 棘轮疑似重叠。`quantity:scan` 入口已从 `package.json` 移除 |
 | B3 | `host-smoke` | `scripts/smoke/host-smoke.mjs` 417 行 | `npm run smoke:host` | **未核** | **没人**：无 CI、无 test 依赖 | 未核 | 宿主级冒烟 | **待裁**：`H-02` 预存在常红（用户 2026-11-15 裁「不动行为，仅留痕」）。常红的冒烟等于没有冒烟 |
 | B4 | `arch-check` | `scripts/arch-check.mjs` 277 行 | 手动 | **有**：fail-closed 设计（白名单外新增跨域依赖即拒） | **没人**：用户已裁「结构未定型，不进 CI」 | 未核 | 结构断言 | 保留（用户已裁）。但需在台账里承认：**这条判据当前事实上不生效** |
-| B5 | `tsc` 类型检查 | `npm run check` = `tsc -p tsconfig.json` | **假的**：`tsconfig.json` 是 `checkJs:false` + `strict:false` + `include` 仅 **15 个文件**（`lib/` 共 194）⇒ **不检查 .js 的类型**，只做语法解析；且本机未装 `typescript` ⇒ 本地跑直接 exit 1（报 `'tsc' 不是内部或外部命令`） | **没人**：不在 CI、不在 `npm test` | **不成立**——它不产出类型判定 | 语法检查（冒充类型检查） | **订正（2026-11-16）**：本行原判「**是**（类型是机器判定的）」——**错**。落地前验证发现它是**假门**，故**撤回**已加的 CI step（提交前撤销，`ci.yml` 只留一段说明）。真要做类型门须先 `checkJs:true` + 扩 `include`，那是独立工程（预计数百处报错），本轮不做 |
+| B5 | ~~`tsc` 类型检查~~ | ~~`npm run check`~~ | — | — | — | **不成立** | 语法解析（冒充类型检查） | **已移除（2026-11-17）**：`package.json` 的 `"check": "tsc -p tsconfig.json"` **已删除**。依据：该门零独有覆盖 —— `checkJs:false` 不检查 .js 类型、`include` 仅 15/194 文件、本地未装 `typescript` ⇒ 跑不起来；而**语法错误本来就会被 `npm test` 在 import 阶段抓到**。`tsconfig.json` 与 devDependency `typescript` 保留但已在文件头**明确标注不接线**，并写明「若真要启用类型门的三步」（`checkJs:true` + 扩 include + 改名 `typecheck`）。详见 `docs/test-spec-compliance.md` §一 V-3 第 1 条 |
 
 ### 1.3 test 依赖（被 `test/` import 或 spawn ⇒ `npm test` 红）
 

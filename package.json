@@ -32,13 +32,11 @@
     "node": ">=22"
   },
   "scripts": {
-    "check": "tsc -p ./packages/dsh-punky-swarm/tsconfig.json",
     "test": "node --import ./packages/dsh-punky-swarm/test/helpers/isolated-home.preload.mjs --test ./packages/dsh-punky-swarm/test/*.test.js && node ./packages/dsh-punky-swarm/scripts/evidence-guard.mjs",
     "fragility": "node ./packages/dsh-punky-swarm/scripts/audit/fragility.mjs",
     "fragility:check": "node ./packages/dsh-punky-swarm/scripts/audit/fragility.mjs --check",
     "fragility:selftest": "node ./packages/dsh-punky-swarm/scripts/audit/fragility.mjs --selftest",
-    "smoke:host": "node ./packages/dsh-punky-swarm/scripts/smoke/host-smoke.mjs",
-    "quantity:scan": "node ./packages/dsh-punky-swarm/scripts/neighbor-scan.mjs"
+    "smoke:host": "node ./packages/dsh-punky-swarm/scripts/smoke/host-smoke.mjs"
   },
   "keywords": [
     "dsh",

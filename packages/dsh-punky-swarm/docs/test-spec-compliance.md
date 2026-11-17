@@ -57,7 +57,8 @@
 
 **可绕过面（V-3 点名要求）**：
 
-1. **`tsc` 不在 CI** —— ⚠ **本条已于 2026-11-16 订正**：原判「唯一机器判定、零误报的检查没接线」是**错的**。落地前验证发现 `tsconfig.json` 是 `checkJs:false` + `strict:false` + `include` 仅 15 个文件 ⇒ **它不检查 .js 的类型**，只做语法解析；且本机未装 `typescript`，本地跑 `npm run check` 直接 exit 1（`'tsc' 不是内部或外部命令`）。**已加的 CI step 提交前撤销**。它不是可绕过面，它是个**假门**——比缺门更危险，因为它假装在检查。
+1. **~~`tsc` 不在 CI~~ → 该门已彻底移除（2026-11-17）** —— 原判「唯一机器判定、零误报的检查没接线」是**错的**。实测：`tsconfig.json` 是 `checkJs:false` + `strict:false` + `include` 仅 15/194 文件 ⇒ **不检查 .js 类型**；且本地未装 `typescript` ⇒ 跑不起来。**它不是可绕过面，是假门** —— 比缺门更危险，因为它假装在检查。
+   **处置**：`package.json` 的 `"check": "tsc -p tsconfig.json"` **已删除**；`tsconfig.json` 与 devDependency 保留但文件头明确标注「不参与任何自动化」，并写明若要真正启用类型门的三步（`checkJs:true` + 扩 `include` + **改名 `typecheck`**）。理由：它零独有覆盖 —— 语法错误本来就会被 `npm test` 在 import 阶段抓到。
 2. **`gen-root-pkg --check` 本地不跑** —— 改完包内 `package.json` 直接 push，CI 才红。
 3. **`fragility --check` 本地不跑** —— 改注释引用后本地全绿、CI 才红（用户知情裁决，代价是「本地绿 ≠ CI 绿」）。
 4. **`arch-check` 三入口皆无** —— 架构越界当前**完全无自动拦截**。
