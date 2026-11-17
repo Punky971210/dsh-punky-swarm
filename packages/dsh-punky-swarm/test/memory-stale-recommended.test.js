@@ -132,7 +132,11 @@ test('A4【AC-17 落点】memoryStaleManifestPathOf 落批次产物根（非工�
 
 test('A5【AC-21】evaluatePropagationOf 调用签名逐字一致：单对象入参 {batch,rules} + 返回四字段', () => {
   const src = fs.readFileSync(path.join(PKG, 'lib', 'state', 'store', 'member-gates.js'), 'utf8');
-  assert.match(src, /fn\(\{\s*batch,\s*rules\s*\}\)/, '调用形态须逐字为 fn({ batch, rules })');
+  // 【批 `punky-guard-audit-20261117` · 裁决一「必含 + 登记」】原为逐字 `fn({ batch, rules })`（键序/空白/字段增删都假红）；
+  //   而「返回四字段」已由下方行为断言锁住 ⇒ 本条只锁**关键项必含**：单对象入参里 batch 与 rules 必须都在。
+  //   登记：允许任意键序与多余字段（新增字段须在此登记）。
+  assert.match(src, /fn\(\s*\{(?=[^}]*\bbatch\b)(?=[^}]*\brules\b)[^}]*\}\s*\)/,
+    '调用单对象入参必含 batch 与 rules（键序/空白不锁；新增字段须在此登记）');
   const out = evaluatePropagationOf({ batchId: 'b', phase: 'running', lanes: {} }, {});
   assert.deepEqual(Object.keys(out).sort(), ['affected', 'changed', 'detail', 'version'].sort(), '返回四字段（冻结签名）');
   assert.equal(Array.isArray(out.affected), true);

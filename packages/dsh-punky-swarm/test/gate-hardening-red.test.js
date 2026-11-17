@@ -1061,43 +1061,11 @@ test('T31 【r2 新增 / R-31】0 字节规则（O-4.2）：**真实 0 字节 �
     + '「空文件（size 0 真实文件）consume 仍拒」。');
 });
 
-test('T37 【r2 新增 / R-34 源修改】既有 `test/gates.test.js` 两条「目录型产物应通过」断言已按裁定 ② 改写为**声明形态二分语义**，并保留 Bug1 意图注释', (t) => {
-  // 裁定 ②（Leader）：按「声明形态二分」同步既有断言（e3 写域内的事，由 e3 改）：
-  //   声明以 `/` 结尾 ⇒ 目录语义（要求目录**存在且非空**）；
-  //   声明不以 `/` 结尾 ⇒ 文件语义（必须是**非空文件**；给目录 ⇒ 拒）。
-  // 本用例是**源修改的自证守卫**：防止他人回退到「目录无条件通过」的旧断言，并确保
-  //   **Bug1 的意图注释仍在**（Windows 下目录 `size` 恒 0 的历史成因不得丢失）。
-  const src = fs.readFileSync(path.join(PKG, 'test', 'gates.test.js'), 'utf8');
-
-  // ① 两条用例名仍在（可定位），且② 用例名已改写为「显式目录声明」口径
-  const hasEntryTest = src.includes('Entry Gate：目录型 consume');
-  const hasExitTest = src.includes('Exit Gate：目录型 outputs');
-  t.diagnostic('① 用例可定位：Entry=' + hasEntryTest + ' / Exit=' + hasExitTest);
-
-  // ③ Bug1 意图注释必须保留（历史成因：Windows 目录 size 恒 0 不再误判缺失）
-  assert.ok(src.includes('Bug1'),
-    'Bug1 意图注释丢失：两条用例的**意图来源**（用例名显式声明成因）必须保留 —— 不得以「同步断言」为名抹掉历史判据');
-  assert.ok(/Windows[^\n]*目录[^\n]*(size|大小)[^\n]*0/.test(src),
-    'Bug1 的成因说明（Windows 下目录 size 恒 0 不再误判缺失）必须逐字保留（裁定 ② 明确要求）');
-
-  // ④ 断言面已从「目录无条件通过」改为「**显式目录声明 + 目录非空**」
-  assert.ok(src.includes('mkdirSync') && src.includes("'repos'"),
-    'Entry 用例须显式构造目录（非空），且声明保留 `/` 结尾（`exec/repos/`）⇒ 目录语义');
-  assert.ok(/exec['"`,\s]*[^\n]*repos\/['"`]/.test(src) || src.includes("'exec', 'repos'"),
-    'Entry 用例的 `consume` 声明须保留 `/` 结尾（`exec/repos/`）——目录语义只能由声明显式表达');
-  assert.ok(src.includes("'data'") || src.includes('data/'),
-    'Exit 用例须保留目录型 outputs 声明（`exec/e1/data/`）');
-
-  // ⑤ 两条用例必须**显式断言「目录非空」这一新判据**（否则未真正同步）
-  t.diagnostic('⑤ 同步标记自检：非空目录断言注释 = ' + (/目录语义/.test(src) ? 'present' : 'MISSING'));
-  assert.ok(src.includes('目录语义'),
-    '同步未落地：改写后的用例须显式写明「目录语义」判据（声明 `/` 结尾 ⇒ 目录存在且非空 ⇒ 放行），'
-    + '否则「目录无条件通过」的旧语义可能被静默恢复');
-
-  // ⑥ 负例守卫：既有文件里**不得**再出现「目录一律通过」的等价断言（无 `/` 结尾的目录声明被放行）
-  assert.equal(/声明\s*[`'"]?[^\n]*目录[^\n]*一律通过/.test(src), false,
-    '不得保留「目录一律通过」的等价断言');
-});
+// 【2026-11-17 批 `punky-guard-audit-20261117` · lane `e2-guards-b` · STALE 删除留痕】
+//   原 `T37`（断言 `test/gates.test.js` 的用例名 / `Bug1` 注释正文 / 同步标记在场）已删除：
+//   它锁的是**另一个测试文件的正文**与一次已收口的批决策（裁定 ②），不是不变量；
+//   目录型 consume/outputs 的「声明形态二分」语义由 `test/gates.test.js` 本体的 Entry/Exit 用例覆盖。
+//   依据与对照见 `artifacts/punky-guard-audit-20261117/exec/b-guards/verdict.md` §5-S1。
 
 test('T38 【r2 新增 / R-35 真跑守卫测试】`test/audit-contract-gate.test.js` 全量**真跑**（含 `globMatchesPath` 末段回退回归）——该面此前从未被覆盖', async (t) => {
   // spec.md §验收标准 H-37：【硬门】`test/audit-contract-gate.test.js`（10041 B / sha AE2668C0E625…）
@@ -1128,14 +1096,12 @@ test('T38 【r2 新增 / R-35 真跑守卫测试】`test/audit-contract-gate.tes
   assert.equal(R.specAbsStarCross, false,
     '末段回退只在末段命中时生效，**不跨目录放宽**（本批 plan 契约 §验收标准 I-40 的前置约束）');
 
-  // 守卫测试本体存在性 + 关键回归点在场（真跑命令见 red-test-log.txt）
-  const guard = fs.readFileSync(path.join(PKG, 'test', 'audit-contract-gate.test.js'), 'utf8');
-  assert.ok(guard.includes("globMatchesPath('plan/**', 'exec/e1/o.md')"),
-    '守卫测试本体须在场（含 `plan/**` vs exec 路径的回归断言）');
-  assert.ok(guard.includes('GATE_AUDIT_CONTRACT_MISSING') && guard.includes('GATE_AUDIT_INPUT_MISSING'),
-    '守卫测试须仍在覆盖建批期 audit_contract 两面（缺键拒建批 / consumes_required 未满足拒建批）');
-  t.diagnostic('§验收标准 H-39 冲突须知：该守卫测试 `:150-164` 断言「verdict:["pass"] 时 audit 落 skipped ⇒ 拒 complete」'
-    + '——与 Q-7 口径**同向**，e1 重写 complete 判据时**不应**破坏该断言。');
+  // 【2026-11-17 批 `punky-guard-audit-20261117` · lane `e2-guards-b` · STALE 删除留痕】
+  //   原 1131-1138 段（读 `test/audit-contract-gate.test.js` 正文，断言「守卫测试本体在场 / 关键回归点在场」）
+  //   已删除：锁定对象是**另一个测试文件的文本**（元层批痕），不是不变量 —— 该文件本身即 `npm test` 成员，
+  //   其 `GATE_AUDIT_CONTRACT_MISSING` / `GATE_AUDIT_INPUT_MISSING` 两面由它本体的用例断言。
+  //   本节保留的 `globMatchesPath` 六项对拍是**行为面**（本用例的实质判据）。
+  //   依据与对照见 `artifacts/punky-guard-audit-20261117/exec/b-guards/verdict.md` §5-S2。
 });
 
 

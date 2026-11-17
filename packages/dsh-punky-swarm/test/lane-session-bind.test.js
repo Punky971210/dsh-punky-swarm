@@ -498,14 +498,30 @@ test('AC-6 任务包双保险：composeWorkerPrompt 明写批归属会话 + sess
   // ⑤ 生产接线可核：`dispatchLaneCore` 的 composeWorkerPrompt 调用点传了 batchSessionId
   // ⑤E/⑤F：`dispatchLaneCore` 住 `dispatch-core.js`；批 `punky-taskpack-cohesion` 起由入参单点落值。
   const dispatchSrc = readSrc('lib/engine/dispatch-core.js') + readSrc('lib/engine/dispatch-taskpack.js');
-  assert.match(dispatchSrc, /taskpackInputOf\(\{[\s\S]*?\bsessionId\b[\s\S]*?batchSessionId:\s*sessionId/, 'dispatchLaneCore 须把落点会话（= 批归属会话）传进任务包，而单点须落 batchSessionId');
+  // 【2026-11-17 批 `punky-guard-audit-20261117` · lane `e2-guards-b` · OVERLOCKED 放宽（必含 + 登记）】
+  //   原判据 = /taskpackInputOf\(\{[\s\S]*?\bsessionId\b[\s\S]*?batchSessionId:\s*sessionId/：
+  //   把「对象字面量的跨行顺序 + 字面形态」写死 ⇒ 中间变量提取 / 键序调整 / 解构等等价写法即假红，
+  //   而红的信息只有「文本不等」。放宽后保留两条**必含**面（删掉任一条即红），放掉文本形状：
+  //     ① 取件单点 `taskpackInputOf(` 仍在 dispatch-core / dispatch-taskpack 内被调用；
+  //     ② `batchSessionId` 仍由落点会话 `sessionId` 单点落值（禁第二来源）。
+  //   RELAXED_REGISTRY = 本用例**不再锁定**的形态；新增 / 改写传参形态时须在此登记一行（同批评审）。
+  const RELAXED_REGISTRY = [
+    'taskpackInputOf 调用的对象字面量形状（换行 / 键序 / 中间变量提取）',
+    'batchSessionId 的取值表达式包装（只要仍由 sessionId 单点派生）',
+  ];
+  assert.ok(dispatchSrc.includes('taskpackInputOf('),
+    '任务包取件单点 `taskpackInputOf(` 须在 dispatch-core / dispatch-taskpack 内被调用（必含面①）');
+  assert.match(dispatchSrc, /batchSessionId:\s*sessionId/,
+    'dispatchLaneCore 须把落点会话（= 批归属会话）以 `batchSessionId: sessionId` 单点落值（必含面②）；'
+    + '已放宽的形状：' + RELAXED_REGISTRY.join('；'));
 });
 
 // ══ ⑤-1 治理工具「禁用」声明的**形态诚实性**（裁决乙 2026-11-09）═════════════════════════════
 // 背景：原文案一律写「已由引擎在 preset 面技术禁用」。但 `activation` 形态**不承载 toolFilter**
 //   （`provider-dsh/agent.js` 的 startActivation 分支只注入 agentPreset，且**不校验其内容**），
 //   该声明在该形态下是假声明 —— 属治理可信度问题。裁决乙 = 改文案为如实陈述，补端口另立宿主需求。
-// 本锁两面：① 行为面要求按形态分别陈述；② 静态面禁止旧假声明回流。
+// 本锁一面：① 行为面要求按形态分别陈述（原 ② 静态面「旧假声明不得回流」是批痕锁，
+//   已按 STALE 处置删除，留痕见用例尾部）。
 test('⑤-1 任务包纪律段：治理工具禁用声明按形态如实区分（activation 不得写成「已技术禁用」）', async () => {
   const { composeWorkerPrompt } = await import('../lib/engine/dispatch.js');
   const text = composeWorkerPrompt({
@@ -519,9 +535,12 @@ test('⑤-1 任务包纪律段：治理工具禁用声明按形态如实区分�
   assert.match(line, /activation/, '须点名 `activation` 形态（原「一律技术禁用」在该形态为假声明）');
   assert.match(line, /不校验其内容/, '须明说引擎**不校验** agentPreset 内容是否真的排除了这些工具');
   assert.match(line, /拒派/, '须写明不可核时拒派（不以弱换强）');
-  // 反证（静态面）：旧的一句式假声明不得回流
-  assert.equal(/已由引擎在 preset 面\*\*技术禁用\*\*/.test(readSrc('lib/engine/dispatch-taskpack.js')), false,
-    '旧文案「已由引擎在 preset 面技术禁用」不得回流 —— activation 形态没有这个机制');
+  // 【2026-11-17 批 `punky-guard-audit-20261117` · lane `e2-guards-b` · STALE 删除留痕】
+  //   原静态反证（把 dispatch-taskpack 源文件当文本读，断言旧文案
+  //   「已由引擎在 preset 面**技术禁用**」不得回流）已删除：它锁的是一次已收口的批决策
+  //   （裁决乙 2026-11-09），不是不变量；该用例的行为面（上方「须点名 start / activation /
+  //   不校验其内容 / 拒派」四条）仍在，且任务包文案本身由这四条正向断言覆盖。
+  //   依据与对照见 `artifacts/punky-guard-audit-20261117/exec/b-guards/verdict.md` §5-S3。
 });
 
 // ══ 覆盖面自证：本 lane 覆盖的治理工具清单（防「改了 A 漏了 B」）═════════════════════════

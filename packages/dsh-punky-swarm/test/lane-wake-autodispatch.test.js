@@ -337,18 +337,34 @@ test('乙-8 (验收② 净增 0)：导出面 / 事件常量 / `GATE_*` 码净增
     'lib/tools/swarm-comms.js': exportNamesOf(read('lib/tools/swarm-comms.js')),
     'lib/tools/swarm-tools.js': exportNamesOf(read('lib/tools/swarm-tools.js')),
   });
-  assert.deepEqual(exportNamesOf(read('lib/index.js')), ['apply', 'inject', 'name'], '装配入口导出面逐字不变');
+  // 【批 `punky-guard-audit-20261117` · 裁决一「必含 + 登记」】原为**逐字全集相等**（旧文案「导出面逐字不变」）。
+  //   宿主只认 apply / inject / name 三项、且多一项不会坏 ⇒ 判据改为**必含**（⊇ 方向）：
+  //   · 保留的杀伤力 = 登记清单里少一项即红（「不许悄悄少一个」的闸仍在）；
+  //   · 放掉的杀伤力 = index 新增合法导出不再假红 ⇒ 新增项须写入下方登记清单（同批登记，禁静默新增）。
+  const INDEX_EXPORT_REGISTER = ['apply', 'inject', 'name']; // 登记清单：新增导出须在此登记
+  const indexExports = exportNamesOf(read('lib/index.js'));
+  assert.deepEqual(INDEX_EXPORT_REGISTER.filter((n) => !indexExports.includes(n)), [],
+    '装配入口必含导出缺失（缺项即红；新增导出须在 INDEX_EXPORT_REGISTER 登记）：' + JSON.stringify(indexExports));
   // 【跨批登记 · 批次 `d-override-fix-20261011` / lane `e3-tests`】导出面多出 `budgetSummaryForReport`：
   //   该薄壳由**前序批次** `punky-spec-adopt-l1l2-20261011`（注入预算面）加入 `lib/tools/swarm-comms.js`，
   //   并由 `lib/tools/swarm-tools.js:60` 真实消费（`swarm_report` 的 summary 预算）⇒ 属另一次已收口改造的
   //   合法新增；**本批零触碰该文件**（`git status` 的 M 项为前序 lane 遗留）。同符号已在该前序批次的
   //   `test/swarm-wake-addressing.test.js:609` 自己的冻结清单里登记 ⇒ 本处属**遗留未同步**。
   //   断言强度不降：仍为逐字 `deepEqual` 冻结（增删任一符号即红），只是把存量事实如实入册。
-  assert.deepEqual(exportNamesOf(read('lib/tools/swarm-comms.js')),
-    ['LEADER_WAKE_WINDOWS', 'UNBOUND_BATCH_KEY', 'WAKE_MIN_INTERVAL_MS', 'WAKE_TYPES',
-      'appendSwarmEventOf', 'budgetSummaryForReport', 'deliverSwarmMessage', 'reportTargetOf', 'wakeLeaderForReport'],
-    '唤醒单点模块导出面冻结（乙路净增 0 + 跨批如实登记 1：budgetSummaryForReport）');
-  assert.deepEqual(exportNamesOf(read('lib/tools/swarm-tools.js')), ['buildSwarmTools'], '工具面导出净增 0');
+  // 【批 `punky-guard-audit-20261117` · 裁决一「必含 + 登记」】上句的「逐字冻结」改为**必含**（⊇ 方向）：
+  //   登记清单内 9 名缺任一即红；新增合法导出不再假红，但须写入清单（新增项须在此登记）。
+  const SWARM_COMMS_EXPORT_REGISTER = [
+    'LEADER_WAKE_WINDOWS', 'UNBOUND_BATCH_KEY', 'WAKE_MIN_INTERVAL_MS', 'WAKE_TYPES',
+    'appendSwarmEventOf', 'budgetSummaryForReport', 'deliverSwarmMessage', 'reportTargetOf', 'wakeLeaderForReport',
+  ]; // 登记清单：新增导出须在此登记
+  const commsExports = exportNamesOf(read('lib/tools/swarm-comms.js'));
+  assert.deepEqual(SWARM_COMMS_EXPORT_REGISTER.filter((n) => !commsExports.includes(n)), [],
+    '唤醒单点模块必含导出缺失（缺项即红；新增导出须在 SWARM_COMMS_EXPORT_REGISTER 登记）实际=' + JSON.stringify(commsExports));
+  // 【裁决一 · 必含 + 登记】原为 `deepEqual(..., ['buildSwarmTools'])` 的逐字冻结 ⇒ 改为必含。
+  const SWARM_TOOLS_EXPORT_REGISTER = ['buildSwarmTools']; // 登记清单：新增导出须在此登记
+  const swarmToolsExports = exportNamesOf(read('lib/tools/swarm-tools.js'));
+  assert.deepEqual(SWARM_TOOLS_EXPORT_REGISTER.filter((n) => !swarmToolsExports.includes(n)), [],
+    '工具面必含导出 buildSwarmTools（新增导出须在 SWARM_TOOLS_EXPORT_REGISTER 登记）实际=' + JSON.stringify(swarmToolsExports));
   // 事件常量/门禁码：本改造**零新增**（唤醒路不落任何事件；completed 复用既有 `swarm.report`）
   const evtSrc = read('lib/state/event-types.js');
   assert.equal(evtSrc.includes('swarm.wake'), false, '不新增唤醒类事件常量');
@@ -360,6 +376,8 @@ test('乙-8 (验收② 净增 0)：导出面 / 事件常量 / `GATE_*` 码净增
   //   装配段出现的每个 token 必须在本包其余文件里已存在（⇒ 允许改名与删除，禁止**铸造新码**）；
   //   `GATE_ENABLED` 是环境变量名（非门禁码），显式放行。
   //   反向可控：在 `lib/index.js` 里写一个别处没有的 `GATE_XXX` ⇒ 本断言立即红（牙齿仍在）。
+  //   【批 `punky-guard-audit-20261117`】本条已属「必含 + 登记」形态（登记面 = 全包既有码表），
+  //   ⇒ 无需再改；判据：装配段 token ⊇ 已存在码表（增删不假红，禁止铸造新码）。
   const gateTokens = [...new Set(read('lib/index.js').match(/GATE_[A-Z0-9_]+/g) ?? [])].sort();
   const codesElsewhere = new Set();
   const walkLib = (dir) => {

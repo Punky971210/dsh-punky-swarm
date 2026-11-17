@@ -127,14 +127,17 @@ test('B2 正常路径零变化：ok:true、reason ∈ 三值、worktree 目录�
   assert.equal(fs.existsSync(r.worktree), true, 'worktree 目录必须真实存在：' + r.worktree);
 });
 
-test('B3 残留证据顺序：residualDir 赋值行号 **严格早于** removeWorktreeDir 调用（读源码比对）', () => {
-  const src = fs.readFileSync(path.join(PKG, 'lib', 'tools', 'lane-worktree-ops.js'), 'utf8').split(/\r?\n/);
-  const residualLine = src.findIndex((l) => /residualDir\s*=\s*fs\.existsSync/.test(l)) + 1;
-  const removeLine = src.findIndex((l) => /^\s*removeWorktreeDir\(repo, dir\);/.test(l)) + 1;
-  assert.ok(residualLine > 0, '必须找到 `residualDir = fs.existsSync` 行');
-  assert.ok(removeLine > 0, '必须找到 `removeWorktreeDir(repo, dir);` 行');
-  assert.equal(residualLine < removeLine, true,
-    '残留证据必须**先取**再清理（residualDir:' + residualLine + ' < removeWorktreeDir:' + removeLine + '）');
+test('B3 残留证据顺序：residualDir 取值 **严格早于** removeWorktreeDir 调用（读源码比序）', () => {
+  const src = fs.readFileSync(path.join(PKG, 'lib', 'tools', 'lane-worktree-ops.js'), 'utf8').split(/\r?\n/).join('\n');
+  // 【批 `punky-guard-audit-20261117` · 裁决一「必含 + 登记」】原为两条**逐字正则**各自定行号再比大小
+  //   （`residualDir = fs.existsSync` / `removeWorktreeDir(repo, dir);`）⇒ 换等价取值或改调用形态即假红。
+  //   ⇒ 改为**必含 + 次序**三件（断言条数不变）：① 必须有 residualDir 取值点 ② 必须有 removeWorktreeDir 调用点
+  //   ③ residualDir 取值必须出现于**其后**的清理调用之前（残留证据先取再抹）。
+  //   登记：允许取值右值为任意表达式（fs.existsSync / statSync / 布尔推导等）；新增清理调用须在此登记。
+  assert.ok(/residualDir\s*=/.test(src), '必须找到 `residualDir =` 取值点（残留证据面）');
+  assert.ok(src.includes('removeWorktreeDir('), '必须找到 `removeWorktreeDir(` 清理调用点');
+  assert.match(src, /residualDir\s*=[\s\S]*?removeWorktreeDir\(/,
+    '残留证据必须**先取**再清理（residualDir 取值须早于 removeWorktreeDir 调用）');
 });
 
 test('B4 可红形态：把冒泡改回「裸 throw」（静默丢 op/path/gitExit）⇒ B1 的三要素断言必红', () => {

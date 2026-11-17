@@ -10,7 +10,7 @@ License, or (at your option) any later version.
 // test/session-fallback.test.js —— **MCP 面 batch_status 会话可见性**（判据源 `plan/coldstart-and-sessionfix.md` 组 B）
 //
 // 覆盖验收项：
-//   · AC-9  回落来源单点化（`sessionOfResolved` 四态）+ 与 `sessionOf` 逐例相等 + `lib/tools/shared.js` 仍零 import
+//   · AC-9  回落来源单点化（`sessionOfResolved` 四态）+ 与 `sessionOf` 逐例相等（零 import 红线面已归 `test/lane-session-bind.test.js` AC-4）
 //   · AC-10 fallback ⇒ 全会话并集视图（每元素带**自身** `sessionId`、顶层 `sessionScope:'all'`、与单会话视图同一投影）
 //   · AC-11 fallback 的分支边界（`batchId` 不走全会话、`ids` = 并集、`ids: []` ≡ 缺省、`view` 不参与列表读面）
 //   · AC-12 显式会话零回归（`sessionScope:'session'`、只含该会话的批）
@@ -104,11 +104,12 @@ test('AC-9 回落来源四态：arg / bound / agent / fallback，且与 sessionO
   assert.equal(sessionOf({}, emptyId, boundOf), sessionOfResolved({}, emptyId, boundOf).sessionId, '两函数在边界输入上仍相等');
 });
 
-test('AC-9 红线：lib/tools/shared.js 仍零 import（防循环依赖）', () => {
-  const src = fs.readFileSync(new URL('../lib/tools/shared.js', import.meta.url), 'utf8');
-  assert.equal(/^\s*import\s/m.test(src), false, '零依赖红线：本文件不得出现 import 语句');
-  assert.equal(/\brequire\s*\(/.test(src), false, '零依赖红线：本文件不得出现 require()');
-});
+// 【2026-11-17 批 `punky-guard-audit-20261117` · lane `e2-guards-b` · REDUNDANT 删除留痕】
+//   原 `AC-9 红线：lib/tools/shared.js 仍零 import` 用例已删除：与
+//   `test/lane-session-bind.test.js:402-413`（AC-4）同题重复，且 AC-4 是**严格超集**
+//   （多锁 `export … from` 与动态 `import(` 两面 + 红线注释在册 + resolver 注入形态）。
+//   变异对照三读数（基线绿 / 删后绿 / 给 shared.js 加 import 后 AC-4 红）见
+//   `artifacts/punky-guard-audit-20261117/exec/b-guards/verdict.md` §4-R2。
 
 // ══ AC-10 ═════════════════════════════════════════════════════════════════════════════
 

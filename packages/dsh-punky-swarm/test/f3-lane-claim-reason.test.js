@@ -112,7 +112,11 @@ test('T-3 RED 基线：HEAD 的工具面把三档成因硬折叠为同一文案�
     'RED 基线：HEAD 无透传表达式（⇒ 修前三档必然同一文案，本组 force 用例在 HEAD 上会红）');
   // 现役实现必须有透传表达式（结构面证据；行为面证据见上方 force 三档用例）
   const nowSrc = fs.readFileSync(path.join(PKG_ROOT, 'lib', 'tools', 'member-tools.js'), 'utf8');
-  assert.ok(nowSrc.includes("typeof r.reason === 'string'"), '现役实现必须含透传表达式');
+  // 【批 `punky-guard-audit-20261117` · 裁决一「必含 + 登记」】原为**逐字文本** `typeof r.reason === 'string'`（锁实现表达式）：
+  //   等价改写 / 可选链 / 抽公共判式都会假红，而同一失败模式的行为证据就在上方 T-3 force 三档用例
+  //   （三档 reason 必须互不相同且不得折叠为通用文案）⇒ 本条改为**必含关键项**：工具面必须真的读取上游 `r.reason`。
+  //   登记：允许形态 = `typeof r.reason === 'string'` / `r?.reason` / 经公共谓词函数取值（新增形态须在此登记）。
+  assert.match(nowSrc, /r\?*\.reason/, '现役实现必须透传上游 r.reason（形态不锁：typeof 判式/可选链/公共谓词均可）');
   // 兜底文案在工具面**只留一处**（其余同族文案在 lib/lock.js 常量侧，不在工具面造词）
   assert.equal((nowSrc.split("'lane locked'").length - 1) >= 1, true);
 });

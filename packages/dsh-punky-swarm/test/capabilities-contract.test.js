@@ -41,35 +41,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 // 执行方式：`node --test test/capabilities-contract.test.js`
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
-/** 包根（**基于本文件位置**派生，不依赖 cwd）。 */
-const PKG_ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..');
-const CAPS_REL = 'lib/capabilities.js';
-const capsSource = () => readFileSync(join(PKG_ROOT, CAPS_REL), 'utf8');
-
-// ── ① 字面量面：逐字承接 `docs-consistency.mjs` 的 A-1 / A-1·语义（该脚本已归档） ─────────
-test('CAP-1 `lib/capabilities.js` 的 `degraded` 字面量恰 1 处，且该行含「已废除」', () => {
-  // 失败条件：`degraded` 计数 ≠ 1（删到 0 = 丢了「为什么不用降级」的唯一依据；
-  //           >1 = 「半可用」中间态回生），或唯一那处所在行不再是「已废除」那句
-  //           （= 剩下的是一处有效代码位 ⇒ 降级状态模型回来了）。
-  const src = capsSource();
-  const linesWith = src.split(/\r?\n/).filter((line) => line.includes('degraded'));
-  assert.equal(
-    (src.match(/degraded/g) ?? []).length,
-    1,
-    '`degraded` 在 ' + CAPS_REL + ' 须**恰出现 1 次**（Q-E=乙「废除降级」的唯一依据句）；实测命中行：'
-      + JSON.stringify(linesWith),
-  );
-  assert.match(
-    linesWith[0] ?? '',
-    /已废除/,
-    '唯一一处 `degraded` 所在行须含「已废除」（否则等于把降级态写回代码）：'
-      + JSON.stringify(linesWith[0] ?? null),
-  );
-});
+// 【2026-11-17 批 `punky-guard-audit-20261117` · lane `e2-guards-b` · REDUNDANT 删除留痕】
+//   原 ① `CAP-1`（`degraded` 字面量恰 1 处 + 该行含「已废除」）已删除：它锁的是**注释措辞 + 字面量计数**，
+//   「降级状态模型回来」这一失败模式由下方 CAP-2 的行为面覆盖 —— 报告顶层不得有 `degraded` 键、
+//   `host[]` 每项键集恰 `{available,channels,key,reason}`（第二可用性位即红）。
+//   变异对照三读数（基线绿 / 删后绿 / 降级位写回后红）见
+//   `artifacts/punky-guard-audit-20261117/exec/b-guards/verdict.md` §4-R1。
 
 // ── ② 行为面：报告形状里没有 degraded 位，可用性只有一个三态位 ─────────────────────────
 test('CAP-2 `capabilityReport()` 的 `host[]` 无 degraded 位；`available` 只取三态且 true ⇒ reason=null', async () => {

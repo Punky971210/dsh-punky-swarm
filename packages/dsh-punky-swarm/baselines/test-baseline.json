@@ -337,11 +337,11 @@
       "todos": 0
     },
     "test/capabilities-contract.test.js": {
-      "asserts": 11,
-      "blankLines": 10,
-      "lines": 151,
+      "asserts": 9,
+      "blankLines": 9,
+      "lines": 129,
       "tautologies": 0,
-      "tests": 2,
+      "tests": 1,
       "todos": 0
     },
     "test/chain-v2-pairing.test.js": {
@@ -715,7 +715,7 @@
     "test/f3-lane-claim-reason.test.js": {
       "asserts": 24,
       "blankLines": 17,
-      "lines": 146,
+      "lines": 150,
       "tautologies": 0,
       "tests": 3,
       "todos": 0
@@ -841,11 +841,11 @@
       "todos": 0
     },
     "test/gate-hardening-red.test.js": {
-      "asserts": 59,
-      "blankLines": 126,
-      "lines": 1145,
+      "asserts": 50,
+      "blankLines": 121,
+      "lines": 1111,
       "tautologies": 0,
-      "tests": 36,
+      "tests": 35,
       "todos": 0
     },
     "test/gate-lane-snapshot.test.js": {
@@ -1291,7 +1291,7 @@
     "test/lane-session-bind.test.js": {
       "asserts": 123,
       "blankLines": 44,
-      "lines": 731,
+      "lines": 750,
       "tautologies": 0,
       "tests": 15,
       "todos": 0
@@ -1299,7 +1299,7 @@
     "test/lane-wake-autodispatch.test.js": {
       "asserts": 52,
       "blankLines": 41,
-      "lines": 441,
+      "lines": 459,
       "tautologies": 0,
       "tests": 11,
       "todos": 0
@@ -1427,7 +1427,7 @@
     "test/memory-stale-recommended.test.js": {
       "asserts": 61,
       "blankLines": 26,
-      "lines": 308,
+      "lines": 312,
       "tautologies": 0,
       "tests": 11,
       "todos": 0
@@ -1753,11 +1753,11 @@
       "todos": 0
     },
     "test/session-fallback.test.js": {
-      "asserts": 45,
+      "asserts": 43,
       "blankLines": 27,
-      "lines": 240,
+      "lines": 241,
       "tautologies": 0,
-      "tests": 9,
+      "tests": 8,
       "todos": 0
     },
     "test/settle-decoupled.test.js": {
@@ -1827,7 +1827,7 @@
     "test/swarm-wake-addressing.test.js": {
       "asserts": 108,
       "blankLines": 54,
-      "lines": 759,
+      "lines": 771,
       "tautologies": 0,
       "tests": 19,
       "todos": 0
@@ -2163,7 +2163,7 @@
     "test/worktree-merge-fail-escapes.test.js": {
       "asserts": 16,
       "blankLines": 11,
-      "lines": 147,
+      "lines": 150,
       "tautologies": 0,
       "tests": 4,
       "todos": 0
@@ -2185,7 +2185,7 @@
       "todos": 0
     }
   },
-  "generatedAt": "2026-11-17T14:09:17Z",
+  "generatedAt": "2026-11-17T15:12:55Z",
   "generatedBy": "scripts/baseline-snapshot.mjs",
   "kind": "test-baseline",
   "metricSemantics": {
@@ -2196,15 +2196,15 @@
     "tests": "top-level `test(` call sites in code region (test.todo excluded)",
     "todos": "`test.todo(` call sites in code region"
   },
-  "reason": "S1 行为断言改用共享 helper（gate-fixture#seedArtifacts）替代本地同名实现，满足 F4-1 夹具辅助登记判据",
+  "reason": "批 punky-guard-audit-20261117 收口重冻：B 组删除 5 条结构守护命中（2 REDUNDANT 过变异三关 + 3 STALE 按族规则1），连带 3 个用例对象与 2 条断言下线 —— capabilities-contract 2->1 用例/11->9 断言、session-fallback 9->8/45->43、gate-hardening-red 36->35/59->50；A/B/C 三组另放宽 10 处 OVERLOCKED 为「必含+登记」（就地 1:1 替换，断言条数不变）；C 组零删除",
   "schema": 1,
   "totals": {
-    "asserts": 11965,
-    "blankLines": 6885,
+    "asserts": 11952,
+    "blankLines": 6879,
     "files": 273,
-    "lines": 72681,
+    "lines": 72686,
     "tautologies": 0,
-    "tests": 2468,
+    "tests": 2465,
     "todos": 0
   }
 }
