@@ -132,22 +132,24 @@
 | K5 | `test/accept-pack2-vocabulary.test.js:226-229` | 断言的是**扫描面口径**（须扫 `code:`/`throw new Error(`，须排除 `*.d.ts`/`node_modules`）——这是判据的判据，无行为等价物 |
 | K6 | `test/api-evt.test.js:28` · `test/preflight-report.test.js:316`（2 处裸字面量） | **用户 2026-11-16 已裁「维持不动」**，本轮不复议 |
 
-### 2.5 结论与**本轮处置结果**（2026-11-16）
+### 2.5 结论与**处置结果**（2026-11-16 首轮 · 2026-11-17 补完）
 
-**建议清理 6 条 → 实际处置：**
+**建议清理 6 条 → 最终处置：**
 
 | 项 | 处置 | 产物 / 理由 |
 |---|---|---|
 | S3 `api-evt:36` | ✅ **已改为值断言** | 改为 `import * as EVT` 后断言 `EVT.EVT_MEMBER_SETTLED === 'member.settled'`（断言**值**而非**写法**） |
 | S2 `api-evt:33`（import 路径字面量） | ✅ **已删除** | 值断言已固定「常量从哪来」；路径字符串断言拆文件即假红，属重复 |
-| S1 `api-evt:31` | ⏸ **未完成改写（保留）** | 该常量的唯一消费点是 `/api/dsh-punky-swarm/batch` handler 内联的 `upgrades` 推导；写等价行为断言需驱动 handler（造批 + 事件流 + 假 req/res）。**不删**——删了只剩「无裸字面量比较」，会在「api.js 干脆不做这个判断」时恒绿，比保留更弱。已留 `TODO(S1)` 在文件头 |
-| S6 `f3-rev-cas:334` | ⏸ **未删（保留）** | 本条只驱动 `archiveBatch` 一条路径，`archive.js` 的**第二个**写点未行为覆盖 ⇒ 删了掉覆盖而非消除实现绑定。已留 `TODO(S6)`。同处顺带清掉**4 份重复注释**（8 行 → 3 行） |
-| S5 `contract-liveness:105` | ⏸ **仅评估** | 按裁决只出清单，逐 token 评估未做 |
+| **S1 `api-evt:31`** | ✅ **已改写为行为断言**（2026-11-17 补完） | 落在 `test/api-batch-keys.test.js` **P-4**：用既有 handler 夹具驱动 `/api/dsh-punky-swarm/batch`，断言**可观察响应键** `upgrades[lane]`，并带三重对照 —— **2 次必 false**（阈值真起作用）/ **`from≠review` 必 false**（真的按 from/to 过滤，不是数条数）/ **lane 当前态不符必 false**（另一半条件真起作用）。原源码引用断言已删 |
+| **S6 `f3-rev-cas:334`** | ✅ **已删除**（2026-11-17 补完） | 前一轮判「暂不删」的理由是「第二个写点未行为覆盖」——**该判断被推翻**：`test/archive.test.js` A4 已覆盖两个写点（造 `artifacts dir missing` 逼出 `recordFailure` 失败写并断言 `archive.failed` 落盘；补齐产物重试走成功写并断言 `archive.done`）。且同处「`atomicWrite(` 直写**恰 1 处**」这条已足以拦住「某处改回直写」⇒ S6 与既有断言重复 |
+| **S5 `contract-liveness:105`** | ✅ **已评估并删除**（2026-11-17 补完） | 逐 token 评估 = 三者均已被行为用例覆盖：`canonicalSha256`（I-05 直接调用并断言四种性质）/ `supersedesContractId`（`registerContract({supersedesContractId})` 三处链式用例，含缺失即拒）/ `completionAuthority`（`completionAuthorityOf` 取值与未知契约 ⇒ null）。连带删除失去消费者的 `CONTRACT_SRC` 常量 |
 | S4 `command-exec:411` | ⏸ 不动 | 可能兼着分层约束，写不出行为断言 |
 
 **明确保留 5 类（K1..K5）+ 2 处已裁不动（K6）**：不变。
 
-> **这一节的写法是刻意的**：不写「6 条已清理」，因为实际是 **2 落实 / 2 保留并说明 / 2 只评估**。把「没做」写成「已做」正是本台账要消灭的那类失真。
+> **这一节改写过一次，原因写在下面**：首轮我写的是「2 落实 / 2 保留并说明 / 2 只评估」。其中 **S1 和 S6 的「保留」理由后来被证明站不住** —— S1 并非缺夹具（`api-batch-keys.test.js` 早就有 handler 夹具，我没查），S6 的「第二个写点未覆盖」也没核实（`archive.test.js` A4 早就覆盖了）。
+>
+> **两次都是「凭印象判可达性」，没有真的去找证据。** 这与台账 Q3（断言的是不是事实）要治的是同一种病，只是这次犯在「判断能不能改写」这一步上。
 
 ### 2.6 没有发现的东西（同样要如实写）
 

@@ -40,6 +40,11 @@ import * as aipFormat from '../lib/comms/aip-format.js';
 import { danglingLanesOf } from '../lib/state/dangling.js';
 import { smokeOf } from '../lib/state/gates.js';
 import { poolViewOf } from '../lib/tools/task-tools.js';
+// S1 改写用：settled 事件类型必须来自真源常量（不写字面量），与 api.js 的消费方式同源。
+import * as EVT from '../lib/state/event-types.js';
+// 产物落盘走**共享 helper**（`gate-fixture.mjs#seedArtifacts`），不另起本地同名实现 ——
+//   `fixture-helper-ledger.test.js` F4-1 会拦「本地 function 名 与 共享导出名 相交」。
+import { seedArtifacts } from './helpers/gate-fixture.mjs';
 
 const project = { danglingLanesOf, smokeOf, poolViewOf };
 
@@ -209,4 +214,55 @@ test('P-3 lanesGate 投影段读批 = 1 次，且不随 lane 数增长', () => {
   } finally {
     stub.restore();
   }
+});
+
+// ── P-4：`upgrades` 的**行为**判据（替代 `api-evt.test.js` 的源码文本断言 S1）──────────────
+//   背景：`api-evt.test.js:31` 原断言「api.js 源码里出现 `EVT.EVT_MEMBER_SETTLED`」，属**实现绑定**
+//   （断言源码长得像，不断言跑起来对不对）。按用户 2026-11-16 裁决 S1 = 「能写出等价行为断言 ⇒ 改写」，
+//   此处用 P-1 已有的 handler 夹具驱动 `/api/dsh-punky-swarm/batch`，直接断言**可观察的响应键**。
+//
+//   判据（api.js:109-118 的三段逻辑）：
+//     ① 事件 `type=member.settled` 且 `from=review` 且 `to=running` ⇒ 计入该 lane 的 attempts；
+//     ② attempts ≥ 3 且该 lane 当前态 ∈ {review, failed} ⇒ `upgrades[lane] = true`；
+//     ③ 其余情形一律 false。
+//   ⚠ 带**对照组**：2 次必须 false（证明阈值真的在起作用，不是「有事件就 true」的恒真式），
+//     且 `from` 非 review 的 3 次事件必须 false（证明判据真的按 from/to 过滤，不是只数条数）。
+test('P-4 `upgrades` 行为面：3 次 review→running 的 settled 事件才越线（2 次 / 错 from 均为 false）', () => {
+  const lane = 'e1';
+  // ⚠ 只在**本条**的批上落产物：`makeBatch` 的既有夹具依赖「产物不在场」的读数（P-1/P-3 用它判 gates），
+  //   全局 seed 会翻转那些断言。故 seed 收在本用例内。
+  const makeUpgradeBatch = (batchId) => { makeBatch(batchId, [lane]); seedArtifacts(root, S, batchId, [lane], { spec: 'plan/spec.md' }); };
+  const pushSettled = (batchId, from, to, times) => {
+    for (let i = 0; i < times; i++) {
+      store.appendEvent(S, batchId, EVT.EVT_MEMBER_SETTLED, { lane, from, to, reason: 'rework' });
+    }
+  };
+
+  // 实验批：lane 停在 review（upgrades 的另一半条件是「当前态 ∈ {review, failed}」）
+  const bPos = 'b-upg-pos';
+  makeUpgradeBatch(bPos);
+  store.setMember(S, bPos, lane, 'running');
+  store.setMember(S, bPos, lane, 'review');
+  pushSettled(bPos, 'review', 'running', 2);
+  assert.equal(invokeBatch(bPos).body.upgrades[lane], false,
+    '控制组：2 次未达阈值 ⇒ upgrades 必须 false（阈值真的在起作用）');
+  pushSettled(bPos, 'review', 'running', 1);
+  assert.equal(invokeBatch(bPos).body.upgrades[lane], true,
+    '实验组：第 3 次达阈值 ⇒ upgrades 必须 true（S1 的行为等价面）');
+
+  // 负向对照：3 次但 from 不是 review ⇒ 不计入（判据按 from/to 过滤，不是只数条数）
+  const bNeg = 'b-upg-neg';
+  makeUpgradeBatch(bNeg);
+  store.setMember(S, bNeg, lane, 'running');
+  store.setMember(S, bNeg, lane, 'review');
+  pushSettled(bNeg, 'running', 'merged', 3);
+  assert.equal(invokeBatch(bNeg).body.upgrades[lane], false,
+    '负向对照：from≠review ⇒ 不得计入（否则判据退化成「数 settled 事件条数」）');
+
+  // 负向对照②：3 次 review→running 但 lane 当前态是 pending ⇒ 不得 true
+  const bState = 'b-upg-state';
+  makeUpgradeBatch(bState);
+  pushSettled(bState, 'review', 'running', 3);
+  assert.equal(invokeBatch(bState).body.upgrades[lane], false,
+    '负向对照：lane 当前态非 {review, failed} ⇒ 不得 true（另一半条件真的在起作用）');
 });

@@ -21,7 +21,7 @@ import {
 } from '../lib/state/liveness.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const CONTRACT_SRC = join(ROOT, 'lib', 'state', 'contract.js');
+// `CONTRACT_SRC` 随 S5 源码包含断言一并删除（2026-11-17）—— 该断言已由行为用例取代，常量不再有消费者。
 const LIVENESS_SRC = join(ROOT, 'lib', 'state', 'liveness.js');
 
 // ─────────────────────────── I-05 ───────────────────────────
@@ -99,13 +99,12 @@ test('I-05 身份语义：id = 内容哈希（同内容同 id；改字段 id 必
   assert.equal(contractIdOf(C1_BODY), canonicalSha256(C1_BODY), 'contractIdOf ≡ canonicalSha256');
 });
 
-test('I-05 正确判据（替代不可满足的 grep = 3）：三个名字逐个在场', () => {
-  const src = readFileSync(CONTRACT_SRC, 'utf8');
-  for (const token of ['canonicalSha256', 'supersedesContractId', 'completionAuthority']) {
-    assert.ok(src.includes(token), '实现必须真实包含 ' + token + '（grep -q 语义）');
-  }
-  // 注：**不**断言行数恰 3 —— 实测 16，且「恰 3」只能靠删注释/合并防御分支达成（那是削实现凑数）。
-});
+// 【2026-11-17 · S5 结案】原「三个名字逐个在场」的源码包含断言**已删除**：逐 token 评估结果 = 三者
+//   均已被**行为断言**覆盖，源码包含性不再提供额外保护 ——
+//     · `canonicalSha256`：本文件 I-05 直接调用并断言（同内容同哈希 / 改字段异哈希 / 键序无关 / 稳定）；
+//     · `supersedesContractId`：`registerContract({ supersedesContractId })` 的三处链式用例（含缺失即拒）；
+//     · `completionAuthority`：`completionAuthorityOf(table, id)` 的取值与未知契约 ⇒ null。
+//   若任一名字被改名/移除，上述用例会**先红**，无需再对源码文本做一次同义检查。
 
 // ─────────────────────────── I-10 ───────────────────────────
 

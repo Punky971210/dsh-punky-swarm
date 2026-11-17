@@ -317,20 +317,20 @@ test('T-1 归档写面已归一：归档推进 rev 且经 commitBatch（原 D-2 
   // ③ 归档**必须经 commitBatch**（hook 计数增 1）⇒ 参与 CAS 比对
   assert.equal(commitCalls, callsBefore + 1, '归档写必须经过 commitBatch（参与 CAS 比对）');
 
-  // 结构面（反向）：两处批次 JSON 写点必须改经 `writeBatchJson`；`atomicWrite` 只允许出现在
-  //   该单点的**缺省回退**里（恰 1 处），且文件内必须引用注入的 `commitBatch`。
+  // 结构面（反向）：`atomicWrite` 只允许出现在 `writeBatchJson` 单点的**缺省回退**里（恰 1 处），
+  //   且文件内必须引用注入的 `commitBatch`。
   const archiveSrc = fs.readFileSync(path.join(PKG_ROOT, 'lib', 'state', 'archive.js'), 'utf8');
   assert.ok(archiveSrc.includes('commitBatch'), '结构面：归档须接线 commitBatch（经注入）');
   // P4-b 不可改造（Leader 裁定）：期望值来自**源码形态**（"唯一实现/单点定义"契约），匹配结果只有次数、无身份面；
   //   map 出身份即原文 = 第二真源，matchAll 位置仍是运行时 ⇒ 保留计数。
-  // 【2026-11-16 瘦身评估 S6】下面这条（写点计数 ≥2）**暂不删**：
-  //   本条测试只驱动 `archiveBatch` 一条路径，`archive.js` 的**第二个**写点未被行为覆盖
-  //   ⇒ 删掉会掉覆盖，而不是消除实现绑定。改写前提 = 先补出第二个写点的行为驱动
-  //   （`test/f3-rev-cas.test.js` 顶部 TODO(S6)）。
+  // 【2026-11-17 · S6 结案】原「`writeBatchJson(` 出现 ≥2 次」的源码计数断言**已删除**。依据：
+  //   `archive.js` 的两个写点（`recordFailure` :103 / `archiveBatch` :142）**都已被行为覆盖** ——
+  //   `test/archive.test.js` A4 先造 `artifacts dir missing` 逼出失败写（断言 `archive.failed` 落盘），
+  //   再补齐产物重试走成功写（断言 `archive.done`）。
+  //   且下面「`atomicWrite(` 直写恰 1 处」这条**已足以**拦住「某处改回直写」：一旦绕过 `writeBatchJson`，
+  //   该计数即变 2 ⇒ 本断言红。⇒ S6 与既有断言重复，删。
   assert.equal((archiveSrc.match(/atomicWrite\(batchFileOf\(/g) ?? []).length, 1,
     '结构面：atomicWrite 直写只允许 1 处（= writeBatchJson 的未注入回退），不得散落在两个写点');
-  assert.ok((archiveSrc.match(/writeBatchJson\(/g) ?? []).length >= 2,
-    '结构面：两处批次 JSON 写点均改经 writeBatchJson（定义形为 `writeBatchJson = (`，故 ≥2 即两处调用都在）');
 });
 
 // ── 反证：CAS 退化 / 回写缺失 ⇒ 上述判据必须变红（临时副本，仓库零改动）──────────

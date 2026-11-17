@@ -28,11 +28,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //     ⇒ **已删除**：本文件 import 真源即证明该路径可解析；值断言已经把「常量从哪来」的事实固定住，
 //       再对路径字符串做断言属重复且易腐（拆文件即假红）。
 //   · S1（原 `:31`，断言 api.js 源码含 `EVT.EVT_MEMBER_SETTLED`）
-//     ⇒ **暂时保留，改写未完成**：该常量的唯一消费点是 `/api/dsh-punky-swarm/batch` handler 内联的
-//       `upgrades` 推导（`lib/panel/api.js:112`），写等价行为断言需要驱动该 handler（造 batch + 事件流
-//       + 假 req/res）。在拿到那套夹具之前**不删**——删了只剩「无裸字面量比较」一条，而它会在
-//       「api.js 干脆不做这个判断」时恒绿，比保留更弱。
-//     TODO(S1)：补 handler 级夹具后改为「3 次 review→running 的 settled 事件 ⇒ upgrades[lane]=true」。
+//     ⇒ **已改写为行为断言**（2026-11-17）：落在 `test/api-batch-keys.test.js` 的 **P-4** ——
+//       用 handler 夹具驱动 `/api/dsh-punky-swarm/batch`，断言**可观察响应键** `upgrades[lane]`，
+//       并带三重对照（2 次必须 false / `from` 非 review 必须 false / lane 态不符必须 false）。
+//       ⇒ 本文件的那条文本断言已删除（它断言的是「源码里有这个引用」，不是「行为对」）。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -40,12 +39,10 @@ import * as EVT from '../lib/state/event-types.js';
 
 const apiSrc = fs.readFileSync(new URL('../lib/panel/api.js', import.meta.url), 'utf8');
 
-test('api.js:86 收敛：无裸 member.settled 字面量比较（源码面唯一剩下的活口，见文件头 S1）', () => {
+test('api.js:86 收敛：无裸 member.settled 字面量比较（源码面仅剩的 1 条形状约束）', () => {
   // 裸字面量断言（允许出现在注释/说明文字，但事件比较处不得有字符串字面量比较）
   const bareComparisons = apiSrc.match(/e\.type\s*===\s*'[^']+'/g) ?? [];
   assert.deepEqual(bareComparisons, [], '事件读端无裸字面量比较（实际: ' + JSON.stringify(bareComparisons) + '）');
-  // S1 未完成改写的过渡锁：常量的消费点必须在场（比原来更窄——只锁这一个引用，不锁整行文本）
-  assert.ok(apiSrc.includes('EVT.EVT_MEMBER_SETTLED'), 'api.js 引用 EVT.EVT_MEMBER_SETTLED（S1 改写前的过渡锁）');
 });
 
 test('event-types.js: member.settled 的**值**（不是写法）', () => {
