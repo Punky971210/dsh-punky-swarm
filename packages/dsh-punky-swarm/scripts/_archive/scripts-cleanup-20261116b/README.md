@@ -25,7 +25,8 @@ grep -rn "neighbor-scan\|tool-face-audit" lib/ | wc -l      # 期望 0
 
 1. `package.json` 的 `quantity:scan` script **已移除**（唯一入口随脚本归档）。
 2. `scripts/audit/fragility.mjs` 头注中原指 `scripts/neighbor-scan.mjs` 的说明已改标归档路径。
-3. `scripts/tool-face-diff.mjs` 原以 `tool-face-audit.mjs` 为消费者；后者归档后 **`tool-face-diff.mjs` 当前零消费者** ⇒ 已在 `scripts/README.md` 台账标注为「待裁」，本轮不动它（超出本次裁决范围）。
+3. **订正（2026-11-17）**：原记「`tool-face-diff.mjs` 归档后零消费者」——**错**。它另有真行为消费者 `test/tool-face-ledger.test.js`（`:105` 动态 import + `:125` 子进程探针）⇒ 属 `test 依赖`，**不待裁、不应归档**。
+4. 归档件 `tool-face-audit.mjs` 内的 `import { diffToolFace, DELETED_5 } from './tool-face-diff.mjs'` 已成**断链**（归档后目录不同）——归档件按定义不再运行，属预期；**若将来要复活它，须先把该 import 改回 `../tool-face-diff.mjs`**。
 
 ## 恢复方式
 

@@ -60,7 +60,7 @@
 | `smoke/lib/checks-x.mjs` | 271 | 冒烟检查 X 组（H-13 删除处、H-14 修复处） | `host-smoke` | `库模块` |
 | `smoke/lib/checks-k.mjs` | 228 | 冒烟检查 K 组（H-02 常红留痕处） | `host-smoke` | `库模块` |
 | `smoke/isolate.preload.mjs` | 115 | 宿主冒烟隔离 preload（`node --import`，与 `test/helpers/isolated-home.preload.mjs` 同契约的第二实现） | `host-smoke` | `库模块` |
-| `tool-face-diff.mjs` | 210 | 工具面差异（只读、不写盘、不调 git） | 原消费者 `tool-face-audit.mjs` **已归档**（见 §三）⇒ **当前零消费者，待裁** | `库模块`（待裁） |
+| `tool-face-diff.mjs` | 210 | 工具面差异（只读、不写盘、不调 git） | `test/tool-face-ledger.test.js`（`:105` 动态 import + `:125` 子进程探针 ⇒ **真行为消费**）；原静态消费者 `tool-face-audit.mjs` **已归档**（见 §三） | `test 依赖` |
 
 ### 1.4 手动工具（4 个）
 

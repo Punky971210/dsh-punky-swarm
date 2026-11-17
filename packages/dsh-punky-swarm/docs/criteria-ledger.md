@@ -81,7 +81,7 @@
 | D2 | panel 拼装 | `assemble-panel.mjs` 127 | **有**：`panel-render.test.js` 的 T-S1 断言段↔bundle 逐字节一致 | `npm test` 红（经 T-S1） | 是 | 结构断言 | 保留 |
 | D3 | SpecLang 薄壳 | `speclang-validate.mjs` 167 | 未核 | 无人自动跑 | 是（薄壳不是第二校验器） | 外部校验器 | 保留 |
 | D4 | id 锚定计数模板 | `id-anchor-count.mjs` 178 | 无（是模板，不是判据） | — | 是（整行锚定，禁子串匹配） | 模板 | 保留。**它是「怎么数数才不算数数判据」的写法样例** |
-| D5 | ~~工具面止损~~ | `tool-face-audit.mjs` 169 | 未核 | **没人**：自述「⚠ 无明确复跑时机」 | 未核 | 结构断言 | **已归档（2026-11-16）** → `_archive/scripts-cleanup-20261116b/`。连带：`tool-face-diff.mjs` 因此**零消费者**，已在 `scripts/README.md` 台账标注待裁（本轮不动它，超出裁决范围） |
+| D5 | ~~工具面止损~~ | `tool-face-audit.mjs` 169 | 未核 | **没人**：自述「⚠ 无明确复跑时机」 | 未核 | 结构断言 | **已归档（2026-11-16）** → `_archive/scripts-cleanup-20261116b/`。**订正**：原记「连带 `tool-face-diff.mjs` 零消费者」——**错**。`test/tool-face-ledger.test.js:105` 动态 import 它、`:125` 起子进程探针，属**真行为消费** ⇒ 其状态为 `test 依赖`，不待裁。另：归档件内的 `import './tool-face-diff.mjs'` 已成断链（归档件不再可运行，属预期） |
 
 ### 1.5 判据类型分族（跨载体，回答「哪种判据最容易失真」）
 
