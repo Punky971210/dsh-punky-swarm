@@ -65,14 +65,19 @@ export function buildBatchStatusTools(cx) {
           // 【N-2 修正 · 2026-11-18 活体验证发现】`laneActivity` **必须上文本面**，否则等于没做。
           //   `execute` 的返回值只经 `render` 转成 content blocks（`TEXT_OUTPUT` 不携带结构化 value），
           //   会话内的 Leader 只看得到这行文本 ⇒ 只进 schema、不进 render 的字段对 Leader **不可读**。
-          //   形态：非终态给已跑分钟数（拿不到起点 ⇒ `n/a`，不冒充 0）；终态只计数不占位。
+          //   【AG-04 · 2026-11-22】形态 = `lane=<state>/<Nm|n/a>`：`laneActivityOf` 早就返回 `state`，
+          //   渲染曾把它丢掉 ⇒ `running`（在跑）/`review`（等 Leader 结算）/`idle`（空闲）刚造态时**同形**
+          //   （都是 `0m`），与 `log_export` 里「用 activity 看谁跑得久」的取证指引直接冲突。
+          //   态词直接取引擎态原文（与 `lanes`/`lanesState` 同源，不立第二套词表）；时长语义**不动**：
+          //   非终态给本 stint 已跑分钟数（拿不到起点 ⇒ `n/a`，不冒充 0）；终态只计数不占位。
           //   多 lane 时不逐条铺开终态（避免长行盖住 phase/settled 等主信息）。
           const actOf = value.laneActivity ?? null;
           const actTxt = !actOf ? '' : (() => {
             const lanes = Object.entries(actOf);
             const live = lanes.filter(([, a]) => !a?.terminal);
             const termN = lanes.length - live.length;
-            const parts = live.map(([l, a]) => l + '=' + (typeof a?.durationMs === 'number' ? Math.round(a.durationMs / 60000) + 'm' : 'n/a'));
+            const parts = live.map(([l, a]) => l + '=' + String(a?.state ?? 'unknown') + '/'
+              + (typeof a?.durationMs === 'number' ? Math.round(a.durationMs / 60000) + 'm' : 'n/a'));
             return ' activity=' + (parts.length ? parts.join(',') : 'none')
               + (termN > 0 ? '(+' + termN + ' terminal)' : '');
           })();

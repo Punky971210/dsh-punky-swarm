@@ -18,7 +18,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { labelOf, labelPartsOf } from '../lib/engine/dispatch-bind.js';
 import { createIdentityIndex, identityEntryOf, resolveIdentity, applyRosterRows } from '../lib/bridge/identity-index.js';
-import { rosterRowsOf } from '../lib/bridge/dispatch-register.js';
+import { rosterRowsOf, installDispatchRegistration } from '../lib/bridge/dispatch-register.js';
 
 // ══ A. label 往返 ══════════════════════════════════════════════════════════════════════
 test('A1 labelOf ⇄ 逆函数往返：任意 batch/lane 都还原', () => {
@@ -116,4 +116,142 @@ test('C5 坏入参：index 非 Map / rows 非数组 / 元素缺字段 ⇒ 返回
   assert.equal(applyRosterRows(bed(), null), 0);
   assert.equal(applyRosterRows(bed(), [{ title: '', batchId: 'b-1', lane: 'e-lane' }]), 0);
   assert.equal(applyRosterRows(bed(), [{ title: 'agent-8' }]), 0);
+});
+
+// ══ D. AG-03 · 同 (batchId,lane) 多代 worker：回填必须绑活行（AC-P1-01）════════════════════════
+//
+// 失效现场（AG-03 根因，已实测）：同一 lane 返工后身份表里留下**两行**同 `(batchId,lane)`，
+//   `applyRosterRows` 按插入序取**首个匹配**并 `break` ⇒ 可读名落到上一代已死行、活行恒 `null`、
+//   `filled` 记了 1 行却填给死行（虚报）。判别信息（会话 id 代际）恰好是名册投影里没有的那一项。
+//
+// 本段造态走**生产写点**（`installDispatchRegistration` 的 post-execute 观察者 + 意图登记），
+//   不手搓行 —— 否则测的是夹具而不是生产。
+
+/** 生产接线床：返回一个 `fire(name, args, result)` 直捣 post-execute 监听器。 */
+const wiringBed = (identityIndex, warns) => {
+  const captured = {};
+  const ctx = {
+    on(event, listener) { captured.event = event; captured.listener = listener; return () => {}; },
+    logger: { warn: (m) => warns.push(m), info: (m) => warns.push(m) },
+  };
+  installDispatchRegistration(ctx, {
+    store: { appendEvent() {} },
+    dispatchIndex: new Map(),
+    identityIndex,
+    logger: ctx.logger,
+  });
+  return (name, args, result) => captured.listener(
+    { name, arguments: args, agent: { session: { id: 'sess-lead' } } }, result, () => {});
+};
+
+/** 一次真实派发的两跳：`member_set_status(running)` 落意图 → `subagent` 结果带出 worker 会话 id。 */
+const dispatchWorker = (fire, batchId, lane, workerSessionId) => {
+  fire('member_set_status', { status: 'running', batchId, lane }, { value: {} });
+  fire('subagent', {}, { value: { subagentId: workerSessionId } });
+};
+
+const rosterRows = (batchId, lane) => [{ title: 'agent-9', batchId, lane }];
+const rowSnapshot = (index) => new Map([...index].map(([k, r]) => [k, JSON.stringify(r)]));
+const changedKeysOf = (index, before) => [...index]
+  .filter(([k, r]) => before.get(k) !== JSON.stringify(r)).map(([k]) => k);
+
+test('AG-03 / AC-P1-01 同 lane 返工：可读名绑活行、死行不被改写、反查解活行、filled 与快照 diff 一致', () => {
+  const B = 'b-1';
+  const L = 'e-lane';
+  const identityIndex = createIdentityIndex();
+  const warns = [];
+  const fire = wiringBed(identityIndex, warns);
+
+  // ① 旧代登记（引擎自派拿不到可读名 ⇒ title null）
+  dispatchWorker(fire, B, L, 'sess-OLD-dead');
+  // ② 旧代被名册收割到可读名 agent-7
+  assert.equal(applyRosterRows(identityIndex, [{ title: 'agent-7', batchId: B, lane: L }]), 1,
+    '前置：旧代应能被名册回填（否则本用例没造出「死行已有 title」的现场）');
+  assert.equal(identityIndex.get('sess-OLD-dead')?.title, 'agent-7');
+  // ③ 返工：同 (batchId,lane) 的活代登记
+  dispatchWorker(fire, B, L, 'sess-NEW-live');
+  assert.equal(identityIndex.get('sess-NEW-live')?.title, null, '前置：活代登记时 title 恒 null');
+
+  const before = rowSnapshot(identityIndex);
+  const filled = applyRosterRows(identityIndex, rosterRows(B, L));
+  const changed = changedKeysOf(identityIndex, before);
+
+  // AC-P1-01①：活行拿到可读名
+  assert.equal(identityIndex.get('sess-NEW-live')?.title, 'agent-9',
+    'AC-P1-01① 同 lane 返工后，可读名必须落到**活行**；落到死行即 AG-03 原形');
+  // AC-P1-01②：死行不得被改写
+  assert.equal(identityIndex.get('sess-OLD-dead')?.title, 'agent-7',
+    'AC-P1-01② 死行（上一代 worker）的 title 不得被本次回填改写');
+  // AC-P1-01③：反查必须解到活行
+  assert.equal(resolveIdentity(identityIndex, 'agent-9')?.workerSessionId, 'sess-NEW-live',
+    'AC-P1-01③ 用活 worker 的可读名反查，必须解到活 worker 的会话 id');
+  // AC-P1-01④：filled 与实际变化行一一对应（禁写死数字）
+  assert.equal(filled, changed.length,
+    'AC-P1-01④ filled 必须等于前后快照 diff 现算的变化行数（实际变化行=' + JSON.stringify(changed) + '）');
+  if (filled > 0) {
+    assert.notEqual(identityIndex.get('sess-NEW-live').title, null,
+      'AC-P1-01④ 只要 reported filled>0，活行的 title 就必须非 null（虚报的定义式）');
+  }
+});
+
+test('AG-03 / AC-P1-01 状态侧唯一化：同 (batchId,lane) 只留一条活行，上一代被标 superseded 且留痕', () => {
+  const B = 'b-1';
+  const L = 'e-lane';
+  const identityIndex = createIdentityIndex();
+  const warns = [];
+  const fire = wiringBed(identityIndex, warns);
+
+  dispatchWorker(fire, B, L, 'sess-OLD-dead');
+  dispatchWorker(fire, B, L, 'sess-NEW-live');
+
+  const live = [...identityIndex].filter(([, r]) => r && r.batchId === B && r.lane === L && r.superseded !== true);
+  assert.deepEqual(live.map(([k]) => k), ['sess-NEW-live'],
+    '同 (batchId,lane) 的**活行必须唯一**，且是最后写入的那一代（实际活行=' + JSON.stringify(live.map(([k]) => k)) + '）');
+  assert.equal(identityIndex.get('sess-OLD-dead')?.superseded, true,
+    '上一代必须被标 superseded（死行可辨识，这是回填不再猜行的前提）');
+  assert.equal(identityIndex.get('sess-NEW-live')?.superseded, undefined,
+    '活行不得带 superseded 标记（行形状仍由 identityEntryOf 单点构造）');
+  assert.ok(warns.some((m) => String(m).includes('identity-superseded')),
+    '标 superseded 必须可观测（warn 含 identity-superseded）；本仓已吃过「静默兜底零归因」的亏。实际留痕=' + JSON.stringify(warns));
+});
+
+test('AG-03 唯一化不误伤：跨批同 lane、同批不同 lane 的行都不得被标 superseded', () => {
+  const identityIndex = createIdentityIndex();
+  const warns = [];
+  const fire = wiringBed(identityIndex, warns);
+
+  dispatchWorker(fire, 'b-1', 'e-lane', 'sess-b1-e-lane-1');
+  dispatchWorker(fire, 'b-1', 'e-other', 'sess-b1-e-other-1');
+  dispatchWorker(fire, 'b-2', 'e-lane', 'sess-b2-e-lane-1');
+  // 只在 (b-1, e-lane) 上换代
+  dispatchWorker(fire, 'b-1', 'e-lane', 'sess-b1-e-lane-2');
+
+  assert.equal(identityIndex.get('sess-b1-e-lane-1')?.superseded, true, '同批同 lane 的上一代应被取代');
+  assert.equal(identityIndex.get('sess-b1-e-other-1')?.superseded, undefined,
+    '同批**不同 lane** 的行不得被误伤');
+  assert.equal(identityIndex.get('sess-b2-e-lane-1')?.superseded, undefined,
+    '**不同批**同 lane 的行不得被误伤（批次隔离是身份表唯一性的边界）');
+  assert.equal(warns.filter((m) => String(m).includes('identity-superseded')).length, 1,
+    '只有真正被取代的那一条要留痕（误伤会在这里暴露成多条）');
+});
+
+test('AG-03 唯一化幂等：重复写入同一 (batchId,lane) 不再重复标记、不再刷痕', () => {
+  const identityIndex = createIdentityIndex();
+  const warns = [];
+  const fire = wiringBed(identityIndex, warns);
+
+  dispatchWorker(fire, 'b-1', 'e-lane', 'sess-gen-1');
+  dispatchWorker(fire, 'b-1', 'e-lane', 'sess-gen-2');
+  const marksAfterSecond = warns.filter((m) => String(m).includes('identity-superseded')).length;
+  const snapshot = rowSnapshot(identityIndex);
+
+  // 重入：同一代再来一次（登记守卫 + 幂等标记 ⇒ 表与留痕都不应再变）
+  fire('member_set_status', { status: 'running', batchId: 'b-1', lane: 'e-lane' }, { value: {} });
+  fire('subagent', {}, { value: { subagentId: 'sess-gen-2' } });
+
+  assert.equal(warns.filter((m) => String(m).includes('identity-superseded')).length, marksAfterSecond,
+    '幂等重入不得再落一条 identity-superseded 留痕');
+  assert.deepEqual([...identityIndex.keys()], [...snapshot.keys()], '幂等重入不得增删行');
+  assert.equal(identityIndex.get('sess-gen-1')?.superseded, true, '已死行保持 superseded（重复标记是 no-op）');
+  assert.equal(identityIndex.get('sess-gen-2')?.superseded, undefined, '活行仍不得被标记');
 });

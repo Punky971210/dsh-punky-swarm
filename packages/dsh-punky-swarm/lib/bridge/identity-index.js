@@ -28,13 +28,24 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //   本模块刻意**不含**批归属会话 id 字段，就是为了让「拿身份表当第二套 worker→批 索引」在形状上不可写。
 //
 // ── 形状（S1）────────────────────────────────────────────────────────────────────────────
-//   identityIndex: Map<workerSessionId, { name, title, batchId, lane }>
+//   identityIndex: Map<workerSessionId, { name, title, batchId, lane, superseded? }>
 //     · 键 `workerSessionId`：worker 的**宿主会话 id**（权威身份；与 `dispatchIndex` 同键域、同写入时机）。
 //     · `name`：上游（宿主）会话 id。常规情形与键同值；保留为独立字段以承受**键域漂移**
 //       （`dispatch-register.js#extractWorkerSessionId` 在结构化 id 缺失时会把结果文本里的
 //       `subagent <name>` 当 id 回填 ⇒ 键变成名字本身；此时 `name` 仍记真身份）。
 //     · `title`：宿主分配的**可读名**（`agent-1` / `agent-2` …）；**允许为 null**（抽不到就留空，不造假名，R-4/C-9）。
 //     · `batchId` / `lane`：批归属标签（**仅供留痕/回显**，不参与批归属判定）。
+//     · `superseded`：**仅死行携带**（值为 `true`）。同 `(batchId,lane)` 有新一代 worker 写入时，
+//       旧代被标此位（`recordWorkerIdentity`）—— 老行**保留且 title 不被改写**，但不再参与名册回填。
+//
+// ── 代际语义（AG-03 修复，本模块最重要的不变量）──────────────────────────────────────────
+//   **同一 `(batchId,lane)` 在表内至多一条活行（不带 `superseded` 的行）。**
+//   为什么必须由**写侧**保证：返工/重派后名册投影里同一 lane 的两代 worker 长得一模一样
+//   （`punky-swarm:<batchId>:<lane>`），代际判别信息（worker 会话 id）恰恰是投影里没有的那一项
+//   —— 宿主 `list_agents` 的 `output.schema` 只有 `{name, status, description}` 且
+//   `additionalProperties: false`（asar 实测，见批产物 `exec/ag03.md` §取证）。
+//   ⇒ 回填侧**不存在**任何可判别活行的字段，任何「按插入序取最后一条」的取法都是猜。
+//   ⇒ 唯一性只能在写侧建立；回填侧只需跳过死行（`applyRosterRows`）。
 //
 // ── 纪律 ────────────────────────────────────────────────────────────────────────────────
 //   · 零 I/O、零 ctx、零宿主服务名（R-1）：本文件不 import 任何东西，宿主服务名只许出现在 `lib/provider-dsh/**`。
@@ -66,13 +77,17 @@ export function createIdentityIndex() {
 
 /**
  * 行构造**单点**（C-1）。消费侧只读，禁就地写字段。
+ *
+ * `superseded` **只在死行上出现**（值恒 `true`）：活行保持四字段形状不变，避免给主路径行形状加噪声字段
+ * （也让既有 `deepEqual` 形状锁（`test/identity-index.test.js` S1）继续有意义）。
+ *
  * @param {string} workerSessionId 键（worker 的宿主会话 id）
- * @param {{name?:string, title?:string|null, batchId?:string, lane?:string}} [fields]
- * @returns {{name:string|null, title:string|null, batchId:string|null, lane:string|null}}
+ * @param {{name?:string, title?:string|null, batchId?:string, lane?:string, superseded?:boolean}} [fields]
+ * @returns {{name:string|null, title:string|null, batchId:string|null, lane:string|null, superseded?:true}}
  */
-export function identityEntryOf(workerSessionId, { name, title, batchId, lane } = {}) {
+export function identityEntryOf(workerSessionId, { name, title, batchId, lane, superseded } = {}) {
   const key = asText(workerSessionId);
-  return {
+  const row = {
     // `name` 缺省 = 键（常规情形与键同值）；显式传入时保留传入值（键域漂移兜底用）。
     name: asText(name) ?? key,
     // 抽不到就 null —— 不得用 worker 会话 id 或空串充数（R-4 / C-9「不写查不到的记录」）。
@@ -80,6 +95,8 @@ export function identityEntryOf(workerSessionId, { name, title, batchId, lane } 
     batchId: asText(batchId),
     lane: asText(lane),
   };
+  if (superseded === true) row.superseded = true;
+  return row;
 }
 
 /**
@@ -108,6 +125,71 @@ export function identityTitleOf(result) {
 }
 
 /**
+ * 写点唯一化（AG-03）：新代 worker 写入前，把**同 `(batchId,lane)`** 的旧行标 `superseded`。
+ *
+ * 语义边界（防误伤，逐条对应用例）：
+ *   · 只命中 `row.batchId === batchId && row.lane === lane` —— **跨批同 lane**（批隔离）与
+ *     **同批不同 lane** 的行一律不动；`batchId` / `lane` 缺一即**零匹配**（不凭半个键扫表）。
+ *   · `keepKey`（本次写入的键）自己永不被标。
+ *   · 已 `superseded` 的行跳过 ⇒ **幂等**：重入不再改行、也不再落痕（不刷屏）。
+ *   · 旧行**保留**（只标记，不删、不改写 `title`）—— 死行的可读名是真历史，改写会造假。
+ *   · 有任何标记动作必调 `warn` 落一行留痕：**禁静默兜底**（本仓吃过「零归因」的亏）。
+ *
+ * @param {Map|unknown} index 身份表（非 Map ⇒ `[]`，不抛）
+ * @param {{batchId?:string, lane?:string, keepKey?:string}} [scope] 作用域（缺 batchId 或 lane ⇒ 零匹配）
+ * @param {(message:string)=>void} [warn] 留痕 sink（可选；纯函数的唯一外部作用）
+ * @returns {string[]} 本次被标记为 `superseded` 的键
+ */
+export function markSiblingRowsSuperseded(index, { batchId, lane, keepKey } = {}, warn) {
+  if (!(index instanceof Map)) return [];
+  const b = asText(batchId);
+  const l = asText(lane);
+  if (!b || !l) return []; // 半个键不得扫表：宁可少标，也不许误伤它批/它 lane
+  const keep = asText(keepKey);
+  const marked = [];
+  for (const [key, row] of index) {
+    const cur = asRow(row);
+    if (!cur || key === keep) continue;
+    if (cur.superseded === true) continue;
+    if (cur.batchId !== b || cur.lane !== l) continue;
+    index.set(key, identityEntryOf(key, { ...cur, superseded: true }));
+    marked.push(key);
+  }
+  if (marked.length > 0 && typeof warn === 'function') {
+    warn('[dsh-punky-swarm] identity-superseded: (batchId=' + JSON.stringify(b) + ', lane=' + JSON.stringify(l)
+      + ') 新代 worker=' + JSON.stringify(keep) + ' 取代旧代 ' + marked.length + ' 行='
+      + JSON.stringify(marked) + ' —— 旧行保留（title 不改写）但不再参与名册回填；'
+      + '这是状态侧唯一化，不是静默兜底');
+  }
+  return marked;
+}
+
+/**
+ * 身份表**唯一写点**（AG-03）：先唯一化同 `(batchId,lane)` 的旧代，再写入本行（行形状仍经 `identityEntryOf`）。
+ *
+ * 为什么收敛成一个函数：两个历史写点（`engine/dispatch-core.js` 引擎自派、`bridge/dispatch-register.js`
+ * 观察者登记）各自 `set` 一次，唯一性散落两处就必然漏一处。写侧单点后，"同 `(batchId,lane)` 至多一条活行"
+ * 是表级不变量，回填侧（`applyRosterRows`）只需跳过死行，不需要、也不得猜顺序。
+ *
+ * 幂等边界：本函数**不做**"已登记则跳过"的守卫（那是调用方既有的语义：`dispatch-core` 用
+ * `identityIndex.has()`、`dispatch-register` 用 `dispatchIndex.has()`）；重复调用只会把旧代标一次。
+ *
+ * @param {Map|unknown} index 身份表
+ * @param {string} workerSessionId 键
+ * @param {{name?:string, title?:string|null, batchId?:string, lane?:string}} [fields] 行字段
+ * @param {(message:string)=>void} [warn] 留痕 sink
+ * @returns {string[]} 本次被标记 `superseded` 的旧代键（空数组 = 没有旧代）
+ */
+export function recordWorkerIdentity(index, workerSessionId, fields = {}, warn) {
+  const key = asText(workerSessionId);
+  if (!(index instanceof Map) || !key) return [];
+  const f = asRow(fields) ?? {};
+  const marked = markSiblingRowsSuperseded(index, { batchId: f.batchId, lane: f.lane, keepKey: key }, warn);
+  index.set(key, identityEntryOf(key, f));
+  return marked;
+}
+
+/**
  * 把名册行（`{title, batchId, lane}`）的**可读名**回填进身份表 —— title 档的唯一收割点。
  *
  * 为什么需要它：引擎自派走 `dispatch-core.js` 的 `rt.start`，**只拿到会话 id、没有可读名** ——
@@ -118,6 +200,10 @@ export function identityTitleOf(result) {
  *
  * 纪律：
  *   · **只回填已存在的行**（按 `batchId`+`lane` 精确配对）；配不上就跳过 —— 不新建行、不造假身份（C-9）。
+ *   · **跳过死行**（`superseded === true`）：同 `(batchId,lane)` 的旧代还留在表里，但可读名属于活代。
+ *     这是 AG-03 的修复点：修复前这里按插入序取首个匹配，返工后会把可读名填给上一代已死行
+ *     （活行恒 `null`、`filled` 虚报、反查解到死会话）。**不得**改成"取插入序最后一条"的猜法：
+ *     代际判别信息在名册投影里根本不存在（见本文件头部"代际语义"）。
  *   · 行形状仍经 `identityEntryOf` 构造（C-1），不就地改字段。
  *   · 纯函数、零依赖：`rows` 由调用方解析好再传入（本文件不得 import 任何东西，R-1）。
  *
@@ -136,6 +222,7 @@ export function applyRosterRows(index, rows) {
     for (const [key, row] of index) {
       const cur = asRow(row);
       if (!cur || cur.batchId !== batchId || cur.lane !== lane) continue;
+      if (cur.superseded === true) continue; // 死行不参与回填（活行唯一性由写点保证，不靠插入序猜）
       if (cur.title === title) break; // 已回填 ⇒ 幂等跳过
       index.set(key, identityEntryOf(key, { ...cur, title }));
       filled += 1;

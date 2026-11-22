@@ -113,7 +113,14 @@ function safeCall(fn, fallback) {
  *      （C-2：身份表只回答「这个 worker 是谁」，**不得**当第二套 worker→批 索引）
  *   ② 按目标名直查派发索引（`index.get(targetName)`）⇒ `index-by-name`（历史键域网，保留）
  *   ③ 宿主名册可用 ⇒ 反查：命中 `roster` / 名缺 `roster-name-miss` / 查询失败 `roster-query-failed`
- *   ④ 全 miss ⇒ 有身份表 `identity-miss`，否则 `roster-unavailable`
+ *   ④ 全 miss **三分**（AG-07 拆词，旧词原义一律保留）：
+ *      · ① 档命中过、但各键域都拿不到批条目 ⇒ `identity-hit-index-miss`（「引擎认识这人，派发索引里没有他的批」）
+ *      · 有身份表但没有这个人 ⇒ `identity-miss`（「表里没这个人」）
+ *      · 身份/名册面都不在 ⇒ `roster-unavailable`
+ *
+ * 【AG-06】两处 `resolveIdentity` 生产调用点必须接 `warn`：本文件这一处 + `provider-dsh/roster.js#sessionOf`。
+ *   接的是**留痕 sink**，不是控制流：sink 内 `try/catch` 吞掉一切异常 —— 仓内守卫纪律
+ *   「留痕失败不得改变裁决」，logger 抛错不得把寻址变成异常。
  *
  * 为什么身份表**不**透传给此处的 `createRosterPort`：透传会让 `roster.available` 恒真，
  *   第 ③ 档便再也分不出「宿主名册面不在」，④ 的归因会塌成 `roster-name-miss`（`identity-miss` 不可达）。
@@ -131,7 +138,11 @@ export function laneOfTarget(ctx, deps, agent, targetName) {
   //   ① **身份优先**（本批正解）：先按 id → name → title 认出「这是哪个 worker」，
   //      再向 `dispatchIndex` 要它的批归属（C-2：批归属真源不变）。
   //      为什么不是「直接返回身份行」：身份行没有批归属会话 id，读不到 batch ⇒ 必须与索引合流。
-  const ident = resolveIdentity(identityIndex, targetName);
+  //   【AG-06】第三参 `warn` 必须传：同名多行时 `resolveIdentity` 会「取插入序最后一条」，
+  //     这件事在生产里**必须留痕**（否则两个 engine 同名的歧义永远不可见）。
+  //     接的是留痕 sink 而非控制流：logger 抛错一律吞掉（留痕失败不得改变裁决）。
+  const identWarn = (m) => { try { ctx?.logger?.warn?.(m); } catch { /* 留痕失败不得改变裁决 */ } };
+  const ident = resolveIdentity(identityIndex, targetName, identWarn);
   if (ident) {
     // 两个键域都要试（与 ② 档同款理由）：常规情形键即真 id；键域漂移时键是名字、`name` 才是真 id
     //   ⇒ 索引可能落在任一域。漏一个就有一档会静默空转（本批实测即栽在这类「只试一次」上）。
@@ -161,7 +172,12 @@ export function laneOfTarget(ctx, deps, agent, targetName) {
     if (!viaRoster) return { lane: null, why: 'index-entry-incomplete' };
     return { lane: viaRoster, why: 'roster' };
   }
-  //   ④ 全 miss：归因必须能区分「有身份表但没有这个人」与「身份/名册面根本不在」（P3 的可观测性缺陷）
+  //   ④ 全 miss **三分**（AG-07；仓内纪律「词表只增不改」⇒ `identity-miss` 原义保留，不挪用给新情形）：
+  //      · ① 档命中过、但各键域都拿不到批条目 ⇒ `identity-hit-index-miss`
+  //        （「引擎认识这人，派发索引里没有他的批」；旧实现与真全 miss 同词 ⇒ 事故时无法归因）
+  //      · 有身份表但没有这个人 ⇒ `identity-miss`
+  //      · 身份/名册面根本不在 ⇒ `roster-unavailable`（P3 的可观测性缺陷的正解）
+  if (ident) return { lane: null, why: 'identity-hit-index-miss' };
   return { lane: null, why: identityIndex ? 'identity-miss' : 'roster-unavailable' };
 }
 

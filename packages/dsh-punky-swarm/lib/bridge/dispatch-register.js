@@ -20,8 +20,8 @@ import { ownerSessionIdOfExec, dispatchIndexEntryOf } from '../engine/dispatch.j
 import { sessionOf } from '../tools/shared.js'; // 会话解析与 swarm 工具同源（args.session ?? exec.agent.session.id）
 import { parseLaneHandleFromText, consumeLaneHandle, textOfDispatchArgs } from './lane-handle.js'; // 派发句柄（C 档唯一凭证）
 // 【本批 roster-selfhold-20261121】身份表写点与行构造单点（判据 `plan/spec.md` §R-3 / §C-1）。
-//   写侧只调 `identityEntryOf` 构造行形状（禁在本文件自写行形状）；读侧解析见 `identity-index.js#resolveIdentity`。
-import { identityEntryOf, identityTitleOf, applyRosterRows } from './identity-index.js';
+//   写侧只调 `recordWorkerIdentity`（它内部经 `identityEntryOf` 构造行形状；本文件禁自写行形状）；读侧解析见 `identity-index.js#resolveIdentity`。
+import { identityTitleOf, applyRosterRows, recordWorkerIdentity } from './identity-index.js';
 // 【批 identity-probe-20261121 · title 档】`labelOf` 的逆函数 —— 单点同处（`engine/dispatch-bind.js`），禁第二份格式解析。
 import { labelPartsOf } from '../engine/dispatch-bind.js';
 import { createRosterPort } from '../provider-dsh/roster.js';
@@ -143,7 +143,12 @@ export function installDispatchRegistration(ctx, deps = {}) {
     const entry = ownerSessionId ? { lane, workerSessionId, ownerSessionId } : { lane, workerSessionId };
     store.appendEvent(sessionId, batchId, EVT_MEMBER_DISPATCH, entry);
     indexMap?.set(workerSessionId, dispatchIndexEntryOf(sessionId, batchId, lane, ownerSessionId));
-    if (identityIndex) identityIndex.set(workerSessionId, identityEntryOf(workerSessionId, { title, batchId, lane }));
+    if (identityIndex) {
+      // 【AG-03】身份写点走唯一入口：同 (batchId,lane) 的旧代在此被标 superseded（旧行 title 不改写）。
+      //   唯一性只能由**写侧**保证 —— 名册投影没有代际信息（`list_agents` 的 output.schema 只有
+      //   name/status/description），回填侧不存在可判别活行的字段，禁改成"取插入序最后一条"的猜法。
+      recordWorkerIdentity(identityIndex, workerSessionId, { title, batchId, lane }, (m) => logger?.warn?.(m));
+    }
     registered++;
     return true;
   };

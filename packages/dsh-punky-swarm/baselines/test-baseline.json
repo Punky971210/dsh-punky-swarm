@@ -289,11 +289,11 @@
       "todos": 0
     },
     "test/batch-status-lane-activity.test.js": {
-      "asserts": 23,
-      "blankLines": 11,
-      "lines": 120,
+      "asserts": 31,
+      "blankLines": 15,
+      "lines": 211,
       "tautologies": 0,
-      "tests": 6,
+      "tests": 7,
       "todos": 0
     },
     "test/batch-status-limit.test.js": {
@@ -1209,19 +1209,19 @@
       "todos": 0
     },
     "test/identity-index.test.js": {
-      "asserts": 61,
+      "asserts": 63,
       "blankLines": 24,
-      "lines": 289,
+      "lines": 297,
       "tautologies": 0,
       "tests": 13,
       "todos": 0
     },
     "test/identity-title-harvest.test.js": {
-      "asserts": 21,
-      "blankLines": 15,
-      "lines": 120,
+      "asserts": 41,
+      "blankLines": 33,
+      "lines": 258,
       "tautologies": 0,
-      "tests": 11,
+      "tests": 15,
       "todos": 0
     },
     "test/identity-title-wiring.test.js": {
@@ -1289,11 +1289,11 @@
       "todos": 0
     },
     "test/intervention-throttle-skip-why.test.js": {
-      "asserts": 18,
-      "blankLines": 21,
-      "lines": 282,
+      "asserts": 30,
+      "blankLines": 30,
+      "lines": 376,
       "tautologies": 0,
-      "tests": 9,
+      "tests": 13,
       "todos": 0
     },
     "test/intervention-throttle.test.js": {
@@ -1761,11 +1761,11 @@
       "todos": 0
     },
     "test/roster-identity-fallback.test.js": {
-      "asserts": 34,
-      "blankLines": 14,
-      "lines": 142,
+      "asserts": 42,
+      "blankLines": 20,
+      "lines": 195,
       "tautologies": 0,
-      "tests": 9,
+      "tests": 12,
       "todos": 0
     },
     "test/roster-port-hostname.test.js": {
@@ -2201,11 +2201,11 @@
       "todos": 0
     },
     "test/webui-runtime-config.test.js": {
-      "asserts": 239,
-      "blankLines": 51,
-      "lines": 735,
+      "asserts": 246,
+      "blankLines": 56,
+      "lines": 803,
       "tautologies": 0,
-      "tests": 39,
+      "tests": 41,
       "todos": 0
     },
     "test/worker-notify-wake.test.js": {
@@ -2249,7 +2249,7 @@
       "todos": 0
     }
   },
-  "generatedAt": "2026-11-22T09:18:44Z",
+  "generatedAt": "2026-11-22T15:53:29Z",
   "generatedBy": "scripts/baseline-snapshot.mjs",
   "kind": "test-baseline",
   "metricSemantics": {
@@ -2260,15 +2260,15 @@
     "tests": "top-level `test(` call sites in code region (test.todo excluded)",
     "todos": "`test.todo(` call sites in code region"
   },
-  "reason": "sdflow-code-review-20261121 P0 修复波（配置面 AG-01/08/10 + 判据面 AG-02 + 基线解耦 AG-05/U-3 + 判据缺口 F-1..F-4）新增用例：scan tests 2533->2564 (+31) / asserts 12149->12279 (+130) / tautologies 0->0；changed 5: governance-config(+1/+2) identity-index(+1/+9) intervention-throttle(+11/+62) watch-heartbeat(+3/+5) webui-runtime-config(+3/+11)；added 2: intervention-throttle-assembly(+3/+23) intervention-throttle-skip-why(+9/+18)；运行器 2586->2619 (+33 tests, fail 恒 2 属本轮漂移，重生后归零)。注：snapshot 的 tests 计数(+31)与运行器 tests 计数(+33)非同一度量，两个数已分别标来源",
+  "reason": "sdflow-p1-fix-20261122 P1 修复波（AG-03 身份表绑错行 + AG-04 activity 渲染带态 + AG-06 warn 接线 + AG-07 归因拆词 + AG-09 回归护栏）：scan tests 2564->2578 (+14) / asserts 12279->12336 (+57) / tautologies 0->0；changed 6: batch-status-lane-activity(+1/+8) identity-index(+0/+2) identity-title-harvest(+4/+20) intervention-throttle-skip-why(+4/+12) roster-identity-fallback(+3/+8) webui-runtime-config(+2/+7)；运行器 2619->2634 tests，重生前 2 红均为 e2-1/e2-13 基线自洽、重生后归零。注：snapshot 的 tests 计数(+14)与运行器 tests 计数(+15)非同一度量，已分别标来源",
   "schema": 1,
   "totals": {
-    "asserts": 12279,
-    "blankLines": 7073,
+    "asserts": 12336,
+    "blankLines": 7115,
     "files": 281,
-    "lines": 74835,
+    "lines": 75287,
     "tautologies": 0,
-    "tests": 2564,
+    "tests": 2578,
     "todos": 0
   }
 }

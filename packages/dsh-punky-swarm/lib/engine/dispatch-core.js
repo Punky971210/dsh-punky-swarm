@@ -23,7 +23,7 @@ import { issueLaneHandle, consumeLaneHandle } from '../bridge/lane-handle.js';
 import { createAgentPort } from '../provider-dsh/agent.js';
 import { EVT_MEMBER_DISPATCH } from '../state/event-types.js';
 // 【批 title-live-20261121】身份表行构造单点（禁自写行形状，C-1）。
-import { identityEntryOf } from '../bridge/identity-index.js';
+import { recordWorkerIdentity } from '../bridge/identity-index.js';
 import { SUITE_DENY_TOOLS } from './suite.js';
 import { readCapability } from '../assembly/schema.js';
 import { expectedWorkerSessionOf } from '../state/dispatch-events.js';
@@ -281,8 +281,11 @@ export async function dispatchLaneCore({ ctx, store, root, liveConfig, exec, ses
   //   `list_agents` 的 title 收割无行可配（活体实测 `filled=0`）。此处与 `member.dispatch` 同点写入。
   //   `title` 先留 `null`：引擎自派只拿得到会话 id，`agent-N` 要等 `list_agents` 投影回来后由
   //   `applyRosterRows` 回填（时机天然闭环，见 `identity-index.js`）。
+  //   【AG-03】写点唯一化：同 `(batchId,lane)` 的旧代在此被标 `superseded`（旧行 title 不改写、不删行）——
+  //   返工后名册里两代长得一样、又没有会话 id 可区分，唯一性只能在写侧建立，回填侧只认活行。
   if (identityIndex instanceof Map && workerSessionId && !identityIndex.has(workerSessionId)) {
-    identityIndex.set(workerSessionId, identityEntryOf(workerSessionId, { title: null, batchId, lane }));
+    recordWorkerIdentity(identityIndex, workerSessionId, { title: null, batchId, lane },
+      (m) => ctx?.logger?.warn?.(m));
   }
   try { consumeLaneHandle(h.token, { batchId, lane }); } catch {  }
   return { ...base, spawned: true, workerSessionId };

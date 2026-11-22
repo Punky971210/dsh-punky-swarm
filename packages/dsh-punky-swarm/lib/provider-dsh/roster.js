@@ -97,7 +97,13 @@ export function createRosterPort(ctx, agent, deps = {}) {
     sessionOf(name) {
       if (typeof name !== 'string' || name.length === 0) return null;
       if (identityIndex) {
-        const ident = resolveIdentity(identityIndex, name);
+        // 【AG-06】`resolveIdentity` 的第三参 `warn` 必须接上（缺口的原形态就是「两处生产调用点都不传」
+        //   ⇒ 同名多行的「取插入序最后一条」只在单测里跑过，生产静默取一条）。
+        //   接的是留痕 sink 而非控制流：`ctx.logger.warn` 缺席/抛错一律吞掉 ——
+        //   **留痕失败不得改变裁决**（仓内守卫纪律），反查结果不得因日志通道坏掉而变化。
+        const ident = resolveIdentity(identityIndex, name, (m) => {
+          try { ctx?.logger?.warn?.(m); } catch { /* 留痕失败不得改变裁决 */ }
+        });
         if (ident) return ident.workerSessionId;
       }
       if (!hostAvailable) return null;

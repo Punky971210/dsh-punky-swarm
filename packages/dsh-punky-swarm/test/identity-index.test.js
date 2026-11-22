@@ -272,17 +272,25 @@ test('AC-03② createIdentityIndex 行为：默认为空、写后能读、实例
 });
 
 // ══ AC-2 ① · 源级：身份写入与 `member.dispatch` 写入在**同一个 register 函数体**内 ═══════════════
-test('AC-2 ① 源级：identityIndex.set( 与 dispatchIndex 索引写入同处 register 函数体（同点同守卫）', () => {
+// 【批 sdflow-p1-fix-20261122 · lane e1-ag03】写侧单点化（AG-03）后，register 内的身份写入不再是裸
+//   `identityIndex.set(`，而是唯一入口 `recordWorkerIdentity(identityIndex, …)`（它内部才 set）。
+//   判据语义不变：**同一函数体、同一幂等守卫之后、只此一处**。本用例随之改锁该入口，
+//   并反向锁死「不得再出现裸 set」——否则单点化会被下一次手改悄悄退回去。
+test('AC-2 ① 源级：身份写入（recordWorkerIdentity）与 dispatchIndex 索引写入同处 register 函数体（同点同守卫）', () => {
   const src = fs.readFileSync(REGISTER_JS, 'utf8');
   const start = src.indexOf('const register = (');
   assert.ok(start >= 0, '前置：`dispatch-register.js` 必须存在 `const register = (` 写点函数（实测缺失）');
   const end = src.indexOf('return true;', start);
   assert.ok(end > start, '前置：register 函数体须以 `return true;` 收尾（实测未找到边界）');
   const body = src.slice(start, end);
-  assert.ok(/identityIndex\.set\(/.test(body),
-    '身份表写入必须落在 register 函数体内（AC-2 ① 的源级判据）；实际函数体=\n' + body);
+  assert.ok(/recordWorkerIdentity\(identityIndex/.test(body),
+    '身份表写入必须落在 register 函数体内（AC-2 ① 的源级判据；AG-03 后经唯一入口 recordWorkerIdentity）；实际函数体=\n' + body);
+  assert.ok(!/identityIndex\.set\(/.test(body),
+    'register 内**不得**再有裸 `identityIndex.set(`：同 (batchId,lane) 唯一性只能由唯一写点保证，两处 set 必然漏一处。实际函数体=\n' + body);
   assert.ok(/indexMap\?\.set\(/.test(body), '同一函数体内须有 dispatchIndex 的索引写入（indexMap 是它的 Map 归一化形）');
   assert.ok(/EVT_MEMBER_DISPATCH/.test(body), '同一函数体内须有 `member.dispatch` 事件写入（真同点，不是邻近函数）');
   assert.ok(/if \(indexMap\?\.has\(workerSessionId\)\) return false;/.test(body),
     '幂等守卫必须在两条写入之前（同一守卫管住两者，R-3）');
+  assert.ok(body.indexOf('if (indexMap?.has(workerSessionId)) return false;') < body.indexOf('recordWorkerIdentity(identityIndex'),
+    '幂等守卫必须**先于**身份写入（顺序锁：守卫后移等于把幂等让位）');
 });

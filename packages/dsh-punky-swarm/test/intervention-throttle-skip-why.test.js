@@ -47,8 +47,9 @@ const REACHABLE_SKIP_WHY = [
   'roster-name-miss',          // laneOfTarget:129
   'index-miss-after-roster',   // laneOfTarget:131
   'index-entry-incomplete',    // laneOfTarget:133
-  'identity-miss',             // laneOfTarget:137（有身份表）
-  'roster-unavailable',        // laneOfTarget:137（无身份表）
+  'identity-miss',             // laneOfTarget:④（有身份表但没有这个人）
+  'identity-hit-index-miss',   // laneOfTarget:④（身份命中但派发索引无条目；AG-07 新增词，只增不改）
+  'roster-unavailable',        // laneOfTarget:④（无身份表）
   'store-unavailable',         // interventionDecision:215
   'batch-not-found',           // :217
 ];
@@ -166,6 +167,14 @@ const SKIP_CASES = [
       depsOf({ index: new Map(), identityIndex: new Map([['ws-9', { name: 'ws-9', title: 'agent-9', batchId: 'b1', lane: 'L1' }]]) }), NOW),
   },
   {
+    why: 'identity-hit-index-miss',
+    label: '身份表认得这个人、但派发索引无该键 ⇒ 独立归因（AG-07：不与「表里没这个人」混）',
+    // identityIndex 有 `title='agent-9'` 的行 ⇒ ① 档命中；索引空 ⇒ ①/② 都拿不到批归属；
+    // 名册面不在 ⇒ ③ 不适用 ⇒ ④ 落到「身份命中但索引无条目」这一支
+    run: () => interventionDecision(sendExec({ agent: 'agent-9' }), noRosterCtx(),
+      depsOf({ index: new Map(), identityIndex: new Map([['ws-9', { name: 'ws-9', title: 'agent-9', batchId: 'b1', lane: 'L1' }]]) }), NOW),
+  },
+  {
     why: 'roster-unavailable',
     label: '无身份表且名册面不在 ⇒ roster-unavailable（与 identity-miss 可辨）',
     // 同上但**不给** identityIndex
@@ -279,3 +288,88 @@ test('AC-FIX-06 附 · skip 归因被留痕消费：why 进入守卫体的 warn�
   assert.ok(warns.some((m) => m.includes('not-guarded-tool')),
     'skip 的 why 必须进入留痕面（否则「零命中」不可归因）；实际 warn=' + JSON.stringify(warns));
 });
+
+// ══ AG-06①（AC-P1-03 ①③④）· 生产入口留痕：`interventionDecision` 这一处调用点 ═════════════════════
+//   缺口原文（`audit/gap-list.md` AG-06）：`resolveIdentity` 的 `warn` 第三参在两处生产调用点都不传
+//   ⇒ 同名多行**静默取一条**，只在单测里跑到过留痕。
+//   本节的入口 = `interventionDecision(...)`（**生产入口**，不是直调 `resolveIdentity` —— 直调测不到
+//   「调用点漏传」这个缺陷形态）。另一处入口（`createRosterPort(...).sessionOf`）在
+//   `test/roster-identity-fallback.test.js` 的 AG-06②③④。
+//
+//   选行方向硬约定（`plan/acceptance-p1.md` R-1，与 `e1-ag03` 同向）：同名多行取**插入序最后写入**那一行。
+
+/** 两行同 `title='agent-9'`（插入序：`ws-OLD` 先写、`ws-NEW` 后写 ⇒ 活行 = `ws-NEW`）。 */
+const TITLE_AMBIGUOUS_IDENTITY = () => new Map([
+  ['ws-OLD', { name: 'ws-OLD', title: 'agent-9', batchId: 'b1', lane: 'L-old' }],
+  ['ws-NEW', { name: 'ws-NEW', title: 'agent-9', batchId: 'b1', lane: 'L1' }],
+]);
+
+/** 单行身份表（`agent-9` 只有一行）—— ③ 反面对照用。 */
+const TITLE_UNIQUE_IDENTITY = () => new Map([
+  ['ws-NEW', { name: 'ws-NEW', title: 'agent-9', batchId: 'b1', lane: 'L1' }],
+]);
+
+/** 可观测 sink 的 ctx（生产写的也是 `ctx.logger.warn` 这一条通道）。 */
+const warnSinkCtxOf = () => {
+  const warns = [];
+  return { ctx: { logger: { warn: (m) => warns.push(String(m)) } }, warns };
+};
+
+test('AG-06① 生产入口留痕：同名多行 ⇒ interventionDecision 经 ctx.logger.warn 落一条 identity-title-ambiguous（含命中行数）', () => {
+  const { ctx, warns } = warnSinkCtxOf();
+  const dec = interventionDecision(sendExec({ agent: 'agent-9' }), ctx,
+    depsOf({ index: new Map(), identityIndex: TITLE_AMBIGUOUS_IDENTITY() }), NOW);
+  const hits = warns.filter((m) => m.includes('identity-title-ambiguous'));
+  assert.equal(hits.length, 1,
+    '同名多行必须在**生产入口**落一条留痕（缺口形态 = 0 条）；实际 warn=' + JSON.stringify(warns));
+  assert.ok(hits[0].includes('命中 2 行'),
+    '留痕必须报出命中行数（否则「同名」不可归因）；实际=' + hits[0]);
+  assert.equal(dec.verdict, 'skip', '前置：派发索引无条目 ⇒ 仍 fail-open（留痕不改裁决）');
+});
+
+test('AG-06③ 反面对照：单行 title 命中 ⇒ 留痕 0 条（防「永久 warn」蒙过 ①）', () => {
+  const { ctx, warns } = warnSinkCtxOf();
+  const dec = interventionDecision(sendExec({ agent: 'agent-9' }), ctx,
+    depsOf({ index: new Map(), identityIndex: TITLE_UNIQUE_IDENTITY() }), NOW);
+  assert.equal(dec.verdict, 'skip', '前置：单行命中但索引无条目 ⇒ 同样 skip');
+  assert.equal(warns.filter((m) => m.includes('identity-title-ambiguous')).length, 0,
+    '单行命中不得落「同名」留痕（否则留痕与缺陷无因果关系）；实际=' + JSON.stringify(warns));
+});
+
+test('AG-06④ 留痕不得改变裁决：双行/单行 × 正常 sink/抛出 sink/无 logger 的 verdict+why 逐字段相等', () => {
+  const pick = (d) => ({ verdict: d.verdict, why: d.why });
+  const run = (ctx, identityIndex) => pick(interventionDecision(sendExec({ agent: 'agent-9' }), ctx,
+    depsOf({ index: new Map(), identityIndex }), NOW));
+  const baseline = run(warnSinkCtxOf().ctx, TITLE_UNIQUE_IDENTITY());
+  assert.equal(baseline.verdict, 'skip', '前置：基线读数为 skip');
+  const variants = {
+    '双行 + 正常 sink': run(warnSinkCtxOf().ctx, TITLE_AMBIGUOUS_IDENTITY()),
+    '双行 + sink 抛错': run({ logger: { warn: () => { throw new Error('log channel down'); } } }, TITLE_AMBIGUOUS_IDENTITY()),
+    '双行 + 无 logger': run({}, TITLE_AMBIGUOUS_IDENTITY()),
+  };
+  for (const [label, got] of Object.entries(variants)) {
+    assert.deepEqual(got, baseline,
+      label + '：留痕不得改变裁决（本仓纪律：留痕失败不得改变裁决）；实际=' + JSON.stringify(got));
+  }
+});
+
+// ══ AG-07（AC-P1-04 ①②③④）· 归因拆分：两性质不同的故障不得同词 ════════════════════════════════
+//   缺口原文（`audit/gap-list.md` AG-07）：档①「身份命中但派发索引无条目」与「真全 miss」都返回
+//   `identity-miss` ⇒ 事故时无法区分「引擎认识这人、只是派发索引里没有他的批」与「引擎根本不认识这人」。
+//   纪律（C-4 / 仓内「词表只增不改」）：**新增** `identity-hit-index-miss`，`identity-miss` 原义保留不变。
+test('AG-07①②③④ 归因拆分：S1（身份命中但索引无条目）与 S2（真全 miss）why 必须不同，且裁决都不变', () => {
+  const identityHitOnly = () => new Map([['ws-9', { name: 'ws-9', title: 'agent-9', batchId: 'b1', lane: 'L1' }]]);
+  // S1：身份表认得出 `agent-9`，但派发索引（空 Map）里没有 `ws-9` 的批条目
+  const S1 = laneOfTarget(noRosterCtx(), depsOf({ index: new Map(), identityIndex: identityHitOnly() }), null, 'agent-9');
+  // S2：身份表里根本没有 `ghost` 这个人
+  const S2 = laneOfTarget(noRosterCtx(), depsOf({ index: new Map(), identityIndex: identityHitOnly() }), null, 'ghost');
+  assert.notEqual(S1.why, S2.why,
+    '① 两种性质不同的故障必须可分；实际 S1=' + JSON.stringify(S1.why) + ' S2=' + JSON.stringify(S2.why));
+  assert.ok(S1.why.trim().length > 0 && S2.why.trim().length > 0, '② 两者 why 均非空串');
+  assert.equal(S2.why, 'identity-miss',
+    '③ 「表里没这个人」的既有语义**不得**被挪用给 S1；实际=' + JSON.stringify(S2.why));
+  assert.equal(S1.why, 'identity-hit-index-miss',
+    '新词须点名「身份命中但派发索引无条目」（旧词原义保留 = 词表只增不改）；实际=' + JSON.stringify(S1.why));
+  assert.deepEqual([S1.lane, S2.lane], [null, null], '④ 归因变、裁决不得变');
+});
+

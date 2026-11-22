@@ -26,6 +26,9 @@ import os from 'node:os';
 import { validateGovernancePayload, validateWatchPayload, createRuntimeConfigService } from '../lib/panel/webui/runtime-config.js';
 import { createApi } from '../lib/panel/api.js';
 import { createStore } from '../lib/state/store.js';
+// 【AG-09（AC-P1-05）】跨面串联：写通道侧必须与守卫侧读**同一份**盘上配置，才算「description 的宣称有位可背」。
+//   只取守卫的两个纯函数，不接装配面（装配面已有 `intervention-throttle.test.js` 覆盖）。
+import { interventionDecision, throttleConfigOf } from '../lib/tools/intervention-throttle-guard.js';
 
 // 【2026-10-25 CI 修复】同 api-config.test.js：硬编码 `D:\dsh\_tmp\dsh-tmp` 在 posix 上是相对路径，
 //   会把临时目录造进仓库内并触发 AC-pack2-12 越界判红。改跨平台 tmpdir（可用 `PUNKY_TEST_TMP` 覆盖）。
@@ -732,3 +735,68 @@ test('AC-FIX-02③ 拒写后盘上内容不变；非布尔 observe/enforce 亦�
     assert.equal(r.ok, false, `throttle.${k} 非布尔必须拒写（got ${JSON.stringify(v)}）`);
   }
 });
+
+// ── AG-09（AC-P1-05）· 跨面串联护栏：写通道 → 盘上 JSON → 守卫 ─────────────────────────────────
+//   缺口原文（`audit/gap-list.md` AG-09）：工具 `description` 宣称「连发会被干预节流守卫拒绝」，
+//   而 `enforce` 当时**不可达**（配置到不了守卫）。缺口成立的**必要条件**是「不可达」那一半 ——
+//   上游 AG-01 修好后它已不成立，故本条**不改码**，只做回归护栏：
+//     · 谁把读口径（`governance.hook.throttle`）或写白名单（`HOOK_FORM_KEYS`）改回去，这里立刻红；
+//     · 反过来，`enforce` 真能开 ⇒ description 的宣称不再是「未接线能力」。
+//   判据只吃：写通道回执 + 盘上 JSON + 守卫返回对象（**禁**读源码文本；本件可叠加读拦截双跑）。
+const AG09_LANE = { sessionId: 'sess-ag09', batchId: 'b-ag09', lane: 'l-a' };
+const AG09_NOW = Date.parse('2026-11-22T12:00:00.000Z');
+
+/** 窗口内「无新活动」的批：dispatch 在 2h 前、基线在 30s 前（窗口 60s）⇒ 判据走到 deny 那一支。 */
+const ag09Batch = () => ({
+  lanes: { 'l-a': 'running' },
+  events: [
+    { ts: '2026-11-22T10:00:00.000Z', type: 'member.dispatch', lane: 'l-a' },
+    { ts: new Date(AG09_NOW - 30_000).toISOString(), type: 'intervention.baseline', lane: 'l-a' },
+  ],
+});
+const ag09Exec = () => ({
+  name: 'send_message',
+  arguments: { agent: 'agent-9', message: 'nudge' },
+  agent: { session: { id: 'leader-1' } },
+});
+const ag09Deps = (config) => ({
+  config,
+  dispatchIndex: new Map([['agent-9', AG09_LANE]]),
+  store: { readBatch: () => ag09Batch() },
+});
+
+test('AG-09①② 跨面串联：写通道落盘 ⇒ 盘上 throttle 三键逐键相等 ⇒ 该 JSON 原样喂守卫得 deny；只关 enforce ⇒ allow', () => {
+  const root = freshRoot();
+  const svc = createRuntimeConfigService({ root });
+  // ① 写通道（真落盘 + 原子写）
+  const out = svc.writeGovernance({
+    governance: { hook: { throttle: { observe: true, enforce: true, windowMs: 60000 } } },
+  });
+  assert.equal(out.ok, true, '写通道必须接受 throttle（否则 description 的宣称会重新变成假宣称）；errors=' + JSON.stringify(out.errors));
+  // ② 盘上 JSON —— 守卫读的就是这一条口径
+  const onDisk = JSON.parse(fs.readFileSync(path.join(root, 'config', 'runtime.json'), 'utf8'));
+  assert.deepEqual(onDisk?.governance?.hook?.throttle, { observe: true, enforce: true, windowMs: 60000 },
+    '盘上 governance.hook.throttle 三键必须逐键相等（合并器不得静默丢弃/改写）');
+  // ③ 守卫（原样喂盘上 JSON）
+  const denied = interventionDecision(ag09Exec(), {}, ag09Deps(onDisk), AG09_NOW);
+  assert.equal(denied.verdict, 'deny', 'enforce:true + 窗口内无新活动 ⇒ 必须真拒；实际=' + JSON.stringify(denied));
+  assert.ok(String(denied.reason).startsWith('intervention-throttled:'),
+    '拒因必须带模型可见前缀 `intervention-throttled:`；实际=' + denied.reason);
+  // 对照：同一份盘上配置**只差一键** ⇒ 必须放行（证明 deny 由 enforce 引起，不是别的巧合）
+  const relaxed = JSON.parse(JSON.stringify(onDisk));
+  relaxed.governance.hook.throttle.enforce = false;
+  assert.equal(interventionDecision(ag09Exec(), {}, ag09Deps(relaxed), AG09_NOW).verdict, 'allow',
+    '只把 enforce 改 false ⇒ 必须放行（对照面：deny 确实来自 enforce）');
+});
+
+test('AG-09③ 非法值双面同判：windowMs=500 / "60000" 写通道拒（ok:false）且守卫侧回落缺省 300000', () => {
+  for (const bad of [500, '60000']) {
+    const root = freshRoot();
+    const svc = createRuntimeConfigService({ root });
+    const r = svc.writeGovernance({ governance: { hook: { throttle: { windowMs: bad } } } });
+    assert.equal(r.ok, false, 'windowMs=' + JSON.stringify(bad) + ' 必须被写通道拒（与守卫同一门限 ≥1000）');
+    assert.equal(throttleConfigOf({ config: { governance: { hook: { throttle: { windowMs: bad } } } } }).windowMs, 300_000,
+      '守卫侧同一非法值必须回落缺省 300000（双面同判，不得一边收一边拒）；bad=' + JSON.stringify(bad));
+  }
+});
+

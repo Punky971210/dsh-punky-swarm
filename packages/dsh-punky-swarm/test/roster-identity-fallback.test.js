@@ -123,6 +123,59 @@ test('S3 sessionOf 三档（有身份表在场时仍成立）：宿主命中 ⇒
 });
 
 // ══ C-5 · 既有两参行为逐字不变（宿主在场时的读数与改造前一致）══════════════════════════════════
+// ══ AG-06（AC-P1-03 ②③④）· 同名多行必须经**生产入口**落一条留痕 ══════════════════════════════
+//   缺口原文（旧批 `audit/gap-list.md` AG-06）：`resolveIdentity` 的 `warn` 参数在两处生产调用点
+//   （本件的 `createRosterPort(...).sessionOf` 与 `interventionDecision(...)`）**都不传**
+//   ⇒「同名多行落一条留痕」只在单测里跑过，生产里静默取一条。
+//
+//   为什么必须经生产入口而不是直调 `resolveIdentity`：直调只测到被调方，测不到「调用点漏传」本身
+//   —— 而漏传才是缺口形态。另一处入口的用例在 `test/intervention-throttle-skip-why.test.js`（AG-06①）。
+//
+//   选行方向硬约定（`plan/acceptance-p1.md` R-1，与 `e1-ag03` 同向）：同名多行取**插入序最后写入**那一行。
+
+/** 两行同 `title='agent-9'`（插入序：`ws-OLD` 先写、`ws-NEW` 后写 ⇒ 活行 = `ws-NEW`）。 */
+const ambiguousIdentity = () => {
+  const index = createIdentityIndex();
+  index.set('ws-OLD', identityEntryOf('ws-OLD', { title: 'agent-9', batchId: 'b1', lane: 'l-old' }));
+  index.set('ws-NEW', identityEntryOf('ws-NEW', { title: 'agent-9', batchId: 'b1', lane: 'l-new' }));
+  return index;
+};
+
+/** 可观测 sink 的 ctx（`ctx.logger.warn` 收集 —— 生产写的也是这一条通道）。 */
+const warnSinkCtx = () => {
+  const warns = [];
+  return { ctx: { logger: { warn: (m) => warns.push(String(m)) } }, warns };
+};
+
+test('AG-06② 生产入口留痕：同名多行 ⇒ createRosterPort(...).sessionOf 落一条 identity-title-ambiguous（含命中行数）', () => {
+  const { ctx, warns } = warnSinkCtx();
+  const port = createRosterPort(ctx, null, { identityIndex: ambiguousIdentity() });
+  assert.equal(port.sessionOf('agent-9'), 'ws-NEW', '前置：同名多行取插入序最后一条（与 e1-ag03 侧同向）');
+  const hits = warns.filter((m) => m.includes('identity-title-ambiguous'));
+  assert.equal(hits.length, 1,
+    '同名多行必须在**生产入口**落一条留痕（缺口形态 = 0 条）；实际 warn=' + JSON.stringify(warns));
+  assert.ok(hits[0].includes('命中 2 行'),
+    '留痕必须报出命中行数（否则「同名」不可归因）；实际=' + hits[0]);
+});
+
+test('AG-06③ 反面对照：单行 title 命中 ⇒ 留痕 0 条（防「永久 warn」蒙过 ②）', () => {
+  const { ctx, warns } = warnSinkCtx();
+  const port = createRosterPort(ctx, null, { identityIndex: seededIdentity() });
+  assert.equal(port.sessionOf('agent-1'), 'ws-1', '前置：单行 title 命中确实成功');
+  assert.equal(warns.filter((m) => m.includes('identity-title-ambiguous')).length, 0,
+    '单行命中不得落「同名」留痕（否则留痕与缺陷无因果关系）；实际=' + JSON.stringify(warns));
+});
+
+test('AG-06④ 留痕不得改变裁决：warn 抛错 / 无 logger 时 sessionOf 读数与基线逐字相等', () => {
+  const baseline = createRosterPort(warnSinkCtx().ctx, null, { identityIndex: ambiguousIdentity() }).sessionOf('agent-9');
+  const throwing = createRosterPort({ logger: { warn: () => { throw new Error('log channel down'); } } }, null,
+    { identityIndex: ambiguousIdentity() }).sessionOf('agent-9');
+  const silent = createRosterPort({}, null, { identityIndex: ambiguousIdentity() }).sessionOf('agent-9');
+  assert.equal(baseline, 'ws-NEW', '前置：基线读数');
+  assert.equal(throwing, baseline, '留痕通道抛错**不得**改变反查结果（仓内纪律：留痕失败不得改变裁决）');
+  assert.equal(silent, baseline, '无 logger 时同样不得改变裁决');
+});
+
 test('C-5 两参调用 + 宿主在场：read/sessionOf 读数与改造前逐字一致', () => {
   const rows = [
     { id: 'sess-a', name: 'manager', role: 'lead', status: 'running' },
