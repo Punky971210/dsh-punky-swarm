@@ -288,6 +288,14 @@
       "tests": 7,
       "todos": 0
     },
+    "test/batch-status-lane-activity.test.js": {
+      "asserts": 23,
+      "blankLines": 11,
+      "lines": 120,
+      "tautologies": 0,
+      "tests": 6,
+      "todos": 0
+    },
     "test/batch-status-limit.test.js": {
       "asserts": 31,
       "blankLines": 23,
@@ -515,7 +523,7 @@
     "test/deps-direction.test.js": {
       "asserts": 18,
       "blankLines": 24,
-      "lines": 303,
+      "lines": 308,
       "tautologies": 0,
       "tests": 5,
       "todos": 0
@@ -961,11 +969,11 @@
       "todos": 0
     },
     "test/governance-config.test.js": {
-      "asserts": 16,
-      "blankLines": 12,
-      "lines": 91,
+      "asserts": 18,
+      "blankLines": 15,
+      "lines": 157,
       "tautologies": 0,
-      "tests": 5,
+      "tests": 6,
       "todos": 0
     },
     "test/governance-decisions.test.js": {
@@ -1035,7 +1043,7 @@
     "test/governance-preset-loader.test.js": {
       "asserts": 71,
       "blankLines": 26,
-      "lines": 308,
+      "lines": 310,
       "tautologies": 0,
       "tests": 15,
       "todos": 0
@@ -1200,6 +1208,30 @@
       "tests": 1,
       "todos": 0
     },
+    "test/identity-index.test.js": {
+      "asserts": 61,
+      "blankLines": 24,
+      "lines": 289,
+      "tautologies": 0,
+      "tests": 13,
+      "todos": 0
+    },
+    "test/identity-title-harvest.test.js": {
+      "asserts": 21,
+      "blankLines": 15,
+      "lines": 120,
+      "tautologies": 0,
+      "tests": 11,
+      "todos": 0
+    },
+    "test/identity-title-wiring.test.js": {
+      "asserts": 8,
+      "blankLines": 16,
+      "lines": 90,
+      "tautologies": 0,
+      "tests": 4,
+      "todos": 0
+    },
     "test/import-only-ring.test.js": {
       "asserts": 8,
       "blankLines": 9,
@@ -1246,6 +1278,30 @@
       "lines": 113,
       "tautologies": 0,
       "tests": 2,
+      "todos": 0
+    },
+    "test/intervention-throttle-assembly.test.js": {
+      "asserts": 23,
+      "blankLines": 22,
+      "lines": 213,
+      "tautologies": 0,
+      "tests": 3,
+      "todos": 0
+    },
+    "test/intervention-throttle-skip-why.test.js": {
+      "asserts": 18,
+      "blankLines": 21,
+      "lines": 282,
+      "tautologies": 0,
+      "tests": 9,
+      "todos": 0
+    },
+    "test/intervention-throttle.test.js": {
+      "asserts": 121,
+      "blankLines": 57,
+      "lines": 700,
+      "tautologies": 0,
+      "tests": 37,
       "todos": 0
     },
     "test/judging-toolcount.test.js": {
@@ -1704,6 +1760,14 @@
       "tests": 4,
       "todos": 0
     },
+    "test/roster-identity-fallback.test.js": {
+      "asserts": 34,
+      "blankLines": 14,
+      "lines": 142,
+      "tautologies": 0,
+      "tests": 9,
+      "todos": 0
+    },
     "test/roster-port-hostname.test.js": {
       "asserts": 27,
       "blankLines": 22,
@@ -1907,7 +1971,7 @@
     "test/tools.test.js": {
       "asserts": 108,
       "blankLines": 44,
-      "lines": 500,
+      "lines": 501,
       "tautologies": 0,
       "tests": 23,
       "todos": 0
@@ -2025,11 +2089,11 @@
       "todos": 0
     },
     "test/watch-heartbeat.test.js": {
-      "asserts": 81,
-      "blankLines": 34,
-      "lines": 309,
+      "asserts": 86,
+      "blankLines": 41,
+      "lines": 382,
       "tautologies": 0,
-      "tests": 10,
+      "tests": 13,
       "todos": 0
     },
     "test/watch-hotconfig.test.js": {
@@ -2137,11 +2201,11 @@
       "todos": 0
     },
     "test/webui-runtime-config.test.js": {
-      "asserts": 228,
-      "blankLines": 47,
-      "lines": 689,
+      "asserts": 239,
+      "blankLines": 51,
+      "lines": 735,
       "tautologies": 0,
-      "tests": 36,
+      "tests": 39,
       "todos": 0
     },
     "test/worker-notify-wake.test.js": {
@@ -2185,7 +2249,7 @@
       "todos": 0
     }
   },
-  "generatedAt": "2026-11-17T15:12:55Z",
+  "generatedAt": "2026-11-22T09:18:44Z",
   "generatedBy": "scripts/baseline-snapshot.mjs",
   "kind": "test-baseline",
   "metricSemantics": {
@@ -2196,15 +2260,15 @@
     "tests": "top-level `test(` call sites in code region (test.todo excluded)",
     "todos": "`test.todo(` call sites in code region"
   },
-  "reason": "批 punky-guard-audit-20261117 收口重冻：B 组删除 5 条结构守护命中（2 REDUNDANT 过变异三关 + 3 STALE 按族规则1），连带 3 个用例对象与 2 条断言下线 —— capabilities-contract 2->1 用例/11->9 断言、session-fallback 9->8/45->43、gate-hardening-red 36->35/59->50；A/B/C 三组另放宽 10 处 OVERLOCKED 为「必含+登记」（就地 1:1 替换，断言条数不变）；C 组零删除",
+  "reason": "sdflow-code-review-20261121 P0 修复波（配置面 AG-01/08/10 + 判据面 AG-02 + 基线解耦 AG-05/U-3 + 判据缺口 F-1..F-4）新增用例：scan tests 2533->2564 (+31) / asserts 12149->12279 (+130) / tautologies 0->0；changed 5: governance-config(+1/+2) identity-index(+1/+9) intervention-throttle(+11/+62) watch-heartbeat(+3/+5) webui-runtime-config(+3/+11)；added 2: intervention-throttle-assembly(+3/+23) intervention-throttle-skip-why(+9/+18)；运行器 2586->2619 (+33 tests, fail 恒 2 属本轮漂移，重生后归零)。注：snapshot 的 tests 计数(+31)与运行器 tests 计数(+33)非同一度量，两个数已分别标来源",
   "schema": 1,
   "totals": {
-    "asserts": 11952,
-    "blankLines": 6879,
-    "files": 273,
-    "lines": 72686,
+    "asserts": 12279,
+    "blankLines": 7073,
+    "files": 281,
+    "lines": 74835,
     "tautologies": 0,
-    "tests": 2465,
+    "tests": 2564,
     "todos": 0
   }
 }

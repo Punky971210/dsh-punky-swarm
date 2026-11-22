@@ -211,6 +211,11 @@ export const WHITELIST = [
   { file: 'tools/tier-gate.js', symbol: 'createToolsPort', class: 'A3', reason: '同上：installGuard 属装配动作现场（且该方法是**追加**式，见文件头 A4 警示）' },
   { file: 'tools/write-provenance-guard.js', symbol: 'createToolsPort', class: 'A3', reason: '同上：installGuard 现场' },
   { file: 'tools/swarm-comms.js', symbol: 'createAgentPort', class: 'A3', reason: '需 per-call agent 会话（唤醒目标可每次不同）⇒ 不可预装配' },
+  // 【2026-11-18 新增 · N-2 干预节流守卫】两条与上面**同 class 同理由**，是既有模式的**同族复用**而非新方向：
+  //   棘轮防的是「无意新增依赖」，本处是守卫面唯一能落地的地方（`installGuard` 必须在装配动作现场）。
+  //   ⚠ 本次是本批**唯一一处棘轮放宽**，已在报告 §B-3 显式登记并待用户确认。
+  { file: 'tools/intervention-throttle-guard.js', symbol: 'createToolsPort', class: 'A3', reason: '同 tools/write-provenance-guard.js：installGuard 属装配动作现场（不构造 port 就无法注册守卫）' },
+  { file: 'tools/intervention-throttle-guard.js', symbol: 'createRosterPort', class: 'A3', reason: '同 bridge/dispatch-register.js：name→worker 会话须按 exec.agent 现取名册（`send_message` 只给名字，无 lane/batchId）' },
 ];
 
 // ── D-2：白名单结构可审计（4 字段 + class 值域 + reason 非空）────────────────────────────
@@ -227,7 +232,7 @@ test('D-2 白名单每条 4 字段、class ∈ {A1,A3}、reason 非空', () => {
   assert.deepEqual({
     A1: WHITELIST.filter((e) => e.class === 'A1').length,
     A3: WHITELIST.filter((e) => e.class === 'A3').length,
-  }, { A1: 3, A3: 8 }, '分类构成须为 A1=3 / A3=8（β 后 A1 应归零；A3 于 2026-11-06 因建批期 roster 实读新增 1 条）');
+  }, { A1: 3, A3: 10 }, '分类构成须为 A1=3 / A3=10（β 后 A1 应归零；A3 演进：2026-11-06 建批期 roster 实读 +1 ⇒ 8；2026-11-18 N-2 干预节流守卫 +2 ⇒ 10）');
 });
 
 // ── D-1 / D-3：**双向相等**（本判据的主体）──────────────────────────────────────────────

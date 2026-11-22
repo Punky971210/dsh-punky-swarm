@@ -28,6 +28,20 @@ export const ownerOfExec = (exec) => exec?.agent?.id ?? exec?.agent?.agentId ?? 
 export function labelOf(batchId, lane) {
   return LABEL_PREFIX + String(batchId) + ':' + String(lane);
 }
+/** `labelOf` 的**逆函数**（单点同处，禁第二份格式解析）：`'punky-swarm:<batch>:<lane>'` ⇒ `{batchId, lane}`。
+ *  ⚠ 命名刻意避开已删符号的公共前缀 —— `test/prune-verify.test.js` 用**子串计数**核残留，
+ *    同前缀的新符号会被误判；且**本注释也不得复写该被删符号名**（复写即自相矛盾，实测踩过两次）。 */
+export function labelPartsOf(label) {
+  if (typeof label !== 'string') return null;
+  if (!label.startsWith(LABEL_PREFIX)) return null;
+  const rest = label.slice(LABEL_PREFIX.length);
+  const at = rest.indexOf(':');
+  if (at <= 0 || at === rest.length - 1) return null;
+  const batchId = rest.slice(0, at);
+  const lane = rest.slice(at + 1);
+  if (!batchId || !lane || lane.includes(':')) return null;
+  return { batchId, lane };
+}
 
 const asSessionId = (v) => (typeof v === 'string' && v.length > 0 ? v : null);
 export function ownerSessionIdOfExec(exec) {

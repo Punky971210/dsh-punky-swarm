@@ -77,7 +77,7 @@ export function buildLaneTools(cx) {
     }),
     defineTool({
       name: "member_settle",
-      description: "成员结算：running->review->merged/failed/skipped/conflict，限该批 owner。merged 前验 Tier3（plan 契约、exec outputs、audit produce、targets 落盘）；audit lane 产物含独立行 needHuman: true 时 merged 的 note 须带 human:<裁决人>:<时间>:<结论>，缺则拒 GATE_NEEDHUMAN_PENDING（conflict 驳回不强制）；exec 层可声明 gate: <命令>（exit 0 通过）。audit lane 不自动结算 ⇒ 先 member_set_status(review) 再调本工具；完成判定靠三查（batch_status、log_export、产物根 glob）。abort 批 danglingLanes 属预期残留。失败必带 GATE_* 码。",
+      description: "成员结算：running->review->merged/failed/skipped/conflict，限该批 owner。merged 前验 Tier3（plan 契约、exec outputs、audit produce、targets 落盘）；audit lane 产物含独立行 needHuman: true 时 merged 的 note 须带 human:<裁决人>:<时间>:<结论>，缺则拒 GATE_NEEDHUMAN_PENDING（conflict 驳回不强制）；exec 层可声明 gate: <命令>（exit 0 通过）。audit lane 不自动结算 ⇒ 先 member_set_status(review) 再调本工具；完成判定靠三查（batch_status、log_export、产物根 glob）。abort 批 danglingLanes 属预期残留。失败必带 GATE_* 码。**成员长时间无响应的正确出口**：send_message 只能「喊」（下一步边界生效），本工具才是「收」；且结算不经过干预节流守卫（守卫被拒时改用它）。注意 settle(failed) 只表示账本收口，**不代表成员已停**（本模式不引入 interrupt_agent）。",
       parameters: {sourceRunId:{"type":"string","description":"来源 run（缺省取 agent.session.id），缺失即拒"},"batchId":{"type":"string","required":true},"lane":{"type":"string","required":true},"status":{"type":"string","required":true,"enum":TERMINAL_MEMBER_STATES},"note":{"type":"string","description":"简短备注（只留元数据，不复制正文）"},"session":{"type":"string","description":"批次归属会话（缺省=当前执行会话）"}},
       output: {
         schema: {"type":"object","additionalProperties":false,"properties":{"batchId":{"type":"string","required":true},"lane":{"type":"string","required":true},"status":{"type":"string","required":true},"settled":{"type":"boolean","required":true}}},
@@ -150,6 +150,9 @@ export function buildDispatchTools(cx) {
         return await dispatchLaneCore({
           ctx, store, root, liveConfig: readLiveConfig(deps), exec, sessionId,
           dispatchIndex: deps?.dispatchIndex,
+          // 【本批 roster-selfhold-20261121 · S3 接线⑤】身份表透传到派发核心：
+          //   缺这行则 `dispatchLaneCore` 的 `identityIndex` 恒 undefined ⇒ `agent.js:217` 身份优先恒失效（AG-2）。
+          identityIndex: deps?.identityIndex,
           batchId: args.batchId, lane: args.lane,
           leaderPrompt: args.prompt ?? '', exempt: args.exempt,
         });

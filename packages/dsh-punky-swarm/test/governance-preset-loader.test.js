@@ -190,6 +190,8 @@ const EXPECT_DEFAULTS = {
   defaults: { deny: 'DENY' },
   flags: { pause: false, narrow: false, defer: false },
   escalation: { enabled: false, threshold: 3, windowMs: 600000, primitives: ['DENY', 'NARROW'] },
+  // 【N-2】干预节流守卫（与 governance-config.test.js EXPECT_DEFAULTS 逐字同构，两处必须同步改）。
+  throttle: { observe: true, enforce: false, windowMs: 300000 },
 };
 
 test('T3-1 无 preset 键零行为差：resolve({}) / resolve({rules}) 与 EXPECT_DEFAULTS / 既有语义一致（回归）', () => {

@@ -48,6 +48,7 @@ export const GUARD_SOURCE = Object.freeze({
   APPROVAL: 'guard-approval-ticket',
   READONLY_SHELL: 'guard-readonly-shell',
   PROVENANCE: 'guard-write-provenance',
+  INTERVENTION_THROTTLE: 'guard-intervention-throttle',
 });
 
 /** 守卫拒态一律按 DENY 留痕（priority 取与 `classify.js` 的 DENY 档一致的值，不含收窄面）。 */
@@ -65,6 +66,7 @@ export function sourceOfGuardReason(reason) {
   if (r.startsWith(ALLOWLIST_PREFIX) || r.includes('allowlist-not-permitted')) return GUARD_SOURCE.ALLOWLIST;
   if (r.includes('approval-needed') || r.includes('approval-args-mismatch')) return GUARD_SOURCE.APPROVAL;
   if (r.startsWith(READONLY_PREFIX) || r.includes('readonly-shell')) return GUARD_SOURCE.READONLY_SHELL;
+  if (r.startsWith('intervention-throttled:')) return GUARD_SOURCE.INTERVENTION_THROTTLE;
   return GUARD_SOURCE.DIFFICULTY;
 }
 

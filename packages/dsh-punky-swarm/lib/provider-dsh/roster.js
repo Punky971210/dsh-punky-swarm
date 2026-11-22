@@ -19,6 +19,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //   不得知道宿主服务叫什么、以何形态取到。
 //   · `read()`          → 成员清单，**仅用于与内建职位名表对账**，不得作为在册权威
 //    （宿主名册只用于身份读端；引擎侧不再维护任何席位登记表）
+//   · `identityRows()`  → 引擎自持身份行（批 `roster-selfhold-20261121` · 判据 `plan/spec.md` §S3）。
+//    **两种语义在此分开是硬约束（C-3 / P4）**：`read()` 只回**宿主名册行**（角色名语义，供
+//    `wave_plan` 的 `reconcileRoster` 对账与 handoff 身份面）；身份行（`name` = 会话 id、`title` = `agent-N`）
+//    一律走 `identityRows()`。把身份行并进 `read()` 会让每次建批都发 `WARN_ROSTER_UNKNOWN`。
+import { resolveIdentity } from '../bridge/identity-index.js'; // 零 I/O 纯函数模块（只做名字→身份解析，不读宿主）
 import { serviceOf } from './tools-http.js';
 
 export const ROSTER_QUERY_FAILED = 'roster-query-failed:';
@@ -33,11 +38,19 @@ const idOfRow = (row) => (row && typeof row === 'object')
 /**
  * @param {object} ctx   插件上下文（**只在本文件被用来取宿主服务**）
  * @param {object} [agent] 查询凭据（宿主 `listMembers(agent)` 要求「live Team member 的 agent」）
- * @returns {{available:boolean, read:Function, sessionOf:Function}}
+ * @param {{identityIndex?: Map}} [deps] 身份表（**可选**，批 `roster-selfhold-20261121` §S3）：
+ *   缺省 / 非 Map ⇒ 行为与改造前**逐字一致**（C-5：既有 10 个调用点零漂移）。
+ * @returns {{available:boolean, read:Function, identityRows:Function, sessionOf:Function}}
  */
-export function createRosterPort(ctx, agent) {
+export function createRosterPort(ctx, agent, deps = {}) {
   const svc = serviceOf(ctx, 'agentTeams');
-  const available = Boolean(svc) && typeof svc.listMembers === 'function';
+  // `hostAvailable` = **宿主名册能力位**（保留原判据，但不再是 `available` 的唯一来源）。
+  const hostAvailable = Boolean(svc) && typeof svc.listMembers === 'function';
+  // `identityAvailable` = 引擎自持身份表在位。
+  const identityIndex = deps && deps.identityIndex instanceof Map ? deps.identityIndex : null;
+  // `available` 语义 = **能力位**（「身份/名册面在不在」），不再等价于「宿主方法在不在」（S3）。
+  //   ⇒ 空表是新常态：能力在 ≠ 行在，不得因「没有行」回落成不可用。
+  const available = hostAvailable || identityIndex !== null;
 
   const rowsOf = () => {
     const rows = svc.listMembers(agent);
@@ -47,8 +60,9 @@ export function createRosterPort(ctx, agent) {
   return {
     available,
 
+    // ── 名册语义（**冻结**，C-3）：只回宿主名册行；无宿主面 ⇒ `[]`（可判定降级，不抛宿主原生错）──
     read() {
-      if (!available) return [];
+      if (!hostAvailable) return [];
       let rows;
       try { rows = rowsOf(); } catch (e) {
         throw new Error(ROSTER_QUERY_FAILED + ' ' + String(e?.message ?? e));
@@ -61,8 +75,32 @@ export function createRosterPort(ctx, agent) {
       }));
     },
 
+    // ── 身份语义（新增面，S3）：投影为 `[{name, id, title?, lane?, batchId?}]`；缺省 ⇒ `[]` ──
+    //   只读投影、零 I/O；`id` 是**键**（worker 宿主会话 id），`name` 是行里的上游会话 id（常规与键同值）。
+    identityRows() {
+      if (!identityIndex) return [];
+      const out = [];
+      for (const [workerSessionId, row] of identityIndex) {
+        const r = row && typeof row === 'object' ? row : {};
+        out.push({
+          name: typeof r.name === 'string' && r.name.length > 0 ? r.name : workerSessionId,
+          id: workerSessionId,
+          ...(typeof r.title === 'string' && r.title.length > 0 ? { title: r.title } : {}),
+          ...(typeof r.lane === 'string' && r.lane.length > 0 ? { lane: r.lane } : {}),
+          ...(typeof r.batchId === 'string' && r.batchId.length > 0 ? { batchId: r.batchId } : {}),
+        });
+      }
+      return out;
+    },
+
+    // ── 反查（S3）：**身份优先**（命中即返回，不触宿主、不抛）→ 宿主面在则走原反查 → `null` ──
     sessionOf(name) {
-      if (!available || typeof name !== 'string' || name.length === 0) return null;
+      if (typeof name !== 'string' || name.length === 0) return null;
+      if (identityIndex) {
+        const ident = resolveIdentity(identityIndex, name);
+        if (ident) return ident.workerSessionId;
+      }
+      if (!hostAvailable) return null;
       let rows;
       try { rows = rowsOf(); } catch (e) {
         throw new Error(ROSTER_QUERY_FAILED + ' ' + String(e?.message ?? e));

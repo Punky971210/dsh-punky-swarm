@@ -19,6 +19,11 @@ import { EVT_MEMBER_DISPATCH } from '../state/event-types.js';
 import { ownerSessionIdOfExec, dispatchIndexEntryOf } from '../engine/dispatch.js'; // 【本批 W-2】写侧取值/索引值构造单点（禁在本文件自写取值式或值形状）
 import { sessionOf } from '../tools/shared.js'; // 会话解析与 swarm 工具同源（args.session ?? exec.agent.session.id）
 import { parseLaneHandleFromText, consumeLaneHandle, textOfDispatchArgs } from './lane-handle.js'; // 派发句柄（C 档唯一凭证）
+// 【本批 roster-selfhold-20261121】身份表写点与行构造单点（判据 `plan/spec.md` §R-3 / §C-1）。
+//   写侧只调 `identityEntryOf` 构造行形状（禁在本文件自写行形状）；读侧解析见 `identity-index.js#resolveIdentity`。
+import { identityEntryOf, identityTitleOf, applyRosterRows } from './identity-index.js';
+// 【批 identity-probe-20261121 · title 档】`labelOf` 的逆函数 —— 单点同处（`engine/dispatch-bind.js`），禁第二份格式解析。
+import { labelPartsOf } from '../engine/dispatch-bind.js';
 import { createRosterPort } from '../provider-dsh/roster.js';
 import { corePort, hasCorePort } from '../core-ports.js';
 
@@ -31,10 +36,12 @@ export function teammateTargetNameOf(result) {
   return typeof target === 'string' && target.length ? target : null;
 }
 
-export function teammateWorkerSessionIdOf(ctx, agent, name, onRosterQueryFailed) {
+export function teammateWorkerSessionIdOf(ctx, agent, name, onRosterQueryFailed, identityIndex) {
   if (typeof name !== 'string' || !name) return null;
-  const rosterPort = createRosterPort(ctx, agent);
-  if (!rosterPort.available) return null; // 服务不可用 = 基线态（非异常）：不回调、不 warn（与旧行为一致）
+  // 【本批 roster-selfhold-20261121 · S3 接线】身份表随 deps 透传 ⇒ D 档反查可命中自持表
+  //   （`available` 语义已拆成能力位：无宿主 `listMembers` 也不再恒 false）。
+  const rosterPort = createRosterPort(ctx, agent, { identityIndex });
+  if (!rosterPort.available) return null; // 两档能力面都不在 = 基线态（非异常）：不回调、不 warn（与旧行为一致）
   try {
     return rosterPort.sessionOf(name); // 三档：命中 ⇒ id；名不在名册 ⇒ null（正常态）；查询失败 ⇒ 抛
   } catch (e) {
@@ -70,10 +77,39 @@ export function extractWorkerSessionId(exec, result) {
 //   · ⇒ 裸取 `ctx?.agentTeams` 在真实宿主上**必抛**，且抛点（`mountDispatchRegistration`）位于 `apply`
 //     执行期、不在加载门内 ⇒ 插件生产不可用（`bf091db` 引入，宿主级冒烟未执行故长期未暴露）。
 
+//   `list_agents` 行形态（实测）：`agent-8 [running] — punky-swarm:<batchId>:<lane>`
+//   分隔符可能是 em dash / en dash / ASCII hyphen；状态括号 `[running]` / `[inactive]`。
+const ROSTER_ROW_RE = /([A-Za-z0-9._-]+)\s*\[[a-z]+\]\s*[\u2014\u2013-]\s*(\S+)/g;
+
+/**
+ * 从 `list_agents` 结果抽名册行 ⇒ `[{title, batchId, lane}]`。解析不出即跳过（**不猜**，C-9）。
+ * 纯函数、零 ctx：只吃结果对象（`{content}` 两形态，与 `identityTitleOf` 同款口径）。
+ * @param {unknown} result 宿主 `ToolExecutionResult`
+ * @returns {Array<{title:string, batchId:string, lane:string}>}
+ */
+export function rosterRowsOf(result) {
+  const c = result?.content;
+  const text = typeof c === 'string' ? c : Array.isArray(c)
+    ? c.map((b) => (typeof b === 'string' ? b : b && typeof b.text === 'string' ? b.text : '')).join('\n')
+    : '';
+  const out = [];
+  if (!text) return out;
+  for (const m of text.matchAll(ROSTER_ROW_RE)) {
+    const parsed = labelPartsOf(m[2]);
+    if (parsed) out.push({ title: m[1], batchId: parsed.batchId, lane: parsed.lane });
+  }
+  return out;
+}
+
 export function installDispatchRegistration(ctx, deps = {}) {
-  const { store, dispatchIndex, logger, resolveBatchContext, tools = DEFAULT_DISPATCH_TOOLS } = deps;
-  const rosterAvailable = createRosterPort(ctx, null).available;
-  const inert = (reason) => ({ installed: false, inert: true, reason, count: () => 0, mapping: () => ({}), dispose() {} });
+  const { store, dispatchIndex, identityIndex: rawIdentityIndex, logger, resolveBatchContext, tools = DEFAULT_DISPATCH_TOOLS } = deps;
+  // 身份表（S5）：与 `dispatchIndex` **同一引用**经 deps 透传；非 Map / 缺席 ⇒ 本批零行为（C-5）。
+  const identityIndex = rawIdentityIndex instanceof Map ? rawIdentityIndex : null;
+  const rosterAvailable = createRosterPort(ctx, null, { identityIndex }).available;
+  const inert = (reason) => ({
+    installed: false, inert: true, reason, count: () => 0,
+    mapping: () => ({}), identityMapping: () => ({}), dispose() {},
+  });
   if (!store || typeof ctx?.on !== 'function') return inert('ctx.on unavailable or store missing');
   const toolSet = new Set(tools);
   const intentBySession = new Map();
@@ -98,11 +134,16 @@ export function installDispatchRegistration(ctx, deps = {}) {
     return head;
   };
 
-  const register = (sessionId, batchId, lane, workerSessionId, ownerSessionId = null) => {
+  //     · 身份表写点（本批 R-3）：**同函数、同一幂等守卫** —— 上面的 early-return 同时管住两条写入，
+  //       已登记过的 workerSessionId 不覆写（含重启后由 `createDispatchIndexRebuilder` 重建的键）。
+  //       `title` 由 `identityTitleOf(result)` 抽取；抽不到 ⇒ `null`（**不用名字/会话 id 充数**，C-9）。
+  //       身份表缺席 ⇒ 整行零行为（向后兼容，C-5）。
+  const register = (sessionId, batchId, lane, workerSessionId, ownerSessionId = null, title = null) => {
     if (indexMap?.has(workerSessionId)) return false; // 幂等：已映射（含重启后重建）不重复登记
     const entry = ownerSessionId ? { lane, workerSessionId, ownerSessionId } : { lane, workerSessionId };
     store.appendEvent(sessionId, batchId, EVT_MEMBER_DISPATCH, entry);
     indexMap?.set(workerSessionId, dispatchIndexEntryOf(sessionId, batchId, lane, ownerSessionId));
+    if (identityIndex) identityIndex.set(workerSessionId, identityEntryOf(workerSessionId, { title, batchId, lane }));
     registered++;
     return true;
   };
@@ -121,13 +162,23 @@ export function installDispatchRegistration(ctx, deps = {}) {
         }
         return next();
       }
+      // 【批 identity-probe-20261121 · title 档收割】`list_agents` 的投影是**唯一**带 `agent-N` 的读面，
+      //   其描述恰为 `labelOf(batchId,lane)`（`engine/dispatch-bind.js:28`）⇒ 在此把可读名回填进身份表。
+      //   时机天然闭环：Leader 必须先查名册才知道该用哪个 `agent-N` ⇒ 发 send_message 之前映射已就位。
+      //   它是非派发类工具 ⇒ 回填后立即 next()，不得落入下方 workerSessionId 提取路径。
+      if (exec.name === 'list_agents') {
+        const filled = applyRosterRows(identityIndex, rosterRowsOf(result));
+        if (filled > 0) logger?.info?.('[dsh-punky-swarm] identity title 回填 ' + filled + ' 行（来源：list_agents 投影）');
+        return next();
+      }
       if (!toolSet.has(exec.name)) return next();
       const workerSessionId = extractWorkerSessionId(exec, result)
         ?? (exec.name === 'spawn_teammate'
           ? teammateWorkerSessionIdOf(ctx, exec?.agent, teammateTargetNameOf(result),
             (e) => logger?.warn?.('[dsh-punky-swarm] roster-query-failed: ' + String(e?.message ?? e)
               + '（tool=spawn_teammate · caller=' + caller + ' · target=' + JSON.stringify(teammateTargetNameOf(result))
-              + '）⇒ 本次不登记；这是 roster 查询**失败**，不是「没有该成员」'))
+              + '）⇒ 本次不登记；这是 roster 查询**失败**，不是「没有该成员」'),
+            identityIndex)
           : null);
       if (!workerSessionId) {
         logger?.warn?.('[dsh-punky-swarm] dispatch register degraded（提取不到持久 worker 会话 ⇒ 本次不登记 · tool='
@@ -142,12 +193,15 @@ export function installDispatchRegistration(ctx, deps = {}) {
             : ''));
         return next();
       }
+      // 可读名（title）抽取：与 worker 会话 id 同一次结果解析，抽不到即 null（C-9）。
+      //   为什么不在 register 内抽：register 只拿值，结果解析留在 listener（单点解析位置不变）。
+      const title = identityTitleOf(result);
       const handleText = textOfDispatchArgs(exec.arguments);
       const parsed = parseLaneHandleFromText(handleText);
       if (parsed) {
         const c = consumeLaneHandle(parsed.token, { batchId: parsed.batchId, lane: parsed.lane });
         if (c.ok) {
-          if (register(c.entry.sessionId, c.entry.batchId, c.entry.lane, workerSessionId, ownerSessionId)) intentShift(caller);
+          if (register(c.entry.sessionId, c.entry.batchId, c.entry.lane, workerSessionId, ownerSessionId, title)) intentShift(caller);
           return next();
         }
         logger?.warn?.('[dsh-punky-swarm] lane handle rejected: ' + c.reason + '（lane=' + parsed.lane + '，退回意图路径）');
@@ -169,7 +223,7 @@ export function installDispatchRegistration(ctx, deps = {}) {
           + exec.name + ' · caller=' + caller + '）：' + cause + '——非静默丢弃，仅留痕不阻断');
         return next();
       }
-      if (register(hit.sessionId, hit.batchId, hit.lane, workerSessionId, ownerSessionId)) {
+      if (register(hit.sessionId, hit.batchId, hit.lane, workerSessionId, ownerSessionId, title)) {
         intentShift(caller);
       }
     } catch (e) {
@@ -182,6 +236,9 @@ export function installDispatchRegistration(ctx, deps = {}) {
     installed: true,
     count: () => registered,
     mapping: () => (indexMap ? Object.fromEntries([...indexMap.entries()]) : {}),
+    // 身份表只读投影（R-7）：与 `mapping()` 同形（`Object.fromEntries([...map])`），零工具面变化。
+    //   用途 = AC-7b 的真派发登记读数（`identityMapping()` 含该 workerSessionId 且 title 非空）。
+    identityMapping: () => (identityIndex ? Object.fromEntries([...identityIndex]) : {}),
     pendingIntents: () => [...intentBySession.entries()].flatMap(([s, q]) => (Array.isArray(q) ? q : [q])
       .map((v) => ({ caller: s, ...v }))),
     dispose() { try { if (typeof dispose === 'function') dispose(); } catch { /* 幂等 */ } },

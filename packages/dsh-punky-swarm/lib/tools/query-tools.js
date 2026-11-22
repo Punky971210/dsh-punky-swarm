@@ -29,6 +29,10 @@ import { renderRoleGuide, resolveRoleRef, ROLE_UNRESOLVED_CODE, renderPreflightB
 //   否则同一 lane 在两档的任务包会分叉（本文件历史上已因漏传 `subtasks` 翻车一次）。
 //   `role_guide` 与引擎自派路径必须过**同一份** `capabilities.injectBudget`（同一取值单点
 import { readCapability } from '../assembly/schema.js';
+import { TERMINAL_MEMBER_STATES } from '../schema.js';
+// 【N-2】活动度只读原语：与 `lane_checkpoint_status` / 长跑判定**同一实现**（禁复制第二份遍历）。
+//   两者均为纯函数（只吃 `(batch, lane)`），只读引用冻结面，不改它。
+import { stintRunningSinceOf } from '../watch/heartbeat/primitives.js';
 
 /** 多批读面缺省条数上限（语义见 `batch_status` 的 `limit` 参数说明）。传 0 才表示不限。 */
 const BATCH_LIST_LIMIT_DEFAULT = 50;
@@ -39,10 +43,10 @@ export function buildBatchStatusTools(cx) {
   return [
     defineTool({
       name: "batch_status",
-      description: "查询批次状态（唯一事实源）。不传 batchId 则列批次：未解析到调用方会话（如 MCP 直连）⇒ 列全部会话、每批带 sessionId 且标 sessionScope:'all'，显式 session 仍优先。多批按最近活跃排序，limit 缺省 50（0=不限；点名 ids/batchId 不受限）。单批返回 phase/lanes/派生态/wavePlan 与事件摘要；view 只裁 wavePlan（缺省 full）。",
+      description: "查询批次状态（唯一事实源）。不传 batchId 则列批次：未解析到调用方会话（MCP 直连）⇒ 列全部会话、每批带 sessionId 且标 sessionScope:'all'，显式 session 仍优先。多批按最近活跃排序，limit 缺省 50（0=不限，点名不受限）。单批返回 laneActivity（每 lane 已跑时长，终态标 terminal）、lanes 与事件摘要；view 只裁 wavePlan。",
       parameters: {"batchId":{"type":"string","description":"批次 ID；缺省时列出该会话全部"},"ids":{"type":"array","items":{"type":"string"},"description":"批量读面：给批次 ID 清单时只读这些批（≥2 件不扫目录），恰 1 件透传；与 batchId 同给时 batchId 优先"},"session":{"type":"string","description":"批次归属会话（缺省=当前执行会话）"},"limit":{"type":"integer","description":"多批读面条数上限（只作用于「列全部」的两条分支：全会话并集 / 单会话列表）：缺省 50，按批文件 mtime 降序取最近活跃的前 N 件；传 0 = 不限（全量，成本随批数线性增长，511 批实测约 770ms）；`ids` / `batchId` 显式点名不受限（点名即全给）。负数回落缺省 50；小数 / 字符串 / null 等非整数由宿主参数校验直接拒绝（`INVALID_ARGS`）—— 两者都不静默当作「不限」，也不静默截断成 0 件。生效上限经返回体 limitApplied 回显（0 = 未裁剪），裁剪前总数经 total 回显 —— 裁剪不冒充全量。"},"view":{"type":"json","description":"读面裁剪视图，三枚举 summary|active|full，**缺省 full**（不裁剪：返回体与不传该参数时逐字一致，零回归）。active 只裁 wavePlan —— 只保留 status 不属于 merged/failed/skipped 的 lane 对应任务（任务 id 不在 lanes 表内视为非终态、保留），过滤后为空的波条目丢弃、wave 序号不重编号；lanes/lanesState/danglingLanes/eventCount/settled/handoffGate/recentEvents 一律不动。summary 本批等价 full（不引入第三语义）。**非法值回落 full 且不抛错**（空串 / 大小写不符 / null / 数字 / 对象等），生效视图经返回体 viewApplied（'full'|'active'）回显 —— 回显生效值而非请求值，裁剪视图不冒充全量事实源。view 仅作用于单批投影（多批列表读面不含 wavePlan，故其返回体不回显 viewApplied）。"}},
       output: {
-        schema: {"type":"object","additionalProperties":false,"properties":{"batchId":{"type":"string"},"phase":{"type":"string"},"concurrency":{"type":"integer"},"lanes":{"type":"object","additionalProperties":true},"lanesState":{"type":"object","additionalProperties":true},"danglingLanes":{"type":"array","items":{"type":"string"}},"wavePlan":{"type":"array","items":{"type":"object","additionalProperties":true}},"smoke":{"type":"boolean"},"eventCount":{"type":"integer"},"recentEvents":{"type":"array","items":{"type":"object","additionalProperties":true}},"settled":{"type":"boolean"},"sessionId":{"type":"string"},"sessionScope":{"type":"string"},"total":{"type":"integer"},"limitApplied":{"type":"integer"},"batches":{"type":"array","items":{"type":"object","additionalProperties":true}},"stateSource":{"type":"string"},"memberStatesLegacy":{"type":"boolean"},"handoffGate":{"type":"object","additionalProperties":true},"handoffGateAtPlan":{"type":"object","additionalProperties":true},"viewApplied":{"type":"string"}}},
+        schema: {"type":"object","additionalProperties":false,"properties":{"batchId":{"type":"string"},"phase":{"type":"string"},"concurrency":{"type":"integer"},"lanes":{"type":"object","additionalProperties":true},"lanesState":{"type":"object","additionalProperties":true},"danglingLanes":{"type":"array","items":{"type":"string"}},"wavePlan":{"type":"array","items":{"type":"object","additionalProperties":true}},"smoke":{"type":"boolean"},"eventCount":{"type":"integer"},"recentEvents":{"type":"array","items":{"type":"object","additionalProperties":true}},"settled":{"type":"boolean"},"sessionId":{"type":"string"},"sessionScope":{"type":"string"},"total":{"type":"integer"},"limitApplied":{"type":"integer"},"batches":{"type":"array","items":{"type":"object","additionalProperties":true}},"stateSource":{"type":"string"},"memberStatesLegacy":{"type":"boolean"},"handoffGate":{"type":"object","additionalProperties":true},"handoffGateAtPlan":{"type":"object","additionalProperties":true},"laneActivity":{"type":"object","additionalProperties":true},"viewApplied":{"type":"string"}}},
         render: (_args, value) => {
           const hg = value.handoffGate ?? null;
           const hgTxt = hg ? ' handoffGate=entry:' + (hg.entry === 'enforced' ? 'on' : 'off') + '/settle:' + (hg.settle === 'enforced' ? 'on' : 'off') + '(src:' + String(hg.source ?? 'default') + ')' : '';
@@ -58,8 +62,22 @@ export function buildBatchStatusTools(cx) {
             : '';
           const driftTxt = (hg && atPlan && (hg.entry !== atPlan.entry || hg.settle !== atPlan.settle || hg.source !== atPlan.source))
             ? ' ⚠ drift(批内真值≠运行时态)' : '';
+          // 【N-2 修正 · 2026-11-18 活体验证发现】`laneActivity` **必须上文本面**，否则等于没做。
+          //   `execute` 的返回值只经 `render` 转成 content blocks（`TEXT_OUTPUT` 不携带结构化 value），
+          //   会话内的 Leader 只看得到这行文本 ⇒ 只进 schema、不进 render 的字段对 Leader **不可读**。
+          //   形态：非终态给已跑分钟数（拿不到起点 ⇒ `n/a`，不冒充 0）；终态只计数不占位。
+          //   多 lane 时不逐条铺开终态（避免长行盖住 phase/settled 等主信息）。
+          const actOf = value.laneActivity ?? null;
+          const actTxt = !actOf ? '' : (() => {
+            const lanes = Object.entries(actOf);
+            const live = lanes.filter(([, a]) => !a?.terminal);
+            const termN = lanes.length - live.length;
+            const parts = live.map(([l, a]) => l + '=' + (typeof a?.durationMs === 'number' ? Math.round(a.durationMs / 60000) + 'm' : 'n/a'));
+            return ' activity=' + (parts.length ? parts.join(',') : 'none')
+              + (termN > 0 ? '(+' + termN + ' terminal)' : '');
+          })();
           if (value.batchId) {
-            return TEXT_OUTPUT('batch ' + value.batchId + ' phase=' + value.phase + ' settled=' + value.settled + (value.smoke ? ' SMOKE(产物契约类门豁免)' : '') + stateTxt + hgTxt + atPlanTxt + driftTxt + ((value.danglingLanes ?? []).length ? ' ⚠ dangling=' + value.danglingLanes.length : ''));
+            return TEXT_OUTPUT('batch ' + value.batchId + ' phase=' + value.phase + ' settled=' + value.settled + (value.smoke ? ' SMOKE(产物契约类门豁免)' : '') + stateTxt + hgTxt + atPlanTxt + driftTxt + ((value.danglingLanes ?? []).length ? ' ⚠ dangling=' + value.danglingLanes.length : '') + actTxt);
           }
           // 裁剪必须可见：`50/511 (最近活跃, limit=50)` 读作「盘上共 511 件，这里是最近活跃前 50」，
           //   不与「真的只有 50 件」混淆（与单批视图 `viewApplied` 同一纪律：裁剪不冒充全量）。
@@ -80,6 +98,25 @@ export function buildBatchStatusTools(cx) {
           const lanesState = {};
           for (const l of laneIds) lanesState[l] = laneStateOf(b, l);
           return { lanesState, danglingLanes: laneIds.filter((l) => isDanglingLane(b, l)) };
+        };
+        // 【N-2】成员活动度投影（仅单批读面；多批列表不投影——列表要快，见 limit 段预算纪律）。
+        //   非终态 lane ⇒ 给本 stint 起点与已跑时长（这正是 `recentEvents` 20 条窗口之外拿不到的数）；
+        //   终态 lane ⇒ `durationMs: null` + **显式** `terminal: true`（对齐 judge 的 lane-terminal-not-scanned
+        //   分支；不冒充 0，也不冒充「没有记录」——与 handoffGate 的 absent 口径同族）。
+        const laneActivityOf = (b, nowMs) => {
+          const out = {};
+          for (const lane of Object.keys(b?.lanes ?? {})) {
+            const state = b.lanes[lane];
+            if (TERMINAL_MEMBER_STATES.includes(state)) {
+              out[lane] = { state, terminal: true, runningSince: null, durationMs: null };
+              continue;
+            }
+            const startTs = stintRunningSinceOf(b, lane);
+            out[lane] = startTs == null
+              ? { state, terminal: false, runningSince: null, durationMs: null }
+              : { state, terminal: false, runningSince: new Date(startTs).toISOString(), durationMs: nowMs - startTs };
+          }
+          return out;
         };
         const smokeOf = (b) => (b?.events ?? []).some((e) => e && e.type === EVT.EVT_BATCH_SMOKE);
         //    （改了会把「服务不可用」与「非成员」压成同一形态，降级不可辨）。
@@ -171,7 +208,7 @@ export function buildBatchStatusTools(cx) {
             .filter((w) => w.tasks.length > 0);
         };
         const viewApplied = viewAppliedOf(args.view);
-        return { batchId: b.batchId, sessionId, phase: b.phase, concurrency: b.concurrency, lanes: b.lanes, ...derivedOf(b), wavePlan: wavePlanOf(b, viewApplied), ...(smokeOf(b) ? { smoke: true } : {}), ...stateAnnotation, handoffGate: handoffGateView, ...batchTruthOf(b), eventCount: b.events.length, recentEvents: b.events.slice(-20), settled: store.batchSettled(b), viewApplied, sessionScope: 'session' };
+        return { batchId: b.batchId, sessionId, phase: b.phase, concurrency: b.concurrency, lanes: b.lanes, ...derivedOf(b), wavePlan: wavePlanOf(b, viewApplied), ...(smokeOf(b) ? { smoke: true } : {}), ...stateAnnotation, handoffGate: handoffGateView, ...batchTruthOf(b), eventCount: b.events.length, recentEvents: b.events.slice(-20), laneActivity: laneActivityOf(b, Date.now()), settled: store.batchSettled(b), viewApplied, sessionScope: 'session' };
       },
     }),
   ];

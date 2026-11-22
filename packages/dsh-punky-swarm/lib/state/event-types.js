@@ -45,6 +45,27 @@ export const EVT_LANE_STALLED = 'lane.stalled';
 export const EVT_LANE_LONGRUN_CANDIDATE = 'lane.longrun.candidate';
 // **不得**用 readUnacked——ack 默认删原消息文件，会把「已消费」读成「不存在」→ 永久误报）→ 产本事件。
 export const EVT_LANE_LONGRUN_UNCONSUMED = 'lane.longrun.unconsumed';
+// 【N-2 干预节流守卫】每次**放行**的 `send_message` 落一条目标 lane 的状态快照（观察面，零行为变更）。
+//   载荷：`{ lane, durationMs, sinceCheckpointMs, hasCheckpoint, sinceLastInterventionMs?, baselineSource? }`
+//   语义：本事件的 payload 即「干预时刻的成员状态」。
+//   ⚠ **本事件不再是节流基线**（2026-11-22 基线解耦）：它受 `throttle.observe` 门控，而基线不能受该开关
+//     门控 —— 二者共用一条事件曾让 `observe:false` 连带关掉 `enforce`（AG-08 的后遗症 U-3）。
+//     基线真源现在是下面的 `EVT_INTERVENTION_BASELINE`；本事件仅作存量数据回落面被读**一次**（warn 留痕）。
+//   （载荷键纪律：`type` 键承载事件名，载荷字段不得占用它。）
+export const EVT_INTERVENTION_OBSERVED = 'intervention.observed';
+// 【干预节流基线 · 2026-11-22 基线解耦（用户裁决「真解耦」）】
+//   载荷：`{ lane, baselineSource }` —— 时间取自事件自身的 `ts`（与 `intervention.observed` 同口径，无第二时间源）。
+//   语义：**引擎自写的节流基线**，回答「该 lane 上一次**投递成功**的干预发生在何时」。
+//   与 `EVT_INTERVENTION_OBSERVED` 的三点分工（不可合并）：
+//     ① **不受 `throttle.observe` 门控** —— observe 管「记不记状态快照」，本事件管「记不记节流基线」，
+//        两开关互相独立（`observe:false + enforce:true` 必须仍能拒）；
+//     ② **写入时机 = 投递成功之后**（`tools/post-execute` 且 `result.isError !== true`），不是 execute 之前
+//        —— 否则投递失败也建基线，Leader 修好后立即重试会被拒且拒因谎称「自那之后无新活动」（AG-05）；
+//     ③ **不算成员活动**（与 `intervention.observed` 同列）：读方 `guard#hasLaneActivityAfter` 与
+//        `watch/heartbeat#laneEventActivity` 都把它排除，否则基线事件自己把基线推平 ⇒ 守卫恒放行。
+//   读方：`intervention-throttle-guard.js#lastBaselineTsOf`（改 type 字面量即静默断链）。
+//   （载荷键纪律：`type` 键承载事件名，载荷字段不得占用它。）
+export const EVT_INTERVENTION_BASELINE = 'intervention.baseline';
 // 载荷键纪律：`newEvent(type, fields)` 的 `type` 键承载**事件名**（本文件常量），载荷字段**不得**占用它——
 export const EVT_LANE_EXEMPT_GRANTED = 'lane.exempt.granted';
 //  `exemptClearedAtOf` 按同一字面量反查 ⇒ 改值即静默断链，属红线）。

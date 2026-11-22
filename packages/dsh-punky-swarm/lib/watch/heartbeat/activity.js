@@ -51,16 +51,26 @@ export function resetEntry(entry, nowTs) {
 // ---- 活动判定（三信号任一，防「长任务无产出误判」）----
 // ① batch.events：本 lane 可归因事件比上次扫描新（lane.stalled / lane.longrun.candidate 为引擎自写事件，
 //    排除防自重置——写事件零侵入的既有 stalled 纪律扩面到 longrun 档）
+//    【2026-11-22 基线解耦 · 阻断级修复】新增排除 `intervention.baseline`：它是守卫在**投递成功后**写的
+//    纯记账事件（引擎自写，不代表成员做了什么）。若不排除：`observe:false` 下每次 Leader 追问都会把该 lane
+//    的 missed 计数推平 ⇒ 静默成员的 stalled 判定被自己的追问掩盖（旧口径下 observe:false 零事件，无此问题）。
+//    与 `intervention.observed` 不同列：后者是**既有行为**（observe:true 时本就计入活动），本批不改它。
 //    **并排除「把本 lane 落到其当前态的那条迁移事件」**（`e.to === 当前 lane 态`，如重派的
 //    `member.settled{to:'running'}`）：它是**计时重置**（新 stint 起算），不是「有人在干活」的活动信号。
 //    不排除的后果：非终态扩面后 entry 不再被删/重建 ⇒ 首个 tick 窥见该事件即判 activity → `resetEntry`
 //    并 `continue` → **重派后首拍恒不累计 missed**（W5 回归：期望 missed=1，实得 0）。
+/** 引擎自写事件（不得当作成员活动信号）：两处扫描共用同一份，禁各写一遍。 */
+const ENGINE_SELF_WRITE_EVENTS = new Set([
+  EVT.EVT_LANE_STALLED,
+  EVT.EVT_LANE_LONGRUN_CANDIDATE,
+  EVT.EVT_LANE_BINDING_GAP, // D2：绑定缺口同为**引擎自写**事件，须排除防自重置
+  EVT.EVT_INTERVENTION_BASELINE, // 基线解耦：节流记账，非成员活动
+]);
 export function laneEventActivity(batch, lane, sinceTs, laneState = null) {
   const evs = batch.events ?? [];
   for (let i = evs.length - 1; i >= 0; i--) {
     const e = evs[i];
-    if (e.type === EVT.EVT_LANE_STALLED || e.type === EVT.EVT_LANE_LONGRUN_CANDIDATE
-      || e.type === EVT.EVT_LANE_BINDING_GAP) continue; // D2：绑定缺口同为**引擎自写**事件，须排除防自重置
+    if (ENGINE_SELF_WRITE_EVENTS.has(e.type)) continue;
     if (laneState !== null && e.to === laneState) continue; // 落到当前态的迁移事件 = 计时重置，不算活动
     if (e.lane === lane) {
       const ts = Date.parse(e.ts ?? '');
@@ -117,8 +127,7 @@ export function baselineTs(cx, sessionId, batchId, batch, lane, nowTs) {
   const evs = batch.events ?? [];
   for (let i = evs.length - 1; i >= 0; i--) {
     const e = evs[i];
-    if (e.type === EVT.EVT_LANE_STALLED || e.type === EVT.EVT_LANE_LONGRUN_CANDIDATE
-      || e.type === EVT.EVT_LANE_BINDING_GAP) continue; // D2：绑定缺口同为**引擎自写**事件，须排除防自重置
+    if (ENGINE_SELF_WRITE_EVENTS.has(e.type)) continue;
     if (e.lane === lane) {
       const ts = Date.parse(e.ts ?? '');
       if (Number.isFinite(ts) && ts > t) t = ts;

@@ -28,6 +28,14 @@ import { buildSchedule } from '../lib/watch/lane-heartbeat.js'; // B1：createHe
 import { buildWavePlan } from '../lib/wave-plan.js';
 import * as schema from '../lib/schema.js';
 import { laneHeartbeat } from './helpers/watch-fixture.mjs';
+// 【F-2】排除面（`ENGINE_SELF_WRITE_EVENTS`）的判别力判据：直接吃 `laneEventActivity` 的返回值，
+//   不读源码、不数常量个数 —— 判据必须锚**行为**，否则改常量两侧同步变（本批已踩过的假对照）。
+import { laneEventActivity } from '../lib/watch/heartbeat/activity.js';
+import {
+  EVT_INTERVENTION_BASELINE, EVT_INTERVENTION_OBSERVED,
+  EVT_LANE_STALLED, EVT_LANE_LONGRUN_CANDIDATE, EVT_LANE_BINDING_GAP,
+  EVT_MEMBER_DISPATCH, EVT_WORKTREE_CHECKPOINT, EVT_SWARM_REPORT, EVT_MEMBER_SETTLED,
+} from '../lib/state/event-types.js';
 
 // 测试夹具：一个 running 批次 + running lane（generic 任务带声明产物，三层契约校验不介入）
 function setup() {
@@ -306,3 +314,68 @@ test('resolveWatchConfig：缺省默认、显式覆写、非法值回退', () =>
   assert.equal(bad.maxMissed, 3);
   assert.equal(bad.scanIntervalMinutes, 1);
 });
+
+// ══ F-2 · 排除面（`ENGINE_SELF_WRITE_EVENTS`）**判别力自证** ══════════════════════════════════
+//   缺口来源：a2b 验收 §6.1 —— 行为面不过宽（探针实测通过），但**两个方向都零测试守护**：
+//     变异「把 `intervention.observed` 也纳入排除」与变异「删掉 `intervention.baseline` 排除」
+//     在 6 个 watch/心跳件上均 `pass 68 / fail 0`。今天行为对，但没人能阻止下一次把它改坏。
+//   ⇒ 本组用例同时锁正反两面（这是判据的**判别力**要求，不是覆盖率配额）：
+//     · 过宽方向（误吞真活动）：四类真成员动作 + `intervention.observed` 必须**仍计入**；
+//     · 欠宽方向（自毁灭）：`intervention.baseline` 与既有引擎自写事件必须**不计入**。
+//   变异对照（各自单独转红，见产物 §判别力自证）：
+//     `HB-add-observed-to-exclusion` ⇒ F-2① 红；`HB-drop-baseline-exclusion` ⇒ F-2② / F-2③ 红。
+const activityBatchOf = (type, lane = 'l1') => ({
+  lanes: { [lane]: 'running' },
+  events: [{ ts: '2026-11-22T00:00:10.000Z', type, lane }],
+});
+const ACTIVITY_SINCE = Date.parse('2026-11-22T00:00:00.000Z');
+
+test('F-2① 排除面不得过宽：四类真成员动作与 intervention.observed 仍算成员活动', () => {
+  const stillActivity = [
+    EVT_MEMBER_DISPATCH,        // 派发
+    EVT_WORKTREE_CHECKPOINT,    // 写代码 checkpoint
+    EVT_SWARM_REPORT,           // 成员回报
+    EVT_MEMBER_SETTLED,         // 结算
+    EVT_INTERVENTION_OBSERVED,  // 既有行为：observe:true 时观察事件本就计入活动（本批明确不改）
+  ];
+  for (const type of stillActivity) {
+    assert.equal(laneEventActivity(activityBatchOf(type), 'l1', ACTIVITY_SINCE), true,
+      type + ' 必须仍算「成员有活动」——把它排进 ENGINE_SELF_WRITE_EVENTS 会让无产出的 lane 永远不被追问'
+      + '（心跳恒不判 stalled）且守卫恒放行');
+  }
+});
+
+test('F-2② 排除面必须生效：intervention.baseline 与既有引擎自写事件都不算活动', () => {
+  const neverActivity = [
+    EVT_INTERVENTION_BASELINE,        // 本批新增：节流记账，引擎自写（不排 ⇒ 基线自己推平自己的窗口 ⇒ 守卫恒放行）
+    EVT_LANE_STALLED,                 // 既有：引擎自写，防自重置
+    EVT_LANE_LONGRUN_CANDIDATE,       // 既有：引擎自写
+    EVT_LANE_BINDING_GAP,             // 既有：引擎自写
+  ];
+  for (const type of neverActivity) {
+    assert.equal(laneEventActivity(activityBatchOf(type), 'l1', ACTIVITY_SINCE), false,
+      type + ' 是引擎自写事件，不得当作成员活动信号');
+  }
+});
+
+test('F-2③ 行为面（心跳级）：intervention.baseline 不推平 missed 计数，intervention.observed 会', async () => {
+  const { root, store, S, batchId, lane } = setup();
+  const engine = laneHeartbeat(store, root, FAST);
+  engine.tick();
+  assert.equal(engine.status(LANE_KEY).missed, 1, '前置：无活动 ⇒ 累计 1 拍');
+
+  // 事件 ts 由 store 在 appendEvent 时生成，与 lastSeenTs 同源；须在事件产生前推进时钟（同 W3c 注释）。
+  await new Promise((r) => setTimeout(r, 10));
+  store.appendEvent(S, batchId, EVT_INTERVENTION_BASELINE, { lane });
+  engine.tick();
+  assert.equal(engine.status(LANE_KEY).missed, 2,
+    '基线事件是引擎自写记账 ⇒ **不得**重置无活动计时（否则 Lead 每次追问都把静默成员的 missed 推平，'
+    + 'stalled 判定被自己的追问掩盖）');
+
+  await new Promise((r) => setTimeout(r, 10));
+  store.appendEvent(S, batchId, EVT_INTERVENTION_OBSERVED, { lane });
+  engine.tick();
+  assert.equal(engine.status(LANE_KEY).missed, 0,
+    '观察事件是**既有行为**（observe:true 时本就计入活动），本批不得顺手把它吞掉（过宽 = 另一侧的破坏）');
+});
+

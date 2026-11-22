@@ -212,7 +212,9 @@ export function createAgentPort(ctx, opts = {}) {
     }
     let sid = null;
     try {
-      sid = createRosterPort(ctx, options?.agent ?? null).sessionOf(targetName);
+      // 【本批 roster-selfhold-20261121 · S3 接线】身份表随 `opts` 透传 ⇒ 无宿主名册时仍可反查到 worker 会话 id。
+      //   两参调用形态零行为变化：`identityIndex` 缺席 ⇒ `available` 仍只看宿主 `listMembers`（C-5）。
+      sid = createRosterPort(ctx, options?.agent ?? null, { identityIndex: opts.identityIndex }).sessionOf(targetName);
     } catch { sid = null; }
     if (!sid) {
       return { ...emptyExecResultOf(), errorCode: 'PUSH_UNCONFIRMED', errorFamily: 'dispatch-unconfirmed',

@@ -22,6 +22,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import { issueLaneHandle, consumeLaneHandle } from '../bridge/lane-handle.js';
 import { createAgentPort } from '../provider-dsh/agent.js';
 import { EVT_MEMBER_DISPATCH } from '../state/event-types.js';
+// 【批 title-live-20261121】身份表行构造单点（禁自写行形状，C-1）。
+import { identityEntryOf } from '../bridge/identity-index.js';
 import { SUITE_DENY_TOOLS } from './suite.js';
 import { readCapability } from '../assembly/schema.js';
 import { expectedWorkerSessionOf } from '../state/dispatch-events.js';
@@ -105,7 +107,7 @@ function trackOneShotRun(workerSessionId, run, warn) {
 }
 
 // ── 派发核心（**唯一实现**：工具面与链引擎共用，禁第二套） ──────────────────────
-export async function dispatchLaneCore({ ctx, store, root, liveConfig, exec, sessionId, batchId, lane, leaderPrompt = '', exempt, dispatchIndex }) {
+export async function dispatchLaneCore({ ctx, store, root, liveConfig, exec, sessionId, batchId, lane, leaderPrompt = '', exempt, dispatchIndex, identityIndex }) {
   let laneTask = null;
   //   批对象**只在本 try 内读一次**：`wavePlan` 供 lane 定位，`batch` 供 lane 级方言判决
   //   （`dialectOfLane`）复用 —— 禁为方言再读一次批文件（spec §S-2 / C-9 / V-14 读放大锁）。
@@ -123,6 +125,10 @@ export async function dispatchLaneCore({ ctx, store, root, liveConfig, exec, ses
     ? liveConfig.dispatch.persona
     : personaOfRole(roleData);
   const agentPort = createAgentPort(ctx, {
+    // 【本批 roster-selfhold-20261121 · S3 接线③】身份表随 opts 落到 push_execute 的确认腿
+    //   （`provider-dsh/agent.js:217` 的 `createRosterPort(ctx, agent, { identityIndex }).sessionOf(...)`）。
+    //   缺席（两参调用 / 未接线）⇒ 行为与本批前**逐字一致**（C-5）。
+    identityIndex,
     presetFor: (ask) => {
       const presetId = typeof liveConfig?.dispatch?.agentPreset === 'string'
         && liveConfig.dispatch.agentPreset.length > 0
@@ -269,6 +275,14 @@ export async function dispatchLaneCore({ ctx, store, root, liveConfig, exec, ses
   if (dispatchIndex instanceof Map && workerSessionId && !dispatchIndex.has(workerSessionId)) {
     dispatchIndex.set(workerSessionId,
       dispatchIndexEntryOf(sessionId, batchId, lane, ownerSessionId));
+  }
+  // 【批 title-live-20261121 · 引擎自派身份写点】引擎自派**不经过** `dispatch-register.js#register`
+  //   （那里只在 Leader 主动调 `subagent`/`spawn_teammate` 时触发）⇒ 此前 identityIndex 对自派恒空，
+  //   `list_agents` 的 title 收割无行可配（活体实测 `filled=0`）。此处与 `member.dispatch` 同点写入。
+  //   `title` 先留 `null`：引擎自派只拿得到会话 id，`agent-N` 要等 `list_agents` 投影回来后由
+  //   `applyRosterRows` 回填（时机天然闭环，见 `identity-index.js`）。
+  if (identityIndex instanceof Map && workerSessionId && !identityIndex.has(workerSessionId)) {
+    identityIndex.set(workerSessionId, identityEntryOf(workerSessionId, { title: null, batchId, lane }));
   }
   try { consumeLaneHandle(h.token, { batchId, lane }); } catch {  }
   return { ...base, spawned: true, workerSessionId };

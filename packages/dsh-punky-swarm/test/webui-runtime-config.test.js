@@ -686,3 +686,49 @@ test('BOM-R3 端点级：BOM 基线 GET /config → 200 四键齐、POST → 200
   const parsed = JSON.parse(fs.readFileSync(path.join(root, 'config', 'runtime.json'), 'utf8'));
   assert.deepEqual(parsed.gates, GATES_BASE.gates, 'POST 读-改-写后 gates 段仍在');
 });
+
+// ── AC-FIX-02（AG-01 面板可写）：`throttle` 必须端到端可写且**回读可见** ──────────────────────
+//   为什么三档缺一不可：① 白名单（`HOOK_FORM_KEYS`）拒 ⇒ 400 field-not-allowed；
+//   ② 放开了白名单但合并器（`mergeGovernance`）不覆写 ⇒ 校验过、落盘丢（静默）；
+//   ③ 拒写后盘上内容必须不变（不许半写）。旧读数：① 就红（`field-not-allowed`）。
+const THROTTLE_PAYLOAD = {
+  governance: { hook: { throttle: { observe: false, enforce: true, windowMs: 60000 } } },
+};
+
+test('AC-FIX-02① throttle 可经写通道落盘且回读三键逐键相等（AG-01 面板可写）', () => {
+  const root = freshRoot();
+  const svc = createRuntimeConfigService({ root });
+  const out = svc.writeGovernance(THROTTLE_PAYLOAD);
+  assert.equal(out.ok, true, 'throttle 必须成为合法可写键；errors=' + JSON.stringify(out.errors));
+  const parsed = JSON.parse(fs.readFileSync(path.join(root, 'config', 'runtime.json'), 'utf8'));
+  const t = parsed?.governance?.hook?.throttle;
+  assert.ok(t && typeof t === 'object', '盘上必须真有 throttle 块（合并器不得静默丢弃）；实际=' + JSON.stringify(parsed?.governance?.hook));
+  assert.equal(t.observe, false, 'observe 回读');
+  assert.equal(t.enforce, true, 'enforce 回读（用户能否打开 enforce 的判据）');
+  assert.equal(t.windowMs, 60000, 'windowMs 回读');
+});
+
+test('AC-FIX-02② 非法 windowMs（500 / "60000"）经同一通道拒写且 errors 非空（值域与 resolve 同门限）', () => {
+  for (const bad of [500, '60000', 0, null]) {
+    const root = freshRoot();
+    const svc = createRuntimeConfigService({ root });
+    const out = svc.writeGovernance({ governance: { hook: { throttle: { windowMs: bad } } } });
+    assert.equal(out.ok, false, `windowMs=${JSON.stringify(bad)} 必须拒写`);
+    assert.ok(Array.isArray(out.errors) && out.errors.length > 0, `windowMs=${JSON.stringify(bad)} 拒写须给 errors`);
+  }
+});
+
+test('AC-FIX-02③ 拒写后盘上内容不变；非布尔 observe/enforce 亦拒写', () => {
+  const root = freshRoot();
+  const svc = createRuntimeConfigService({ root });
+  assert.equal(svc.writeGovernance(THROTTLE_PAYLOAD).ok, true);
+  const file = path.join(root, 'config', 'runtime.json');
+  const before = fs.readFileSync(file, 'utf8');
+  const bad = svc.writeGovernance({ governance: { hook: { throttle: { windowMs: 500 } } } });
+  assert.equal(bad.ok, false);
+  assert.equal(fs.readFileSync(file, 'utf8'), before, '拒写不得改动盘上内容（无半写）');
+  for (const [k, v] of [['observe', 'no'], ['enforce', 1]]) {
+    const r = svc.writeGovernance({ governance: { hook: { throttle: { [k]: v } } } });
+    assert.equal(r.ok, false, `throttle.${k} 非布尔必须拒写（got ${JSON.stringify(v)}）`);
+  }
+});

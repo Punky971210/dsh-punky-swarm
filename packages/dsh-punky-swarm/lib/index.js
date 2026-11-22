@@ -50,6 +50,8 @@ import { smokeOf } from './state/gates.js';
 import { syncAssets } from './assets.js';
 import { createTrajectoryBridge, isTrajectoryEnabled } from './bridge/trajectory.js';
 import { installDispatchRegistration } from './bridge/dispatch-register.js'; // 派发写侧登记点（见 bridge/dispatch-register.js）
+// 【批 roster-selfhold-20261121 · R-2/S5 接线①】引擎自持身份表工厂（零 I/O，每次建空表）。
+import { createIdentityIndex } from './bridge/identity-index.js';
 // P3a 自动结算主路（规格 §2/§3/§4）：宿主 `subagent/end` 生命周期事件 → 引擎自动判定 ⇒ 全绿自动 merged /
 //   任一判据不满足 ⇒ 停轮（缺省 onFail=pause）。**必须**以 `{ global: true }` 注册（契约卡
 //   `plan/host-completion-probe-spec.md` #8/#9：被 scope 化的插件 ctx 下默认监听漏收）。
@@ -591,9 +593,12 @@ const installStartupRecovery = ({ ctx, config, store, root }) => {
 // 【死注入清理】原 `getHeartbeat: () => heartbeatRef.current` 已删：唯一消费方 `lane_heartbeat` / `lane_longrun`
 //   已于 G3/B1 删除（见 `index.js:343` 注释），`createTools` 及其下各 install* 面零解构/零读取（全包 grep 实证）。
 //   `heartbeat` 本体保留：watchdog timer（`index.js:371` / `:997`）仍经 `heartbeatRef.current` 取值。
-const installTools = ({ ctx, config, store, root, readConfig, heartbeat, dispatchIndex }) => {
+const installTools = ({ ctx, config, store, root, readConfig, heartbeat, dispatchIndex, identityIndex }) => {
   const tools = createTools(ctx, { store, root, config, readConfig, heartbeat,
     dispatchIndex, // 【本批 C】工具 deps 面透传同一 Map 引用（lane_dispatch 自派写点用；register.js → member-tools.js）
+    identityIndex, // 【R-2/S5 接线⑤】身份表同一引用透传（漏这行 ⇒ installTools 收到却**丢掉**，
+    //   于是 member-tools.js:155 的 `deps?.identityIndex` 恒 undefined ⇒ dispatch-core 的写点整段跳过；
+    //   表现与「没接线」完全相同，且不报错。活体实测：title 档 `why=roster-unavailable` 且无回填日志。）
     // 修复① 兜底：miss ⇒ 扫事件流反查 + 回填同一 dispatchIndex（值经 dispatchIndexEntryOf 单点）
     // 【U-b】真传 logger（只加这一个实参）：不传则 `laneBindingOf` 的两态在该路径仍静默。
     resolveBatchSession: (exec) => batchSessionIdOfWorkerResolved(store, dispatchIndex, exec, ctx?.logger) });
@@ -955,10 +960,11 @@ const createDispatchIndexRebuilder = ({ store, dispatchIndex }) => {
   return rebuildDispatchIndex;
 };
 
-const mountDispatchRegistration = ({ ctx, config, store, dispatchIndex }) => {
+const mountDispatchRegistration = ({ ctx, config, store, dispatchIndex, identityIndex }) => {
   let dispatchReg = installDispatchRegistration(ctx, {
     store,
     dispatchIndex, // 与读侧共享同一 Map（幂等守卫 + 即时生效）
+    identityIndex, // 【R-2/S5 接线④】身份表同一引用透传（漏这行 ⇒ 写点与 title 收割全成 no-op）
     config,
     // 装配注入面：config.dispatch.resolveBatchContext 显式提供归属（宿主/编排层可注入函数；
     //   缺省 undefined → 模块内 member_set_status(running) 意图兜底）。config 经 cordis 装配可携带函数（仅 JS 侧），
@@ -1492,7 +1498,10 @@ export const apply = (ctx, config = {}) => {
   const readConfig = createReadConfig({ config, rt });
   // 批归属会话解析索引（读侧骨架）：声明须早于 `createTools` 求值点（TDZ）；仍是同一个 Map，由下方启动重建/登记点热更新填充
   const dispatchIndex = new Map();
-  const tools = installTools({ ctx, config, store, root, readConfig, heartbeat: rt.heartbeat, dispatchIndex });
+  // 【R-2/S5 接线②】引擎自持身份表：与 `dispatchIndex` **同一处创建、同一 deps 引用透传**
+  //   ⇒ 写点（登记）与读点（名册 / N-2 守卫 / push_execute 确认腿）共享同一 Map，不造第二套索引（C-2）。
+  const identityIndex = createIdentityIndex();
+  const tools = installTools({ ctx, config, store, root, readConfig, heartbeat: rt.heartbeat, dispatchIndex, identityIndex });
   // ── 工具面注册点：**不在本行**（丙 · 装配隔离，2026-11-08 用户裁决）──────────────────────────
   // 宿主的工具注册表按 scope 分层：`tools.register()` 落入**调用方 ctx** 所属的 scope 层
   //   （`@deepseek-ai/dsh-tools` 的 `register()` → `ScopedLayers.effect(scopeOf(ctx))`），
@@ -1595,7 +1604,7 @@ export const apply = (ctx, config = {}) => {
   registerCorePort('hooks', createHooksPort({ ctx, logger: ctx?.logger }));
   rt.verifyMount = mountVerify(ctx, { root, config });
   const refusalEventBridge = createRefusalEventBridge({ ctx, root, store, dispatchIndex, rebuildIndex: () => rebuildDispatchIndex(), getGovernanceInstalledCfg: () => rt.governanceInstalledCfg });
-  rt.dispatchReg = mountDispatchRegistration({ ctx, config, store, dispatchIndex });
+  rt.dispatchReg = mountDispatchRegistration({ ctx, config, store, dispatchIndex, identityIndex });
   rt.autoSettle = installAutoSettleMainPath({ ctx, config, store, dispatchIndex, root });
   rt.autoSettleEnabled = autoSettleEnabledOfConfig(config);
   const { laneWake: laneWakeInstalled, installLaneWake } = installLaneWakePath({ ctx, store, dispatchIndex, autoSettleEnabled: rt.autoSettleEnabled });

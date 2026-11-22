@@ -31,10 +31,10 @@ import { PRESET_IDS } from '../../governance/preset-loader.js';
 //   交叉引用注释；改引擎枚举须同步此处（两端同源）。
 const ESCALATION_PRIMITIVE_SET = new Set(['DENY', 'NARROW', 'DEFER', 'PAUSE']);
 
-// 受控字段集白名单：body 顶层仅 governance；governance 仅 hook；hook 仅表单四键。
+// 受控字段集白名单：body 顶层仅 governance；governance 仅 hook；hook 仅表单五键。
 const TOP_KEYS = new Set(['governance']);
 const GOV_KEYS = new Set(['hook']);
-const HOOK_FORM_KEYS = new Set(['enabled', 'preset', 'escalation', 'flags']);
+const HOOK_FORM_KEYS = new Set(['enabled', 'preset', 'escalation', 'flags', 'throttle']);
 // watch 写通道受控键：capabilities 段
 //   白名单仅 watch；watch 仅 enabled/longrun；longrun 仅 enabled + 四阈值（maxDurationMs/noProgressWindowMs
 //   ——值域允许正整数 ms≥1）+ 两档新开关（staleBatchMs/unconsumedTimeoutMs ——值域允许**非负整数**，
@@ -53,6 +53,13 @@ const WATCH_LONGRUN_ZERO_OFF_KEYS = ['staleBatchMs', 'unconsumedTimeoutMs'];
 //   向后兼容（既有 api-config/webui-runtime-config 测试与调用方不破）。
 const ESC_FORM_KEYS = new Set(['enabled', 'threshold', 'windowMs', 'windowSeconds', 'primitives']);
 const FLAG_FORM_KEYS = new Set(['narrow']);
+// 【P0 配置面 · AG-01】干预节流段（hook 第五个表单键）：三键 observe / enforce / windowMs。
+//   为什么必须开放：守卫读的就是 `governance.hook.throttle`，而它此前三层白名单（TOP/GOV/HOOK）
+//   一层都放不下 ⇒ 任何受支持的面板写入路径都打不开 `enforce`（配置面结构性不可达）。
+//   值域判据 = 引擎 resolve 合法域（governance/config.js#resolveThrottleConfig）：
+//   两开关 boolean、windowMs 有限毫秒数 ≥1000 ⇒ 与守卫**同门限**（AG-10 的双面同判由两端共同保证）。
+const THROTTLE_FORM_KEYS = new Set(['observe', 'enforce', 'windowMs']);
+const THROTTLE_MIN_WINDOW_MS = 1000;
 
 // 规则表冲突守卫的错误文案——表单不改写/清空手工 rules 的静默覆盖防护
 const INLINE_RULES_CONFLICT_MSG = '检测到手工 rules（governance.hook.rules 非空）；preset 切换会与手工规则并存/冲突——'
@@ -189,6 +196,32 @@ export function validateGovernancePayload(payload, curHook) {
       }
     }
   }
+  // 【P0 配置面 · AG-01 / AG-10】throttle 段：子键白名单 + 与 resolve 同门限的值域。
+  //   注意此处**必须**用 `>= 1000`（与 resolveThrottleConfig 一致）：写通道放行 500 会让
+  //   「面板写进去的配置」和「守卫实际用的配置」再次分叉——那正是 AG-10 的形状。
+  if ('throttle' in hook) {
+    const th = hook.throttle;
+    if (!isPlainObject(th)) {
+      push('governance.hook.throttle', 'invalid-value', 'throttle must be a JSON object');
+    } else {
+      for (const k of Object.keys(th)) {
+        if (!THROTTLE_FORM_KEYS.has(k)) push(`governance.hook.throttle.${k}`, 'field-not-allowed',
+          `throttle form key '${k}' not allowed（仅 ${[...THROTTLE_FORM_KEYS].join(' / ')}）`);
+      }
+      for (const k of ['observe', 'enforce']) {
+        if (k in th && typeof th[k] !== 'boolean') {
+          push(`governance.hook.throttle.${k}`, 'invalid-value', `throttle.${k} must be boolean`);
+        }
+      }
+      if ('windowMs' in th) {
+        const w = th.windowMs;
+        if (typeof w !== 'number' || !Number.isFinite(w) || w < THROTTLE_MIN_WINDOW_MS) {
+          push('governance.hook.throttle.windowMs', 'invalid-value',
+            `windowMs must be a finite number >= ${THROTTLE_MIN_WINDOW_MS} (ms)`);
+        }
+      }
+    }
+  }
 
   // ④ 规则表冲突守卫（受控写入的静默覆盖防护）：现有 overlay rules 非空（用户手工规则）且
   //   本次 preset 相对现有引用有变化 → 拒绝。preset 省略 = 删键 = 引用变化（回静态）。
@@ -302,6 +335,13 @@ function mergeGovernance(curGov, gov) {
     const flags = isPlainObject(curHook.flags) ? curHook.flags : {};
     const narrow = 'narrow' in hook.flags ? { narrow: hook.flags.narrow } : {};
     nextHook.flags = { ...flags, ...narrow };
+  }
+  // 【P0 配置面 · AG-01】throttle 整段合并（与 escalation 同款）：**只覆写显式提交的子键**。
+  //   为什么必须有这一段：光把 `throttle` 放进 `HOOK_FORM_KEYS` 只让校验放行——本函数以
+  //   `{...curHook}` 起手且不认 `throttle` ⇒ 值写得进校验、存不进盘（静默丢弃，比直接拒更难查）。
+  if (isPlainObject(hook.throttle)) {
+    const th = isPlainObject(curHook.throttle) ? curHook.throttle : {};
+    nextHook.throttle = { ...th, ...pickThrottleSubset(hook.throttle) };
   }
   return { ...curGov, hook: nextHook };
 }
@@ -467,5 +507,15 @@ function pickEscalationSubset(esc) {
   }
   if ('windowSeconds' in esc) sub.windowMs = esc.windowSeconds * 1000;
   else if ('windowMs' in esc) sub.windowMs = esc.windowMs;
+  return sub;
+}
+
+// 从已验证的 throttle 段摘出「显式提交」的子键（merge-only：省略的子键保留盘上现值，
+//   undefined 不得落盘——`{...cur, ...sub}` 里出现 undefined 会把键写没）。
+function pickThrottleSubset(th) {
+  const sub = {};
+  for (const k of THROTTLE_FORM_KEYS) {
+    if (k in th) sub[k] = th[k];
+  }
   return sub;
 }

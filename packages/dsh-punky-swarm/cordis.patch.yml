@@ -131,6 +131,18 @@
             defaults:
               deny: DENY       # fail-closed 兜底（未分类违规 → 兜底原语）；可配置为其他拒绝类原语
                                # （如 REQUIRE_APPROVAL）；不可为 ALLOW——resolve 校验回退 DENY（保证配置真实生效）
+            # 干预节流守卫（`send_message` 前，N-2「一次干预等一轮」的机检面）：观察与强制**分成两条键**。
+            #   读口径唯一：守卫读本子树 `governance.hook.throttle`（与 resolveGovernanceConfig 同一入口）。
+            #   ⚠ 勿写回 `governance.throttle` / 顶层 `throttle`——那是 2026-11-21 前守卫的旁路键域，
+            #   生产装配下永不到达守卫（AG-01：enforce 面整体死代码）。旁路已删，两套口径不得并存。
+            #   observe: true  ⇒ 每次放行的 send_message 落一条 intervention.observed 快照（纯观察、零行为变更）
+            #   enforce: false ⇒ 真拒是新增拒绝路径，须显式开启（同 escalation.enabled 的缺省关惯例）
+            #   windowMs: 300000（5 分钟，毫秒 ≥1000）⇒ 窗口内连发且其间该 lane 无新活动才拒；
+            #   非法值回落本缺省并响亮 warn（与面板写通道同门限，AG-10）
+            throttle:
+              observe: true
+              enforce: false
+              windowMs: 300000
             flags:
               pause: false     # 原语开关（feature-flag 式；默认关 → 该原语回退 DENY）
               narrow: false

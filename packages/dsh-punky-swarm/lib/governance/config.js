@@ -27,6 +27,14 @@ const GOVERNANCE_DEFAULTS_RAW = {
         windowMs: 600000,
         primitives: ['DENY', 'NARROW'],
     },
+    // 【N-2 干预节流守卫】观察与强制**分成两条键**（与 handoffGate 的 enforced|observation 同构）：
+    //   observe 缺省 **true** —— 每次放行的 send_message 只落 intervention.observed 快照，零行为变更；
+    //   enforce 缺省 **false** —— 真拒是新增拒绝路径，须显式开启（同本表 escalation.enabled 的缺省关惯例）。
+    throttle: {
+        observe: true,
+        enforce: false,
+        windowMs: 300000,
+    },
 };
 // escalation.primitives 合法值域（计入可配置子集；REQUIRE_APPROVAL 与状态门收据不可配入——红线）
 const ESCALATION_PRIMITIVES = ['DENY', 'NARROW', 'DEFER', 'PAUSE'];
@@ -36,6 +44,7 @@ export const GOVERNANCE_DEFAULTS = Object.freeze({
         ...GOVERNANCE_DEFAULTS_RAW.escalation,
         primitives: Object.freeze([...GOVERNANCE_DEFAULTS_RAW.escalation.primitives]),
     }),
+    throttle: Object.freeze({ ...GOVERNANCE_DEFAULTS_RAW.throttle }),
 });
 const RULE_MATCH_OPS = ['eq', 'gt', 'gte', 'lt', 'lte', 'in', 'regex'];
 const VIOLATION_CATEGORIES = ['hard', 'pausable', 'narrowable', 'soft', 'manual_review', 'ftra', 'unknown'];
@@ -239,6 +248,28 @@ function resolveEscalationConfig(raw, warn) {
         primitives,
     };
 }
+// 【N-2】节流参数解析（与上方 escalation 同一纪律：非法回落缺省 + 响亮 warn，禁静默用错值）。
+// 【P0 配置面 · AG-10】**本函数是 windowMs 门限的唯一真源**，导出给守卫用：
+//   守卫（`tools/intervention-throttle-guard.js#throttleConfigOf`）与校验器共用它 ⇒ 同一非法值两面
+//   必然同判。此前守卫自写 `win > 0`、本函数用 `number && finite && >= 1000`，`500` / `"60000"`
+//   被守卫静默接受而校验器回落缺省，两面对同一个配置给出两个读数（AG-10）。
+export function resolveThrottleConfig(raw, warn) {
+    const t = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
+    const d = GOVERNANCE_DEFAULTS.throttle;
+    let windowMs = d.windowMs;
+    if (typeof t.windowMs === 'number' && Number.isFinite(t.windowMs) && t.windowMs >= 1000) {
+        windowMs = t.windowMs;
+    }
+    else if (t.windowMs !== undefined) {
+        // windowMs ≤ 0 会让「距上次干预 < 窗口」恒假 ⇒ 守卫**静默失效**（最危险的一种坏配置）。
+        warn?.('governance.hook.throttle.windowMs 非法（需毫秒数 ≥1000），回退默认 ' + d.windowMs);
+    }
+    return {
+        observe: t.observe !== false,
+        enforce: t.enforce === true,
+        windowMs,
+    };
+}
 function normalizePresetRefs(preset) {
     const errors = [];
     if (preset === undefined)
@@ -373,5 +404,8 @@ export function resolveGovernanceConfig(config, opts) {
             defer: f.defer === true,
         },
         escalation: resolveEscalationConfig(c.escalation, warn),
+        // 【N-2】节流参数同样走「非法回落缺省 + 响亮 warn」而不是静默用错值：
+        //   `windowMs` 非正数会让判据恒放行（守卫静默失效），必须以缺省值兜住并留痕。
+        throttle: resolveThrottleConfig(c.throttle, warn),
     };
 }

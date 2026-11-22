@@ -19,6 +19,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import { createCoreTools, installDifficultyGuard } from './core.js';
 import { createToolsPort } from '../provider-dsh/tools-http.js';
 import { installWriteProvenanceGuard } from './write-provenance-guard.js';
+import { installInterventionThrottle } from './intervention-throttle-guard.js';
 // L1 拆分（批 `punky-panel-split-20261114`）：`/mcp` 的**两个创建点**与入口 B（自建 loopback）已整体迁到
 //   `lib/panel/**`（入口 A → `lib/panel/surface.js#build`；入口 B → `lib/panel/index.js#apply`）。
 //   本文件**不得**再留任何一个创建点：分居两侧会让同一 webServer 实例注册两次 `/mcp`
@@ -34,6 +35,10 @@ import { readCapability } from '../assembly/schema.js';
 export function createTools(ctx, deps) {
   installDifficultyGuard(ctx, deps);
   installWriteProvenanceGuard(ctx, deps);
+  // 【N-2】干预节流守卫（约束兼增强）：`send_message` 前算目标 lane 状态，
+  //   observe 缺省开（落 `intervention.observed` 快照，零行为变更）/ enforce 缺省关（真拒须显式开启）。
+  //   解析不到 lane ⇒ fail-open 放行（只对本批 dispatch 出去的成员生效）。
+  installInterventionThrottle(ctx, deps);
   //   ⚠ `deps.dispatchIndex` 不可序列化（Map 实例）⇒ 只走 JS 侧装配（`lib/index.js` 直传），yml 静态块不适用；
   const tools = [
     ...createCoreTools(ctx, deps),
