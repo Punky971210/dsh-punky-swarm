@@ -445,7 +445,7 @@ const installStartupRecovery = ({ ctx, config, store, root }) => {
     //   实测依据（归档探针 `scripts/_archive/scripts-cleanup-20261115/probe-boot-cost.mjs --assets=inline|deferred`，
     //     读数与命令原文见 `exec/coldstart-session/notice.md`；探针 2026-11-15 归档，需复跑时按 README 恢复）：
     //   S7（syncAssets）是本段第二大单项（冷态读数见 notice §改动前归因）。
-    //   ⚠ **口径变更**（与下方 mailbox sweep 的 B-1 同源）：改造后 `engine root` 与 `asset synced` / `asset sync failed`
+    //   ⚠ **口径变更**（与「启动扫延迟桥」同源；后者已于 2026-11-20 按用户裁决整段删除，见 :455 注）：改造后 `engine root` 与 `asset synced` / `asset sync failed`
     //   **跨 tick** ⇒ 不得再用这两类日志之差当「apply 同步耗时」（会低估）；同步耗时以探针读数为准。
     //   语义不变：启动后**仍完整执行一次**资产同步（成功/失败日志一条不增一条不减，AC-6）；`syncDir` 幂等，
     //     已 `current` 的状态零写盘。`lib/assets.js` **一行未改**（本改动只挪调用点，AC-5）。
@@ -454,7 +454,8 @@ const installStartupRecovery = ({ ctx, config, store, root }) => {
     //     原同步实现同样不保证「同步完才退出」（进程可在 cpSync 中途被杀）。
     //   条件先判后调度（C-1）：`if (!recoveredThisProcess)` 在本同步段求值，回调内**不得**再判
     //     （紧随的第二个同名块会把该位置 true ⇒ 搬进回调就恒假 ⇒ 静默永不同步）。
-    //   作用域外撤（C-2）：句柄 + 回调首行清句柄 + `ctx.effect` 取消，与 `mailbox sweep on start (deferred)` 逐字同形。
+    //   作用域外撤（C-2）：句柄 + 回调首行清句柄 + `ctx.effect` 取消，与「启动扫延迟桥」逐字同形
+    //     （该实现已于 2026-11-20 按用户裁决整段删除，见 plan/change-spec.md §3；本块不受影响）。
     let assetSyncHandle = null;
     const syncAssetsOnce = () => {
       assetSyncHandle = null;
@@ -512,9 +513,13 @@ const installStartupRecovery = ({ ctx, config, store, root }) => {
       ctx.logger?.warn?.('[dsh-punky-swarm] recovery failed: ' + String(e));
     }
 
-    // mailbox 启动清扫（sweepOnStart 默认 true）：recoverBatches 之后逐批次 mailbox 根 sweep 一次——
-    // 清 ack 超 TTL 消息+标记 / 损坏消息 quarantine / 孤儿 .acked（默认 TTL 7d、quarantine 30d）。
-    // 失败仅 warn 不阻塞启动；幂等可重入（sweep 无状态全量扫描）。
+    // mailbox 启动清扫：**已按用户裁决彻底删除**（2026-11-20，批次 provider-compat-sweep-drop；
+    //   判据见 plan/change-spec.md §3，落地记录见 exec/sweep-drop.md）。
+    // 历史依据（保留一句）：冷启动实测本机 `sessions/*/mailbox/*` 存量 3074 条，全量扫描是 O(存量)、
+    //   与续跑无因果，且在宿主 boot 预算内占压明显 ⇒ 先前翻转为 opt-in，本轮按裁决移除该分支本身。
+    // 现状（显式取舍，不是静默降级）：无人值守的陈旧消息清理**唯一**由下方周期 sweep 承接
+    //   （`sweepIntervalMs > 0` 才挂、默认 0=关、unref + dispose 清理），其余场景由人工 `mailbox.sweep()` 承担。
+    //   ⇒ `sweepAllMailboxes` 保留原样，它是周期扫的唯一依赖，删启动扫不得动它一行。
     const mailCfg = config?.mailbox ?? {};
     const sweepAllMailboxes = () => {
       const agg = { scanned: 0, removed: 0, quarantined: 0, failed: 0 };
@@ -533,40 +538,6 @@ const installStartupRecovery = ({ ctx, config, store, root }) => {
       }
       return agg;
     };
-    if (mailCfg.sweepOnStart !== false) {
-      // 【B-1 · boot-slim】启动清扫**移出 apply() 同步段**：改由 apply 返回后的首个 tick（setImmediate）执行。
-      //   实测依据（归档探针 `scripts/_archive/scripts-cleanup-20261115/probe-boot-cost.mjs`，
-      //     读数与命令原文见 `exec/boot-slim/notice.md`；探针 2026-11-15 归档，需复跑时按 README 恢复）：
-      //   本段在「`engine root` → `mailbox sweep on start`」桶内占 **72.88%**（成对实验中载）/ 冷态首访 **64.86%** / 热态 **53.4–74.4%**，
-      //   是该桶最大单项；移出后 apply 同步耗时实测下降 **73.73%**（中载 2674.853 → 702.628ms）
-      //   / **53.4%**（轻载 971.173 → 452.4ms），两档均满足 AC-2 的 ≥50%。
-      //   ⚠ 口径变更：改造后 `engine root` 与 `mailbox sweep on start` **跨 tick** ⇒ 不得再用这两条日志之差
-      //   当「apply 同步耗时」（会低估）；同步耗时以 `exec/boot-slim/notice.md` 的探针读数为准。
-      //   **实现零改动**：`sweepAllMailboxes` 仍是同步全量扫（见上方同名定义），本改动只挪调用点。
-      //   语义不变：启动后仍全量清扫一次，幂等可重入（sweep 无状态）；日志与四计数口径逐字保留（AC-3/AC-5）。
-      //   已知代价（显式登记，非静默降级）：进程若在首个 tick 前退出，则本次清扫丢失 ——
-      //   可接受：sweep 幂等，下次启动补扫；且原同步实现同样不保证「扫完才退出」。
-      //   作用域外撤：插件在 tick 之前被 dispose 时取消，避免 dispose 后仍写 mailbox 目录。
-      let sweepOnStartHandle = null;
-      const sweepOnce = () => {
-        sweepOnStartHandle = null;
-        try {
-          const agg = sweepAllMailboxes();
-          if (agg.scanned || agg.removed || agg.quarantined || agg.failed) {
-            ctx.logger?.info?.('[dsh-punky-swarm] mailbox sweep on start: scanned=' + agg.scanned
-              + ' removed=' + agg.removed + ' quarantined=' + agg.quarantined + ' failed=' + agg.failed);
-          }
-        } catch (e) {
-          ctx.logger?.warn?.('[dsh-punky-swarm] mailbox sweep on start failed: ' + String(e));
-        }
-      };
-      sweepOnStartHandle = setImmediate(sweepOnce);
-      if (typeof ctx.effect === 'function') {
-        ctx.effect(() => () => {
-          if (sweepOnStartHandle) { clearImmediate(sweepOnStartHandle); sweepOnStartHandle = null; }
-        }, 'dsh-punky-swarm: mailbox sweep on start (deferred)');
-      }
-    }
     // 周期 sweep（默认 0=关，零隐式行为）：显式配置 sweepIntervalMs>0 才挂 setInterval（unref + dispose 清理）
     const sweepIntervalMs = Number(mailCfg.sweepIntervalMs) || 0;
     if (sweepIntervalMs > 0) {

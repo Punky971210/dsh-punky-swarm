@@ -491,3 +491,22 @@
               fetch: false
               searchTimeoutMs: 60000
 
+# ── 宿主 agent-team 配置兼容行（2026-11-20 批 provider-compat-sweep-drop）─────────────────
+# 语义（实证 · 宿主实现 @deepseek-ai/cordis-plugin-include/src/patch.ts:applyPatches）：
+#   非 insert 的裸 id 行按 id 命中**已存在的行**，逐键 `target[key] = value`；`config` 是其中一键
+#   ⇒ **整份 config 被替换，不做深合并**。故此处必须写全本次要保留的键。
+#   上游新增合法键若不入本行，会被整键替换抹掉（回落 schema 默认）—— 见 plan/change-spec.md R1。
+# name 守卫（实证）：命中行 name 与下方不符 ⇒ warn + **跳过本行**（不抛错）。用于在把 Team 换成
+#   @deepseek-ai/dsh-experimental-agent-team 的 profile（desktop 的 bundles 含
+#   @deepseek-ai/dsh-experimental-agent-team-profile，会 insert 同名 id 行）上**自动让位**。
+# 目标行来源：@deepseek-ai/dsh-base/cordis.patch.yml:366-369（name=@deepseek-ai/dsh-agent-team,
+#   config: {maxTasks: 256}）。
+# 新版 @deepseek-ai/dsh-agent-team 已把三枚旧配置键列入 `REMOVED_CONFIG_KEYS`（旧键名见该包源码
+#   常量表），任一残留 ⇒ 构造期 TeamError(TEAM_INVALID_CONFIG)。本行把这批旧键从**上游层**清掉，
+#   旧键字面量刻意不写入本文件（便于整文件文本扫描判定）；profile 层在本层之后应用 ⇒ profile 侧
+#   同名块必须收敛（见 change-spec §2 / R2 / R3）。
+# 行不存在（未装 agent-team）⇒ 仅 warn "patch: entry %C not found"，不阻断 boot。
+- id: agent-team
+  name: '@deepseek-ai/dsh-agent-team'
+  config:
+    maxTasks: 256
