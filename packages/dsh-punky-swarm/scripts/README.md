@@ -182,6 +182,14 @@ node scripts/audit/fragility.mjs --selftest   # ⇒ 正样本 13/13，全绿
                                              # stale-missing 命中：0 条（原 17）
 ```
 
+2026-11-24 追加的三条复跑命令（`punky-fragility-hardening-20261124`）：
+
+```
+node scripts/audit/fragility.mjs --json        # ⇒ total 310 / registered 90 / unregistered 220（含 registry 面）
+node scripts/audit/fragility.mjs --strict-all  # ⇒ exit 1（P2/P3 也阻断；文案已与退出码同源）
+npm test                                       # ⇒ 含根 package.json 派生副本一致性一条腿（test/root-pkg-derived-sync.test.js）
+```
+
 **接线（2026-11-16 用户裁决 = 接 CI 独立 step）**：`.github/workflows/ci.yml` 的
 `Check comment debt (fragility --check)` 一步，位于 `Run tests` **之前**（纯 node 只读扫描、约 3 秒、
 不依赖 node_modules ⇒ 早失败可省掉后面的全量测试）。**不挂 `npm test`**：本地跑测试不必为注释债多等几秒，
@@ -196,6 +204,28 @@ registry 现 **45 条**（原 76 条按新键去重后；2026-11-23 追加 `test
 - **登记粒度**从「单个命中」放宽到「某文件的某一族」⇒ 改注释不再让登记失效；
 - `hitSha8` **降级为记录位**（仍存，供追溯「当初是哪一行登记的」），并新增 `sha8Drifted` 标记「这行内容变过但登记仍有效」；
 - 同一 `file#family` 出现多条登记 ⇒ 打 `registryConflict` 并取第一条（**不静默、不合并 reason**）。出现该告警须人工处理。
+
+**三口径区分（2026-11-24 · `punky-fragility-hardening-20261124`）**：registry 的异常是三个**语义不同**的桶，
+human 面各一条 `WARN:`、json 面各占一个字段。读者据此判断「是我登记错了」还是「我根本没登记」：
+
+| 口径 | human 面 | json 面 | 语义 | 是否影响退出码 |
+|---|---|---|---|---|
+| `invalid`（结构残缺） | `WARN: N 条登记条目无效（结构不全，未生效、未豁免任何命中）：` ＋ 逐条 `entries[i] … 缺 …` | `registry.invalid[]` / `registry.invalidCount` | 条目**没生效**：缺 `file` / 缺 `hitSha8` / 缺 `family`（且无 `id`）/ 条目为 `null`。命中照旧算未登记 | 否（但命中所属 P1 会因「未登记」而红） |
+| `incomplete`（已生效但不合规） | `WARN: N 条登记缺 reason/note（无 note 的登记视为无效）` | 命中对象上的 `registered` 非空 ＋ `registryWarning: incomplete` | 条目**已生效**（命中被豁免），但 `note` 缺失或 `reason` 不在闭集内 | 否 |
+| `conflict`（同键多条） | `WARN: N 条 registryConflict（同 file#family 多条登记，取第一条；被丢弃的须人工合并或删除）：<键>` | `registry.conflicts` / `registry.conflictKeys` | 同 `file#family` 登记了多次，按既定语义取**第一条**，其余被丢弃 | 否 |
+
+**两类 WARN 不可混读**：`invalid` 的条目**一次也没有**成为豁免（诊断面与豁免面物理分离，无效条目永不进
+按 `file#family` 建的豁免表）；`incomplete` 的条目则是**已经生效**的。实测对照（2026-11-24，夹具走
+`--registry <临时表>`，仓内零写入）：把 `scripts/audit/fragility.mjs#F-path` 那条的 `hitSha8` 删掉 ⇒
+`registered 90 → 87`、未登记 P1 `0 → 3`、`--check` exit 1，同时 human 面出现「1 条登记条目无效」并点名
+`entries[7]`，json 面 `registry.invalidCount = 1`、`invalid[0].missing = ["hitSha8"]`；而把同一条的 `note`
+删掉 ⇒ `registered` 仍 90、exit 仍 0、WARN 走 `incomplete` 那条。差出的 3 条是**一条登记覆盖的 3 条 P1 命中**，
+不是 3 条登记条目。
+
+json 面顶层现有 9 个键：`schemaVersion` / `root` / `head` / `families` / `summary` / `hits` / `stats` /
+`registry` / `durationMs`。`registry` 块为
+`{present, entries, expired, conflicts, conflictKeys, invalid, invalidCount}`；`SCHEMA_VERSION` **保持 1**
+（追加字段属向后兼容，且实测仓内零消费者读该 JSON）。
 
 维护要点：
 - 改动了被登记的行 ⇒ **不再需要**重登记（键已放宽）；但新增同族命中会自动被已有登记覆盖，须确认那条豁免对新增命中是否仍成立。

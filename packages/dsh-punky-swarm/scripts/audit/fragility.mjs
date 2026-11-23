@@ -903,9 +903,24 @@ function registryIdOf(hit) {
 function attachRegistry(hits, registry) {
   const byKey = new Map();
   const conflictKeys = [];
-  for (const e of registry.entries) {
-    if (!e || !e.file || !e.hitSha8) continue;
-    const family = e.family || (e.id ? String(e.id).split('#').pop() : '');
+  // 【S-1 · 2026-11-24】结构残缺的登记条目走**旁路诊断**：仍然不生效、不豁免任何命中
+  //   （与 HEAD 的静默 `continue` 同语义），但逐条记入 invalidEntries，交 human / json 两面点名。
+  //   诊断面与豁免面**物理分离** —— 无效条目一次也不得进入 byKey。
+  const invalidEntries = [];
+  for (let index = 0; index < registry.entries.length; index += 1) {
+    const e = registry.entries[index];
+    const family = (e && (e.family || (e.id ? String(e.id).split('#').pop() : ''))) || '';
+    const missing = [];
+    if (!e) missing.push('object');
+    else {
+      if (!e.file) missing.push('file');
+      if (!e.hitSha8) missing.push('hitSha8');
+      if (!family) missing.push('family');
+    }
+    if (missing.length) {
+      invalidEntries.push({ index, file: (e && e.file) || '', family, missing });
+      continue;
+    }
     const key = `${e.file}#${family}`;
     if (byKey.has(key)) { conflictKeys.push(key); continue; }
     byKey.set(key, e);
@@ -934,7 +949,7 @@ function attachRegistry(hits, registry) {
       h.registryWarning = 'incomplete';
     }
   }
-  return { expired, conflictKeys };
+  return { expired, conflictKeys, invalidEntries };
 }
 
 // ── 扫描主流程 ──────────────────────────────────────────────────────────────
@@ -1014,11 +1029,29 @@ function humanReport(report, opts) {
   }
   const unregP1 = unregisteredOf(report.hits, new Set(['P1'])).length;
   const unregP23 = unregisteredOf(report.hits, new Set(['P2', 'P3'])).length;
-  lines.push(`  ── 未登记 P1 = ${unregP1}${unregP23 ? `（另有 P2/P3 未登记 ${unregP23}）` : ''}（--check 将 exit ${unregP1 > 0 ? 1 : 0}）`);
+  // S-3：文案里的「将 exit N」必须与真实退出码**同源** —— 按实参选模式名、按同一 gateSet 算 blocking。
+  //   退出码计算段（main 末尾 `gateSet` / `blocking` / `process.exit`）**逐字未动**，本处只是把同一判据
+  //   复算一遍用于显示（不共享变量是为了不把显示面塞进门禁路径）。
+  const textGateSet = opts.strictAll ? new Set(['P1', 'P2', 'P3']) : new Set(['P1']);
+  const textBlocking = unregisteredOf(report.hits, textGateSet).length;
+  const textMode = opts.strictAll ? '--strict-all' : '--check';
+  lines.push(`  ── 未登记 P1 = ${unregP1}${unregP23 ? `（另有 P2/P3 未登记 ${unregP23}）` : ''}（${textMode} 将 exit ${textBlocking > 0 ? 1 : 0}）`);
   lines.push(`  ── 有意不报：import 说明符 ${report.stats.excludedImportSpecifiers} ｜ CJS require ${report.stats.excludedCjsRequires} ｜ 内联计数字面量 ${report.stats.inlineCountLiterals} ｜ count-prose ${report.stats.countProse} ｜ 仓外目标 ${report.stats.outOfRepoRefs} ｜ 同名歧义 ${report.stats.ambiguousBasenames}`);
   if (report.registry.expired > 0) lines.push(`  WARN: ${report.registry.expired} 条登记已过复审期（不影响退出码）`);
   const incomplete = report.hits.filter((h) => h.registryWarning).length;
   if (incomplete > 0) lines.push(`  WARN: ${incomplete} 条登记缺 reason/note（无 note 的登记视为无效）`);
+  // S-1：结构残缺条目 —— 未生效、未豁免任何命中，但必须点名（否则「门红而说不出为什么」）
+  if (report.registry.invalidCount > 0) {
+    lines.push(`  WARN: ${report.registry.invalidCount} 条登记条目无效（结构不全，未生效、未豁免任何命中）：`);
+    for (const e of report.registry.invalid) {
+      lines.push(`    entries[${e.index}] ${e.file || '(无 file)'}${e.family ? `#${e.family}` : ''} 缺 ${e.missing.join(' / ')}`);
+    }
+  }
+  // S-2：同 `file#family` 多条登记 ⇒ 取第一条（2026-11-16 既定语义，本批不改）。被丢弃的那条
+  //   必须让人看见 —— 否则「取第一条」等于让重复登记静默消失，读者永远不知道要合并或删除。
+  if (report.registry.conflicts > 0) {
+    lines.push(`  WARN: ${report.registry.conflicts} 条 registryConflict（同 file#family 多条登记，取第一条；被丢弃的须人工合并或删除）：${report.registry.conflictKeys.join(', ')}`);
+  }
 
   const top = opts.top;
   for (const fam of order) {
@@ -1063,6 +1096,17 @@ function jsonReport(report) {
         registered: h.registered,
       })),
       stats: report.stats,
+      // S-2：registry 面完整暴露（present/entries/expired/conflicts/conflictKeys/invalid/invalidCount）。
+      //   追加字段属向后兼容，`SCHEMA_VERSION` 保持 1（仓内零消费者读该 JSON，实测）。
+      registry: {
+        present: report.registry.present,
+        entries: report.registry.entries,
+        expired: report.registry.expired,
+        conflicts: report.registry.conflicts,
+        conflictKeys: report.registry.conflictKeys,
+        invalid: report.registry.invalid,
+        invalidCount: report.registry.invalidCount,
+      },
       durationMs: Number(report.durationMs.toFixed(1)),
     },
     null,
@@ -1548,6 +1592,9 @@ function main() {
       // 匹配键为 `file#family` ⇒ 同键多条只能取第一条，其余在此显式暴露（不静默）
       conflicts: registryInfo.conflictKeys.length,
       conflictKeys: registryInfo.conflictKeys,
+      // S-1：结构残缺条目 = **未生效、未豁免**（与「已生效但内容不合规」的 registryWarning 是两个语义桶）
+      invalid: registryInfo.invalidEntries,
+      invalidCount: registryInfo.invalidEntries.length,
     },
   };
 
