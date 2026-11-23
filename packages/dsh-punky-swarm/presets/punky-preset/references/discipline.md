@@ -100,7 +100,7 @@
 ## §0d 记忆语义
 
 - 复盘 / 归档产物（如 `retrospective-report.md`）**落盘即可**。
-- 记忆沉淀**优先** dsh 开放记忆工具（`dsh-mneme`）；`Mnemopi` 仅作**旧环境降级路径**，不强制依赖。
+- 记忆沉淀**优先**宿主记忆插件 **OpenViking**（工具面：`mcp__openviking__remember` / `search` / `read` / `write`）；`dsh-mneme` **已退役**、`Mnemopi` 仅作**旧环境降级路径**，不强制依赖。
 - **批收口的溯源留痕（2026-10-13 新增）**：批收口（`complete` **与** `aborted` 均触发）时，产出「**待抑制清单 ＋ 留痕事件**」：清单落**批次产物根**，条目形如 `{ batchId, lane, state, source: 'batch:<id>/lane:<id>', action, reversible: true }`。
 - **约定式写入规范**：记忆写入时 `source` **宜**带 `batch:<batchId>/lane:<laneId>`（**约定**，不是引擎强约束）。
 - **抑制动作**：`action` 只作**建议**，**执行权归 Leader**，由其在记忆工具面执行**可逆**抑制（archive / forget 均可逆）；**引擎侧一律不自动化** —— 引擎**取不到**记忆工具面，写成直调即**不可达的强耦合**。
@@ -163,7 +163,7 @@
 ### 五、自定义团队的角色声明（实证口径，2026-09-14 订正）
 
 - **角色词法集 = 引擎基础集（2026-09-27 本批订正：资产声明面已整体退役）**：`task.role` 与 `assembly.roles` 按「引擎基础集（8）∪ 装配扩展（盲审三角色）」判定——**资产各层声明角色（`layers[*].roles`）与 `roles.extra` 两路读端已删净**（`resolveTeamRoles` / `unionRoleVocabulary` 随本批删除 ⇒ 建批 `extraRoles` **恒空**）；自定义角色名 ⇒ 只落 `GATE_ROLE_INVALID` **告警**（**非拒态**）。
-- **牵头集 = 引擎基础集**：`designer` / `coordinator`（plan）与 `supervisor` / `doc-manager`（audit）——**资产侧扩展牵头角色声明位早已不存在**（`roles.plan_leads` / `roles.audit_leads` 随 2026-09-26 裁决 Q-8=C 全链删除）。
+- **牵头集 = 引擎基础集**：`designer` / `coordinator`（plan）与 `supervisor`（audit）——**资产侧扩展牵头角色声明位早已不存在**（`roles.plan_leads` / `roles.audit_leads` 随 2026-09-26 裁决 Q-8=C 全链删除）。`doc-manager` 自 2026-11-23 起**已弃用**（团队面不再含该席位，记忆沉淀与复盘归档归 Leader）；引擎侧仍保留该名为**存量批兼容名**，不报 `GATE_ROLE_INVALID`。
   - 2026-09-14 前的旧口径（**已作废**）：`extra` 只读 `roles.extra`，且「角色写进 layers 却没抄进 `roles.extra`」的团队每个自定义角色被判 `GATE_ROLE_INVALID`（实测 5 条非法告警 + 2 条缺牵头告警）。
 - **历史**：旧口径（资产声明面 / 链声明面 / 角色词法旧读端）已随退役面删净，本节只保留现役口径；逐条沿革与旧文见 `CHANGELOG.md` 与 `git log`。
 

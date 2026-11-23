@@ -16,9 +16,8 @@ graph TD
         TE[tester池]
         RV[reviewer]
     end
-    subgraph 审计层🛡️（本团队 2 角色）
+    subgraph 审计层🛡️（本团队 1 角色）
         SV[supervisor]
-        DM[doc-manager]
     end
     L -->|模块清单| CO
     CO -->|task-tree.json（需要任务树的批次按需声明）+ codebase-survey.md| DE
@@ -28,11 +27,11 @@ graph TD
     CR -->|代码| RV
     TE -->|测试报告| RV
     RV -->|PASS/REWORK（review.md）| SV
-    SV -->|acceptance-report + gap-list.json + 图谱对账| DM
-    DM -->|retrospective-report → 记忆沉淀| CO
+    SV -->|acceptance-report + gap-list.json + 图谱对账| L
+    L -->|retrospective-report → 记忆沉淀| CO
 ```
 
-> **节点归属**：DAG 中 `L`（Leader）为**组织层节点**，不属本团队角色集；任务层/执行层/审计层三个 subgraph 内的 7 个节点才是本团队角色（2 + 3 + 2 = 7）。
+> **节点归属**：DAG 中 `L`（Leader）为**组织层节点**，不属本团队角色集；任务层/执行层/审计层三个 subgraph 内的 6 个节点才是本团队角色（2 + 3 + 1 = 6）。原 `doc-manager` 席位已弃用，复盘沉淀与记忆归档由 Leader 承接。
 
 > 「池」（Coder 池 / Tester 池）：**仅 Agent-team 方案使用；subagent 方案不用**——「池」是声明面（可多实例并行），引擎无校验，不承载分配语义。
 
@@ -49,8 +48,8 @@ graph TD
 | ⑥b | 运行测试套件出测试报告（**`exec-work` 步 · 与 ⑤/⑥a 并行，不设 code 前置依赖**） | Tester 池 | 测试报告（exec/）；gap-list 对账归 Supervisor（audit 段） |
 | ⑦ | 独立跑测试 + 对抗审查 + 向下游汇总（**`exec-review` 步**） | Reviewer | review.md + 独立测试记录（exec/）——reviewer **独立复跑测试**（不依赖 tester 的测试结论），产物交下游 **audit lane** consume |
 | ⑧ | 验收审计 + gap-list 对账 | Supervisor | acceptance-report.md + gap-list.json（audit/） |
-| ⑨ | 复盘沉淀 | Doc-Manager | retrospective-report.md（audit/）→ 记忆库 |
-| ⑩ | 回馈循环 | Doc-Manager → Coordinator | 复盘知识 → 下一子模块 |
+| ⑨ | 复盘沉淀 | Leader | retrospective-report.md（audit/）→ 记忆库（OpenViking） |
+| ⑩ | 回馈循环 | Leader → Coordinator | 复盘知识 → 下一子模块 |
 
 > 注（**exec 形态**）：⑤ 编码、⑥a 套件编写、⑥b 执行**同属 `exec-work` 步且同 wave 并行**——该步内 coder 与 tester 两条 lane 的 **deps 均为空 ⇒ 互不依赖**，tester 的 consume 指向 **plan 产物**；⑦ 落在**独立 `exec-review` 步**：reviewer **独立跑测试**（自带复跑，不依赖 tester 的测试结论）+ 对抗审查，产物向下游 **audit lane** 汇总。
 > **⑥d 派发套件**：C 档派发**唯一通道** = `lane_dispatch`（发一次性句柄 + 引擎自派 + **按次收窄成员工具面** + **唯一写路径**登记 `member.dispatch`）；把返回的 `firstLine` 写进子代理任务包首行。成员侧通信走 `swarm_report`（→Leader）/`swarm_cc`（→批 owner 抄送），**不再散落用通用通信工具**。C 档裸派在 `config.dispatch.gate='enforce'` 时拒 `GATE_SUBAGENT_OUTSIDE_LANES`（缺省 `warn` 只留痕，防自锁）；**B 档单步子代理不受限**。
@@ -75,7 +74,7 @@ wave4: [audit-pair / accept：验收 + 对账]
 |---|---|---|
 | plan 🎯 | leader-decision-pack.md、codebase-survey.md、plan.md、spec.md、coder-tasks.md、tester-tasks.md、**按需声明**的 task-tree.json | exec（consume spec/**按需声明的 task-tree**） |
 | exec ⚡ | 代码（exec/<lane>/...）、测试报告、可执行测试套件（推荐） | audit（consume 产物） |
-| audit 🛡️ | review.md、gap-list.json、acceptance-checklist.md（验收检查清单，推荐）、acceptance-report.md、retrospective-report.md | 记忆沉淀（dsh-mneme） |
+| audit 🛡️ | review.md、gap-list.json、acceptance-checklist.md（验收检查清单，推荐）、acceptance-report.md、retrospective-report.md | 记忆沉淀（OpenViking） |
 
 > 引擎只校验存在性 + Plan 契约结构底线（spec 必含 \`## 验收标准\`/\`## 约束\`；`task-tree.json` **声明了**则须合法 JSON——**按需声明**：需要任务树的批次由建批 `tasks` 面声明，未声明即不参与校验）；四件套内部结构见 references/templates/。
 
@@ -89,7 +88,7 @@ wave4: [audit-pair / accept：验收 + 对账]
 | plan-template.md | plan.md（四件套之一） | plan（排期） | plan/ | Designer（spec-writing） | Coder/Tester/Reviewer（spec 参照） |
 | call-chain-matrix-template.md | spec.md 的「调用链矩阵」章节（CH-*） | spec（执行规范） | plan/ | Designer（四件套组装时填充） | Coder/Tester（实现/测试依据） |
 | endpoint-behavior-template.md | spec.md 的「端点行为」章节（EP-*） | spec（执行规范） | plan/ | Designer（四件套组装时填充） | Coder/Tester（实现/测试依据） |
-| success-pattern-seeds.md | dsh-mneme 记忆（type=history/decision，SP-01~10 种子） | retrospective（复盘） | audit/ | Doc-Manager（复盘落库，非文件产物） | 记忆沉淀（后续批次检索复用） |
+| success-pattern-seeds.md | OpenViking 记忆（type=history/decision，SP-01~10 种子） | retrospective（复盘） | audit/ | Leader（复盘落库，非文件产物） | 记忆沉淀（后续批次检索复用） |
 | gap-list.json | gap-list.json（audit 对账数据，schema 见模板） | gapList（audit 对账） | audit/ | Supervisor（audit 对账唯一产出者） | Leader（门禁裁决） |
 
 > 产物类型名（plan/spec/taskTree/survey/code/testReport/review/gapList/acceptance/retrospective）与 lib/artifact-types.js 注册表一致；目录前缀（plan/、exec/、audit/）即 wave_plan layer 路径契约。
@@ -108,4 +107,4 @@ wave4: [audit-pair / accept：验收 + 对账]
 - **Leader**：批 owner——人工粗拆（决策包 + 模块清单）、派发与指派、结算写入；不充当 worker；DAG 全员只读、指派与成员态写权归 Leader；
 - **Coordinator**：细拆（API 粒度）+ 代码摸底（codebase-survey.md）；
 - **Designer**：四件套（执行层全部规范，模板见 references/templates/）；
-- **Doc-Manager**：复盘产物落盘 + 记忆沉淀（dsh-mneme 优先，Mnemopi 降级）。
+- **Leader（记忆与复盘归档）**：复盘产物落盘 + 记忆沉淀（OpenViking 优先；`dsh-mneme` 已退役、Mnemopi 降级）。原 `doc-manager` 席位已弃用，职责并入 Leader。

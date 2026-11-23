@@ -1,11 +1,11 @@
 ---
 name: software-team
 description: |
-  软件工程团队模版（引擎的**下游指引**，不作为引擎组件使用）：三层 7 角色
-  （plan coordinator·designer / exec coder·tester·reviewer / audit supervisor·docManager[可选]）
+  软件工程团队模版（引擎的**下游指引**，不作为引擎组件使用）：三层 6 角色
+  （plan coordinator·designer / exec coder·tester·reviewer / audit supervisor）
   的职责边界、产物契约、任务包规格（按 spec-writing）、回报与交接通道，
   以及 team 成员的管理面（官方工具，不用 member_*）。
-  吞吐分层：coordinator/designer/reviewer/supervisor/docManager = 低~中吞吐；coder/tester = 高吞吐且可池化（同类型多实例），Leader 按吞吐分配。
+  吞吐分层：coordinator/designer/reviewer/supervisor = 低~中吞吐；coder/tester = 高吞吐且可池化（同类型多实例），Leader 按吞吐分配。
   当需要确定软件团队某角色"是谁/能做什么/不能做什么/成功标准/输出格式"，
   或需要按该团队的三层链路交付可核查的改动时加载本技能。
 version: "2.0.0"
@@ -32,7 +32,7 @@ triggers:
 > 本清单 = **主 Agent（Leader）拉起本团队时按序执行**的动作序列；与 §四「每层的动作序」互补 —— **本节讲发起与收口，§四讲各层内的活**。
 
 1. **加载本 skill**（`software-team`），据其**角色 / 层 / 产物契约**（§二）定分工。
-2. **定 roster**：按层定名册 —— plan（`coordinator-*` / `designer-*`）· exec（`coder-*` / `tester-*` / `reviewer-*`）· audit（`supervisor-*` / 可选 `docManager-*`）；**不限席**；席位不足时**合规复用**（复用须登记 + lane 记录注明实际执行者，见 §二 池化条目）。
+2. **定 roster**：按层定名册 —— plan（`coordinator-*` / `designer-*`）· exec（`coder-*` / `tester-*` / `reviewer-*`）· audit（`supervisor-*`）；**不限席**；席位不足时**合规复用**（复用须登记 + lane 记录注明实际执行者，见 §二 池化条目）。**记忆沉淀与复盘归档由 Leader 承接**（原 `doc-manager` 席位已弃用）。
 3. **逐个拉起席位（先取件 → 再拼装）**：**先调 `role_guide({ role })` 取件**，把返回的 `guide` 三段（`## 你的职责` / `## 你被授权决定` / `## 交付要求`）**原样拼进 `prompt`**（即 `spawn_teammate` 的 `prompt`）—— 引擎侧**同源单点**，**禁手抄**；随后 `spawn_teammate({ name, description, prompt })` —— **逐个**建 **durable 席位**（**不是**一次性 subagent）。
 4. **人工直派同样先取件**：不经 `spawn_teammate`、由 Leader **自写任务包**时（`lane_dispatch` 取回 `firstLine` 后自写首行），**同样先调 `role_guide({ role })` 取件**，把三段**落进任务包**正文，**禁手抄** —— 两条派发路径共用同一取件口，产出与引擎自派任务包**逐字同源**。
 5. **写黑板 `wave_plan`**：复用既有 `batch` / `wave_plan`（**不新黑板**）；`tasks[].roster` 写成员名作**声明**；难度档在**引擎层写 `D`**（team 通道档；引擎枚举 `A|B|C|D`——D 与 C **同属建批档、同受建批门禁**，既有以 `C` 声明的批次仍兼容）。
@@ -75,8 +75,7 @@ plan  ┌ coordinator ── 现状摸底 + 可并行内容拆解  ⇒ 产出「
 exec  ┌ coder  ─────── 照包实现（高吞吐，可多实例）                                                [高·池化]
       └ tester ─────── 照【同一个包】写测试套件，与 coder 并行                                     [高·池化]
       └ reviewer ───── ① 跑测试套件 + 出测试报告 ② 对抗式审查（MUST/SHOULD/FYI，只读不改码）        [低]
-audit ┌ supervisor ──── 全量验收（逐条核对）+ 漂移评判 + 通过/返工建议 + 复盘                       [低]
-      └ docManager ──── 记忆沉淀 + 文档/知识库归档（**可选席位**）                                  [低·可选]
+audit └ supervisor ──── 全量验收（逐条核对）+ 漂移评判 + 通过/返工建议 + 复盘                      [低]
 ```
 
 | 层 | 角色 | 吞吐 | 干什么 | 产物契约 |
@@ -87,7 +86,6 @@ audit ┌ supervisor ──── 全量验收（逐条核对）+ 漂移评判 +
 | | **`tester`** | **高·池化** | **照【同一个任务包】写测试套件** —— 不是"事后验 coder"，而是**与 coder 并行**独立产出测试工件 | `exec/<name>-tests.md`（测试套件路径 + **真实命令的原始输出** + 覆盖了哪几条验收标准） |
 | | **`reviewer`** | 低 | **① 执行测试**：消费 `tester` 的套件，**在真实环境跑一遍**，出**测试报告**；**② 对抗式审查**：对照包挑缺陷，**只读不改码** | 测试报告 + 结构化 verdict（approve/reject + blocking + followup） |
 | **audit** | **`supervisor`** | 低 | **逐条验收**（按包的 `## 验收标准`，不做二次评审）+ **漂移/未实现评判** + **通过或返工建议** + **复盘** | `audit/acceptance-report.md` + `audit/gap-list.json` + `audit/retrospective-report.md` |
-| | **`docManager`**（**可选**） | 低 | **记忆沉淀**（`dsh-mneme` 优先）+ **文档/知识库归档** | `audit/retrospective-report.md` 等 |
 
 ### 四条铁律
 
@@ -207,9 +205,8 @@ audit ┌ supervisor ──── 全量验收（逐条核对）+ 漂移评判 +
 | `tester` | `verification.md` 全部 + `spec-contract.md` S-6/S-7/S-8 | 测试报告：**四态计数** + 代码状态锚定 + 六态结论与 `SUMMARY:` 机读行 |
 | `reviewer` | `frontend.md` + `backend.md` + `verification.md` + `spec-contract.md` S-6/S-8 ＋ 附 A（结构失败先于语义） | 审查清单 MUST/SHOULD/FYI，逐条给条目号（F-x / B-x / V-x / S-x）；结构缺项判 MUST |
 | `supervisor` | `verification.md` V-5/V-6/V-7 + `spec-contract.md` S-7/S-8 | 验收报告：证据锚定与四态核对；`UNKNOWN` 不计通过，结论带单一门控词 |
-| `docManager` | `frontend.md` + `backend.md` + `verification.md` 全部 | 复盘：规则失效点 + 新增检查建议 |
 
-> **`docManager` 不挂 `spec-contract.md`（显式理由）**：复盘角色不产出规格面（无规格产物可比对）；且其「工程规范」节标题为「复盘校准用」，不属必读节，要挂须先把标题统一为裸标题范式 —— 那属**扩大改动面**，本批不做。其「必读」列已收敛为 `engineering/` 同节三份，避免「全部」被读成含规格细则。
+> **原 `docManager` 席位已弃用**（记忆沉淀与复盘归档改由 Leader 承接，工具面见 `references/engineering/memory-tool-mapping.md`）：其角色正文已删除，必读面不再维护；历史批次若声明该角色，引擎按「历史/兼容角色名」放行、不报 `GATE_ROLE_INVALID`。
 
 **本团队不含**：独立 AGENTS 文件 · task-brief / finish-review · planning-with-files 三件套 · 强制 TDD（测试面走 spec 驱动 + `tester ∥ coder` 并行建套件）。
 

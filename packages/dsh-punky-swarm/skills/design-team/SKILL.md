@@ -45,8 +45,8 @@ triggers:
 
 | 项 | 设计团队（本技能） | 软件工程团队（`software-team`） |
 |---|---|---|
-| 层数编制 | **3 层 4 角色**（plan 1 / exec 2 / audit 1） | 3 层 7 角色 |
-| 角色 | `design-planner` / `workflow-builder` / `producer` / `workflow-auditor` | coordinator / designer / coder / tester / reviewer / supervisor / doc-manager |
+| 层数编制 | **3 层 4 角色**（plan 1 / exec 2 / audit 1） | 3 层 6 角色 |
+| 角色 | `design-planner` / `workflow-builder` / `producer` / `workflow-auditor` | coordinator / designer / coder / tester / reviewer / supervisor |
 | 粒度口径 | 配方与契约粒度（配方卡 / 参数槽 schema / 交付契约） | API 粒度（细拆为接口级任务） |
 | 能力层 | ComfyUI **Layer A** 配方驱动（`references/comfyui/`） | dev-* / review* / doc* 操作手册映射 |
 | 产物契约 | 沿用 `plan/` `exec/` `audit/`（**不新增产物类型**） | 同左 |

@@ -116,7 +116,7 @@ audit ┌ supervisor ─────── 全量验收（逐条核对 + 独立�
 | | **`captioner`** | **高·池化** | **字幕与气口口径执行者**：产字幕（`embedded-captions`）；按 `voice-breath-trim` 的**呼吸组**口径标气口；产**逐段人工审核包** | 字幕文件（写域内）+ `exec/<name>-captions.md` |
 | | **`motion-designer`** | **高·池化** | **动效与动画实现者**：按 `motion-graphics` 的**原子动效规则**实现动效（`hyperframes` 族提供动效运行时与适配器）；动效**用子合成**组织；产出**动效规格**（时长、缓动、触发） | 动效产出（写域内）+ `exec/<name>-motion.md` |
 | | **`audio-engineer`** | **高·池化** | **配音与音频实现者**：TTS 合成（`gpt-sovits-tts-synthesis`）；气口裁剪（`voice-breath-trim`，**按呼吸组整组压缩**）；BGM/SFX 选取与**许可登记**（`media-use`） | 音频文件（写域内）+ `exec/<name>-audio.md` |
-| **audit** | **`supervisor`** | 低 | **全量验收者 + 归档者**：① 按各任务包 `## 验收标准` **逐条核对**（**不做二次评审**）② **独立复现**关键读数（**不得只转述上游**）③ **成片验收**④ **归档**（记忆沉淀 `dsh-mneme` 优先 + 产物归档）⑤ 出 `gap-list.json` | `audit/acceptance-report.md` + `audit/gap-list.json` + `audit/retrospective-report.md` |
+| **audit** | **`supervisor`** | 低 | **全量验收者 + 归档者**：① 按各任务包 `## 验收标准` **逐条核对**（**不做二次评审**）② **独立复现**关键读数（**不得只转述上游**）③ **成片验收**④ **归档**（记忆沉淀 `OpenViking` 优先 + 产物归档）⑤ 出 `gap-list.json` | `audit/acceptance-report.md` + `audit/gap-list.json` + `audit/retrospective-report.md` |
 
 ### 四条铁律
 

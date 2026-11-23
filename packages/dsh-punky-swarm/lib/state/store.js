@@ -43,8 +43,8 @@ import { buildMemberGates } from './store/member-gates.js';
 import { buildMemberExempt } from './store/member-exempt.js';
 import { buildMember, CHECKPOINT_PRIMITIVES } from './store/member.js';
 import { buildGovernance } from './store/governance.js';
-import { gateEscapeEvents, gateDegradeEvents, contractMissingEvents, countConsecutiveFailedSettles } from './store/events.js';
-export { gateEscapeEvents, contractMissingEvents, countConsecutiveFailedSettles };
+import { gateEscapeEvents, gateDegradeEvents, contractMissingEvents, countConsecutiveFailedSettles, laneHandoffGapPayload } from './store/events.js';
+export { gateEscapeEvents, contractMissingEvents, countConsecutiveFailedSettles, laneHandoffGapPayload };
 
 export const EVT_LANE_EXEMPT_INHERITED = EVT.EVT_LANE_EXEMPT_INHERITED;
 export const EVT_LANE_EXEMPT_CLEARED = EVT.EVT_LANE_EXEMPT_CLEARED;

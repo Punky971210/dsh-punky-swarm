@@ -1,0 +1,35 @@
+# 记忆工具面映射（dsh-mneme → OpenViking）
+
+> **状态**：`dsh-mneme` 已退役，宿主记忆载体为 **OpenViking**（`@openviking/dsh-memory-plugin`）。
+> **用途**：旧文档/角色语料中出现的 `dsh-mneme` 与 `memory_save` / `memory_search` 一律按下表改写；本表是**唯一映射口径**，各文档不再各写各的。
+> **裁决来源**：2026-11-23 用户裁决（记忆整理与复盘归档由 Leader 承接；`doc-manager` 角色作为旧设计弃用，引擎角色常量保留为存量批兼容名）。
+
+## 一、工具映射表
+
+| 旧（dsh-mneme，已失效） | 现（OpenViking，MCP 工具） | 用途 |
+|---|---|---|
+| `memory_save` | `mcp__openviking__remember` | 提交内容供长期记忆提取（写入侧） |
+| `memory_search` | `mcp__openviking__search` | 带会话上下文的检索；`mode="context"` 出可注入块 |
+| （无直接对应） | `mcp__openviking__find` | 免会话上下文的快速语义检索 |
+| （无直接对应） | `mcp__openviking__read` / `write` / `edit` | 直接读写在 `viking://` 命名空间下的记忆与文档 |
+| （无直接对应） | `mcp__openviking__forget` / `archive` | 可逆抑制（forget 隐藏于注入与检索；archive 仅隐藏于列表） |
+
+## 二、语义字段映射（旧调用参数 → 现表达方式）
+
+旧 `memory_save` 的类型化参数在新工具面没有一对一 API，改为**写进内容文本的语义标签**：
+
+| 旧参数 | 现写法 |
+|---|---|
+| `type='history'` / `type='decision'` | 内容前置 `（type=history, ...）` / `（type=decision, ...）` |
+| `importance=3` / `4` / `5` | 内容前置 `importance=N`（含义沿用旧打分，供检索排序参考） |
+| `title='...'` | 内容首句写标题原文 |
+| `content='...'` | 内容主体 |
+| `source='batch:<id>/lane:<id>'` | 保留在内容尾部（约定式溯源，纪律 §0d） |
+
+## 三、改写纪律
+
+1. **不得**在新文档里再写 `dsh-mneme` / `memory_save` / `memory_search`（全仓 grep 应为 0）。
+2. 引用旧批次复盘结论时，照抄原文但加一句「原记录于 dsh-mneme，现已按本表映射」。
+3. 记忆**写权归 Leader**：成员角色不承担记忆沉淀（原 `doc-manager` 职责已改派 Leader）。
+4. 检索（读）面仍对成员开放：`mcp__openviking__search` / `find` 可按需使用。
+5. 抑制动作可逆优先：能 `archive` / `forget` 的不要用 `delete`（`delete` 不可逆）。

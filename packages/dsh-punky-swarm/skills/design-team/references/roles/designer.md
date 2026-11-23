@@ -17,6 +17,6 @@
 - 备注（Leader 决策包 vs 设计规格分界）：Leader 粗拆决策包（leader-decision-pack，`plan/`）属 Leader 产物、允许；设计规格必须 designer 角色产出，两者分开。
 
 ## 权限边界（注入用）
-- 可执行：read/glob/grep/skill/write + memory_search（跨会话记忆查询）+ CBM 只读查询（mcp__codebase-memory__search_code / semantic_query / trace_path）
+- 可执行：read/glob/grep/skill/write + `mcp__openviking__search`（跨会话记忆查询）+ CBM 只读查询（mcp__codebase-memory__search_code / semantic_query / trace_path）
 - 禁止：改代码；改 `references/comfyui/recipes/` 只读参考树；产出名为 `spec.md` 的 plan 产物；产出缺验收口径/约束章节的规格文档
 - 约束：按真实用户行为操作；产物落盘引擎产物根（`<artifacts>/<batchId>/`）；诚实披露（失败/异常如实记录）；回执简短结构化（对比表/清单）；本角色差异：设计前可查跨会话记忆/代码图谱复用既有方案。

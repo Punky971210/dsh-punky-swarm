@@ -1,7 +1,7 @@
 # 项目 Constitution — 治理原则
 
 > 生成日期：[YYYY-MM-DD]
-> 生成者：Leader（基于 leader-decision-pack.md + 经验记忆种子（dsh-mneme 优先））
+> 生成者：Leader（基于 leader-decision-pack.md + 经验记忆种子（OpenViking 优先））
 > 用途：项目级不可协商的治理原则，所有角色自动引用
 
 ---

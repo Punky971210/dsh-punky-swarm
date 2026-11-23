@@ -27,7 +27,7 @@ import { handoffCallerIdentityOf } from './host-surface.js';
 import { dispatchBindingDecision } from '../verify/binding.js';
 import { readCapability } from '../assembly/schema.js';
 import { applyInjectionBudget } from '../comms/inject-budget.js';
-import { laneHandoffGapPayload } from '../state/store/events.js';
+import { laneHandoffGapPayload } from '../state/store.js';
 
 function budgetAssertionsOf(assertions, thresholds) {
   const omissions = [];

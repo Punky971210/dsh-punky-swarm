@@ -71,7 +71,7 @@ wave3: [audit：supervisor 逐条对账 + 独立复现 + gap-list + 复盘归档
 |---|---|---|
 | plan 🎯 | `leader-decision-pack.md`、`<name>-recon.md`、`<name>-spec.md`、`<name>-taskpack-<n>.md` | exec（consume 任务包） |
 | exec ⚡ | 场次产物（`exec/<lane>/...`：画面 / 字幕 / 动效 / 音频）+ `exec/<name>-<面>.md` | audit（consume 产物） |
-| audit 🛡️ | `acceptance-report.md`、`final-acceptance.md`、`gap-list.json`、`retrospective-report.md` | 记忆沉淀（`dsh-mneme` 优先） |
+| audit 🛡️ | `acceptance-report.md`、`final-acceptance.md`、`gap-list.json`、`retrospective-report.md` | 记忆沉淀（`OpenViking` 优先） |
 
 > 引擎只校验**存在性** + Plan 契约结构底线（任务包必含 `## 验收标准` / `## 约束`）；三层的目录前缀（`plan/`、`exec/`、`audit/`）即 wave_plan 的 layer 路径契约。
 
@@ -84,7 +84,7 @@ wave3: [audit：supervisor 逐条对账 + 独立复现 + gap-list + 复盘归档
 | `final-acceptance-template.md` | `final-acceptance.md`（成片验收对账面） | acceptance | audit/ | supervisor | Leader（门禁裁决） |
 | `gap-list.json` | `gap-list.json`（未闭合项数据） | gapList | audit/ | supervisor（**唯一产出者**） | Leader（门禁裁决） |
 | `leader-decision-pack.md` | `leader-decision-pack.md`（待裁决项六要素） | plan（任务层产物） | plan/ | Leader（人工对接 + grill 后） | coordinator / 用户（裁决输入） |
-| `success-pattern-seeds.md` | 记忆种子（`dsh-mneme`，`type=history` / `decision`） | retrospective | audit/ | supervisor（复盘归档，**非文件产物**） | 后续批次检索复用 |
+| `success-pattern-seeds.md` | 记忆种子（`OpenViking`，`type=history` / `decision`） | retrospective | audit/ | supervisor（复盘归档，**非文件产物**） | 后续批次检索复用 |
 
 > **`gap-list.json` 的两点填写口径**（防两个常见误用）：
 > 1. **顶层键 = `batchId` + `items[]`**（**不是**两个顶层数组）；每项 = `{id, desc, blocking, owner, evidence}`。

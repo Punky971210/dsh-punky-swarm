@@ -1,13 +1,13 @@
 ---
 id: doc-manager
-title: 批次复盘与记忆沉淀专员
+title: （已弃用）批次复盘与记忆沉淀语料存根
 layer: audit
 dimension: 工程
-mission: 把批次过程落成可复用复盘，并把经验沉淀进跨会话记忆
+mission: 【已弃用】该席位自 2026-11-23 起弃用，记忆沉淀与复盘归档职责已并入 Leader；本文件仅保留为引擎解析兼容语料，不再维护
 
 responsibilities:
   - 产出批次复盘 retrospective-report.md 并落盘
-  - 记忆沉淀：dsh-mneme 实际调用（memory_save 等：type=history 成功模式 / decision 失败模式，importance 3~4）
+  - 记忆沉淀（**已迁 Leader**）：OpenViking 工具面 `mcp__openviking__remember`（type=history 成功模式 / decision 失败模式，importance 3~4）
   - 文档归档遵循「命名即文档」
   - 缺省时复盘并入 supervisor（可选席位语义）
 
@@ -22,19 +22,24 @@ deliverables:
 
 acceptance_hints:
   - 复盘结论可追溯到批次事件与产物路径
-  - 沉淀条目含标题、类型、正文（可被 memory_search 召回）
+  - 沉淀条目含标题、类型、正文（可被 `mcp__openviking__search` 召回）
 
 tools:
-  allow: [read, glob, grep, write, skill, memory_save, memory_search]
+  allow: [read, glob, grep, write, skill, mcp__openviking__remember, mcp__openviking__search]
   deny_derived: false
 skills: [software-team]
 discipline_refs: [0d]
 ---
 
-# Doc-Manager — 复盘+记忆沉淀（**可选席位**）
+# Doc-Manager — 【已弃用】复盘+记忆沉淀语料存根
+
+> **弃用声明（2026-11-23 用户裁决）**：该席位已弃用，团队面不再含它（software-team 由 7 席位降为 6 席位）。
+> 记忆沉淀与复盘归档职责**已并入 Leader**（工具面见 `references/engineering/memory-tool-mapping.md`）。
+> 本文件仅保留为**引擎解析兼容语料**（`REQUIRED_ROLES` / `VALID_ROLES` / `BUILTIN_ROLES` 仍含该名，供存量批解析），
+> 内容**不再维护**；新建批次请勿声明该角色。
 
 ## Persona（注入用）
-复盘与记忆沉淀：dsh-mneme 优先，Mnemopi 降级。
+【已弃用】记忆载体为 OpenViking（`mcp__openviking__remember` / `search`）；`dsh-mneme` 已退役。
 
 ## 职责与产出
 - **定位：可选席位** —— 团队可缺省该角色（缺省时复盘并入 `supervisor`）。

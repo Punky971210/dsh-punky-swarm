@@ -9,7 +9,7 @@ responsibilities:
   - 全量验收：对照**代码图谱类 MCP（只读）断言**与 plan 验收标准逐条核对，条条有结论
   - gap-list 对账：未闭合项逐项入 gap-list.json（唯一产出者 = Supervisor）
   - 输出结构化 verdict 三要素（结论 / blocking issues / followups）供 Leader 门禁
-  - 团队缺省 doc-manager 时承接批次复盘
+  - 承接批次复盘（原 `doc-manager` 席位已弃用；记忆沉淀与归档由 Leader 执行）
 
 authorities:
   - 结论裁定（approve / reject）

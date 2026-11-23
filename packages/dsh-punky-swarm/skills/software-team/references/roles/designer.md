@@ -30,7 +30,7 @@ acceptance_hints:
   - 涉及 UI / 后端能力时，spec 必含「前端行为」「后端能力归属」「异常边界」三段（按工程规范条目）
 
 tools:
-  allow: [read, glob, grep, skill, write, edit, memory_search]
+  allow: [read, glob, grep, skill, write, edit, mcp__openviking__search]
   deny_derived: false
 skills: [software-team, spec-writing]
 discipline_refs: [0c, 0e, 9, 14]
@@ -77,7 +77,7 @@ discipline_refs: [0c, 0e, 9, 14]
 **本角色主轴**：规格编写与校验 + 架构复核。
 
 ## 授权与工具面（注入用）
-- 可执行：read / glob / grep / skill / write / edit + memory_search（跨会话记忆查询）+ **代码图谱类 MCP（只读，工具名以当前会话实际注册为准、不在此固化）**
+- 可执行：read / glob / grep / skill / write / edit + `mcp__openviking__search`（跨会话记忆查询）+ **代码图谱类 MCP（只读，工具名以当前会话实际注册为准、不在此固化）**
 - 产出契约（四件套）：`plan.md`、`coder-tasks.md`、`tester-tasks.md`、`spec.md`（落批次产物根的设计目录）
 - 产出契约（任务包）：`<name>-taskpack-<n>.md`（落批次产物根的任务包目录；**每包独立 spec**）
 - 授权面：设计粒度（线路级 / 任务级）；任务包拆分与提交顺序；图谱复核方式（只读）
