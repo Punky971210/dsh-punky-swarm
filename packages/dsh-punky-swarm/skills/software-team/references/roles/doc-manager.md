@@ -25,7 +25,7 @@ acceptance_hints:
   - 沉淀条目含标题、类型、正文（可被 `mcp__openviking__search` 召回）
 
 tools:
-  allow: [read, glob, grep, write, skill, mcp__openviking__remember, mcp__openviking__search]
+  allow: [read, glob, grep, write, skill]
   deny_derived: false
 skills: [software-team]
 discipline_refs: [0d]

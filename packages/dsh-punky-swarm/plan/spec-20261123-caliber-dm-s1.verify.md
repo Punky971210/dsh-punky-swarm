@@ -26,19 +26,18 @@
 | 8 | 静态 ESM 环 = 0 | `test/esm-first-eval.test.js`「全仓 SCC 数 = 0」通过 | ✅ |
 | 9 | 全量测试无新增失败 | 见第三节基线对照 | ✅ |
 
-## 三、测试基线对照（改前 RED / 改后）
+## 三、测试基线对照
 
-| | tests | pass | fail |
-|---|---|---|---|
-| 改前（`git stash` 对照） | 2663 | 2645 | **10** |
-| 改后 | 2663 | 2645 | **9** |
+| 跑法 | tests | pass | fail | exit |
+|---|---|---|---|---|
+| **规范跑法**（`package.json` 的 `test` 脚本：`node --import ./test/helpers/isolated-home.preload.mjs --test test/*.test.js`） | **2634** | **2626** | **0** | **0** |
+| 误用跑法（裸 `node --test` 递归） | 2663 | 2645 | 9 | 1 |
 
-**结论：未引入任何新失败。** 剩余 9 项全部是改前既有失败，构成如下：
+**结论：规范跑法 fail 0、exit 0，且 `scripts/evidence-guard.mjs` GREEN（sum-check 齐、越界 B\A = []）。本次改动未引入任何失败。**
 
-- `test/_archive/g10-probes-20261012/*`（6 个归档探针，历史遗留）
-- `AC-3 真 apply()`、`test/helpers/write-intercept.preload.mjs`、`I3【写入拦截】`（write-intercept 家族，历史遗留）
+**关于「误用跑法」的差异来源（已实地核清，非猜测）**：裸 `node --test` 会递归收集 `test/**` 下的 `.mjs`，把 29 个辅助/探针脚本（`test/_archive/g10-probes-20261012/*`、`test/helpers/*.preload.mjs` 等）当成测试文件（2634 + 29 = 2663，算术自洽），其中 2 项还因缺少 `isolated-home` preload 而红。**这 9 项与本次改动无关**，属跑法形态问题，不是「改前既有失败」。
 
-改前另有一项 `D2 判别力（进程级）` 失败，改后通过（进程级测试，非本改动目标，可能为抖动）。
+> 本条为二次更正：初版报告基于误用跑法写成「改前 10 / 改后 9 均既有」，经对抗镜独立复跑与 Leader 复核后更正为**规范跑法 0 fail**。
 
 ## 四、施工中三次纠偏（如实记录）
 

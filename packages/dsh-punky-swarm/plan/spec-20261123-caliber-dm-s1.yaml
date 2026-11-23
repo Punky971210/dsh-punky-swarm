@@ -161,7 +161,7 @@ behavioral_contracts:
           - "grep(\"dsh-mneme\") over repo 仅命中白名单行（同 API-SKILLS-VOCAB-MIGRATE）"
           - "doc-manager.md 仍可被 resolveRoleRef 解析（ENGINE_COMPAT_PRESERVED）"
           - "esm_cycles_after == esm_cycles_before"
-          - "node --test exits 0"
+          - "node --import ./test/helpers/isolated-home.preload.mjs --test test/*.test.js exits 0（项目规范跑法；裸递归 node --test 不是规范跑法）"
         side_effects:
           - "UC-MIGRATE-CALIBER-DM touches 15 modified files and creates 1 reference file"
       concurrency_invariants:

@@ -28,6 +28,9 @@
 
 ## 三、改写纪律
 
+0. 🔴 **`mcp__*` 一律不得写进 role frontmatter 的 `tools.allow`**（硬约束，两侧同文：`cordis.patch.yml:313` / `presets/punky-preset/agent.cordis.yml:171`；另见 `lib/engine/suite.js:21`「`mcp__*` 不入表、不得扩到 deny 面」）。
+   理由：`tools.allow` 会被 `roleToolVocabulary()` 收进全仓工具词汇表，而 `deriveDenyTools()` 用「词表 − 本角色 allow」做集合差 ⇒ 写进 MCP 名会把它变成**其它角色**的 deny 项，反禁别人。
+   ⇒ 记忆工具的**可读指引**写在角色正文（prose，零消费点）与本映射表；**不写进 frontmatter allow 列表**。
 1. **不得**在新文档里再写 `dsh-mneme` / `memory_save` / `memory_search`（全仓 grep 应为 0）。
 2. 引用旧批次复盘结论时，照抄原文但加一句「原记录于 dsh-mneme，现已按本表映射」。
 3. 记忆**写权归 Leader**：成员角色不承担记忆沉淀（原 `doc-manager` 职责已改派 Leader）。

@@ -30,7 +30,7 @@ acceptance_hints:
   - 涉及 UI / 后端能力时，spec 必含「前端行为」「后端能力归属」「异常边界」三段（按工程规范条目）
 
 tools:
-  allow: [read, glob, grep, skill, write, edit, mcp__openviking__search]
+  allow: [read, glob, grep, skill, write, edit]
   deny_derived: false
 skills: [software-team, spec-writing]
 discipline_refs: [0c, 0e, 9, 14]
