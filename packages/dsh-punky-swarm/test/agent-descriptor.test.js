@@ -31,7 +31,13 @@ import { buildSkillDescriptor, buildAgentDescriptor, buildAgentDescriptors, buil
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'punky-acs-'));
 const store = createStore(root);
 const fixedEngine = { version: '9.9.9', generatedAt: '2026-08-22T00:00:00.000Z' };
-const ROLE_COUNT = DEFAULT_ASSEMBLY.layers.plan.roles.length + DEFAULT_ASSEMBLY.layers.exec.roles.length + DEFAULT_ASSEMBLY.layers.audit.roles.length; // 7
+// 发布面期望 aic 集合（**成员关系判据**：逐个在场 + 已移除席位不在场；不用席位数做锚点 —— 用户硬约束）。
+//   `doc-manager` 已从发布面移除（批次 punky-dm-engine-20261123），故不在本集合内。
+const EXPECTED_AICS = [
+  'software-team.plan.coordinator', 'software-team.plan.designer',
+  'software-team.exec.coder', 'software-team.exec.tester', 'software-team.exec.reviewer',
+  'software-team.audit.supervisor',
+];
 
 // 注册上下文（enabled 开关两态；aipExtra 并入 aip 配置，assembly 可选注入 config.assembly）
 function makeCtx(enabled, aipExtra = {}, assembly = null) {
@@ -48,17 +54,15 @@ function makeCtx(enabled, aipExtra = {}, assembly = null) {
 
 ;
 
-test('ACS：buildAgentDescriptors 每 role 一份（7），aic 派生唯一', () => {
+test('ACS：buildAgentDescriptors 逐席位一份（成员关系），aic 派生唯一', () => {
   const ds = buildAgentDescriptors(DEFAULT_ASSEMBLY, fixedEngine);
-  assert.equal(ds.length, ROLE_COUNT);
   const aics = ds.map((d) => d.aic);
-  assert.equal(new Set(aics).size, ROLE_COUNT, 'aic 全局唯一');
-  // aic 派生占位 = `<team>.<layer>.<role>`；punky-preset 团队装配退役后 DEFAULT_ASSEMBLY.team = software-team
-  assert.deepEqual(aics, [
-    'software-team.plan.coordinator', 'software-team.plan.designer',
-    'software-team.exec.coder', 'software-team.exec.tester', 'software-team.exec.reviewer',
-    'software-team.audit.supervisor', 'software-team.audit.doc-manager',
-  ], 'aic 前缀取装配 team（software-team），逐 role 一份且层归属正确');
+  // 成员关系：期望 aic 逐个在场 + 已从发布面移除的席位不在场（禁数量断言）
+  for (const aic of EXPECTED_AICS) assert.ok(aics.includes(aic), '发布面须含 aic：' + aic);
+  assert.equal(aics.includes('software-team.audit.doc-manager'), false,
+    '`doc-manager` 已从发布面移除：不得再产出其 aic');
+  // aic 全局唯一（自比关系判据，不是固定数量断言）
+  assert.equal(new Set(aics).size, aics.length, 'aic 全局唯一');
   assert.equal(aics.some((a) => a.startsWith('punky-preset.')), false, 'punky-preset 团队装配已退役：不得再产出 punky-preset 前缀 aic');
   const coder = ds.find((d) => d.name === 'coder');
   assert.equal(coder.aic, 'software-team.exec.coder');
@@ -70,9 +74,12 @@ test('ACS：buildAgentDescriptors 每 role 一份（7），aic 派生唯一', ()
 test('目录：buildAgentCatalog 只读快照（list 拷贝 / descriptors 冻结 / generatedAt 固定）', () => {
   const cat = buildAgentCatalog(DEFAULT_ASSEMBLY, fixedEngine);
   assert.equal(cat.generatedAt, '2026-08-22T00:00:00.000Z');
-  assert.equal(cat.list().length, ROLE_COUNT);
-  cat.list().push('junk');
-  assert.equal(cat.list().length, ROLE_COUNT, 'list() 返回拷贝');
+  const listed = cat.list();
+  // 成员关系：目录须含全部期望席位（禁数量断言）
+  const listedAics = listed.map((d) => d.aic);
+  for (const aic of EXPECTED_AICS) assert.ok(listedAics.includes(aic), '目录须含席位：' + aic);
+  listed.push('junk');
+  assert.equal(cat.list().includes('junk'), false, 'list() 返回拷贝（外部 push 不进内部快照）');
   assert.ok(Object.isFrozen(cat.descriptors));
 });
 
@@ -99,7 +106,8 @@ test('接线：装配可注入（config.assembly 覆盖默认装配；aip.team �
   assert.equal(list[0].name, 'coder');
   // 未注入 assembly 时回退 DEFAULT_ASSEMBLY（team 键仅影响 resolveAssembly 分支）
   const { made: made2 } = makeCtx(true);
-  assert.equal(made2.agentCatalog.list().length, ROLE_COUNT);
+  const fallbackAics = made2.agentCatalog.list().map((a) => a.aic);
+  for (const aic of EXPECTED_AICS) assert.ok(fallbackAics.includes(aic), '缺省回退 DEFAULT_ASSEMBLY 须含席位：' + aic);
 });
 
 test('接线：aip.enabled=false 时 agentCatalog 为 null、零生成', () => {

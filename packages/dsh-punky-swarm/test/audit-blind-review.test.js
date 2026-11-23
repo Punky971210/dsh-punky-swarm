@@ -146,9 +146,9 @@ test('A3.4 buildAuditLaneSpec：DAG 契约（aggregate deps=全部 panelist、cr
 test('A3.6 默认不启用：base 装配一字不变 + 装配扩展默认关', () => {
   // 缺省 extensions → applyAssemblyExtensions 恒原样返回（零变化）
   assert.equal(applyAssemblyExtensions(BASE_ASSEMBLY), BASE_ASSEMBLY);
-  // 默认 config 形态（无 extensions 键）下装配不变——与 lib/assembly.js DEFAULT_ASSEMBLY 对齐检查：
-  // 默认装配 audit 层只有 reviewer/supervisor/doc-manager，无盲审三角色
-  const defaultAssembly = { layers: { audit: { roles: ['reviewer', 'supervisor', 'doc-manager'] } } };
+  // 与 lib/assembly.js DEFAULT_ASSEMBLY 对齐检查：默认装配 audit 层只有 supervisor（`doc-manager`
+  //   已从发布面移除，见批次 punky-dm-engine-20261123），无盲审三角色
+  const defaultAssembly = { layers: { audit: { roles: ['supervisor'] } } };
   const out = applyAssemblyExtensions(defaultAssembly);
   assert.equal(out, defaultAssembly, '默认装配（无 extensions）零变化');
   assert.ok(!out.layers.audit.roles.includes('audit-panelist'), '默认装配不含盲审角色');

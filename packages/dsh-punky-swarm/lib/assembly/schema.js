@@ -53,8 +53,9 @@ export const CAPABILITY_REGISTRY = [
 // 项形如 { keys: ['x', 'y'], message: '...' }：两键同时 enabled=true → validateCapabilities 报 MUTEX error
 export const EXCLUSIONS = [];
 
-// ── 反向断言权威表（对齐 software-team skill 装配表 8 角色）──
-export const REQUIRED_ROLES = ['coordinator', 'designer', 'coder', 'tester', 'reviewer', 'supervisor', 'doc-manager'];
+// ── 反向断言权威表（对齐 software-team skill 装配表 6 角色）──
+// `doc-manager` 已从发布面移除；VALID_ROLES / BUILTIN_ROLES 保留为存量批兼容名
+export const REQUIRED_ROLES = ['coordinator', 'designer', 'coder', 'tester', 'reviewer', 'supervisor'];
 
 // ── 盲审扩展 ──
 // 三角色 + 六模板键名清单；模板内容由 lib/assembly/audit-blind-review.js 提供

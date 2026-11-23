@@ -86,19 +86,22 @@ test('R1 AC-11 导出面恰好两项 + 内建职位表集合相等（8 席显式
   assertBuiltinRoleSet(mod.BUILTIN_ROLES);
 
   // 命名统一（D-2）：`doc-manager` 必须在场，且旧拼写 `docManager` 不得出现
+  //   （内建职位表 BUILTIN_ROLES 保留该名 = 存量批兼容名，与发布面移除无关）
   assert.ok(mod.BUILTIN_ROLES.includes('doc-manager'),
-    '命名统一：内建表须含 `doc-manager`（与 VALID_ROLES / REQUIRED_ROLES 同名在场）');
+    '命名统一：内建表须含 `doc-manager`（存量批兼容名；VALID_ROLES 同名在场）');
   assert.equal(mod.BUILTIN_ROLES.includes('docManager'), false,
     '命名统一：不得残留 `docManager` 旧拼写（跨面比对会恒误判该席）');
 
   assert.equal(typeof mod.reconcileRoster, 'function', 'reconcileRoster 必须是函数');
 
-  // 跨面同名（AC-10 交叉读数）：`doc-manager` 必须与 wave-plan 的 VALID_ROLES、assembly 的 REQUIRED_ROLES 同名在场
-  //   —— 否则 `reconcileRoster` 跨面对比时该席恒「两边各缺」（命名漂移的原始缺陷面）。
+  // 跨面对账口径（AC-10 交叉读数，成员关系表达）：`doc-manager` 在 wave-plan 的 VALID_ROLES
+  //   与 roster 的 BUILTIN_ROLES 仍在场（存量批兼容名）；assembly 的 REQUIRED_ROLES 已从**发布面**移除
+  //   ⇒ 不得再要求它含该名，且必须显式判其不在场（否则发布面回潮无人拦）。
   const { VALID_ROLES } = await import('../lib/wave-plan.js');
   const { REQUIRED_ROLES } = await import('../lib/assembly/schema.js');
-  assert.ok(asArray(VALID_ROLES).includes('doc-manager'), '跨面同名：`VALID_ROLES` 须含 `doc-manager`');
-  assert.ok(asArray(REQUIRED_ROLES).includes('doc-manager'), '跨面同名：`REQUIRED_ROLES` 须含 `doc-manager`');
+  assert.ok(asArray(VALID_ROLES).includes('doc-manager'), '跨面同名：`VALID_ROLES` 须含 `doc-manager`（兼容名）');
+  assert.equal(asArray(REQUIRED_ROLES).includes('doc-manager'), false,
+    '发布面：`REQUIRED_ROLES` 不得含 `doc-manager`（已从发布面移除，兼容名只在 VALID_ROLES / BUILTIN_ROLES）');
   assert.equal(asArray(VALID_ROLES).includes('docManager'), false, '跨面同名：`VALID_ROLES` 不得残留 `docManager`');
 });
 

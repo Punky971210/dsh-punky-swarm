@@ -452,6 +452,9 @@ const ROLE_FIXTURE = {
   skills: ['spec-writing'],
   tools: { allow: ['read', 'write'], deny_derived: true },
 };
+// 语料夹具（十件）。`doc-manager` 在此**只作存量兼容语料**被解析覆盖：它已从发布面（AIP agentCatalog）
+//   移除，但角色存根 `skills/software-team/references/roles/doc-manager.md` 与 VALID_ROLES / BUILTIN_ROLES
+//   均保留（见 spec K-1 / out_of_scope）⇒ 该席仍可解析，本夹具的语料覆盖面不因发布面收窄而失效。
 const ROLE_IDS = ['coder', 'coordinator', 'designer', 'doc-manager', 'reviewer', 'supervisor', 'tester',
   'research-planner', 'researcher', 'research-auditor'];
 // 「引擎治理面」= worker 必备的回报 / 交接 / 检查点 / 状态读面（deny 掉任一件即功能自毁）。
@@ -554,7 +557,8 @@ test('RO-4 语料可达：十件 role 逐件解析出 title/responsibilities/del
     assert.ok(Array.isArray(d.tools?.allow) && d.tools.allow.length > 0, id + ' · tools.allow');
     n++;
   }
-  assert.equal(n, 10, '逐件解析件数');
+  // 关系判据（非固定数量断言）：逐件解析成功数 ≡ 夹具声明件数 —— 少数一件即红，加席也不用改本行。
+  assert.equal(n, ROLE_IDS.length, '逐件解析件数 ≡ 夹具声明件数');
 });
 
 test('RO-5 L-AC-5：role 查不到 ⇒ 拒派（GATE_ROLE_UNRESOLVED）；未声明 ⇒ 维持既有骨架（零回归）', () => {

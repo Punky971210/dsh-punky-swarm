@@ -31,10 +31,11 @@ export const DEFAULT_ASSEMBLY = {
       },
     },
     audit: {
-      roles: ['supervisor', 'doc-manager'],
+      // `doc-manager` 已从发布面移除；VALID_ROLES / BUILTIN_ROLES 保留为存量批兼容名
+      roles: ['supervisor'],
       skills: {
         supervisor: ['verification-before-completion'],
-        'doc-manager': ['doc-generator'],
+        // `doc-manager`: ['doc-generator'] 已从发布面移除；VALID_ROLES / BUILTIN_ROLES 保留为存量批兼容名
       },
     },
   },

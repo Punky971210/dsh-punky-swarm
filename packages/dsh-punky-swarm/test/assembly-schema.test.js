@@ -254,8 +254,13 @@ test('completeness view 1 (forward): role missing skills reported', () => {
   assert.ok(r.missing.some((m) => m.includes('coder') && m.includes('missing or empty')));
 });
 
-test('completeness view 2 (reverse): 7 required roles present, manager exempt', () => {
-  assert.deepEqual(REQUIRED_ROLES, ['coordinator', 'designer', 'coder', 'tester', 'reviewer', 'supervisor', 'doc-manager']);
+test('completeness view 2 (reverse): 六个必需席位逐个在场，doc-manager / manager 均不在场', () => {
+  // 成员关系判据（用户硬约束：不用席位数做锚点，集合相等改写为逐个在场 + 逐个不在场）
+  for (const role of ['coordinator', 'designer', 'coder', 'tester', 'reviewer', 'supervisor']) {
+    assert.ok(REQUIRED_ROLES.includes(role), '必需席位须在场：' + role);
+  }
+  assert.equal(REQUIRED_ROLES.includes('doc-manager'), false,
+    '`doc-manager` 已从发布面移除（兼容名只保留在 VALID_ROLES / BUILTIN_ROLES）');
   assert.equal(REQUIRED_ROLES.includes('manager'), false);
   const r = assertAssemblyCompleteness(DEFAULT_ASSEMBLY, catalog);
   assert.equal(r.ok, true);
