@@ -83,18 +83,31 @@ const USAGE = `记忆载体残留守卫（扫描面内除白名单外 0 命中�
   2 = UNKNOWN（根缺失 / 扫到 0 文件 / 读不动 EACCES·EBUSY / 非法 UTF-8）—— 未取证，禁折算成任何结论
 `;
 
-/** 注释前缀识别：同 kind ＋ 同缩进宽度 ⇒ 同前缀（换行或非注释行即断块）。 */
+/**
+ * 注释前缀识别：**按文件扩展名分派**，不跨语言猜（2026-11-23 对抗镜 S-3 修正）。
+ *   为什么必须分派：`#` 在 .yml 里是注释，在 **.md 里是标题**；`*` 在 .js 里是块注释续行，
+ *   在 **.md 里是项目符号**。旧实现不区分扩展名 ⇒ markdown 标题/项目符号会被当成「注释块」，
+ *   使相邻含标注词的标题把**现役表述**一并放行（fail-open，探针 B1/B2 曾 exit 0）。
+ * 同 kind ＋ 同缩进宽度 ⇒ 同前缀（换行或非注释行即断块）。
+ */
 const COMMENT_PREFIXES = Object.freeze([
-  { kind: 'slash', re: /^(\s*)\/\// },
-  { kind: 'star', re: /^(\s*)\*/ },
-  { kind: 'hash', re: /^(\s*)#/ },
-  { kind: 'html', re: /^(\s*)<!--/ },
-  { kind: 'dash', re: /^(\s*)--/ },
+  { kind: 'slash', re: /^(\s*)\/\//, exts: ['.js', '.mjs', '.cjs', '.ts', '.tsx'] },
+  { kind: 'star', re: /^(\s*)\*/, exts: ['.js', '.mjs', '.cjs', '.ts', '.tsx'] },
+  { kind: 'hash', re: /^(\s*)#/, exts: ['.yml', '.yaml', '.sh', '.py', '.conf', '.ini', '.toml'] },
+  { kind: 'html', re: /^(\s*)<!--/, exts: ['.md', '.html', '.htm', '.vue'] },
+  { kind: 'dash', re: /^(\s*)--/, exts: ['.sql', '.lua'] },
 ]);
 
-function commentKeyOf(line) {
+function extOfFile(file) {
+  const base = String(file ?? '');
+  const dot = base.lastIndexOf('.');
+  return dot < 0 ? '' : base.slice(dot).toLowerCase();
+}
+
+function commentKeyOf(line, ext = '') {
   if (line.trim() === '') return null;
   for (const c of COMMENT_PREFIXES) {
+    if (!c.exts.includes(ext)) continue;
     const m = c.re.exec(line);
     if (m) return c.kind + '@' + m[1].length;
   }
@@ -106,13 +119,13 @@ function hasAnnotation(text) {
 }
 
 /** 行所在**连续同前缀注释块**的文本（含本行；遇空行 / 非注释行 / 别的注释前缀即断块）。 */
-function commentBlockTextOf(lines, index) {
-  const key = commentKeyOf(lines[index]);
+function commentBlockTextOf(lines, index, ext = '') {
+  const key = commentKeyOf(lines[index], ext);
   if (key === null) return lines[index];
   let start = index;
-  while (start - 1 >= 0 && commentKeyOf(lines[start - 1]) === key) start -= 1;
+  while (start - 1 >= 0 && commentKeyOf(lines[start - 1], ext) === key) start -= 1;
   let end = index;
-  while (end + 1 < lines.length && commentKeyOf(lines[end + 1]) === key) end += 1;
+  while (end + 1 < lines.length && commentKeyOf(lines[end + 1], ext) === key) end += 1;
   return lines.slice(start, end + 1).join('\n');
 }
 
@@ -198,8 +211,10 @@ export function scanSurface(root) {
       text = decoder.decode(fs.readFileSync(abs));
     } catch (error) {
       const code = error?.code ?? null;
-      // 解码失败（TypeError，无 errno）与读失败（EACCES / EBUSY …）一律折成 UNKNOWN：取证中断不是结论。
-      verdict.issues.push((code ? '读文件失败 ' + code : '字节非法 UTF-8') + '：' + rel);
+      // 解码失败与读失败（EACCES / EBUSY …）一律折成 UNKNOWN：取证中断不是结论。
+      // Node 22 的解码失败带 code = ERR_ENCODING_INVALID_ENCODED_DATA（非无 errno），故按前缀判定。
+      const isEncoding = typeof code === 'string' && code.startsWith('ERR_ENCODING');
+      verdict.issues.push((isEncoding ? '字节非法 UTF-8' : (code ? '读文件失败 ' + code : '未知失败')) + '：' + rel);
       verdict.state = UNKNOWN;
       continue;
     }
@@ -214,11 +229,12 @@ export function scanSurface(root) {
       continue;
     }
     const lines = text.split(/\r\n|\n|\r/);
+    const ext = extOfFile(rel);
     for (let i = 0; i < lines.length; i += 1) {
       const line = lines[i];
       for (const token of LEGACY_TOKENS) {
         if (!line.includes(token)) continue;
-        if (hasAnnotation(line) || hasAnnotation(commentBlockTextOf(lines, i))) {
+        if (hasAnnotation(line) || hasAnnotation(commentBlockTextOf(lines, i, ext))) {
           verdict.whitelistedByBlock += 1;
           continue;
         }

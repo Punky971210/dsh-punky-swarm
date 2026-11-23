@@ -20,12 +20,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
  * 内建职位表：本仓**自己认为**的席位全集（元素为字符串职位名）。
  *
  * 分组（改动须同步 `tests` 的对账用例与 `references/` 的团队指引）：
- *   ① 软件团队 7 角色（plan `coordinator`·`designer` ／ exec `coder`·`tester`·`reviewer`
- *      ／ audit `supervisor`·`doc-manager`）；
+ *   ① 软件团队 6 席位（plan `coordinator`·`designer` ／ exec `coder`·`tester`·`reviewer`
+ *      ／ audit `supervisor`）；**另有 `doc-manager` 作存量兼容名保留在本表**（自 2026-11-23 起
+ *      已从 `REQUIRED_ROLES` 与默认装配移除，仅用于让历史批的该名不被误报为「未知席位」）；
  *   ② 通用位：`lead`（官方名册常驻领队伪行，非可派席位，进表以避免被误报为「未知席位」）。
  */
 export const BUILTIN_ROLES = [
-  // ① 软件团队 7 角色（plan 2 ／ exec 3 ／ audit 2）
+  // ① 软件团队 6 席位（plan 2 ／ exec 3 ／ audit 1）+ doc-manager 存量兼容名
   'coordinator',   // ① plan 层席位
   'designer',      // ① plan 层席位
   'coder',         // ① exec 层席位

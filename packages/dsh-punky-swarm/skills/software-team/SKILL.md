@@ -67,7 +67,7 @@ Leader ──batch_phase(complete)──▶ 批相位终态
 
 ---
 
-## 二、三层与角色（**7 个席位 · coder/tester 可池化**）
+## 二、三层与角色（**6 个席位 · coder/tester 可池化**）
 
 ```text
 plan  ┌ coordinator ── 现状摸底 + 可并行内容拆解  ⇒ 产出「并行任务线清单」（为 designer 提供依据）   [低]

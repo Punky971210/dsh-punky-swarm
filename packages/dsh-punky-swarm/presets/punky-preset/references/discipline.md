@@ -417,7 +417,7 @@
 | **黑板谁写** | **Leader 写**黑板；**引擎自动派发** | **Leader 拉起后写黑板通知成员**；**由事件队列进行交接** |
 | **黑板锚点字段** | `owner` + `member.dispatch{workerSessionId, lane}`（引擎写） | **`roster` 成员名**（Leader 拉起时写） |
 | **交接通道** | `handoff_submit` → `handoff_view`（入边 `submitted` 是硬前提） | 同左（事件流为真源） |
-| **选型判据（本行判通道，不判建批）** | **仅当命中「一次性 / 无 lane / 无交接 / 需上下文隔离」**（灵活分配、粒度细、较轻量、一次性执行即可）⇒ 才走 dispatch；**判不准时取 dispatch** | **需 durable 席位**（跨轮续跑 / 可再唤起 / 名册对账）**或**角色与流程固定且可预见且有 roster 对应（如 software 口径 7 角色 + leader）⇒ team |
+| **选型判据（本行判通道，不判建批）** | **仅当命中「一次性 / 无 lane / 无交接 / 需上下文隔离」**（灵活分配、粒度细、较轻量、一次性执行即可）⇒ 才走 dispatch；**判不准时取 dispatch** | **需 durable 席位**（跨轮续跑 / 可再唤起 / 名册对账）**或**角色与流程固定且可预见且有 roster 对应（如 software 口径 6 角色 + leader）⇒ team |
 
 - **共用与不混用**：**共用 `wave_plan` 建批**，但**每批任务写各自的 `wave_plan` 给单独方向的成员使用**；**不做 provider 分离方案**（历史上 §11 已正式废弃 B1–B3 与 fork 方案；`tasks[].officialTaskId` 与 `dispatch.provider:'fork'` 为**永不实施**项）。
 - **选型归 Leader 自判**：按 §0p 十一 判定树两步走（**先判要不要建批，再判通道**）；两族工具当前**共存**、非互斥；**不设机械默认**，**判不准时取 dispatch**。

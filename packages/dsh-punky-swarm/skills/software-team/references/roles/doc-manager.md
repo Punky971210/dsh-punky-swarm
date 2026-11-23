@@ -35,7 +35,7 @@ discipline_refs: [0d]
 
 > **弃用声明（2026-11-23 用户裁决）**：该席位已弃用，团队面不再含它（software-team 由 7 席位降为 6 席位）。
 > 记忆沉淀与复盘归档职责**已并入 Leader**（工具面见 `references/engineering/memory-tool-mapping.md`）。
-> 本文件仅保留为**引擎解析兼容语料**（`REQUIRED_ROLES` / `VALID_ROLES` / `BUILTIN_ROLES` 仍含该名，供存量批解析），
+> 本文件仅保留为**引擎解析兼容语料**（`VALID_ROLES` / `BUILTIN_ROLES` 仍含该名；`REQUIRED_ROLES` 已于 2026-11-23 收为 6 席、**不再含该名**，故它不会出现在默认装配与发布面），
 > 内容**不再维护**；新建批次请勿声明该角色。
 
 ## Persona（注入用）
