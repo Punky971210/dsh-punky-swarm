@@ -149,24 +149,16 @@
 # `tool-skill` gives them the catalog and loader; the merged catalog also
 # carries whatever the deployment registered globally (repository plugins).
 #
-# ⚠ 2026-11-22 双实例判别实验（Leader 诊断；用户裁 B = 正路修；待重启验证后定稿）
-#   事实：`@deepseek-ai/dsh-base` 已在 host 层挂过 skill / skill-filesystem / tool-skill
-#   （宿主日志 pluginId 实测：include:skill、include:skill-filesystem）。此处再挂一次 ⇒
-#   同一包两个实例、两个 skillTool 对象。而 tool-skill 的目录发布用严格 identity 判定：
-#       const toolVisible = ctx.tools.get(skillTool.name, agent) === skillTool
-#   （源码注释自述其目的是「防 scoped shadow 仅仅同名就继承本目录」）。若按 scope 链
-#   解析到的不是本实例，toolVisible 恒 false ⇒ 跳过 snapshot ⇒ 命中
-#       if (!history.published && skills.length === 0 && !incomplete) return decision
-#   分支静默返回（无日志、无报错）——与实测现象完全吻合。
-#   实测背景：catalog 事件在 2026-11-06 19:57 之后全库归零（此前 688 个会话有，
-#   最后一份 89 条含 brainstorming）；此后 258 插件全 active、目录可扫、skill 工具可调。
-#   实验：下方四条改为注释，只保留 host 层那一份，重启后复测 catalog 是否发布。
-#   回滚：删掉下方四条前的 `# ` 即逐字恢复原文（原文未改动，仅加注释）。
-# - id: skill-filesystem
-#   name: '@deepseek-ai/dsh-skill-filesystem'
-#
-# - id: tool-skill
-#   name: '@deepseek-ai/dsh-tool-skill'
+# ⚠ 2026-11-22 双挂载判别实验：已执行并**证伪**（下方两行注释掉后重启，catalog 事件仍为 0，
+#   全库 20+ 会话对照皆 0）⇒ 双挂载**不是** skill catalog 不注入的成因，故按原样保留，
+#   不引入无证据的偏离。catalog 根因仍在排查：静态已排除 7 项（目录/frontmatter/provider/
+#   工具影子/双实例/deny 反推/snapshot-get 分歧），候选只剩 pre-step 里 toolVisible 或
+#   snapshot 在运行时二选一失效 ⇒ 需运行时探针（cordis 诊断）而非继续读代码。
+- id: skill-filesystem
+  name: '@deepseek-ai/dsh-skill-filesystem'
+
+- id: tool-skill
+  name: '@deepseek-ai/dsh-tool-skill'
 
 # ── MCP / knowledge base ────────────────────────────────────────────────────
 
