@@ -92,7 +92,7 @@
 | E3 | **数量断言** | F-list 48 站点（登记 4）· F-count 5 站点（全登记）· 具名期望表多处于 `test/` | 部分有 | `npm test` 红 | **风险次高**。本仓三次误判均出在此族：全局 `logger.warn` 条数当判据被无关 warn 打穿 / `grep -c` 数数三例实证不可满足 / 注释里的 `GATE_*` 码数量与代码不符 | **不绑定功能的数量断言不建**；已建的列候选 |
 | E4 | **文档检查断言** | `test/integration-comfyui-glue.test.js`（文档防漂移）+ `check-spec-accounting` | 未核 | `npm test` 红 | 是（显式设计的防漂移，不是「测文档」） | 保留。**只允许防漂移用途**；「测试件检验文档内容」不在册 |
 | E5 | **自指判据** | `check-vocab-counts` / `evidence-guard` 的 A≡B / `panel-render` T-S1 | **有**（E5 全部带自证） | `npm test` 红 | 是（运行期核算，无写死期望） | 保留。这是本仓判据质量的高水位，新判据应对齐 |
-| E6 | **fragility 登记面** | `fragility-registry.json` **44 条** | **有**：`--selftest` 13/13 正 · 5/5 负 · 7/7 干扰 | CI 红 | 是。⚠ **匹配口径已于 2026-11-16 改 `file#family`**（原 `file#hitSha8`）：`hitSha8` 降为记录位 + `sha8Drifted` 标记；同键多条打 `registryConflict` 不静默 | 保留。维护：改被登记行后不必重登记（口径已放宽），但 `registryConflict` 出现时须处理 |
+| E6 | **fragility 登记面** | `fragility-registry.json` **45 条** | **有**：`--selftest` 13/13 正 · 5/5 负 · 7/7 干扰 | CI 红 | 是。⚠ **匹配口径已于 2026-11-16 改 `file#family`**（原 `file#hitSha8`）：`hitSha8` 降为记录位 + `sha8Drifted` 标记；同键多条打 `registryConflict` 不静默 | 保留。维护：改被登记行后不必重登记（口径已放宽），但 `registryConflict` 出现时须处理 |
 
 ---
 
