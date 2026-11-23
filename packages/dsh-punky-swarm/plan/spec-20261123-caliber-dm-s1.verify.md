@@ -65,13 +65,20 @@
 
 ## 七、回滚方式
 
-改动**未提交**，全部留在工作树：`git checkout -- <path>` 逐件回退；或整批 `git stash push` / `git restore .`。新增两件为未跟踪文件，直接移除即可完全回到 `6395385` 状态。
+**改动已提交**（三笔：`bf8e679` 主改动 → `ea55b75` 评审修正 → `6448675` 评审修正），工作树干净（仅未跟踪的 `.openviking/` 运行时目录）。
+
+- 回滚到本批之前（保历史）：`git revert --no-commit 6448675 ea55b75 bf8e679` 然后 `git commit`
+- 或硬回退：`git reset --hard 6395385`（**不可逆面**：丢弃三笔提交，仅在确认不要历史时使用）
+- ⚠ 初版此处写「改动未提交、留在工作树 `git checkout -- <path>`」——提交后**已失真**，照做会成为空操作并误报回滚完成（复审发现项 A1-3）。
 
 ## 八、复跑命令
 
 ```powershell
 cd D:\dsh\Punky-multi-agent-engine\packages\dsh-punky-swarm
-node scripts\speclang-validate.mjs plan\spec-20261123-caliber-dm-s1.yaml   # 期望 exit 0 / 0 failures
-node --test                                                               # 期望 fail 9（均改前既有）
+node scripts\speclang-validate.mjs plan\spec-20261123-caliber-dm-s1.yaml            # 期望 exit 0 / 0 failures
+node --import ./test/helpers/isolated-home.preload.mjs --test test/*.test.js      # 项目规范跑法：期望 2634 tests / pass 2626 / fail 0 / exit 0
+node scripts/evidence-guard.mjs                                                    # 期望 GREEN（exit 0，sum-check 齐）
 Select-String -Path cordis.patch.yml,presets\punky-preset\agent.cordis.yml -Pattern '0d\. 记忆语义' -Encoding UTF8  # 期望 2 行且逐字相同
 ```
+
+> ⚠ 初版本段写「`node --test` … 期望 fail 9（均改前既有）」——那是**错误跑法**且属指令式假绿（复审发现项 A1-2），已改为项目规范命令与真实期望值。

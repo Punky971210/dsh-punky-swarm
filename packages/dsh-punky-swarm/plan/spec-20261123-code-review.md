@@ -2,7 +2,7 @@
 
 > 评审层：`sdflow-code-review`（audit 层）｜规则根：`sdflow-init/assets/workflow`（`resolve-workflow.sh --root` 解析成功）
 > 权威清单：`code-checklists/code-review-base.md` **CR-01..CR-12** 全量
-> 被审范围：`git diff`（18 改 + 2 新建），spec = `plan/spec-20261123-caliber-dm-s1.yaml`，施工报告 = `plan/spec-20261123-caliber-dm-s1.verify.md`
+> 被审范围：`git diff bf8e679^..bf8e679` —— **18 M + 4 A**（其中 2 件 A 是本报告与 `verify.md` 自身，属自指排除，初版误记为「18 改 + 2 新建」；复审发现项 A1-4），spec = `plan/spec-20261123-caliber-dm-s1.yaml`，施工报告 = `plan/spec-20261123-caliber-dm-s1.verify.md`
 
 ## ⚠️ 降级声明（必须显著）
 
@@ -68,7 +68,8 @@
 
 **verdict：approve（可提交）**
 
-- CR-01..CR-12 逐条裁决完毕：**0 项 blocking**，1 项 SHOULD（F-1）已登记。
-- 代码面 2 行改动的消费点已追溯到底（3 处），无运行期行为变化。
-- 全量测试 **fail 9 项全为改前既有**（改前基线 10 项，本次未引入新失败）。
-- 降级面已如实声明（未跑镜面 fan-out / outside-voice / anchor lint / lens-metric 锚）。
+- CR-01..CR-12 逐条裁决完毕：**0 项 blocking**。
+- **本报告已被后续 sdflow 正式评审批 `caliber-dm-review-20261123` 复核并部分推翻**（以其 `audit/adjudication.md` 为准）：① CR-11 判 pass 属**追溯不足**——本报告只列 3 个消费点，未推出「MCP 名经 `roleToolVocabulary()+deriveDenyTools` 反禁其它角色」这一后果（对抗镜实测 `bf8e679` 时点 `CODER.derived` 多出 2 名），该缺陷已由 `ea55b75` 修复；② 本行原写「全量测试 fail 9 项全为改前既有」是**跑法错误**（裸 `node --test` 递归把 29 个辅助脚本当测试），项目规范跑法为 **2634 tests / pass 2626 / fail 0 / exit 0**。
+- 被审范围修正：`bf8e679^..bf8e679` 实为 **18 M + 4 A**（漏计的两件正是本报告与 `verify.md` 自身，属自指排除）。
+- **本文是 Leader 自述的反向说明件，刻意落 `plan/` 而非 `audit/`**；按目录契约检索评审报告的 lane 请以批产物根 `audit/code-review-report.md` 为准。
+- 降级面已如实声明（未跑镜面 fan-out / outside-voice / anchor lint / lens-metric 锚；该降级已在 `caliber-dm-review-20261123` 中用 DSH subagent 承载三镜补齐）。

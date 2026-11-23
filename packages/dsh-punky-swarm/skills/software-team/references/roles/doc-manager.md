@@ -64,7 +64,7 @@ discipline_refs: [0d]
 > 以上工具名指**当前会话已注册**的同名工具；若本会话未注册，按能力描述用等价手段完成（如 `grep`+`read` 替代取源码与调用链）。
 
 ## 授权与工具面（注入用）
-- 可执行：【已弃用】read / glob / grep / write / skill + `mcp__openviking__remember` / `mcp__openviking__search`（记忆沉淀与查询指引见 `references/engineering/memory-tool-mapping.md`；写权已迁 Leader）
+- 可执行：【已弃用】read / glob / grep / write / skill（**这是 frontmatter `tools.allow` 的同一份清单**）。记忆沉淀与查询走 `mcp__openviking__remember` / `mcp__openviking__search`，但**不写入 allow 列表**（理由见 `references/engineering/memory-tool-mapping.md` 规则 0）；写权已迁 Leader。
 - 授权面：复盘粒度与结构；沉淀条目的类型与重要性取值（3~4）
 - 归属面：业务源码改动归实现角色
 - 约束：公共约束见 SKILL.md §worker 公共约束
