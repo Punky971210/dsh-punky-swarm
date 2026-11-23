@@ -31,7 +31,10 @@
 0. 🔴 **`mcp__*` 一律不得写进 role frontmatter 的 `tools.allow`**（硬约束，两侧同文：`cordis.patch.yml:313` / `presets/punky-preset/agent.cordis.yml:171`；另见 `lib/engine/suite.js:21`「`mcp__*` 不入表、不得扩到 deny 面」）。
    理由：`tools.allow` 会被 `roleToolVocabulary()` 收进全仓工具词汇表，而 `deriveDenyTools()` 用「词表 − 本角色 allow」做集合差 ⇒ 写进 MCP 名会把它变成**其它角色**的 deny 项，反禁别人。
    ⇒ 记忆工具的**可读指引**写在角色正文（prose，零消费点）与本映射表；**不写进 frontmatter allow 列表**。
-1. **不得**在新文档里再写 `dsh-mneme` / `memory_save` / `memory_search`（全仓 grep 应为 0）。
+1. **不得**在新文档里再写 `dsh-mneme` / `memory_save` / `memory_search`。**可验证口径**（字面「全仓 grep = 0」不可达，因 `reports/archive/**`、`docs/**`、`CHANGELOG.md` 等历史面保留原文）：
+   - **扫描面**：`skills/**`、`presets/**`、`cordis.patch.yml`、`lib/**`
+   - **白名单（允许命中）**：本文件全文；同行含「已退役」/「已弃用」/「已失效」标注的行；描述**旧行为**的历史注释（如 `lib/engine/dispatch-core.js:42-47` 的「旧行为（本批停用）」段）；`reports/archive/**`、`CHANGELOG.md`、`docs/**`
+   - **期望读数**：扫描面内除白名单外 **0 命中**
 2. 引用旧批次复盘结论时，照抄原文但加一句「原记录于 dsh-mneme，现已按本表映射」。
 3. 记忆**写权归 Leader**：成员角色不承担记忆沉淀（原 `doc-manager` 职责已改派 Leader）。
 4. 检索（读）面仍对成员开放：`mcp__openviking__search` / `find` 可按需使用。

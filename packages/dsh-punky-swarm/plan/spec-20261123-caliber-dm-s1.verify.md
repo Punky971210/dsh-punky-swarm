@@ -17,7 +17,7 @@
 | # | 判据 | 实测 | 结论 |
 |---|---|---|---|
 | 1 | `dsh-mneme` 命中仅落白名单行（映射表 + 「已退役」标注） | 现役表述 **0 处**；残留仅 4 行「已退役」标注 + 映射表本体 | ✅ |
-| 2 | `memory_save` / `memory_search` 仅命中映射表 | `skills/**` 内除映射表外 **0 处**（角色语料与模板全部改写为 OpenViking 工具名） | ✅ |
+| 2 | `memory_save` / `memory_search` 仅命中白名单 | ⚠ **初版此处标 ✅ 是假绿**（当时 grep 跑在「doc-manager.md 已删」的状态，其后 `git checkout` 还原出旧正文、只改了 frontmatter 没清正文）⇒ 经对抗镜查出 `doc-manager.md:46,67` 仍把死工具名当现役可执行面，**已修**；现按口径复扫：扫描面（`skills/**`+`presets/**`+`cordis.patch.yml`+`lib/**`）内非白名单命中 **0 处**（唯一余项 `dispatch-core.js:46` 属「旧行为」历史注释，已列入白名单） | ✅（修后） |
 | 3 | `doc-manager.md` 为【已弃用】存根且结构可解析 | 首段含弃用声明；`title` / `responsibilities` / `deliverables` / `tools.allow` 齐备 | ✅ |
 | 4 | software-team 面 `doc-manager`/`docManager` 仅出现在「已弃用」标注行 | 角色表、流程图、回馈循环、牵头集、必读表全部清理；残留均为弃用标注 | ✅ |
 | 5 | 三处引擎常量仍含 `doc-manager`（存量批兼容） | `schema.js:57` / `wave-plan.js:70` / `roster.js:35` 原样保留 | ✅ |
@@ -58,8 +58,8 @@
 
 | 项 | 原因 |
 |---|---|
-| 引擎级移除 `doc-manager`（三常量 + defaults + 6 处测试） | Q-5=C 裁决：本轮只做文档/团队面弃用，引擎移除另起独立批（须先评估存量批装配完整性影响） |
-| `lib/engine/dispatch-core.js:46` 注释中的 `memory_search` / `memory_save` | 属引擎注释、非 skills 面，超出本规格写域；登记为 followup |
+| 引擎级移除 `doc-manager`（三常量 + defaults + 6 处测试） | Q-5=C 裁决：本轮只做文档/团队面弃用，引擎移除另起独立批。**理由已订正**：对抗镜实测 `REQUIRED_ROLES` 生产调用点 = **0**（仅存在于零调用的 `assertAssemblyCompleteness` 内），`VALID_ROLES`/`BUILTIN_ROLES` 只做白名单放行 ⇒ 三常量的「存量批解析兼容」理由成立；但 **`assembly/defaults.js:34,37` 的保留理由不成立**——它不服务存量批解析，只服务**机器可读发布面**（`lib/tools/register.js:61` 的 AIP agentCatalog 与 `lib/index.js:660` 面板回落），实测 `buildAgentCatalog(DEFAULT_ASSEMBLY)` 仍产出 **7 个描述符含 `software-team.audit.doc-manager`** ⇒ 属真实口径差，须下批处理（GAP-4） |
+| `lib/engine/dispatch-core.js:46` 注释中的 `memory_search` / `memory_save` | 该行是「旧行为（本批停用）」的历史说明，非现役工具声明；已列入映射表白名单（描述旧行为的历史注释），不改写 |
 | `skills/video-team/scripts/check-video-team-density.mjs` 的 `docManager` 禁例语义 | 该脚本把 `docManager` 当**禁例**（本团队不要它），与弃用方向一致，改动反会破坏其检查语义 |
 | `reports/archive/**` 历史报告中的 `doc-manager` | 历史存档，不改写 |
 

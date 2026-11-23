@@ -55,7 +55,7 @@ graph TD
 > **⑥d 派发套件**：C 档派发**唯一通道** = `lane_dispatch`（发一次性句柄 + 引擎自派 + **按次收窄成员工具面** + **唯一写路径**登记 `member.dispatch`）；把返回的 `firstLine` 写进子代理任务包首行。成员侧通信走 `swarm_report`（→Leader）/`swarm_cc`（→批 owner 抄送），**不再散落用通用通信工具**。C 档裸派在 `config.dispatch.gate='enforce'` 时拒 `GATE_SUBAGENT_OUTSIDE_LANES`（缺省 `warn` 只留痕，防自锁）；**B 档单步子代理不受限**。
 > **⑥c 审计时点（完成即审）**：任一 exec lane `merged` 后**立即**为其开 audit lane（可多条并行），**不等**同批其他 lane 收口、也不等其他并行批结束。单 lane 审计（产出 `audit/<lane>-acceptance.md`）与跨 lane 聚合（`gap-list` 对账 + 全量回归 + 消重标冲突）**分属两层职责**——后者是 Leader 终门禁，不得成为前者延期的理由。已完结批的补审可另开审计批（用 plan + exec 占位产物满足 audit 契约）。
 
-**装配裁剪（普通 C 批）**：上表为**全装配蓝图**，适用于 **exec 层 lane 数≥3 的三层批**（建批须传 `assembly`）/ 复杂批（完整启用 ② Coordinator、④ Leader 派发）。普通 C 批（批内 exec 层 lane 数<3）可裁剪为 plan（细拆分**按需声明**——由建批 `tasks` 面声明任务树，未声明即不产出）→ exec（`exec-work` 并行段 → `exec-review` 审查段）→ audit（audit 承接 supervisor+reviewer 审核职能为默认语义，双角色为显式选项）。角色 DAG 图为全装配形态示意（组织层节点 L 与团队 7 角色分层标注），普通 C 批按本注记执行。
+**装配裁剪（普通 C 批）**：上表为**全装配蓝图**，适用于 **exec 层 lane 数≥3 的三层批**（建批须传 `assembly`）/ 复杂批（完整启用 ② Coordinator、④ Leader 派发）。普通 C 批（批内 exec 层 lane 数<3）可裁剪为 plan（细拆分**按需声明**——由建批 `tasks` 面声明任务树，未声明即不产出）→ exec（`exec-work` 并行段 → `exec-review` 审查段）→ audit（audit 承接 supervisor+reviewer 审核职能为默认语义，双角色为显式选项）。角色 DAG 图为全装配形态示意（组织层节点 L 与团队 6 角色分层标注），普通 C 批按本注记执行。
 
 ### 两段式 wave 示例
 

@@ -43,7 +43,7 @@ discipline_refs: [0d]
 
 ## 职责与产出
 - **定位：可选席位** —— 团队可缺省该角色（缺省时复盘并入 `supervisor`）。
-- 职责：批次复盘（retrospective-report.md 落盘）；记忆沉淀——dsh-mneme 实际调用（memory_save 等：type=history 成功模式 / decision 失败模式，importance 3~4，SP 种子等价写法见 templates/success-pattern-seeds.md），Mnemopi 仅降级；文档归档遵循命名即文档。
+- 职责：批次复盘（retrospective-report.md 落盘）；记忆沉淀（**已迁 Leader**，工具面 `mcp__openviking__remember`：type=history 成功模式 / decision 失败模式，importance 3~4，SP 种子等价写法见 templates/success-pattern-seeds.md 与 `references/engineering/memory-tool-mapping.md`）；文档归档遵循命名即文档。
 - 产出：retrospective-report.md（落批次产物根）
 
 ## 工程规范（复盘校准用）
@@ -64,7 +64,7 @@ discipline_refs: [0d]
 > 以上工具名指**当前会话已注册**的同名工具；若本会话未注册，按能力描述用等价手段完成（如 `grep`+`read` 替代取源码与调用链）。
 
 ## 授权与工具面（注入用）
-- 可执行：read / glob / grep / write / skill + memory_save / memory_search（记忆沉淀：dsh-mneme 实际调用，Mnemopi 降级）
+- 可执行：【已弃用】read / glob / grep / write / skill + `mcp__openviking__remember` / `mcp__openviking__search`（记忆沉淀与查询指引见 `references/engineering/memory-tool-mapping.md`；写权已迁 Leader）
 - 授权面：复盘粒度与结构；沉淀条目的类型与重要性取值（3~4）
 - 归属面：业务源码改动归实现角色
 - 约束：公共约束见 SKILL.md §worker 公共约束
