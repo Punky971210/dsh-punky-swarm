@@ -43,7 +43,7 @@
     "test/agent-descriptor.test.js": {
       "asserts": 34,
       "blankLines": 20,
-      "lines": 150,
+      "lines": 158,
       "tautologies": 0,
       "tests": 6,
       "todos": 0
@@ -161,9 +161,9 @@
       "todos": 0
     },
     "test/assembly-schema.test.js": {
-      "asserts": 62,
+      "asserts": 63,
       "blankLines": 36,
-      "lines": 336,
+      "lines": 341,
       "tautologies": 0,
       "tests": 24,
       "todos": 0
@@ -603,7 +603,7 @@
     "test/engine-dispatch.test.js": {
       "asserts": 202,
       "blankLines": 58,
-      "lines": 855,
+      "lines": 859,
       "tautologies": 0,
       "tests": 41,
       "todos": 0
@@ -1779,7 +1779,7 @@
     "test/roster-self-held.test.js": {
       "asserts": 35,
       "blankLines": 30,
-      "lines": 220,
+      "lines": 223,
       "tautologies": 0,
       "tests": 7,
       "todos": 0
@@ -2249,7 +2249,7 @@
       "todos": 0
     }
   },
-  "generatedAt": "2026-11-22T15:53:29Z",
+  "generatedAt": "2026-11-23T13:31:20Z",
   "generatedBy": "scripts/baseline-snapshot.mjs",
   "kind": "test-baseline",
   "metricSemantics": {
@@ -2260,13 +2260,13 @@
     "tests": "top-level `test(` call sites in code region (test.todo excluded)",
     "todos": "`test.todo(` call sites in code region"
   },
-  "reason": "sdflow-p1-fix-20261122 P1 修复波（AG-03 身份表绑错行 + AG-04 activity 渲染带态 + AG-06 warn 接线 + AG-07 归因拆词 + AG-09 回归护栏）：scan tests 2564->2578 (+14) / asserts 12279->12336 (+57) / tautologies 0->0；changed 6: batch-status-lane-activity(+1/+8) identity-index(+0/+2) identity-title-harvest(+4/+20) intervention-throttle-skip-why(+4/+12) roster-identity-fallback(+3/+8) webui-runtime-config(+2/+7)；运行器 2619->2634 tests，重生前 2 红均为 e2-1/e2-13 基线自洽、重生后归零。注：snapshot 的 tests 计数(+14)与运行器 tests 计数(+15)非同一度量，已分别标来源",
+  "reason": "批次 punky-dm-engine-20261123 / lane e1-impl：5 处受影响断言改成员关系表达导致的 test/ 行数与断言数变化",
   "schema": 1,
   "totals": {
-    "asserts": 12336,
+    "asserts": 12337,
     "blankLines": 7115,
     "files": 281,
-    "lines": 75287,
+    "lines": 75307,
     "tautologies": 0,
     "tests": 2578,
     "todos": 0
