@@ -33,7 +33,7 @@ export const BUILTIN_ROLES = [
   'tester',        // ① exec 层席位
   'reviewer',      // ① exec 层席位
   'supervisor',    // ① audit 层席位
-  'doc-manager',   // ① audit 层席位（软件团队文档管理）
+  'doc-manager',   // 存量兼容名（非 audit 层现役席位；自 2026-11-23 起已移出 REQUIRED_ROLES 与默认装配，仅让历史批的该名不被误报为「未知席位」）
   // ② 通用位
   'lead',          // ② 官方名册常驻领队伪行（非可派席位；进表以避免被误报「未知席位」）
 ];
