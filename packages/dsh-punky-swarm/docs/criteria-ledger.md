@@ -47,7 +47,7 @@
 | A2 | `evidence-guard` | `scripts/evidence-guard.mjs` 711 行 | `npm test` **末尾钩子** | **有，且是全仓最强的**：`RED-1`~`RED-4` 反伪造构造、`L3-AC-2b 变①` 空目标集必须 RED、`变⑥` 正负同口径、`对照组：无 env 时结论为 RED`（`test/test-evidence-guard.test.js:375`） | `npm test` 红 | **是**：A/B 两侧均**运行期计算**（`A=273` / `B=273` 实测），不写死期望值；`S1/S2` 自校验 | 覆盖完整性判据 | 保留。这是本仓唯一「判据自身有对照组」的范本，其他判据应照此写 |
 | A3 | `baseline 棘轮` | `baselines/test-baseline.json` + `test/test-baseline.test.js` | `npm test` | **有**：`baseline-snapshot-cli.test.js:236` 断言 `RED：用例数低于基线` 这条 stderr，即证明该判据会红；本会话实测过一次真红（删 1 条断言 ⇒ 5 项全红） | `npm test` 红 | **是**：读数由 `baseline-snapshot-core` 现算，非写死 | 数量断言（棘轮，**绑定"禁静默删断言"这一功能**） | 保留。本条是「数量断言**绑定功能**」的合法范例——它绑定的是治理功能本身 |
 | A4 | CI `gen-root-pkg --check` | `scripts/gen-root-pkg.mjs` | CI（**本地不跑**） | **有**：漂移时打印前 20 行差异并 exit 1（`ci.yml` 注释原文）；**是否跑过真红**＝未核 | CI 红 | **是**：比对派生层与真源 | 结构断言 | 保留。注意本地可绕过（V-3 可绕过面） |
-| A5 | CI `fragility --check` | `scripts/audit/fragility.mjs` 1567 行 | CI（**本地不跑**，需手跑 `npm run fragility:check`） | **有**：`--selftest` 正样本 13/13 · 负样本 5/5 · 干扰项 7/7；本会话实测 `--check` exit 0 且「改一条已登记行 ⇒ 旧机制必红、新机制仍绿」的对照成立 | CI 红（本地红只有人主动跑） | **是**：blocking = 未登记 P1 命中数，实算 | 结构断言 + 登记豁免 | 保留。⚠ 本地可绕过面见 V-3 |
+| A5 | CI `fragility --check` | `scripts/audit/fragility.mjs` 1622 行 | CI（**本地不跑**，需手跑 `npm run fragility:check`） | **有**：`--selftest` 正样本 13/13 · 负样本 5/5 · 干扰项 7/7；本会话实测 `--check` exit 0 且「改一条已登记行 ⇒ 旧机制必红、新机制仍绿」的对照成立 | CI 红（本地红只有人主动跑） | **是**：blocking = 未登记 P1 命中数，实算 | 结构断言 + 登记豁免 | 保留。⚠ 本地可绕过面见 V-3 |
 | A6 | CI 前置（两条，**不是判据**） | `Install dependencies` / `Seed real-home fixture` | CI | — | — | — | 环境前置 | 记录在案，避免被当成「已检查」的条目 |
 
 ### 1.2 有入口·需手动（`package.json` 有 script，但没人自动跑）

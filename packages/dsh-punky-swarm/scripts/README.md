@@ -30,7 +30,7 @@
 | 脚本 | 行 | 定位 | 触发 | 状态 |
 |---|---|---|---|---|
 | `evidence-guard.mjs` | 711 | 用例覆盖完整性（目标集 ≡ 完成事件集） | **`npm test` 末尾钩子** | `自动化` |
-| `audit/fragility.mjs` | 1567 | 脆点扫描（四族）+ `--selftest` 判别力自证 + `--check` 门（blocking = 未登记的 P1） | `npm run fragility` / `fragility:check` / `fragility:selftest` | `有入口·需手动`（**门已接 CI 独立 step**，本地仍需手跑，见 §5.3） |
+| `audit/fragility.mjs` | 1622 | 脆点扫描（四族）+ `--selftest` 判别力自证 + `--check` 门（blocking = 未登记的 P1） | `npm run fragility` / `fragility:check` / `fragility:selftest` | `有入口·需手动`（**门已接 CI 独立 step**，本地仍需手跑，见 §5.3） |
 | `smoke/host-smoke.mjs` | 417 | 宿主级生效冒烟 | `npm run smoke:host` | `有入口·需手动` |
 | `arch-check.mjs` | 277 | 架构越界门（`.punky/arch.yml` 白名单外新增跨域依赖即拒，棘轮口径） | 手动 | `手动·常设` |
 
