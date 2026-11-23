@@ -31,7 +31,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "node --import ./test/helpers/isolated-home.preload.mjs --test test/*.test.js && node scripts/evidence-guard.mjs && node scripts/check-memory-caliber.mjs",
+    "test": "node --import ./test/helpers/isolated-home.preload.mjs --test test/*.test.js && node scripts/evidence-guard.mjs && node scripts/check-memory-caliber.mjs && node scripts/check-memory-caliber.mjs --selftest",
     "fragility": "node scripts/audit/fragility.mjs",
     "fragility:check": "node scripts/audit/fragility.mjs --check",
     "fragility:selftest": "node scripts/audit/fragility.mjs --selftest",

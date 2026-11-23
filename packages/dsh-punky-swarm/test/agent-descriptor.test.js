@@ -59,6 +59,12 @@ test('ACS：buildAgentDescriptors 逐席位一份（成员关系），aic 派生
   const aics = ds.map((d) => d.aic);
   // 成员关系：期望 aic 逐个在场 + 已从发布面移除的席位不在场（禁数量断言）
   for (const aic of EXPECTED_AICS) assert.ok(aics.includes(aic), '发布面须含 aic：' + aic);
+  // 集合恒等（**上界方向**，禁数量断言）：不得出现期望集之外的 aic。
+  //   为什么必须有这一条：仅「逐个在场 + 一条具名排除」没有上界 ⇒ 装配多出任何别的席位
+  //   （如 archivist）都会全绿（m1-domain F-2 实测）。集合相等用成员关系的反面表达，不用 length。
+  for (const aic of aics) {
+    assert.ok(EXPECTED_AICS.includes(aic), '发布面不得出现期望集之外的 aic：' + aic);
+  }
   assert.equal(aics.includes('software-team.audit.doc-manager'), false,
     '`doc-manager` 已从发布面移除：不得再产出其 aic');
   // aic 全局唯一（自比关系判据，不是固定数量断言）
