@@ -210,7 +210,7 @@ human 面各一条 `WARN:`、json 面各占一个字段。读者据此判断「�
 
 | 口径 | human 面 | json 面 | 语义 | 是否影响退出码 |
 |---|---|---|---|---|
-| `invalid`（结构残缺） | `WARN: N 条登记条目无效（结构不全，未生效、未豁免任何命中）：` ＋ 逐条 `entries[i] … 缺 …` | `registry.invalid[]` / `registry.invalidCount` | 条目**没生效**：缺 `file` / 缺 `hitSha8` / 缺 `family`（且无 `id`）/ 条目为 `null`。命中照旧算未登记 | 否（但命中所属 P1 会因「未登记」而红） |
+| `invalid`（结构残缺） | `WARN: N 条登记条目无效（结构不全，未生效、未豁免任何命中）：` ＋ 逐条 `entries[i] … 缺 …` | `registry.invalid[]` / `registry.invalidCount` | 条目**没生效**：缺 `file` / 缺 `hitSha8` / 缺 `family`（且无 `id`；**`family` 为纯空白也按缺处理**，2026-11-25 起）/ 条目为 `null`。命中照旧算未登记 | 否（但命中所属 P1 会因「未登记」而红） |
 | `incomplete`（已生效但不合规） | `WARN: N 条登记缺 reason/note（无 note 的登记视为无效）` | 命中对象上的 `registered` 非空 ＋ `registryWarning: incomplete` | 条目**已生效**（命中被豁免），但 `note` 缺失或 `reason` 不在闭集内 | 否 |
 | `conflict`（同键多条） | `WARN: N 条 registryConflict（同 file#family 多条登记，取第一条；被丢弃的须人工合并或删除）：<键>` | `registry.conflicts` / `registry.conflictKeys` | 同 `file#family` 登记了多次，按既定语义取**第一条**，其余被丢弃 | 否 |
 
@@ -224,8 +224,14 @@ human 面各一条 `WARN:`、json 面各占一个字段。读者据此判断「�
 
 json 面顶层现有 9 个键：`schemaVersion` / `root` / `head` / `families` / `summary` / `hits` / `stats` /
 `registry` / `durationMs`。`registry` 块为
-`{present, entries, expired, conflicts, conflictKeys, invalid, invalidCount}`；`SCHEMA_VERSION` **保持 1**
-（追加字段属向后兼容，且实测仓内零消费者读该 JSON）。
+`{present, entriesCount, expired, conflicts, conflictKeys, invalid, invalidCount}`；`SCHEMA_VERSION` **保持 1**
+（本轮未改任何字段的**语义**、只改了一个计数字段的**名字**，故不产生新 schema 版本；该改名的兼容性判定见下）。
+
+> **计数字段名 = `entriesCount`（2026-11-25 改名，原名 `entries`）**：`--json` 这一面此键装的是**条数**，
+> 而 `--print-registry-candidates` 输出的是 registry **骨架文件**、其顶层 `entries` 是**数组**。同名异型对
+> 读两面的机器是陷阱（同一把键取到两种类型），故报告面改名。注意这**不是**纯追加式兼容 —— 它对曾读
+> `registry.entries` 的外部消费者是破坏性改名；能改的依据是实机 grep 证仓内零消费者（`registry.entries`
+> 排除本脚本后 exit 1）。若日后要对外承诺该 JSON，须按破坏性变更另行评估。
 
 维护要点：
 - 改动了被登记的行 ⇒ **不再需要**重登记（键已放宽）；但新增同族命中会自动被已有登记覆盖，须确认那条豁免对新增命中是否仍成立。

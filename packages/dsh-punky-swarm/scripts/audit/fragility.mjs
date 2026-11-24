@@ -905,11 +905,11 @@ function attachRegistry(hits, registry) {
   const conflictKeys = [];
   // 【S-1 · 2026-11-24】结构残缺的登记条目走**旁路诊断**：仍然不生效、不豁免任何命中
   //   （与 HEAD 的静默 `continue` 同语义），但逐条记入 invalidEntries，交 human / json 两面点名。
-  //   诊断面与豁免面**物理分离** —— 无效条目一次也不得进入 byKey。
+  //   诊断面与豁免面**物理分离** —— 无效条目一次也不得进入 byKey；【A-1 · 2026-11-25】`family` 归一化须先 trim 再判空（纯空白曾以 `文件#   ` 为键进表、却永不匹配真实 family ⇒ 既不豁免也无诊断），trim 后为空即走下方既有 `missing.push('family')` 旁路、不新开通道。
   const invalidEntries = [];
   for (let index = 0; index < registry.entries.length; index += 1) {
     const e = registry.entries[index];
-    const family = (e && (e.family || (e.id ? String(e.id).split('#').pop() : ''))) || '';
+    const family = String((e && (e.family || (e.id ? String(e.id).split('#').pop() : ''))) || '').trim();
     const missing = [];
     if (!e) missing.push('object');
     else {
@@ -1096,11 +1096,11 @@ function jsonReport(report) {
         registered: h.registered,
       })),
       stats: report.stats,
-      // S-2：registry 面完整暴露（present/entries/expired/conflicts/conflictKeys/invalid/invalidCount）。
-      //   追加字段属向后兼容，`SCHEMA_VERSION` 保持 1（仓内零消费者读该 JSON，实测）。
+      // S-2：registry 面完整暴露（present/entriesCount/expired/conflicts/conflictKeys/invalid/invalidCount）。
+      //   【A-2 · 2026-11-25】计数字段名取 `entriesCount`（本面此键曾是 number，候选骨架面同名 `entries` 是 array ⇒ 同名异型）；`SCHEMA_VERSION` 保持 1（改名不产生新版本，仓内零消费者读该 JSON，实测）。
       registry: {
         present: report.registry.present,
-        entries: report.registry.entries,
+        entriesCount: report.registry.entriesCount,
         expired: report.registry.expired,
         conflicts: report.registry.conflicts,
         conflictKeys: report.registry.conflictKeys,
@@ -1588,7 +1588,7 @@ function main() {
     registry: {
       present: registry.present,
       expired: registryInfo.expired,
-      entries: registry.entries.length,
+      entriesCount: registry.entries.length,
       // 匹配键为 `file#family` ⇒ 同键多条只能取第一条，其余在此显式暴露（不静默）
       conflicts: registryInfo.conflictKeys.length,
       conflictKeys: registryInfo.conflictKeys,
