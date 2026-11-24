@@ -32,7 +32,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "node --import ./packages/dsh-punky-swarm/test/helpers/isolated-home.preload.mjs --test ./packages/dsh-punky-swarm/test/*.test.js && node ./packages/dsh-punky-swarm/scripts/evidence-guard.mjs && node ./packages/dsh-punky-swarm/scripts/check-memory-caliber.mjs && node ./packages/dsh-punky-swarm/scripts/check-memory-caliber.mjs --selftest",
+    "test": "node --import ./packages/dsh-punky-swarm/test/helpers/isolated-home.preload.mjs --test ./packages/dsh-punky-swarm/test/*.test.js && node ./packages/dsh-punky-swarm/scripts/evidence-guard.mjs && node ./packages/dsh-punky-swarm/scripts/check-memory-caliber.mjs && node ./packages/dsh-punky-swarm/scripts/check-memory-caliber.mjs --selftest && node ./packages/dsh-punky-swarm/scripts/check-skill-frontmatter.mjs && node ./packages/dsh-punky-swarm/scripts/check-provider-caps.mjs",
     "fragility": "node ./packages/dsh-punky-swarm/scripts/audit/fragility.mjs",
     "fragility:check": "node ./packages/dsh-punky-swarm/scripts/audit/fragility.mjs --check",
     "fragility:selftest": "node ./packages/dsh-punky-swarm/scripts/audit/fragility.mjs --selftest",

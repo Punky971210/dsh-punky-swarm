@@ -26,6 +26,8 @@ import { EVT_MEMBER_DISPATCH } from '../state/event-types.js';
 import { recordWorkerIdentity } from '../bridge/identity-index.js';
 import { SUITE_DENY_TOOLS } from './suite.js';
 import { readCapability } from '../assembly/schema.js';
+// 能力位判定依据单点 = `lib/assembly/provider-caps.js` 的契约表（禁在本文件留正则/字面量承载判定）。
+import { capabilityGateOf, PROVIDER_CAPS } from '../assembly/provider-caps.js';
 import { expectedWorkerSessionOf } from '../state/dispatch-events.js';
 import { roleCorpusRoot, resolveRoleRef, deriveDenyTools, personaOfRole } from './dispatch-role.js';
 import { ownerOfExec, labelOf, ownerSessionIdOfExec, dispatchIndexEntryOf } from './dispatch-bind.js';
@@ -61,8 +63,10 @@ export function buildStartRequest({
 
 export function mapSpawnError(err) {
   const raw = String(err?.message ?? err ?? '');
-  if (/capabilit|toolFilter|depthLimit/i.test(raw)) {
-    return { code: 'GATE_DISPATCH_CAPABILITY_UNAVAILABLE', message: 'provider 能力位不足（toolFilter/depthLimit）⇒ 拒派，不以弱换强：' + raw };
+  // 能力位分支先于 provider 分支（顺序是判据的一部分，勿调换）：命中表内 hints 即归一为能力位拒码。
+  const capabilityGate = capabilityGateOf(raw);
+  if (capabilityGate) {
+    return { code: capabilityGate.code, message: capabilityGate.receiptPrefix + raw };
   }
   if (/provider|unknown provider|not resolvable/i.test(raw)) {
     return { code: 'GATE_DISPATCH_PROVIDER_INVALID', message: 'provider 不可解析（检查 config.dispatch.provider）：' + raw };
@@ -153,7 +157,8 @@ export async function dispatchLaneCore({ ctx, store, root, liveConfig, exec, ses
       status: 'pending',
       spawned: false,
       mode: 'rejected',
-      code: 'GATE_DISPATCH_CAPABILITY_UNAVAILABLE',
+      // 码从契约表单点取（本文件不得再持能力位码字面量）；拒派仍打在 setMember / issueLaneHandle 之前。
+      code: PROVIDER_CAPS.gates.capabilityUnavailable.code,
       spawnNote: note,
     });
     if (!presetConfigured) {

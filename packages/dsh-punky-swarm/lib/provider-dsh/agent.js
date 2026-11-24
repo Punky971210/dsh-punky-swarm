@@ -19,6 +19,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //   ⇒ 本文件是 `ctx.subagents` 的**唯一**合法消费面（引擎侧不得再 `typeof rt.startActivation === 'function'` 自己判形态）。
 
 import { serviceOf, HOST_PORT_QUERY_FAILED, createToolsPort } from './tools-http.js';
+// 深度通道的判据 = 契约表读数（严格等于 `false` 语义由 `readoutOf` 单点持有，禁在本文件写真值判断）。
+import { contractOf, readoutOf } from '../assembly/provider-caps.js';
 // 【ly-impl】D 通道成功判据的第二腿 = 名册反查（复用 provider 自己的名册面，禁第二套探测）。
 import { createRosterPort } from './roster.js';
 
@@ -109,7 +111,11 @@ export function createAgentPort(ctx, opts = {}) {
   const narrowVia = !subagentChannel.available ? 'none'
     : form === 'start' ? 'request'
       : (witnessOf(undefined)?.hasWitness ? 'preset' : 'none');
-  const depthVia = subagentChannel.available ? (capsKnown && caps.depthLimit === false ? 'none' : 'request') : 'none';
+  // 深度通道读数：`'unavailable'` 只由「快照已知且 `depthLimit` 严格等于 `false`」产出（判据在契约表内）；
+  //   快照缺失 ⇒ `'unknown'` ⇒ 仍走 `request`（宁可用不到，也不要静默丢能力）。`capsKnown` 语义不变。
+  const depthVia = subagentChannel.available
+    ? (readoutOf(contractOf('depthLimit'), caps) === 'unavailable' ? 'none' : 'request')
+    : 'none';
 
   // 「本次 ask 的收窄是否可核」的**唯一判据实现**：`canNarrow`（写前拒）与 `spawn`（边界兜底）都调它，
   //   两处调用是同一判定的两个时点（写前给可读拒因；边界再核，防调用方绕过 canNarrow）。

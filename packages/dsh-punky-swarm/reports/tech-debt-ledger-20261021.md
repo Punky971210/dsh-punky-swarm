@@ -81,3 +81,18 @@
 > ⇒ **此后 persona 读数一律「口径 + 复算命令」，不写死数字。**
 
 > **注意**：`cordis.patch.yml` 在 boot 期由 loader 组合进 profile ⇒ 上述指引改动**需重启宿主**才进入在役。
+
+## 五、移至 backlog（2026-11-25 · 用户裁决：不在已批准计划内）
+
+> **背景**：`punky-fragility-hardening-20261124` 与 `punky-fragility-diagnostics-20261125` 两批修的是 `scripts/audit/fragility.mjs` 自身的诊断质量，由「上一批 audit followup → Leader 提议」自生成，**不在** `punky-iter-arch-20261123` 批准的 9 条施工项里。用户核实后裁决**停该支线、回计划**，剩余三项登记于此。
+> **必要性判定（Leader，2026-11-25）**：**低**。依据：① 存量 45 条登记族名全部合法（`F-path` 37 / `F-count` 5 / `F-list` 2 / `F-line` 1）⇒ 零现实暴露；② 登记骨架的 `family` 直接取 `h.family` 机器值（`--print-registry-candidates`）⇒ 族名**不是人敲的**，拼错只有手改才可能；③ 登记表全历史仅 6 次提交（2026-11-07→11-24），真正新增条目约 3 次；④ 非枚举条目的后果是「不生效 ⇒ 对应命中仍算未登记 ⇒ `--check` 转红」，下一轮重跑候选骨架会再列该命中 ⇒ 症状是**红灯多一轮**，不是假绿。
+> **Leader 自纠**：原判「首要候选」只依据「缺陷形状是假绿方向」，未乘**触发概率**；风险 = 危害 × 概率，只算了一半。
+
+| 编号 | 内容 | 为何不在本波 | 触发条件（满足即重启评估） |
+| --- | --- | --- | --- |
+| `REG-1` | `family` 缺枚举校验：`attachRegistry`（`fragility.mjs:910-927`）只判 `if (!family)`，不校验是否属 `FAMILY_NAME`（`:57-63`）那 5 个合法值 ⇒ `family:"F-listt"`（拼错）/`"f-list"`（小写）既不豁免命中、也不进 `invalid[]`/`conflictKeys`，两面静默。另：上一批加的 `.trim()` 使 `" F-list "` 生效（`punky-fragility-diagnostics-20261125` 的 gap-list `G-1`） | 计划外项，必要性判低 | 登记表出现第一条**非枚举**族名（含纯空白/前后空白/大小写变体）；或 `fragility --check` 出现「红了但说不出为什么」的实例 |
+| `REG-2` | `loadRegistry`（`:879-887`）的 `catch` 把「文件不存在」与「JSON 解析失败」合并成 `present:false`，而 `registry.present` 仅在 `--json`（`:1102`）输出、`humanReport` 无提示 ⇒ 坏表被当空表，已登记命中全变未登记 | 同上 | 出现一次「登记表解析失败但无人察觉」的实例；或 `--registry` 被外部脚本传错路径引发误判 |
+| `REG-3` | 仓根 `.openviking/`（宿主记忆插件写入的本地配置，含 `peer.id` 与 recall 参数，**无密钥**）未进 `.gitignore`，一次 `git add -A` 会误提交 | 仓务，混进计划批会污染改动面 | 已随 Wave 1（`punky-wave1-declaration-20261125`）作为仓务附加项落地；一行 `.gitignore` |
+
+> **证据指针**：裁决包与必要性原始读数在 session artifacts `_leader/decision-pack-20261125-fragility-vs-plan.md`（**可被清理**，故关键结论已复写入本节）；`REG-1`/`REG-2` 的探针读数见批次 `punky-fragility-diagnostics-20261125` 的 `audit/code-review-report.md` §三与 `exec/e1-fragility-source.md`。
+> **纪律提醒（本节的真正价值）**：计划外发现的缺陷**不得**因为「形状危险」就自动排进下一批；须先说明「不在已批准计划内」并给出**危害 × 概率**的读数，由用户裁决。
