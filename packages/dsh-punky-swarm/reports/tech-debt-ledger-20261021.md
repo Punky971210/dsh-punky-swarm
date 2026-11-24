@@ -96,3 +96,19 @@
 
 > **证据指针**：裁决包与必要性原始读数在 session artifacts `_leader/decision-pack-20261125-fragility-vs-plan.md`（**可被清理**，故关键结论已复写入本节）；`REG-1`/`REG-2` 的探针读数见批次 `punky-fragility-diagnostics-20261125` 的 `audit/code-review-report.md` §三与 `exec/e1-fragility-source.md`。
 > **纪律提醒（本节的真正价值）**：计划外发现的缺陷**不得**因为「形状危险」就自动排进下一批；须先说明「不在已批准计划内」并给出**危害 × 概率**的读数，由用户裁决。
+
+## 六、Wave 1 落地后的 followup（2026-11-25 · 批 `punky-wave1-declaration-20261125`）
+
+> 来源：该批 audit 的 `gap-list.md`（verdict=approve、blocking=0、V-1..V-17 全 pass）。本节只登记**未闭合项与处置前提**，正文与探针在批次产物根。
+
+| 编号 | 内容 | 级别 | 处置前提 / 触发条件 |
+| --- | --- | --- | --- |
+| `G-1` | **能力位机检的证据面含注释提及**：`check-provider-caps.mjs` 按原文文本匹配，`caps.<key>` 直连 ∪ `contractOf('<key>')` 表读的并集，**注释里提过也算** ⇒ 往注释写一个键即可让 C-1 放行（探针 `A1-caps-scope.mjs`：A 对照组红 / B 仅加注释即绿 / C 文件名蹭正确红）。当前表**无假绿**（`depthLimit` 有真实代码位） | followup（**Wave 2 硬前提**） | **在向契约表追加任何 `caps.*` 键之前**必须收口（剥注释后扫描，注意勿误伤 `contractOf('x')` 的字符串实参；仓内 `fragility` 的 `bodyBlank` 是同类手法可参照）。文档半已落地：`provider-caps.js` 头注释已如实写明该口径 |
+| `G-2` | spec md §约束 #2 曾写「provider 判定正则原样保留」，与 §约束清单 C-3 冲突 | **已修** | Leader 于验收期订正，md 两处不再出现该表述；yaml 侧本无残留（其「保持原样」指向另一个 provider 正则，本就该保留） |
+| `G-3` | `onUnavailable` / `consumers` **无运行期消费点**（纯声明面）⇒ 可能出现「表写 `reject`、运行时却 degrade」的漂移 | followup | Wave 2 使用该表追加不变量时，须同时给出「谁读 `onUnavailable`」的消费点，否则形态模板只剩形式 |
+| `G-4` | 两条新机检（`check-provider-caps` / `check-skill-frontmatter`）的 `--selftest` **未接入** `scripts.test`（只接了正跑；`check-memory-caliber` 是先例，正跑与 `--selftest` 都接） | followup | 低频但真实：判据本身失效时没人跑自测。建议与下一次改 `package.json` 的批次合并落地 |
+| `G-5` | frontmatter 块标量**同族变体**未覆盖：`description: \|2`、`\| #注释` 的空块被放行（规格只枚举了 `\|` / `>` / `\|-` / `>-` 四形态） | followup | 出现该类写法时触发；补判据须带「空块 ⇒ 红」对照组 |
+| `G-6` | 仓内**无** `test/provider-caps.test.js` 回归守护 B-J1 的零行为变更（现仅有批次产物根里的一次性探针） | followup | **用户 2026-11-25 裁「本批不改」**（规格 `D-9`）。风险：下次有人改 `dispatch-core` 拒码路径时无守护 |
+| `G-7..G-10` | FYI：原型链快照 1 例差异 ／ ACE `frontmatter.ts` 不在仓 ⇒「对齐 ACE」不可核 ／ `vocabulary.json` 的 `note` 里文件名过期 ／ E1 产物「五段」口径陈旧（实为六段） | FYI | 不单独排期 |
+
+> **本批的规格卫生教训（值得复用）**：该批规格出现**两处**自相矛盾，成因同一个 —— 把「保留**语义**」与「保留**表达式**」混着说（`C-3`：「正则原样保留」vs「正则 0 残留」；`C-1`：「`caps.<key>` 须真实出现」vs「改表读后该字面量必然消失」）。写冻结类约束时，**必须分别写明冻结的是语义还是表达式**，否则执行 lane 无论怎么做都违规。
