@@ -2,8 +2,8 @@
   "$schema": "dsh-punky-swarm/vocabulary@1",
   "meta": {
     "version": 1,
-    "updated": "2026-11-12",
-    "counts": { "gateCodes": 64, "reasonTokens": 0 }
+    "updated": "2026-11-25",
+    "counts": { "gateCodes": 67, "reasonTokens": 0 }
   },
   "sources": [
     {
@@ -83,6 +83,9 @@
     { "id": "gate-handoff-settle-legacy-passthrough", "code": "GATE_HANDOFF_SETTLE_LEGACY_PASSTHROUGH", "label": "交接门：结算面 legacy 直通档", "kind": "gate", "enabled": true, "since": "0.5.6", "deprecatedIn": null, "replacedBy": null, "note": "发射位（手写 .js，非 .ts 面）：lib/state/store/member-gates.js（code:）" },
     { "id": "gate-checkpoints-required", "code": "GATE_CHECKPOINTS_REQUIRED", "label": "checkpoint 派发门：exec lane 无 subtasks（拒派）", "kind": "gate", "enabled": true, "since": "0.5.6", "deprecatedIn": null, "replacedBy": null, "note": "发射位（手写 .js，非 .ts 面）：lib/state/gates/checkpoints.js#checkCheckpointsDispatchGate（code:）← 事件由 lib/state/store/member.js#setMember 落 gate.checkpoints.required 后 throw；零状态变更（lane 保持 pending）" },
     { "id": "gate-checkpoints-incomplete", "code": "GATE_CHECKPOINTS_INCOMPLETE", "label": "checkpoint 结算门：subtasks 未逐项留痕（拒 settle）", "kind": "gate", "enabled": true, "since": "0.5.6", "deprecatedIn": null, "replacedBy": null, "note": "发射位（手写 .js，非 .ts 面）：lib/state/gates/checkpoints.js#checkCheckpointsSettleGate（code:）← 事件由 lib/state/store/member-gates.js#runMergedGateChain 落 gate.checkpoints.incomplete（missing 为声明序有序 id）后 throw；lane 保持 review" },
-    { "id": "gate-worktree-autocreate-failed", "code": "GATE_WORKTREE_AUTOCREATE_FAILED", "label": "checkpoint 强制化：自动建 worktree 失败（告警）", "kind": "gate", "enabled": true, "since": "0.5.6", "deprecatedIn": null, "replacedBy": null, "note": "发射位（手写 .js，非 .ts 面）：lib/engine/dispatch-autoworktree.js#maybeAutoCreateWorktree（worktree.autocreate.failed 载荷 code:）；告警级 —— 不改变派发准入，checkpoint 转走 commit=null 降级留痕" }
+    { "id": "gate-worktree-autocreate-failed", "code": "GATE_WORKTREE_AUTOCREATE_FAILED", "label": "checkpoint 强制化：自动建 worktree 失败（告警）", "kind": "gate", "enabled": true, "since": "0.5.6", "deprecatedIn": null, "replacedBy": null, "note": "发射位（手写 .js，非 .ts 面）：lib/engine/dispatch-autoworktree.js#maybeAutoCreateWorktree（worktree.autocreate.failed 载荷 code:）；告警级 —— 不改变派发准入，checkpoint 转走 commit=null 降级留痕" },
+    { "id": "gate-handoff-assertion-too-long", "code": "GATE_HANDOFF_ASSERTION_TOO_LONG", "label": "交接断言契约：单条超 perItemBytes", "kind": "gate", "enabled": true, "since": "0.6.2", "deprecatedIn": null, "replacedBy": null, "note": "发射位（手写 .js，非 .ts 面）：lib/tools/handoff-assert-guard.js#assertionVerdictOf（码表 ASSERTION_VERDICT 的 code 位）；新批判拒、存量批降 WARN_HANDOFF_ASSERTION_SUSPECT（批龄切点 HANDOFF_ASSERTION_STRICT_SINCE 单点在 lib/state/constants.js）" },
+    { "id": "gate-handoff-assertion-embedded-body", "code": "GATE_HANDOFF_ASSERTION_EMBEDDED_BODY", "label": "交接断言契约：疑似内嵌正文（围栏/多行）", "kind": "gate", "enabled": true, "since": "0.6.2", "deprecatedIn": null, "replacedBy": null, "note": "发射位（手写 .js，非 .ts 面）：lib/tools/handoff-assert-guard.js#assertionVerdictOf（码表 ASSERTION_VERDICT 的 code 位）；与长度码互不兜底（短断言仅含围栏也命中本码）" },
+    { "id": "gate-role-instance-collision", "code": "GATE_ROLE_INSTANCE_COLLISION", "label": "席位跨层兼任：同一席位同时出现在不同层（dispatch 档拒建批）", "kind": "gate", "enabled": true, "since": "0.6.2", "deprecatedIn": null, "replacedBy": null, "note": "发射位（手写 .js，非 .ts 面）：lib/wave-plan.js#collectSeatLayerCollisions（纯函数产码，本身不 throw）+ lib/tools/wave-plan-tools.js#wave_plan（dispatch 档拒建批）；team / mixed 档降 WARN_SEAT_LAYER_COLLISION（WARN_ 前缀不进本词表）" }
   ]
 }

@@ -28,6 +28,8 @@ import { dispatchBindingDecision } from '../verify/binding.js';
 import { readCapability } from '../assembly/schema.js';
 import { applyInjectionBudget } from '../comms/inject-budget.js';
 import { laneHandoffGapPayload } from '../state/store.js';
+import { assertionVerdictOf, HANDOFF_ASSERTION_WARN_CODE } from './handoff-assert-guard.js';
+import { HANDOFF_ASSERTION_STRICT_SINCE } from '../state/constants.js';
 
 function budgetAssertionsOf(assertions, thresholds) {
   const omissions = [];
@@ -86,13 +88,47 @@ function subtaskOutputViewsOf(laneTask, dir) {
   });
 }
 
+/**
+ * 交接断言守卫（写侧 fail-closed）：命中即按**批龄**切两态。
+ *
+ *  · 批龄晚于 `HANDOFF_ASSERTION_STRICT_SINCE` ⇒ 先落一条 `lane.handoff.gap`（code = 判据码）再抛（零写入）；
+ *  · 否则（存量批 / 缺 `createdAt`）⇒ 只落一条 `lane.handoff.gap`（code = `WARN_HANDOFF_ASSERTION_SUSPECT`），
+ *    提交照常成功、返回体逐字不变（存量批回放不被打断）。
+ *
+ * 与读侧 `budgetAssertionsOf` 的关系：那条路径超限**切段放行**（降级、永不抛），本函数**只拒** ——
+ * 两者不得混读。同一份超长断言下两条路径结论相反，正是本判据「不是既有预算路径换皮」的可核证据。
+ *
+ * 阈值来源：调用方传入的装配能力位读数（`capabilities.injectBudget`）——本文件不内联阈值。
+ *
+ * @returns {null|Error} `null` = 放行（含告警态）；`Error` = 调用方须 throw（拒态，已先落 gap 事件）
+ */
+function assertionGuardRejectionOf({ store, sessionId, batchId, batch, to, assertions, thresholds }) {
+  const verdict = assertionVerdictOf(assertions, thresholds);
+  if (verdict.ok) return null;
+  const problems = verdict.problems.map((p) => '#' + p.index + ' ' + p.bytes + 'B ' + p.reason);
+  const strict = (typeof batch.createdAt === 'string' ? batch.createdAt : '') > HANDOFF_ASSERTION_STRICT_SINCE;
+  if (!strict) {
+    store.appendEvent(sessionId, batchId, EVT.EVT_LANE_HANDOFF_GAP, laneHandoffGapPayload({
+      lane: to, code: HANDOFF_ASSERTION_WARN_CODE, problems,
+    }));
+    return null;
+  }
+  store.appendEvent(sessionId, batchId, EVT.EVT_LANE_HANDOFF_GAP, laneHandoffGapPayload({
+    lane: to, code: verdict.code, problems,
+  }));
+  return new Error(verdict.code + ': 交接断言不满足写入契约（' + problems.join('; ') + '）'
+    + '——当时阈值读数 perItemBytes=' + thresholds.perItemBytes + 'B / perBlockBytes=' + thresholds.perBlockBytes + 'B'
+    + '（来源 capabilities.injectBudget）。断言只写下游可核的事实、不搬正文；'
+    + '正文请落产物文件后以路径引用（读侧 handoff_view 的预算降级不能替代本契约）。');
+}
+
 export function buildHandoffTools(cx) {
   const { ctx, store, root, deps = {} } = cx;
   const { resolveBatchSession } = deps;
   return [
     defineTool({
           name: "handoff_submit",
-      description: "交接门：提交上游→下游交接（原子写 batch.handoffs + 事件 lane.handoff），是 DAG 下游开工的硬前提。入参 from（上游 lane）/to（下游 lane，须有建批期 deps 声明）/artifacts（相对批次产物根，逐个须在场，缺则拒并回显缺口）/assertions（非空）。提交成功即写入交接真源；from 侧锁**保持 held-by-token**（本工具不代持、不释放 —— 须持 token 经 lane_release 释放）；to 侧仅在无锁时尝试获取（不可用只落 hint，不阻塞交接；返回值 lockTransfer 回显 fromRelease/toAcquire 两面）。officialTaskId 仅自填回填位，引擎不写不校验。失败必带 GATE_* 码（码表见 references/discipline.md），缺口同时落 lane.handoff.gap。",
+      description: "交接门：提交上游→下游交接（原子写 batch.handoffs + 事件 lane.handoff），是 DAG 下游开工的硬前提。入参 from（上游 lane）/to（下游 lane，须有建批期 deps 声明）/artifacts（相对批次产物根，逐个须在场，缺则拒并回显缺口）/assertions（非空）。提交成功即写入交接真源；from 侧锁**保持 held-by-token**（本工具不代持、不释放 —— 须持 token 经 lane_release 释放）；to 侧仅在无锁时尝试获取（不可用只落 hint，不阻塞交接；返回值 lockTransfer 回显 fromRelease/toAcquire 两面）。officialTaskId 仅自填回填位，引擎不写不校验。失败必带 GATE_* 码（码表见 references/discipline.md），缺口同时落 lane.handoff.gap。断言写入契约（启发式，非保证）：断言只写下游可核的事实、不搬正文；单条上限取装配能力位 capabilities.injectBudget.perItemBytes；含代码围栏 / 换行 ≥3（即 4 行及以上）/ 超 perBlockBytes 三分之一视为疑似正文（新批拒 GATE_HANDOFF_ASSERTION_TOO_LONG 或 GATE_HANDOFF_ASSERTION_EMBEDDED_BODY，存量批只落 WARN_HANDOFF_ASSERTION_SUSPECT 告警）。",
       parameters: {sourceRunId:{"type":"string","description":"来源 run（缺省取 agent.session.id），缺失即拒"},"batchId":{"type":"string","required":true,"description":"批次 ID"},"from":{"type":"string","required":true,"description":"上游 lane id（该批内）"},"to":{"type":"string","required":true,"description":"下游 lane id（须有建批期 deps 声明）"},"artifacts":{"type":"array","required":true,"items":{"type":"string"},"description":"交付产物路径（相对批次产物根；逐个须在场）"},"assertions":{"type":"array","required":true,"items":{"type":"string"},"description":"下游可核断言（非空）"},"overwrite":{"type":"boolean","description":"该入边已 submitted 时重交须显式 true，否则拒 GATE_HANDOFF_OVERWRITE_UNDECLARED（缺省 false 即旧调用零破坏）"},"officialTaskId":{"type":"string","description":"官方任务板 task id（未启用：仅自填回填位，引擎不写不校验）"},"session":{"type":"string","description":"批次归属会话（缺省=当前执行会话）"}},
       output: {
         schema: {"type":"object","additionalProperties":false,"properties":{"ok":{"type":"boolean","required":true},"code":{"type":"string"},"from":{"type":"string"},"to":{"type":"string"},"artifacts":{"type":"array","items":{"type":"string"}},"assertions":{"type":"array","items":{"type":"string"}},"overwrite":{"type":"boolean"},"previousAssertions":{"type":"array","items":{"type":"string"}},"missing":{"type":"array","items":{"type":"string"}},"problems":{"type":"array","items":{"type":"string"}},"lockTransfer":{"type":"object","additionalProperties":true}}},
@@ -130,6 +166,12 @@ export function buildHandoffTools(cx) {
             where: 'handoff_submit(from=' + args.from + ')',
           });
           if (!binding.ok) throw new Error(binding.reason);
+          // 写侧断言守卫排**末位**：既有三类拒态（batch 不存在 → 产物不在场 → 绑定失败）的先后与文案不变。
+          const rejection = assertionGuardRejectionOf({
+            store, sessionId, batchId: args.batchId, batch: b, to: args.to, assertions,
+            thresholds: readCapability(readLiveConfig(deps), 'injectBudget'),
+          });
+          if (rejection) throw rejection;
           const r = store.recordHandoff(sessionId, args.batchId, {
             from: args.from, to: args.to, artifacts, assertions,
             overwrite: args.overwrite === true,

@@ -18,7 +18,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 // 建批工具面（自 `lib/tools/core.js` **原样搬移**）：wave_plan。
 //   PR-8 硬编码文件面 `lib/tools/core.js` 且要求「须至少一处 setPhase 调用点」，测试不得修改 ⇒ 该两件不迁出。
 import { defineTool } from '@deepseek-ai/dsh-tools';
-import { buildWavePlan, validateWavePlan, normalizeAssemblyDecl, assemblyGate, normalizeChannelDecl, handoffGateEnabledOf, handoffGateStateOf, consumeDepsAsymmetryOf } from '../wave-plan.js';
+import { buildWavePlan, validateWavePlan, normalizeAssemblyDecl, assemblyGate, normalizeChannelDecl, handoffGateEnabledOf, handoffGateStateOf, consumeDepsAsymmetryOf, collectSeatLayerCollisions } from '../wave-plan.js';
 import { resolveAssembly } from '../assembly.js';
 import { TEXT_OUTPUT, sessionOf } from './shared.js';
 import { assertMemberActionTierC, readLiveConfig, clearPendingBatch } from './tier-gate.js';
@@ -31,7 +31,10 @@ const WARN_EVENT_OF = {
 };
 
 //     ⚠ 若将来再改该码名，仍须「源码改名 + build + 同步本集合」三步同做，否则会重现「发射绕过静默集」。
-const WARN_SILENT_CODES = new Set(['WARN_ROSTER_UNKNOWN']);
+// 【Wave 2a · B-2】`WARN_SEAT_LAYER_COLLISION`（席位跨层兼任，team|mixed 档降级面）**必须**同步登进本集合：
+//   它与 `warnings.push` 是同一次改动的两面 —— 只做 push 不做登记 ⇒ 每条**合法**的 team 席位复用都会落一次
+//   `gate.role_invalid` 事件（`WARN_EVENT_OF` 无该码映射 ⇒ 走兜底），噪声把真告警埋掉。
+const WARN_SILENT_CODES = new Set(['WARN_ROSTER_UNKNOWN', 'WARN_SEAT_LAYER_COLLISION']);
 
 export function buildWavePlanTools(cx) {
   const { ctx, deps, store, config } = cx;
@@ -81,6 +84,40 @@ export function buildWavePlanTools(cx) {
             + '（每条 lane 须写非空 roster，见 lib/wave-plan.js#normalizeChannelDecl）；'
             + '② 确属引擎自派 worker ⇒ 显式降级：重评 assign_check({ difficulty:"C", rationale:"<写明降级原因>", scope:"full" })'
             + ' 后以 channel:"dispatch" 建批（禁静默降级，同源 discipline.md §0b 十四⑤）。');
+        }
+        // 【Wave 2a · B-2 第四轴】同一席位**跨层兼任**——判据体是纯函数 `collectSeatLayerCollisions`（只产记录），
+        //   **拒与不拒在本层按通道分档**（纯函数不承载通道策略，否则 team 档会在建批期先炸）：
+        //     · `channel='dispatch'`（含「未声明 ⇒ 归一 dispatch」）⇒ **拒建批**：dispatch 通道的席位复用没有
+        //       durable 语义支撑（引擎自派 worker 不会跨层兼任同一个 durable 席位）；
+        //     · `channel='team'|'mixed'` ⇒ 逐条降 `WARN_SEAT_LAYER_COLLISION`（席位跨层兼任是这两条通道的**特征**
+        //       而非缺陷，且该码已登进 `WARN_SILENT_CODES` ⇒ 不落事件）。
+        //   位置刻意在「难度-通道一致性门之后、装配门之前」：既有两门的顺序与文案逐字不变（零漂移）。
+        //   ⚠ dispatch 档的可达构造**只能靠不传 channel**：显式 `channel:'dispatch'` + 有 roster 会先被既有
+        //     `normalizeChannelDecl` 的 `GATE_CHANNEL_UNRESOLVED` 抢答（拿旧码冒充新码 = 假绿）。
+        const seatCollisions = collectSeatLayerCollisions(plan.wavePlan.flatMap((w) => w.tasks));
+        if (seatCollisions.length > 0) {
+          if (channelDecl.channel === 'dispatch') {
+            const first = seatCollisions[0];
+            const otherSeats = seatCollisions.slice(1).map((c) => c.seat);
+            throw new Error('GATE_ROLE_INSTANCE_COLLISION: 席位 ' + first.seat + ' 在本批内**跨层兼任**'
+              + '（layers=' + first.layers.join('/') + '，lanes=' + first.lanes.join('/') + '）'
+              + (otherSeats.length > 0 ? '；同批另有跨层兼任席位：' + otherSeats.join(', ') : '')
+              + '，而本批 channel=' + (channelDecl.declared ? "'dispatch'" : '未声明（归一为 dispatch）')
+              + ' —— **dispatch 通道的席位复用没有 durable 语义支撑，拒建批**。'
+              + '两条正范式：① 确需同一席位跨层兼任 ⇒ 以 channel:"team"|"mixed" 建批（每条 lane 仍须写非空 roster），'
+              + '本判据降为 WARN_SEAT_LAYER_COLLISION；'
+              + '② 本批确属引擎自派 worker ⇒ 为跨层 lane 各写**不同席位**（roster 各写其名）后以 dispatch 建批。');
+          }
+          for (const c of seatCollisions) {
+            plan.warnings.push({
+              code: 'WARN_SEAT_LAYER_COLLISION',
+              task: c.pair.a,
+              roster: c.seat,
+              layers: c.layers,
+              lanes: c.lanes,
+              message: c.message,
+            });
+          }
         }
         const asm = normalizeAssemblyDecl(args.assembly, []);
         const asmGate = assemblyGate(plan.wavePlan.flatMap((w) => w.tasks), asm.decl);

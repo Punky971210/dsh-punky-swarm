@@ -112,3 +112,20 @@
 | `G-7..G-10` | FYI：原型链快照 1 例差异 ／ ACE `frontmatter.ts` 不在仓 ⇒「对齐 ACE」不可核 ／ `vocabulary.json` 的 `note` 里文件名过期 ／ E1 产物「五段」口径陈旧（实为六段） | FYI | 不单独排期 |
 
 > **本批的规格卫生教训（值得复用）**：该批规格出现**两处**自相矛盾，成因同一个 —— 把「保留**语义**」与「保留**表达式**」混着说（`C-3`：「正则原样保留」vs「正则 0 残留」；`C-1`：「`caps.<key>` 须真实出现」vs「改表读后该字面量必然消失」）。写冻结类约束时，**必须分别写明冻结的是语义还是表达式**，否则执行 lane 无论怎么做都违规。
+
+## 七、Wave 2a 落地后的 followup（2026-11-25 · 批 `punky-wave2a-gate-guards-20261125`）
+
+> 来源：该批 audit 的 `gap-list.md`（verdict=approve 有条件、blocking ∅、6/6 变异体被杀、带 HEAD 对照组）。
+
+| 编号 | 内容 | 级别 | 处置前提 / 触发条件 |
+| --- | --- | --- | --- |
+| `F3` | **`handoff_view` 的 `const deps = laneTask?.deps` 遮蔽闭包 `deps`**（`lib/tools/handoff-tools.js`）⇒ 该处 `readCapability(readLiveConfig(deps), …)` 读到的是 lane 的 deps 数组而非插件 deps ⇒ **能力位恒读缺省值**。实测后果两条：① `capabilities.injectBudget.enabled:false` **关不掉**读侧预算降级；② `injectBudget` 热更对读侧不生效。而该处注释却写「与写侧同源」 | **SHOULD（配置面真缺陷，非本批引入）** | **独立小批**。证据：HEAD 同形（行 219→261）⇒ 非本批引入；audit 已用最小改名在副本上验证「修后读侧 4000/无标记/omissions 0 ⇒ 配置生效」。不建议并入任何冻结读侧面的批（会把 AC-B1-1 对照的一半抽掉） |
+| `F4` | 词表机检对**裸常量形态**不可见：`const X='GATE_…'; … code: X` ⇒ `check-vocab-counts` 报 `GREEN`（看不见）；只有 `code:` 位字面量与 `throw new Error('GATE_…: …')` 可见。本批三码均落在可见侧，纪律未被绕过 | SHOULD | 下次有人以常量间接持有码时触发。修法需同时防假阳性（别把 `WARN_` 前缀与退役码扫进来） |
+| `F6` | `channel:'mixed'` 无回归用例（今日行为正确仅由 audit 探针补证） | SHOULD | 触碰 `wave-plan-tools.js` 的批顺手补一格；用例形态照抄 `test/wave-plan-seat-collision.test.js` 的 team 正例 |
+| `F7` | `lib/assembly/schema.js` 该能力位表项**上方注释**的「消费点」三项未含新增的 `handoff-assert-guard.js`（spec 冻结该注释，未动） | FYI | 下次触碰该文件时同句补一项 |
+| `F8` | `CAPABILITY_REGISTRY.consumers` 仍**无「点名文件须在场」机检**（`check-provider-caps` 的 C-1 只兜「必须点名」这一半） | FYI | 与 `G-3`（`onUnavailable` 无运行期消费点）同源，宜合并设计 |
+| `F9` | 席位跨层互斥（第四轴）**只在建批期**跑；批内**追加 lane**（`batch_tasks_add`）不复跑该判据 | FYI | 追加 lane 成为常规用法时触发 |
+
+> **本批已就地修掉的两条（不留 followup）**：`F1` `events.js` 发射点计数不实（原写「五个」时实为 6、接线后 8）—— 改为**不写死数字 + 给复算口径**（在 `lib/**` 内数 `laneHandoffGapPayload(` 调用点）+ 记当前实测 8；`F5` `handoff_submit` 的 description 写「多行（≥3 行）」而代码是「换行 ≥3（= 4 行）」—— 已按代码口径改文案。
+> **一条流程教训**：该批规格把 docstring 里**已经腐烂的「五个」当事实**，于是要求「同步为 6」—— 把腐烂数字又抄了一遍。**规格里凡出现站点数/条数这类会漂移的量，一律写成「口径 + 复算命令 + 当前实测值」，不写死。**
+> **一条操作事实（不可宣称面）**：断言守卫的切点 `HANDOFF_ASSERTION_STRICT_SINCE = 2026-11-26T00:00:00.000Z` 在**未来** ⇒ 本机 10/10 真实批当前 `strict=false`，即**新判据对现存批只告警、不拒**。任何「fail-closed 已在生产生效」的说法在切点之前都不成立。

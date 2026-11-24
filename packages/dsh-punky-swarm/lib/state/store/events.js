@@ -31,7 +31,10 @@ export function pickPayload(keys, src) {
   return out;
 }
 
-/** `lane.handoff.gap` 的**唯一载荷形态**：五个发射点共用（禁各点自行拼装 ⇒ 键集不得漂移）。
+/** `lane.handoff.gap` 的**唯一载荷形态**：所有发射点共用（禁各点自行拼装 ⇒ 键集不得漂移）。
+ *  **本注释刻意不写死站点数** —— 数字会腐烂（本次实测：原写「五个」时已实为六个）。
+ *  复算口径：在 `lib/**` 内数 `laneHandoffGapPayload(` 的调用点数。
+ *  2026-11-25 实测 **8 处** = 既有 6 处 + 交接断言守卫 2 处（二者同在 `handoff_submit` 内，是**同一判据的两态**：新批拒态 / 存量批告警态）。
  *  `callerRole` / `legacy` 是显式可选位，其余四键恒定。 */
 export function laneHandoffGapPayload({ lane = null, code, missing = [], problems = [], callerRole = null, legacy = false } = {}) {
   const payload = {

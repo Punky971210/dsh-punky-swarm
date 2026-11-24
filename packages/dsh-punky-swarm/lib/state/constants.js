@@ -79,3 +79,17 @@ export const HUMAN_EVIDENCE_RE = /^human:[^\s:@]+[@:]\d{4}-\d{2}-\d{2}[^\s:]*:[^
 export function humanEvidenceOf(note) {
   return typeof note === 'string' ? (note.match(HUMAN_EVIDENCE_RE) ?? [null])[0] : null;
 }
+
+/**
+ * 交接断言守卫（写侧 fail-closed）的**生效分界**：批龄比较点，ISO 8601 带毫秒。
+ *
+ * 语义：`batch.createdAt > 本值` ⇒ 新批，判据命中即**拒**（抛 `GATE_HANDOFF_ASSERTION_*`，零写入）；
+ * `batch.createdAt <= 本值`（含缺 `createdAt` 的存量批）⇒ 只落一条 `WARN_HANDOFF_ASSERTION_SUSPECT`
+ * 留痕、提交照常成功 —— 存量批回放不被打断。
+ *
+ * 为什么是**单点常量**而不是散落的日期字面量：两态切换只允许改这里一处（改值须显式裁决，
+ * 不是执行期可调项）；实现侧（守卫与交接工具）内零日期字面量。
+ *
+ * 本值是**判据生效分界**，不是改动日期。
+ */
+export const HANDOFF_ASSERTION_STRICT_SINCE = '2026-11-26T00:00:00.000Z';

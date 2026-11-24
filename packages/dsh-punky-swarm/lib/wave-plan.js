@@ -997,6 +997,76 @@ export function validateDepsStructure(tasks) {
         seen.add(t.id);
     }
 }
+// ── §5.0 第四轴（Wave 2a · B-2）：同一席位**跨层兼任**（**只产记录，不承载通道策略**）─────────────
+/**
+ * 判据（迭代计划 §B-2 ① / spec `API-SEAT-LAYER-COLLECT`，**只读、零副作用**）：
+ *   身份载体 = `lanes[].roster`（席位名，经 `normalizeRoster` 归一）；按席位分组求「该席位涉及的层集」，
+ *   层集大小 ≥ 2 ⇒ 该席位在本批内**跨层兼任** ⇒ 产一条记录。
+ *
+ * **与既有三轴并存、不得合并**（四轴各管一个面；合并任两者 ⇒ 读数不可分辨）：
+ *   · 词法 fail-closed 拒 `GATE_ROSTER_INVALID`：席位名**写得对不对**；
+ *   · 存在性告警 `WARN_ROSTER_UNKNOWN`：该名在「内建职位表 ∪ 宿主 roster」里**有没有**；
+ *   · 消费覆盖告警 `GATE_PAIRING_CARDINALITY_DRIFT`：audit 认领 exec 后**有没有**声明消费其产物；
+ *   · **本轴**：同一个席位被排在**不同层**（跨层兼任）。
+ *
+ * 可达构造（正例，1 条）：`p1`(plan) / `e1`(exec) / `a1`(audit) 三层，其中 `e1` 与 `a1` 同写
+ *   `roster: 'coder'` ⇒ `coder` 的层集 = [exec, audit] ⇒ 恰一条记录，`pair = { a:'e1', b:'a1' }`。
+ * 三层兼任（正例，**仍 1 条**）：三条 lane 同写 `roster: 'coder'` ⇒ 层集 = [plan, exec, audit] ⇒ 一条记录
+ *   （记录基数 = **每席位一条**，不按层对展开；否则下游「恰一条告警」的读数不可判）。
+ * 反例（合法复用，禁误伤，0 条）：同一席位写**两条 exec lane**（`e1`/`e2` 皆 `roster: 'coder'`）⇒ 层集 = [exec]；
+ *   空 tasks / 全部无 roster / 层值不在 `LAYERS` 内 ⇒ 同样 0 条。
+ *
+ * 为什么身份载体不是实例 id：实例 id 每次派发都变（会话 id），跨批不可对账；`roster` 是长期身份，
+ *   且建批期即全量在内存 ⇒ 同函数内做分组零新增 IO。
+ * 为什么本函数**不 throw**：「跨层兼任该不该拒」属**通道策略**（dispatch 拒 / team·mixed 降级），
+ *   策略位在建批工具层的通道分档处；纯函数承载它会让 team 档在建批期先炸。
+ */
+export function collectSeatLayerCollisions(tasks) {
+    const list = Array.isArray(tasks) ? tasks : [];
+    // 席位 → { lanes（按 tasks 声明序）, byLayer }；`Map` 保持席位首次出现序 ⇒ 返回顺序 = 席位首次出现序
+    const seats = new Map();
+    for (const t of list) {
+        if (!t || typeof t.id !== 'string' || t.id.length === 0)
+            continue;
+        const seat = normalizeRoster(t.roster);
+        if (seat === null)
+            continue; // 未声明 roster ⇒ 该 lane 不参与本判据（席位身份无从比较）
+        if (!LAYERS.includes(t.layer))
+            continue; // 未声明层 / 非 plan|exec|audit ⇒ 该 lane 不参与层集比较
+        let rec = seats.get(seat);
+        if (!rec) {
+            rec = { lanes: [], byLayer: new Map() };
+            seats.set(seat, rec);
+        }
+        rec.lanes.push(t.id);
+        const bucket = rec.byLayer.get(t.layer);
+        if (bucket)
+            bucket.push(t.id);
+        else
+            rec.byLayer.set(t.layer, [t.id]);
+    }
+    const out = [];
+    for (const [seat, rec] of seats) {
+        // 层集按 `LAYERS` 声明序（plan → exec → audit），与声明顺序无关 ⇒ 读数稳定
+        const layers = LAYERS.filter((l) => rec.byLayer.has(l));
+        if (layers.length < 2)
+            continue; // 同层同席位 = 合法复用（不去重、不查重、不告警）
+        const repA = rec.byLayer.get(layers[0])[0];
+        const repB = rec.byLayer.get(layers[1])[0];
+        out.push({
+            code: 'GATE_ROLE_INSTANCE_COLLISION',
+            seat,
+            layers,
+            lanes: [...rec.lanes],
+            pair: { a: repA, b: repB },
+            message: 'seat "' + seat + '" 在本批内**跨层兼任**：layers=' + layers.join('/')
+                + '，lanes=' + rec.lanes.join('/') + '（代表对 ' + repA + '×' + repB + '）'
+                + ' ⇒ 同一席位被排在多个不同层（第四轴）。拒建批与否由建批工具层按 channel 分档：'
+                + 'dispatch ⇒ 拒（GATE_ROLE_INSTANCE_COLLISION）；team|mixed ⇒ 降 WARN_SEAT_LAYER_COLLISION。',
+        });
+    }
+    return out;
+}
 // ── §5.1 配对基数软校验（`pair_with` 退役后的替代面；**只告警不拒**） ─────────────────────────
 /**
  * 判据（规格 `plan/debt-spec.md` §2.1 方案 R，**只读、零副作用**）：对每条 `layer === 'audit'` 的 task，
