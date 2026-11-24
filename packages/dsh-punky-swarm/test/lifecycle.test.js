@@ -177,7 +177,7 @@ test('R1b: store assert switch keeps behavior identical (invalid transitions sti
   store.setPhase(S, batchId, 'running');
   store.setMember(S, batchId, 'x', 'running');
   store.setMember(S, batchId, 'x', 'review');
-  store.setMember(S, batchId, 'x', 'merged');
+  store.setMember(S, batchId, 'x', 'merged', '验 R1b：默认规则下 pending→running→review→merged 合法链可走通');
   assert.equal(store.readBatch(S, batchId).lanes.x, 'merged');
 });
 
@@ -206,7 +206,7 @@ test('R3b: batch transition tightening via injected rules', () => {
   writeArtifact(batchId, 'exec/x.md', 'out');
   store.setMember(S, batchId, 'x', 'running');
   store.setMember(S, batchId, 'x', 'review');
-  store.setMember(S, batchId, 'x', 'merged');
+  store.setMember(S, batchId, 'x', 'merged', '验 R3b：批次棘轮收紧（删 running→complete）不影响成员合并链');
   assert.throws(() => store.setPhase(S, batchId, 'complete'), /invalid batch phase transition/); // 收紧后 running→complete 被拒
   assert.equal(store.readBatch(S, batchId).phase, 'running');
 });

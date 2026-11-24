@@ -62,7 +62,7 @@ test('setMember follows transitions and logs events', () => {
   store.setPhase(S, 'b-test', 'running');
   store.setMember(S, 'b-test', 't1', 'running');
   store.setMember(S, 'b-test', 't1', 'review');
-  store.setMember(S, 'b-test', 't1', 'merged');
+  store.setMember(S, 'b-test', 't1', 'merged', '验 setMember 走完迁移并逐次落 member.settled 事件');
   const b = store.readBatch(S, 'b-test');
   assert.equal(b.lanes.t1, 'merged');
   const settled = b.events.filter((e) => e.type === 'member.settled');
@@ -75,7 +75,7 @@ test('batchSettled only when all lanes terminal', () => {
   store.setMember(S, 'b-test', 't2', 'running');
   assert.equal(store.batchSettled(store.readBatch(S, 'b-test')), false);
   store.setMember(S, 'b-test', 't2', 'review');
-  store.setMember(S, 'b-test', 't2', 'merged');
+  store.setMember(S, 'b-test', 't2', 'merged', '验 batchSettled 仅在全 lane 终态时为真');
   assert.equal(store.batchSettled(store.readBatch(S, 'b-test')), true);
   store.setPhase(S, 'b-test', 'complete');
 });
@@ -302,7 +302,7 @@ function makeTargetPlan(batchId, targets) {
   art('plan/spec.md');
   store.setMember(S, batchId, 'p1', 'running');
   store.setMember(S, batchId, 'p1', 'review');
-  store.setMember(S, batchId, 'p1', 'merged');
+  store.setMember(S, batchId, 'p1', 'merged', '夹具 makeTargetPlan：plan lane 合并前置（targets 接线用例的合规上游）');
   art('exec/e1/main.py');
 }
 
@@ -329,7 +329,7 @@ test('O2 C3 接线：声明 targets 通过 → merged 放行 + gate.target.passe
   fs.utimesSync(target, future, future); // mtime 晚于 lane 启动
   store.setMember(S, id, 'e1', 'running');
   store.setMember(S, id, 'e1', 'review');
-  const r = store.setMember(S, id, 'e1', 'merged');
+  const r = store.setMember(S, id, 'e1', 'merged', '验 targets 通过 ⇒ merged 放行并落 gate.target.passed（mode=mtime）');
   assert.equal(r.lanes.e1, 'merged');
   const ev = r.events.find((e) => e.type === 'gate.target.passed');
   assert.ok(ev && ev.mode === 'mtime' && ev.lane === 'e1', JSON.stringify(ev));
@@ -341,7 +341,7 @@ test('O2 C3 接线：未声明 targets 的 merged 行为与接线前一致（零
   makeTargetPlan(id, null); // 未声明 targets
   store.setMember(S, id, 'e1', 'running');
   store.setMember(S, id, 'e1', 'review');
-  const r = store.setMember(S, id, 'e1', 'merged');
+  const r = store.setMember(S, id, 'e1', 'merged', '验未声明 targets 时的 merged 零感知（无 gate.target.* 事件）');
   assert.equal(r.lanes.e1, 'merged');
   assert.ok(!r.events.some((e) => e.type === 'gate.target.passed' || e.type === 'gate.target_blocked'), '零感知无事件');
   // 既有 gate.passed(exit) 事件顺序不破坏（exit 仍最先）

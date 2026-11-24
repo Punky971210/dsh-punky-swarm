@@ -158,12 +158,12 @@ test('full flow binds to exec session; args.session overrides', async () => {
   seedArtifacts(root, 'sess-leader', 'b-demo', ['t1'], { auditId: 't2' });
   await byName.member_set_status.execute({ batchId: 'b-demo', lane: 'p1', status: 'running' }, EXEC_SESS);
   await byName.member_set_status.execute({ batchId: 'b-demo', lane: 'p1', status: 'review' }, EXEC_SESS);
-  await byName.member_settle.execute({ batchId: 'b-demo', lane: 'p1', status: 'merged' }, EXEC_SESS);
+  await byName.member_settle.execute({ batchId: 'b-demo', lane: 'p1', status: 'merged', note: '验 plan lane 经工具面结算放行（全流程串通用例的前置）' }, EXEC_SESS);
 
   await byName.member_set_status.execute({ batchId: 'b-demo', lane: 't1', status: 'running' }, EXEC_SESS);
   await byName.member_set_status.execute({ batchId: 'b-demo', lane: 't1', status: 'review' }, EXEC_SESS);
-  await byName.member_settle.execute({ batchId: 'b-demo', lane: 't1', status: 'merged', note: 'ok' }, EXEC_SESS);
-  await byName.member_settle.execute({ batchId: 'b-demo', lane: 't2', status: 'skipped' }, EXEC_SESS);
+  await byName.member_settle.execute({ batchId: 'b-demo', lane: 't1', status: 'merged', note: '验 exec lane 经工具面结算放行并落批次终态' }, EXEC_SESS);
+  await byName.member_settle.execute({ batchId: 'b-demo', lane: 't2', status: 'skipped', note: '验 audit lane 以 skipped 收口（全流程串通用例的三层终态之一）' }, EXEC_SESS);
 
   const s = await byName.batch_status.execute({ batchId: 'b-demo' }, EXEC_SESS);
   assert.equal(s.lanes.t1, 'merged');
@@ -450,7 +450,7 @@ test('G1 负向：A 档会话调 member_settle → 拒 GATE_MEMBER_REQUIRES_C（
   st.setMember(sessId, 'g1-member', 'a', 'running');
   await by.assign_check.execute({ difficulty: 'A', rationale: '测试：单线程直做（无并行/无依赖链）' }, sess);
   await assert.rejects(
-    () => by.member_settle.execute({ batchId: 'g1-member', lane: 'a', status: 'merged' }, sess),
+    () => by.member_settle.execute({ batchId: 'g1-member', lane: 'a', status: 'merged', note: '验 A 档会话被 G1 成员面门禁拒（note 已给 ⇒ 拒因只能是档位）' }, sess),
     /GATE_MEMBER_REQUIRES_C: 写成员状态（member_set_status \/ member_settle） 只允许出现在 \*\*C 档\*\*会话/,
   );
   assert.equal(st.readBatch(sessId, 'g1-member').lanes.a, 'running', '拒结算 ⇒ 成员态未被改写');

@@ -110,7 +110,7 @@ test('EX-A2: idle→running 带 exempt{large-download} → grantedFrom=idle、mu
   seedArtifacts(root, S, 'b-a2', ['l1']);
   store.setMember(S, 'b-a2', 'l1', 'running');
   store.setMember(S, 'b-a2', 'l1', 'review');
-  store.setMember(S, 'b-a2', 'l1', 'merged');
+  store.setMember(S, 'b-a2', 'l1', 'merged', '夹具 EX-A2：先把 l1 推到终态，再经恢复路径落 idle 后重派验豁免继承');
   // 终态无后继 → 经恢复路径把成员落 idle 后重派（等价重启冷窗后的 idle→running 授予通道）
   const batch = store.readBatch(S, 'b-a2');
   batch.lanes.l1 = 'idle';

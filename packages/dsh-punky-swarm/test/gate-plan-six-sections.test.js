@@ -72,8 +72,8 @@ function art(batchId, rel, content) {
   return abs;
 }
 
-function set(batchId, lane, to) {
-  try { return store.setMember(SID, batchId, lane, to); } catch (e) { return e; }
+function set(batchId, lane, to, note) {
+  try { return store.setMember(SID, batchId, lane, to, note); } catch (e) { return e; }
 }
 
 /** 驱动计划契约门：plan lane 结算（running → review → merged）。返回 Error 或 null。 */
@@ -81,7 +81,7 @@ function settlePlan(batchId, planRel, body) {
   makeBatch(batchId, planRel);
   art(batchId, planRel, body);
   for (const to of ['running', 'review', 'merged']) {
-    const r = set(batchId, 'p1', to);
+    const r = set(batchId, 'p1', to, to === 'merged' ? '验 plan 契约门：六裸标题判据下的通过 / 缺章必拒两面' : undefined);
     if (r instanceof Error) return r;
   }
   return null;

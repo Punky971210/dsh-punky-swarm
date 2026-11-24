@@ -149,7 +149,7 @@ test('HC-2 热生效：写 runtime.json gates.handoff.settle=true ⇒ 出口门*
     // RED：门关 ⇒ e1（有下游 e2）无交接也可 merged
     await h.byName.member_set_status.execute({ batchId: 'hc2', lane: 'e1', status: 'running' }, SESS);
     await h.byName.member_set_status.execute({ batchId: 'hc2', lane: 'e1', status: 'review' }, SESS);
-    const red = await h.byName.member_settle.execute({ batchId: 'hc2', lane: 'e1', status: 'merged' }, SESS);
+    const red = await h.byName.member_settle.execute({ batchId: 'hc2', lane: 'e1', status: 'merged', note: 'RED 面：出口门关 ⇒ 有下游但无交接也放行' }, SESS);
     assert.equal(red.status, 'merged', 'RED：门关 ⇒ 出口门观察态（放行）');
     // 热开 settle
     await applyRuntime(h, { gates: { handoff: { settle: true } } });
@@ -158,7 +158,7 @@ test('HC-2 热生效：写 runtime.json gates.handoff.settle=true ⇒ 出口门*
     await h.byName.member_set_status.execute({ batchId: 'hc2', lane: 'e2', status: 'running' }, SESS);
     await h.byName.member_set_status.execute({ batchId: 'hc2', lane: 'e2', status: 'review' }, SESS);
     await assert.rejects(
-      () => h.byName.member_settle.execute({ batchId: 'hc2', lane: 'e2', status: 'merged' }, SESS),
+      () => h.byName.member_settle.execute({ batchId: 'hc2', lane: 'e2', status: 'merged', note: 'GREEN 面：热开 settle 后无交接 ⇒ 必须被拒（无需重启）' }, SESS),
       /GATE_HANDOFF_MISSING/,
       'GREEN：热开 settle 后同型 merged 须被拒（无重启）',
     );

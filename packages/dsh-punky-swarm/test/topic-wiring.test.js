@@ -196,7 +196,7 @@ test('T6 store 集成：onStateChange 接线 publishStateChange → setMember/se
   // setMember 迁移（pending→running→review→merged）：每次结算发布 member.settled
   store.setMember(S, bid, 'x', 'running');
   store.setMember(S, bid, 'x', 'review');
-  store.setMember(S, bid, 'x', 'merged');
+  store.setMember(S, bid, 'x', 'merged', '验 onStateChange 接线：setMember 每次迁移都发布 member.settled');
   assert.deepEqual(settled.map((p) => p.to), ['running', 'review', 'merged'],
     '三次迁移须发布三次且 to 序列逐位相符（既证条数也证每次迁移到哪；实际=' + JSON.stringify(settled.map((p) => p.to)) + '）');
   assert.equal(settled[0].to, 'running');

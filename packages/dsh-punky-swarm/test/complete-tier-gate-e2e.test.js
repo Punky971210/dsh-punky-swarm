@@ -107,7 +107,7 @@ async function buildRunningBatch(byName, root, batchId, tasks) {
 
 const runLane = (store, batchId, lane, stopAt) => {
   for (const s of ['running', 'review', 'merged']) {
-    store.setMember(SESS_ID, batchId, lane, s);
+    store.setMember(SESS_ID, batchId, lane, s, s === 'merged' ? '夹具 runLane：把 ' + lane + ' 推到 merged（验 complete 门层级前置）' : undefined);
     if (s === stopAt) return;
   }
 };

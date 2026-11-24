@@ -77,7 +77,7 @@ test('INV-5b：非 running lane（idle/终态）→ recycleStalledLane 拒绝 th
   seedArtifacts(root, S, bid2, ['a']);
   store.setMember(S, bid2, 'a', 'running');
   store.setMember(S, bid2, 'a', 'review');
-  store.setMember(S, bid2, 'a', 'merged');
+  store.setMember(S, bid2, 'a', 'merged', '验非 running lane（已终态）走 recycleStalledLane 必须被拒');
   assert.throws(() => store.recycleStalledLane(S, bid2, 'a'), /lane not running/);
 });
 

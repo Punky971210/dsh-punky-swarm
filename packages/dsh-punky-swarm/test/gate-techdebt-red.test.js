@@ -721,7 +721,7 @@ test('R-22 audit 层产物含命令声明行（exit 7）⇒ 必须真执行并�
   fs.writeFileSync(batchFileOf(bid), JSON.stringify(b, null, 2), 'utf8');
   writeArt(bid, 'audit/accept.md', 'review\ngate: node -e "process.exit(7)"\n');
   const det = detectGate(artifactsDirOf(bid), [path.join(artifactsDirOf(bid), 'audit/accept.md')]);
-  const r = trySet(bid, 'a1', 'merged');
+  const r = trySet(bid, 'a1', 'merged', '验 audit 层产物含命令声明行（exit 7）必须真执行并拒 GATE_EXIT_NONZERO');
   obs(null, 'detectGate（audit 层产物）', det);
   obs(null, 'setMember(a1, merged) 结果', r instanceof Error ? r.message : { lane: r.lanes && r.lanes.a1 });
   assert.equal(det.declared, true, '前置：命令声明行须被检出；实测=' + JSON.stringify(det));
@@ -733,7 +733,7 @@ test('R-23 命令黑名单形态 ⇒ 不执行 ＋ 拒 GATE_EXIT_FORBIDDEN（K3 
   const bid = mkPlanExec('r23');
   writeArt(bid, 'exec/e1.md', 'out\ngate: rm -rf /tmp/whatever\n');
   trySet(bid, 'e1', 'running'); trySet(bid, 'e1', 'review');
-  const r = trySet(bid, 'e1', 'merged');
+  const r = trySet(bid, 'e1', 'merged', '验黑名单命令不执行且拒 GATE_EXIT_FORBIDDEN（只读守卫）');
   obs(null, 'setMember(e1, merged) 结果', r instanceof Error ? r.message : { lane: r.lanes.e1 });
   assert.ok(r instanceof Error, '黑名单命令不得执行（只读守卫）');
   assert.ok(r.message.includes('GATE_EXIT_FORBIDDEN'), '拒码须为 GATE_EXIT_FORBIDDEN；实测=' + r.message);
@@ -798,7 +798,7 @@ test('R-26【复活·T-9】GATE_ENABLED=false ⇒ 命令门/目标门均放行 �
     assert.equal(withType(bid, E_ESCAPE).length, 0,
       'B-4：直调门禁函数零事件；实测=' + JSON.stringify(withType(bid, E_ESCAPE)));
     trySet(bid, 'e1', 'running'); trySet(bid, 'e1', 'review');
-    const r = trySet(bid, 'e1', 'merged');
+    const r = trySet(bid, 'e1', 'merged', '验 GATE_ENABLED=false 逃生阀：命令门与目标门均放行、merged 成立');
     obs(null, 'setMember(e1, merged)（env 阀关闭）', r instanceof Error ? r.message : { lane: r.lanes.e1 });
     expectAccepted('S15：env 阀关闭 ⇒ 命令门/目标门均放行、merged 成立', r);
     const esc = withType(bid, E_ESCAPE).filter((e) => e.kind === 'env-gate-disabled');
@@ -847,12 +847,12 @@ test('R-27【复活·T-10】(a) 显式禁用命令行 ⇒ 放行 ＋ escape{kind
   const bidA = mkPlanExec('r27a', { consume: ['plan/spec.md'] });
   writeArt(bidA, 'exec/e1.md', 'out\ngate: false\n');
   trySet(bidA, 'e1', 'running'); trySet(bidA, 'e1', 'review');
-  const rA = trySet(bidA, 'e1', 'merged');
+  const rA = trySet(bidA, 'e1', 'merged', '验 (a) 显式 gate:false 禁用行 ⇒ 放行并留痕 command-declared-off');
   const escA = withType(bidA, E_ESCAPE).filter((e) => e.kind === 'command-declared-off');
   const bidB = mkPlanExec('r27b', { consume: ['plan/spec.md'] });
   writeArt(bidB, 'exec/e1.md', 'out\ngate:\n');
   trySet(bidB, 'e1', 'running'); trySet(bidB, 'e1', 'review');
-  const rB = trySet(bidB, 'e1', 'merged');
+  const rB = trySet(bidB, 'e1', 'merged', '验 (b) 空命令段 ⇒ 拒 GATE_EXIT_NO_COMMAND（F-7 落地）');
   obs(null, '(a) 显式禁用行 ⇒ 放行 + 留痕', { result: rA instanceof Error ? rA.message : rA.lanes.e1, escape: escA });
   obs(null, '(b) 空命令 ⇒ 拒 GATE_EXIT_NO_COMMAND（F-7）', rB instanceof Error ? rB.message : rB.lanes.e1);
   expectAccepted('S17：显式禁用须放行', rA);
@@ -1075,7 +1075,7 @@ test('R-Q3A-1 review → failed|skipped|conflict 缺非空 note ⇒ 拒 GATE_SET
   const rSkip = (() => { const b = mkSettled('q3a-skip'); trySet(b, 'e1', 'running'); trySet(b, 'e1', 'review'); return trySet(b, 'e1', 'skipped', ''); })();
   const rConf = (() => { const b = mkSettled('q3a-conf'); trySet(b, 'e1', 'running'); trySet(b, 'e1', 'review'); return trySet(b, 'e1', 'conflict', '   '); })();
   const rOk = (() => { const b = mkSettled('q3a-ok'); trySet(b, 'e1', 'running'); trySet(b, 'e1', 'review'); return trySet(b, 'e1', 'failed', '外部依赖不可用，已复现三次'); })();
-  const rMerged = (() => { const b = mkSettled('q3a-merged'); trySet(b, 'e1', 'running'); trySet(b, 'e1', 'review'); return trySet(b, 'e1', 'merged'); })();
+  const rMerged = (() => { const b = mkSettled('q3a-merged'); trySet(b, 'e1', 'running'); trySet(b, 'e1', 'review'); return trySet(b, 'e1', 'merged', '验 Q3A 的正例对照：merged 走 GATE_SETTLE_NOTE_MISSING 之外的判据（本门只判空产物）'); })();
   obs(null, '(a) review→failed 无 note', rFail instanceof Error ? rFail.message : { lane: rFail.lanes.e1 });
   obs(null, '(b) review→skipped 空 note', rSkip instanceof Error ? rSkip.message : { lane: rSkip.lanes.e1 });
   obs(null, '(c) review→conflict 空白 note', rConf instanceof Error ? rConf.message : { lane: rConf.lanes.e1 });

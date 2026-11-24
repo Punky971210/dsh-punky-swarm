@@ -26,7 +26,7 @@ import { laneProgressClear } from '../resume.js';
 //   方向 = store → resume（既有分层）；门模块 `state/gates/checkpoints.js` 只判不遍历，
 //   因为 `gates.js → resume.js → wave-plan.js → gates.js` 会破 `esm-first-eval` 的「全仓无环」不变量。
 //   单点实现仍在 `state/resume.js`（spec §R-2 三函数的唯一实现处）。
-import { dialectOf as checkpointDialectOf, dialectOfLane as checkpointDialectLaneOf, declaredSubtasksOf as checkpointDeclaredOf, coveredSubtasksOf as checkpointCoveredOf, latestCheckpointOf } from '../resume.js';
+import { dialectOf as checkpointDialectOf, dialectOfLane as checkpointDialectLaneOf, declaredSubtasksOf as checkpointDeclaredOf, declaredSubtasksDetailOf as checkpointDeclaredDetailOf, coveredSubtasksOf as checkpointCoveredOf, latestCheckpointOf } from '../resume.js';
 // 【批 `punky-ckpt-followup-20261112` · lane `e1-impl` · s1/s2】
 //   `dialectOfLane` 进本表 = 门（G1/G2）与投影（`gates/status.js`）**共用同一份判据原料**。
 //   `dialectOf` 键**保留**（既有读端不断裂），但门与渲染一律不再直接消费它（spec V-5/V-6）。
@@ -38,6 +38,11 @@ export const CHECKPOINT_PRIMITIVES = Object.freeze({
   declaredSubtasksOf: checkpointDeclaredOf,
   coveredSubtasksOf: checkpointCoveredOf,
   latestCheckpointOf,
+  // 【批 `punky-wave2b-settle-gates-20261125` · lane `E2`】验收覆盖反查门（B-J5）的判据原料：
+  //   `declaredSubtasksDetailOf` 回**明细**（`{id, acceptance}`），因为该门判的是「每条非空
+  //   `acceptance` 是否被以该 subtask id 为键的接住行接住」——`declaredSubtasksOf` 只回 id，缺这一面。
+  //   同一 frozen 对象单点复用（非第二份表）；消费点 = `gates/acceptance-coverage.js`（参数注入）。
+  declaredSubtasksDetailOf: checkpointDeclaredDetailOf,
 });
 import { EXEMPT_GATE_CODES, normalizeExemptPayload } from '../lane-exempt.js';
 import { countConsecutiveFailedSettles, laneHandoffGapPayload } from './events.js';

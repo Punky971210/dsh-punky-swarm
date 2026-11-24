@@ -73,7 +73,7 @@ test('P2 预演真值：键集与 §2.2 spec 同形（affected/skipped/warnings/
   // 构造一条终态 lane（l2：running → review → merged）⇒ 必须从 affected 移入 skipped（精确集合，非 includes）
   bed.store.setMember('sess-i20', 'b-i20', 'l2', 'running');
   bed.store.setMember('sess-i20', 'b-i20', 'l2', 'review');
-  bed.store.setMember('sess-i20', 'b-i20', 'l2', 'merged');
+  bed.store.setMember('sess-i20', 'b-i20', 'l2', 'merged', '验 preview 把终态 lane 从 affected 精确移入 skipped');
   const r2 = await bed.run({ batchId: 'b-i20', action: 'pause', preview: true, session: 'sess-i20' });
   assert.deepEqual([...r2.preview.affected].sort(), ['a1', 'l1', 'p1'], '终态 lane 必须移出 affected');
   assert.deepEqual(r2.preview.skipped, ['l2'], '终态 lane 必须精确进入 skipped');

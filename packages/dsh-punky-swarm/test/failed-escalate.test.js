@@ -38,7 +38,7 @@ const failed = (batchId, lane) => store.setMember(S, batchId, lane, 'failed');
 const merged = (batchId, lane) => {
   store.setMember(S, batchId, lane, 'running');
   store.setMember(S, batchId, lane, 'review');
-  store.setMember(S, batchId, lane, 'merged');
+  store.setMember(S, batchId, lane, 'merged', '夹具 merged：合法合并链（用于验证 failed 连击计数不被中间 merged 累加）');
 };
 const escalateEvents = (batchId) => store.readBatch(S, batchId).events.filter((e) => e.type === 'batch.failed-escalate');
 const phaseEvents = (batchId) => store.readBatch(S, batchId).events.filter((e) => e.type === 'batch.phase');

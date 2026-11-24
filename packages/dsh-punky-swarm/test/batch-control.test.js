@@ -90,7 +90,7 @@ const toRunning = (byName, batchId) => byName.batch_phase.execute({ batchId, pha
 function settleLane(store, batchId, lane) {
   store.setMember(SESS_ID, batchId, lane, 'running');
   store.setMember(SESS_ID, batchId, lane, 'review');
-  store.setMember(SESS_ID, batchId, lane, 'merged');
+  store.setMember(SESS_ID, batchId, lane, 'merged', '夹具 settleLane：走完合法结算链（为相位闸 / dangling 判据前置终态成员）');
 }
 
 // ── 装配级 fake ctx：`assemblyCtxOpts()` `on` 项存 `{ fn, opts }`（取自 'helpers/gate-fixture.mjs'；F4 收敛，原 11 份同名副本）

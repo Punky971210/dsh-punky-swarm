@@ -141,11 +141,14 @@ export function fakeCtx({ warn = 'silent', error = false } = {}) {
   return ctx;
 }
 
-/** 走完一条 lane 的合法结算链（running → review → merged）。 */
-export function runLane(store, session, batchId, lane) {
+/** 走完一条 lane 的合法结算链（running → review → merged）。
+ *  【批 `punky-wave2b-settle-gates-20261125` · 用户裁决 D-1「结算即表态」】merged 必须带 note。
+ *  本函数是**前置构造**（帮用例把 lane 推到终态），故缺省 note 说明「这一步是什么」而非冒充用例结论；
+ *  用例需要更具体的表态时传第 5 参覆盖。**禁**传 ok / done 这类零信息值。 */
+export function runLane(store, session, batchId, lane, note = '夹具 runLane：经 running→review→merged 走完合法结算链（前置构造终态 lane）') {
   store.setMember(session, batchId, lane, 'running');
   store.setMember(session, batchId, lane, 'review');
-  store.setMember(session, batchId, lane, 'merged');
+  store.setMember(session, batchId, lane, 'merged', note);
 }
 
 // ── G1 / G2 门禁种子（2026-09-14 新增；2026-11-08 G2 面随 Manager 层删除）────────────

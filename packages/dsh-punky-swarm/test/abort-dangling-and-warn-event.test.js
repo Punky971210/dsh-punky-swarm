@@ -104,7 +104,7 @@ async function makeBatch(byName, root, batchId, over = {}) {
 function settleLane(store, batchId, lane) {
   store.setMember(SESS_ID, batchId, lane, 'running');
   store.setMember(SESS_ID, batchId, lane, 'review');
-  store.setMember(SESS_ID, batchId, lane, 'merged');
+  store.setMember(SESS_ID, batchId, lane, 'merged', '夹具 settleLane：走完合法结算链（验 abort 后 danglingLanes / 事件载荷）');
 }
 
 const batchFile = (root, batchId) => path.join(root, 'sessions', SESS_ID, 'batches', batchId + '.json');

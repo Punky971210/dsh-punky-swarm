@@ -236,7 +236,7 @@ test('INV-4b：终态 lane（failed/merged/skipped/conflict）→ running 非法
   seedArtifacts(root, S, bidM, ['a']);
   store.setMember(S, bidM, 'a', 'running');
   store.setMember(S, bidM, 'a', 'review');
-  store.setMember(S, bidM, 'a', 'merged');
+  store.setMember(S, bidM, 'a', 'merged', '验终态 lane（merged）不可回退到 running（不自动重试纪律）');
   assert.throws(() => store.setMember(S, bidM, 'a', 'running'), /invalid member transition/, 'merged 终态不可重派');
   // conflict：running → review → conflict（合法链）
   const bidC = 'b-c';

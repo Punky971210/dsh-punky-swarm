@@ -85,7 +85,7 @@ const manifestOf = (store, batchId) => {
 function settleLane(store, batchId, lane) {
   store.setMember(SESS_ID, batchId, lane, 'running');
   store.setMember(SESS_ID, batchId, lane, 'review');
-  store.setMember(SESS_ID, batchId, lane, 'merged');
+  store.setMember(SESS_ID, batchId, lane, 'merged', '夹具 settleLane：把 ' + lane + ' 推到终态（验终态 lane 才进 memory-stale 清单）');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════

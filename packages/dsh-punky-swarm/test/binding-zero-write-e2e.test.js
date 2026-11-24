@@ -79,7 +79,7 @@ function bedOf(tag) {
   const by = Object.fromEntries(tools.map((t) => [t.name, t]));
   const file = path.join(root, 'sessions', S, 'batches', batchId + '.json');
   const settle = (caller, extra = {}) => by.member_settle.execute(
-    { batchId, lane: 'e1', status: 'merged', session: S, ...extra },
+    { batchId, lane: 'e1', status: 'merged', session: S, note: '验绑定身份面：本 lane worker 冒名/本人结算的零写与放行对照', ...extra },
     { agent: { session: { id: caller } } },
   );
   return { root, store, by, file, batchId, settle };

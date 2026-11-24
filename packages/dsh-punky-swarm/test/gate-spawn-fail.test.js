@@ -67,11 +67,11 @@ test('GAP-05a：`gate: nonexistent_cmd_xyz` 集成 → merged 被拒（不假通
   // plan lane merged
   assert.ok(!(set(store, S, batchId, 'p1', 'running') instanceof Error));
   assert.ok(!(set(store, S, batchId, 'p1', 'review') instanceof Error));
-  assert.ok(!(set(store, S, batchId, 'p1', 'merged') instanceof Error));
+  assert.ok(!(set(store, S, batchId, 'p1', 'merged', '验 plan lane 合并前置（命令门只判 exec/audit）') instanceof Error));
   // exec lane → merged 前置命令 gate
   assert.ok(!(set(store, S, batchId, 'e1', 'running') instanceof Error));
   assert.ok(!(set(store, S, batchId, 'e1', 'review') instanceof Error));
-  const r = set(store, S, batchId, 'e1', 'merged');
+  const r = set(store, S, batchId, 'e1', 'merged', '验不存在命令必拒 merged 且落 gate.exit_blocked（不假通过）');
   assert.ok(r instanceof Error, '不存在命令必须拒 merged：' + String(r && r.message));
   const code = /GATE_EXIT_(NONZERO|SPAWN_FAIL)/.exec(r.message);
   assert.ok(code, '拒绝码为 GATE_EXIT_NONZERO 或 GATE_EXIT_SPAWN_FAIL（平台相关）：' + r.message);
@@ -134,11 +134,11 @@ test('GAP-05e：命令 gate 失败 + needHuman 声明 → 转人工闸（escalat
   fs.writeFileSync(path.join(artDir, 'exec', 'test-report.md'), '# 验证\ngate: nonexistent_cmd_xyz\nneedHuman: true\n');
   assert.ok(!(set(store, S, batchId, 'p1', 'running') instanceof Error));
   assert.ok(!(set(store, S, batchId, 'p1', 'review') instanceof Error));
-  assert.ok(!(set(store, S, batchId, 'p1', 'merged') instanceof Error));
+  assert.ok(!(set(store, S, batchId, 'p1', 'merged', '验 plan lane 合并前置（needHuman 只判 audit 层）') instanceof Error));
   assert.ok(!(set(store, S, batchId, 'e1', 'running') instanceof Error));
   assert.ok(!(set(store, S, batchId, 'e1', 'review') instanceof Error));
   // 无 human 证据 → GATE_NEEDHUMAN_PENDING（转人工闸）
-  const r1 = set(store, S, batchId, 'e1', 'merged');
+  const r1 = set(store, S, batchId, 'e1', 'merged', '验命令失败 + needHuman 声明无 human 证据 ⇒ 拒 GATE_NEEDHUMAN_PENDING（转人工闸）');
   assert.ok(r1 instanceof Error && /GATE_NEEDHUMAN_PENDING/.test(r1.message), String(r1 && r1.message));
   const b = store.readBatch(S, batchId);
   assert.ok(b.events.some((e) => e.type === 'gate.exit_blocked' && e.escalation === true), 'escalation 事件');

@@ -267,6 +267,23 @@ export function declaredSubtasksOf(batch, lane) {
 }
 
 /**
+ * 已声明 subtask 的**明细**（按声明序；`{id, acceptance, …}` 全字段归一形态）。
+ *   批 `punky-wave2b-settle-gates-20261125` · lane `E2`（验收覆盖反查门 B-J5 的判据原料）。
+ *   ⚠ 为什么要明细：`declaredSubtasksOf` 只回 id，而 B-J5 判的是「**每条非空 `acceptance`** 是否被
+ *     以该 subtask id 为键的接住行接住」⇒ 缺 `acceptance` 这一面就无判据可依。
+ *   ⚠ 归一仍走 `normalizeCheckpoints` **单点**（`subtasks` 的唯一归一实现）：`acceptance` 已在该单点内
+ *     收成 `trim()` 后的字符串，本函数**不做第二次归一**，也不补任何默认值。
+ *   ⚠ 门模块**不得**直接 import 本文件（`gates.js → resume.js → wave-plan.js → gates.js` 会成环，
+ *     `test/esm-first-eval.test.js` 断言 SCC=0）⇒ 本函数只经 `CHECKPOINT_PRIMITIVES` 参数注入门侧。
+ * @returns {Array<{id:string, target:string, outputs:string[], acceptance:string}>}
+ */
+export function declaredSubtasksDetailOf(batch, lane) {
+  const declared = normalizeCheckpoints(findTask(batch, lane)?.subtasks);
+  const items = Array.isArray(declared?.items) ? declared.items : [];
+  return items;
+}
+
+/**
  * 已被事件覆盖的 subtask 面（结算门 G2 的**唯一**达标判据原料）。
  *   · `ids` = 事件面**显式** `subtask` 字段集合（`worktree.checkpoint` 事件，B1 降级路径也落该字段）。
  *   ⚠ 批 `punky-g2-closeout-20261113`（裁定 H3=A）**废除了「序贯覆盖」通道**：本函数曾另出一个布尔读数，

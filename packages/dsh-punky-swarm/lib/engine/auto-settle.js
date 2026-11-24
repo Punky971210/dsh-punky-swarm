@@ -188,9 +188,14 @@ export async function autoSettleLane({ ctx, store, root, liveConfig, bounded } =
       } catch {  }
     }
     let gateCode = null;
+    // 「结算即表态」（批 `punky-wave2b-settle-gates-20261125` · 用户裁决 D-1）：auto-settle 也是结算路径，
+    //   同样必须在 note 里交代**结论从哪来** —— 引擎代结算（非成员自述），依据 = 宿主上报的 stopReason。
+    //   缺这句话，`GATE_SETTLE_EMPTY_OUTPUT` 会把这整条生产主路判死（实测：改前 auto-settle 全部被拦、批被 pause）。
+    const autoNote = 'auto-settle: 依据宿主上报 stopReason=' + String(stopReason ?? 'null')
+      + '（trigger=' + String(trigger) + '）引擎代结算，非成员自述；workerSessionId=' + String(workerSessionId ?? 'null');
     try {
       if (batch.lanes[lane] === 'running') store.setMember(sessionId, batchId, lane, 'review');
-      store.setMember(sessionId, batchId, lane, 'merged');
+      store.setMember(sessionId, batchId, lane, 'merged', autoNote);
     } catch (e) {
       const msg = String(e?.message ?? e);
       gateCode = (/^[A-Z][A-Z0-9_]+/.exec(msg) ?? [null])[0];

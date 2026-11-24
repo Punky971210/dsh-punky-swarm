@@ -68,7 +68,7 @@ function runLaneOrError(batchId, lane) {
   if (r1 instanceof Error) return r1;
   const r2 = set(SID, batchId, lane, 'review');
   if (r2 instanceof Error) return r2;
-  return set(SID, batchId, lane, 'merged');
+  return set(SID, batchId, lane, 'merged', '夹具 runLaneOrError：running→review→merged 合法链（为门禁用例前置构造终态 lane）');
 }
 
 test('Entry Gate：exec 派发前 consume 缺失 → 拒绝并记录事件', () => {
@@ -281,7 +281,7 @@ test('generic（无 layer）：拒绝免检——无 layer 拒结算 + 批次不
   assert.ok(!(r1 instanceof Error), String(r1 && r1.message));
   const r2 = set(SID, 'b-gen', 't1', 'review');
   assert.ok(!(r2 instanceof Error), String(r2 && r2.message));
-  const r3 = set(SID, 'b-gen', 't1', 'merged');
+  const r3 = set(SID, 'b-gen', 't1', 'merged', '验无 layer 的 lane 在合并时必须被 GATE_LANE_LAYER_MISSING 拒（不得整 lane 免检）');
   assert.ok(r3 instanceof Error && /GATE_LANE_LAYER_MISSING/.test(r3.message), String(r3 && r3.message));
   store.setPhase(SID, 'b-gen', 'running');
   let r4;
@@ -788,7 +788,7 @@ test('O2 T1：targets 存在 + mtime 晚于 lane 启动 → merged 放行 + gate
   setTargetMtime(target, Date.now() + 60000); // mtime 设未来（晚于 running 启动，防精度抖动）
   const r2 = set(SID, id, 'e1', 'review');
   assert.ok(!(r2 instanceof Error), String(r2 && r2.message));
-  const r3 = set(SID, id, 'e1', 'merged');
+  const r3 = set(SID, id, 'e1', 'merged', '验 targets 存在且 mtime 晚于 lane 启动 ⇒ 放行并落 gate.target.passed（mode=mtime）');
   assert.ok(!(r3 instanceof Error), String(r3 && r3.message));
   assert.equal(r3.lanes.e1, 'merged');
   const ev = r3.events.find((e) => e.type === 'gate.target.passed');
@@ -806,7 +806,7 @@ test('O2 T2：targets 存在但 mtime 早于/等于 lane 启动 → 拒 merged �
   assert.ok(!(r1 instanceof Error), String(r1 && r1.message));
   const r2 = set(SID, id, 'e1', 'review');
   assert.ok(!(r2 instanceof Error), String(r2 && r2.message));
-  const r3 = set(SID, id, 'e1', 'merged');
+  const r3 = set(SID, id, 'e1', 'merged', '验 targets mtime 早于 lane 启动 ⇒ 拒 GATE_TARGET_UNCHANGED 且 lane 留 review');
   assert.ok(r3 instanceof Error && /GATE_TARGET_UNCHANGED/.test(r3.message), String(r3 && r3.message));
   const b = store.readBatch(SID, id);
   assert.equal(b.lanes.e1, 'review'); // 失败 lane 留 review（成员态不变）
@@ -823,7 +823,7 @@ test('O2 T3：targets 路径不存在 → 拒 merged 抛 GATE_TARGET_MISSING + g
   assert.ok(!(r1 instanceof Error), String(r1 && r1.message));
   const r2 = set(SID, id, 'e1', 'review');
   assert.ok(!(r2 instanceof Error), String(r2 && r2.message));
-  const r3 = set(SID, id, 'e1', 'merged');
+  const r3 = set(SID, id, 'e1', 'merged', '验 targets 路径不存在 ⇒ 拒 GATE_TARGET_MISSING 且 lane 留 review');
   assert.ok(r3 instanceof Error && /GATE_TARGET_MISSING/.test(r3.message), String(r3 && r3.message));
   const b = store.readBatch(SID, id);
   assert.equal(b.lanes.e1, 'review');
@@ -839,7 +839,7 @@ test('O2 T3b：targets 为目录（非文件）→ 视同缺失 GATE_TARGET_MISS
   makeTargetBatch(id, [dir]);
   set(SID, id, 'e1', 'running');
   set(SID, id, 'e1', 'review');
-  const r3 = set(SID, id, 'e1', 'merged');
+  const r3 = set(SID, id, 'e1', 'merged', '验 targets 为目录（非文件）⇒ 视同缺失拒 GATE_TARGET_MISSING');
   assert.ok(r3 instanceof Error && /GATE_TARGET_MISSING/.test(r3.message), String(r3 && r3.message));
 });
 
@@ -888,7 +888,7 @@ test('O2 T6：marker 逃生——GATE_TARGETS_MODE=marker + 内容含声明标�
     assert.ok(!(r1 instanceof Error), String(r1 && r1.message));
     const r2 = set(SID, id, 'e1', 'review');
     assert.ok(!(r2 instanceof Error), String(r2 && r2.message));
-    const r3 = set(SID, id, 'e1', 'merged');
+    const r3 = set(SID, id, 'e1', 'merged', '验 marker 逃生：内容含 targets-claimed 行 ⇒ 跳过 mtime 放行（mode=marker）');
     assert.ok(!(r3 instanceof Error), String(r3 && r3.message));
     assert.equal(r3.lanes.e1, 'merged');
     const ev = r3.events.find((e) => e.type === 'gate.target.passed');
@@ -908,7 +908,7 @@ test('O2 T6b：marker 模式开启但内容无声明标记 → 未命中拒 GATE
     setTargetMtime(target, Date.now() - 60000);
     set(SID, id, 'e1', 'running');
     set(SID, id, 'e1', 'review');
-    const r3 = set(SID, id, 'e1', 'merged');
+    const r3 = set(SID, id, 'e1', 'merged', '验 marker 模式开启但内容无声明标记 ⇒ 未命中拒 GATE_TARGET_UNCHANGED（fail-closed）');
     assert.ok(r3 instanceof Error && /GATE_TARGET_UNCHANGED/.test(r3.message), String(r3 && r3.message));
   } finally {
     if (prev === undefined) delete process.env.GATE_TARGETS_MODE; else process.env.GATE_TARGETS_MODE = prev;
@@ -923,7 +923,7 @@ test('O2 T6c：任务级 targetsMarker 非空 → marker 逃生路径生效（�
   const r1 = set(SID, id, 'e1', 'running');
   assert.ok(!(r1 instanceof Error), String(r1 && r1.message));
   set(SID, id, 'e1', 'review');
-  const r3 = set(SID, id, 'e1', 'merged');
+  const r3 = set(SID, id, 'e1', 'merged', '验任务级 targetsMarker 非空 ⇒ marker 逃生生效（无需 env）');
   assert.ok(!(r3 instanceof Error), String(r3 && r3.message));
   assert.equal(r3.lanes.e1, 'merged');
   const ev = r3.events.find((e) => e.type === 'gate.target.passed');
@@ -958,11 +958,11 @@ test('O2 T8（K3 改判）：返工边去除 ⇒ review→running 被拒，targe
   // 基准仍是 t0 ⇒ 早于 t0 的 mtime 应拒（GATE_TARGET_UNCHANGED）
   setTargetMtime(target, Date.parse(t0) - 500);
   assert.ok(fs.statSync(target).mtime.getTime() < Date.parse(t0), '前置：mtime 早于首次 running 基准');
-  const r4 = set(SID, id, 'e1', 'merged');
+  const r4 = set(SID, id, 'e1', 'merged', '验基准不被重置：早于首次 running 的 mtime 仍被拒（GATE_TARGET_UNCHANGED）');
   assert.ok(r4 instanceof Error && /GATE_TARGET_UNCHANGED/.test(r4.message), '基准未被重置：旧 mtime 仍不满足: ' + String(r4 && r4.message));
   // 更新 target（mtime 晚于基准）→ merged 通过
   setTargetMtime(target, Date.now() + 60000);
-  const r5 = set(SID, id, 'e1', 'merged');
+  const r5 = set(SID, id, 'e1', 'merged', '验更新 target 后（mtime 晚于基准）合并通过（同用例的反面读数）');
   assert.ok(!(r5 instanceof Error), String(r5 && r5.message));
   assert.equal(r5.lanes.e1, 'merged');
 });
@@ -997,7 +997,7 @@ test('O2 T11：GATE_ENABLED=false → targets 门禁零感知（缺失也 merged
     const r1 = set(SID, id, 'e1', 'running');
     assert.ok(!(r1 instanceof Error), String(r1 && r1.message));
     set(SID, id, 'e1', 'review');
-    const r3 = set(SID, id, 'e1', 'merged');
+    const r3 = set(SID, id, 'e1', 'merged', '验 GATE_ENABLED=false 逃生阀：targets 缺失也不拦截 merged');
     assert.ok(!(r3 instanceof Error), String(r3 && r3.message));
     assert.equal(r3.lanes.e1, 'merged', '逃生阀关闭时 targets 缺失也不拦截');
     assert.ok(!r3.events.some((e) => e.type === 'gate.target.passed' || e.type === 'gate.target_blocked'), '无 targets 事件');

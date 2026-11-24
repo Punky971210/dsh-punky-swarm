@@ -72,7 +72,7 @@ test('rework cycle 已废止：review 后重派被拒，只可 merged/conflict/f
   store.setMember(S, 'b-rework', 't1', 'running');   // 派发
   store.setMember(S, 'b-rework', 't1', 'review');    // 提交评审
   assert.throws(() => store.setMember(S, 'b-rework', 't1', 'running'), /invalid member transition/); // 打回返工 ⇒ 拒
-  store.setMember(S, 'b-rework', 't1', 'merged');    // 通过（review→merged 仍合法）
+  store.setMember(S, 'b-rework', 't1', 'merged', '验 K3 后 review→merged 仍合法（返工边已去除但合并边保留）');    // 通过（review→merged 仍合法）
   runLane('b-rework', 'a1'); // r2 同步：autoReleaseable 要求**全部** lane merged ⇒ audit 层亦须结算
   const b = store.readBatch(S, 'b-rework');
   assert.equal(b.lanes.t1, 'merged');

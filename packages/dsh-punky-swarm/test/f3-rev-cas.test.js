@@ -229,15 +229,15 @@ test('T-1/AC-6 业务链路 e2e：rev 单调、rev == 成功 commit 次数、事
   const step = (fn) => { fn(); revs.push(diskRev(root, batchId, E)); };
   step(() => store.setMember(E, batchId, 'p1', 'running'));
   step(() => store.setMember(E, batchId, 'p1', 'review'));
-  step(() => store.setMember(E, batchId, 'p1', 'merged'));
+  step(() => store.setMember(E, batchId, 'p1', 'merged', '验 rev 单调递增：plan lane 合并 = 一次成功 commit'));
   step(() => store.setMember(E, batchId, 'x', 'running'));
   step(() => store.claimAsset(E, batchId, { source: src, target: 'explore/e2e.md' }));
   step(() => store.appendEvent(E, batchId, 'probe.e2e', {}));
   step(() => store.setMember(E, batchId, 'x', 'review'));
-  step(() => store.setMember(E, batchId, 'x', 'merged'));
+  step(() => store.setMember(E, batchId, 'x', 'merged', '验 rev 单调递增：exec lane 合并 = 一次成功 commit'));
   step(() => store.setMember(E, batchId, 'a1', 'running'));
   step(() => store.setMember(E, batchId, 'a1', 'review'));
-  step(() => store.setMember(E, batchId, 'a1', 'merged'));
+  step(() => store.setMember(E, batchId, 'a1', 'merged', '验 rev 单调递增：audit lane 合并 = 一次成功 commit'));
   step(() => store.setPhase(E, batchId, 'complete'));
 
   const disk = readDisk(root, batchId, E);

@@ -114,7 +114,7 @@ async function toReview(h, batchId, lane) {
 async function settleMerged(h, batchId, lane, note) {
   process.env.PSWARM_HANDOFF_GATE = '1';
   try {
-    return await h.byName.member_settle.execute({ batchId, lane, status: 'merged', ...(note ? { note } : {}) }, SESS);
+    return await h.byName.member_settle.execute({ batchId, lane, status: 'merged', note: note ?? '夹具 settleMerged：验出口交接门的放行/拦截两面（上游是否已交）' }, SESS);
   } finally {
     delete process.env.PSWARM_HANDOFF_GATE;
   }

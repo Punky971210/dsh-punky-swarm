@@ -78,7 +78,7 @@ function makeBatch(prefix, execLanes = ['e1']) {
   const settle = (lane) => {
     store.setMember(session, batchId, lane, 'running');
     store.setMember(session, batchId, lane, 'review');
-    store.setMember(session, batchId, lane, 'merged');
+    store.setMember(session, batchId, lane, 'merged', '夹具 settle：合法合并链（前置构造，供 lanes 快照断言比对）');
   };
   return { root, store, session, batchId, settle };
 }
@@ -100,10 +100,10 @@ test('P2-1 · 每次写入新增的 gate.* 事件，其 lanes 快照与该刻 ba
   const steps = [
     () => store.setMember(session, batchId, 'p1', 'running'),
     () => store.setMember(session, batchId, 'p1', 'review'),
-    () => store.setMember(session, batchId, 'p1', 'merged'),
+    () => store.setMember(session, batchId, 'p1', 'merged', '验每次 gate.* 写入自带的 lanes 快照与该刻 batch_status.lanesState 深等'),
     () => store.setMember(session, batchId, 'e1', 'running'),
     () => store.setMember(session, batchId, 'e1', 'review'),
-    () => store.setMember(session, batchId, 'e1', 'merged'),
+    () => store.setMember(session, batchId, 'e1', 'merged', '验 e1 合并后快照随动（且早先事件快照不被后续改写）'),
   ];
 
   let checked = 0;

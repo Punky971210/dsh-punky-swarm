@@ -235,6 +235,28 @@ export function buildMemberGates(cx) {
     throw new Error(nh.code + ': ' + nh.message);
   }
   if (nh.declared) batch.events.push(newEvent(EVT.EVT_HUMAN_DECISION, { lane, note }));
+  // ── 空产物门（B-3.a；码 `GATE_SETTLE_EMPTY_OUTPUT`）─────────────────────────────────────────────
+  //   坐标（spec §方案·二 的两个**紧邻语句锚点**，不用行号）：前锚点 = 上一条 needHuman 块末句
+  //   （`if (nh.declared) …`），后锚点 = 下方「G2 · 结算门」注释块。本处只加一段插桩，**不移动**
+  //   任一既有语句 ⇒ 既有六门的判定顺序、码名与文案逐字不变。
+  //   门序语义：**needHuman 之后、checkpoints 之前** —— 先暴露「有没有东西 + 有没有说明」，再暴露
+  //   「subtask 是否逐项留痕」（三条区分构造见本批 spec §验收标准 A，缺一即无法证明门序）。
+  //   门体是纯判定（`state/gates/settle-output.js`），本处负责「落事件 → commitBatch → throw」三件调用方职责；
+  //   lane 保持 `review`（本处不写 `batch.lanes[lane]`）。
+  const so = gates.checkSettleOutputGate(sessionId, batchId, batch, lane, note);
+  if (!so.ok) {
+    batch.events.push(newEvent(EVT.EVT_GATE_SETTLE_EMPTY_OUTPUT, {
+      lane,
+      code: so.code,
+      problems: so.problems ?? [],
+      declared: so.declared ?? [],
+      present: so.present ?? [],
+      ...(so.skipped ? { skipped: so.skipped } : {}),
+    }));
+    batch.updatedAt = new Date().toISOString();
+    commitBatch(sessionId, batchId, batch);
+    throw new Error(so.code + ': ' + (so.problems ?? []).join('；'));
+  }
   // ── G2 · 结算门（spec §R-5 表 G2；码 `GATE_CHECKPOINTS_INCOMPLETE`）──────────────────────────────
   //   门序：**needHuman 之后、settleHandoff 之前**（spec §约束 9：先暴露自身产物面，再暴露交接面）。
   //   本门只判 merged 链（本函数唯一语义）⇒ 判据①「to==='merged'」由调用位置结构性保证。
@@ -251,6 +273,34 @@ export function buildMemberGates(cx) {
     batch.updatedAt = new Date().toISOString();
     commitBatch(sessionId, batchId, batch);
     throw new Error(ck.code + ': ' + (ck.problems ?? []).join('；'));
+  }
+  // ── 验收项覆盖反查门（B-J5；码 `GATE_ACCEPTANCE_UNCOVERED`）──────────────────────────────────────
+  //   坐标（本批 spec §方案·二 的两个**紧邻语句锚点**，不用行号）：前锚点 = 上一条 checkpoint 门的
+  //   `if (!ck.ok) { … throw … }` 块末（块内最后一句是 `throw new Error(ck.code + …)`），后锚点 =
+  //   下方 `const shg = gates.checkSettleHandoffGate(…)`。本处只加一段插桩，**不移动**任一既有语句
+  //   ⇒ 既有六门（＋E1 的空产物门）的判定顺序、码名与文案逐字不变。
+  //   门序语义：**checkpoints 之后、handoff 之前** —— 先判「subtask 是否逐项留痕」，再判「每条验收项
+  //   是否被断言接住」（拿未留痕的 subtask 去判接住只会产生与本门无关的噪音），最后才暴露交界面。
+  //   与 `GATE_CHECKPOINTS_INCOMPLETE` **正交并列、不合并**：合并会让任一不足被报成另一个码。
+  //   门体是纯判定（`state/gates/acceptance-coverage.js`），本处负责「落事件 → commitBatch → throw」；
+  //   lane 保持 `review`（本处不写 `batch.lanes[lane]`）。waiver 放行时落 `EVT_HUMAN_DECISION` 留痕。
+  const acv = gates.checkAcceptanceCoverage(sessionId, batchId, batch, lane, note, checkpointPrimitives);
+  if (!acv.ok) {
+    batch.events.push(newEvent(EVT.EVT_GATE_ACCEPTANCE_UNCOVERED, {
+      lane,
+      code: acv.code,
+      uncovered: acv.uncovered ?? [],
+      covered: acv.covered ?? [],
+      acceptance: acv.acceptance ?? [],
+      problems: acv.problems ?? [],
+      ...((acv.corpusProblems ?? []).length ? { corpusProblems: acv.corpusProblems } : {}),
+    }));
+    batch.updatedAt = new Date().toISOString();
+    commitBatch(sessionId, batchId, batch);
+    throw new Error(acv.code + ': ' + (acv.problems ?? []).join('；'));
+  }
+  if (typeof acv.waiver === 'string' && acv.waiver.length > 0) {
+    batch.events.push(newEvent(EVT.EVT_HUMAN_DECISION, { lane, note: 'acceptance-waiver: ' + acv.waiver }));
   }
   const shg = gates.checkSettleHandoffGate(sessionId, batchId, batch, lane, note);
   if (shg.legacy === true) {

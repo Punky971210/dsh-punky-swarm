@@ -151,7 +151,7 @@ test('G-10/J-4 不静默：已接受该入边但未提交 ⇒ 上游结算被拒
   const up = submitUpstreamOfAppended(store, B);
   assert.equal(up.ok, true, '追加 lane 的既有入边（p1 -> e3）须可正常提交');
   store.setMember(SESSION, B, 'e3', 'running');
-  const trail = settleTrail(store, B, 'e3');
+  const trail = settleTrail(store, B, 'e3', '验已接受入边但未提交 ⇒ 上游 merged 必被 GATE_HANDOFF_MISSING 拦下（不静默）');
   // 「有下游」集合经本通道扩为并集后，`e3` **立刻**成为有下游的 lane ⇒ 缺交时**必须**在下一步被拦
   //   （拒码复用既有 `GATE_HANDOFF_MISSING`，不新造）。修前该集合为空 ⇒ 本步 `ok` 直到 `merged`（静默）。
   assert.equal(trail.length, 3, '必须在 merged 一步被拦（review 放行，与既有「review 仍放行」口径一致）');
@@ -168,7 +168,7 @@ test('G-10/J-4 不静默：已接受该入边但未提交 ⇒ 上游结算被拒
     caller: { sessionId: SESSION, from: 'e3' },
   });
   assert.equal(sub.ok, true);
-  assert.deepEqual(settleTrail(store, B, 'e3'), ['review:start', 'merged:ok'], '提交后即可走完剩余结算链');
+  assert.deepEqual(settleTrail(store, B, 'e3', '验入边提交后即可走完剩余结算链（GREEN 对照面）'), ['review:start', 'merged:ok'], '提交后即可走完剩余结算链');
   assert.equal(store.readBatch(SESSION, B).lanes.e3, 'merged');
 });
 

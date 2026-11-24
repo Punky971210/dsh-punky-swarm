@@ -124,7 +124,7 @@ test('no-git-degrade [V-23] DSH_GIT_BIN 无效 ⇒ ok:true + mode:no-git + 事�
   }
   // 「不阻断后续结算门」：显式覆盖齐备 ⇒ merged 必须放行（git 不可用不是结算阻断项）
   await h.by.member_set_status.execute({ batchId: 'b-v23', lane: 'e1', status: 'review' }, EXEC);
-  const m = await h.by.member_settle.execute({ batchId: 'b-v23', lane: 'e1', status: 'merged' }, EXEC);
+  const m = await h.by.member_settle.execute({ batchId: 'b-v23', lane: 'e1', status: 'merged', note: '验 git 不可用时 checkpoint 降级留痕照算完成、且不阻断结算门' }, EXEC);
   assert.equal(m.status, 'merged', 'no-git 降级留痕照算完成 ⇒ 结算门必须放行（前提③）');
 });
 

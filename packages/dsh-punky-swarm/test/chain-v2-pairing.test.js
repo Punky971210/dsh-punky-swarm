@@ -128,11 +128,11 @@ async function mkBatch(h, batchId) {
 }
 // F3：收敛为单点（夹具审计 §3.3 必合档：5 份函数体逐字相同）⇒ 本文件只留 `SESSION` 绑定适配。
 const seed = (h, batchId, rel, body = 'out') => seedArtifactFile(h.root, SESSION, batchId, rel, body);
-async function settleLane(h, batchId, lane, status = 'merged') {
+async function settleLane(h, batchId, lane, status = 'merged', note = '夹具 settleLane：' + status + ' 合法结算链（验 chain.v2 退役锁与派发计数）') {
   const cur = () => h.store.readBatch(SESSION, batchId)?.lanes?.[lane];
   if (cur() !== 'running') await h.byName.member_set_status.execute({ batchId, lane, status: 'running' }, SESS);
   if (cur() === 'running') await h.byName.member_set_status.execute({ batchId, lane, status: 'review' }, SESS);
-  return h.byName.member_settle.execute({ batchId, lane, status }, SESS);
+  return h.byName.member_settle.execute({ batchId, lane, status, note }, SESS);
 }
 const eventsOf = (h, b) => h.store.readBatch(SESSION, b)?.events ?? [];
 const chainStepsOf = (h, b) => eventsOf(h, b).filter((e) => e.type === 'chain.step');

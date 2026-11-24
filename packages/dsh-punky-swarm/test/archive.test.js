@@ -53,7 +53,7 @@ function runLaneOrError(batchId, lane) {
   if (r1 instanceof Error) return r1;
   const r2 = set(SID, batchId, lane, 'review');
   if (r2 instanceof Error) return r2;
-  return set(SID, batchId, lane, 'merged');
+  return set(SID, batchId, lane, 'merged', '夹具 runLaneOrError：running→review→merged 合法链（归档用例的全终态前置）');
 }
 // 【r2 同步 · B4】a1 的 `standalone: true`（旧口径：audit 无上游 ⇒ 自声明即放行）改为真 `consume`
 //   （B5：audit 必须锚到 plan 判据来源）——否则 entry 门以 `GATE_STANDALONE_UNJUSTIFIED` 拒派。

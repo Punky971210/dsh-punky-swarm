@@ -88,7 +88,7 @@ function execToReview(batchId) {
 function mergeLane(batchId) {
   const r = execToReview(batchId);
   if (r instanceof Error) return r;
-  return set(SID, batchId, 'e1', 'merged');
+  return set(SID, batchId, 'e1', 'merged', '夹具 mergeLane：到达命令门前置（验证 gate: 行的锚定/告警判定）');
 }
 function blockedEvent(batchId, code) {
   return store.readBatch(SID, batchId).events.find((e) => e.type === 'gate.exit_blocked' && e.code === code);
@@ -152,7 +152,7 @@ test('A1 RED-4：同产物同锚定，脚本声明后被改 ⇒ 改前走退出�
 
   // 改脚本使其**恒 exit 0**（不改锚定行）——这正是「命令门被自我满足」的构造
   putScript(B, 'scripts/check.js', 'process.exit(0);\n');
-  const r2 = set(SID, B, 'e1', 'merged');
+  const r2 = set(SID, B, 'e1', 'merged', '验改脚本内容后锚定不符 ⇒ 拒 GATE_SCRIPT_CHANGED（命令门不得被自我满足）');
   assert.ok(r2 instanceof Error && /GATE_SCRIPT_CHANGED/.test(r2.message), '锚定不符 ⇒ 拒：' + String(r2 && r2.message));
   const ev = blockedEvent(B, 'GATE_SCRIPT_CHANGED');
   assert.ok(ev, 'exit_blocked 记 GATE_SCRIPT_CHANGED');
@@ -251,7 +251,7 @@ test('A6 S-6 多脚本：两条锚定各一行、只改其一 ⇒ 恰被改脚�
   assert.ok(!String(ev.detail).includes('scripts/a.js'), '未改脚本不被指认：' + String(ev.detail));
   // 把 b.js 改回锚定内容 ⇒ 放行（**非终态**：可返工修复）
   putScript(B, 'scripts/b.js', 'process.exit(0);\n');
-  const r2 = set(SID, B, 'e1', 'merged');
+  const r2 = set(SID, B, 'e1', 'merged', '验脚本修回锚定内容后放行（锚定判据不是一票否决）');
   assert.ok(!(r2 instanceof Error), '修回与锚定一致 ⇒ 放行：' + String(r2 && r2.message));
   assert.equal(r2.lanes.e1, 'merged');
 });

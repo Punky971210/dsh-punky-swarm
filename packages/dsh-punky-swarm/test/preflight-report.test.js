@@ -193,7 +193,7 @@ test('AC-R9 直调 store.setMember（auto-settle 写路径）⇒ 检测确实执
   // 逐字复刻 auto-settle 的写路径：store.setMember(review) → store.setMember(merged)，不经工具面
   store.setMember(S, 'b-r9', 'e1', 'running');
   store.setMember(S, 'b-r9', 'e1', 'review');
-  store.setMember(S, 'b-r9', 'e1', 'merged');
+  store.setMember(S, 'b-r9', 'e1', 'merged', '验直调 store.setMember（auto-settle 写路径）也会跑 preflight 三字段检测');
   assert.equal(lanesOf('b-r9').e1, 'merged');
   assert.equal(eventsOf('b-r9').length, 1, '若只挂工具层 ⇒ 此处零事件（本判据即红）');
   assert.deepEqual(eventsOf('b-r9')[0].missing, ['knowledge_hits', 'skills_used', 'mcp_used']);

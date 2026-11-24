@@ -289,12 +289,12 @@ function setupCmdGateNeedHuman(batchId) {
 
 /** 把 exec lane 推到 review（plan lane 先 merged）。设置失败即抛（夹具不自洽要立刻暴露）。 */
 function advanceToExecReview(store, S, batchId) {
-  const set = (lane, to) => {
-    const r = store.setMember(S, batchId, lane, to);
+  const set = (lane, to, note) => {
+    const r = store.setMember(S, batchId, lane, to, note);
     if (r instanceof Error) throw r;
     return r;
   };
-  set('p1', 'running'); set('p1', 'review'); set('p1', 'merged');
+  set('p1', 'running'); set('p1', 'review'); set('p1', 'merged', '夹具 advanceToExecReview：plan lane 先合并（为 exec 层 needHuman 判据前置）');
   set('e1', 'running'); set('e1', 'review');
 }
 

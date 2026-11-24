@@ -148,3 +148,17 @@ export const EVT_GATE_CHECKPOINTS_INCOMPLETE = 'gate.checkpoints.incomplete';
 export const EVT_WORKTREE_AUTOCREATE_FAILED = 'worktree.autocreate.failed';
 //   载荷：`{ lane: string|null, declared: string[] }`（lane=null ⇒ 批级告警；declared = 声明了 checkpoints 的 lane 列表）
 export const EVT_BATCH_CHECKPOINT_DIALECT_LEGACY = 'batch.checkpoint.dialect.legacy';
+
+// ── batch `punky-wave2b-settle-gates-20261125` · 空产物门（B-3.a）──────────────────────────────
+// 发射位：`state/store/member-gates.js` 的 `runMergedGateChain`（空产物门拒态）。
+// `gate.*` 前缀 ⇒ `lib/client.js` 的 `/^gate\./` 人话兜底映射自动生效，**不需**新增 locale 键、也不改映射表。
+//   载荷：`{ lane, code, problems: string[], declared: string[], present: string[], skipped?: string }`。
+export const EVT_GATE_SETTLE_EMPTY_OUTPUT = 'gate.settle.empty_output';
+
+// ── batch `punky-wave2b-settle-gates-20261125` · 验收项覆盖反查门（B-J5）────────────────────────
+// 发射位：`state/store/member-gates.js` 的 `runMergedGateChain`（验收覆盖门拒态；排在 checkpoint 门**之后**、
+//   handoff 门**之前**）。与 `EVT_GATE_CHECKPOINTS_INCOMPLETE` **正交并列、不合并**（两个不同的问题）。
+// `gate.*` 前缀 ⇒ `lib/client.js` 的 `/^gate\./` 人话兜底映射自动生效，**不需**新增 locale 键、也不改映射表。
+//   载荷：`{ lane, code, uncovered: string[], covered: [{id, evidence, source}], acceptance: [{id, acceptance}],
+//            problems: string[], corpusProblems?: string[] }`。
+export const EVT_GATE_ACCEPTANCE_UNCOVERED = 'gate.acceptance.uncovered';

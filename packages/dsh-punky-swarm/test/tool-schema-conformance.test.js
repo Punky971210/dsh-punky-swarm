@@ -203,9 +203,9 @@ const CASES = {
     success: async (h) => {
       await h.byName.member_set_status.execute({ batchId: C1, lane: 'e1', status: 'running' }, EXEC);
       await h.byName.member_set_status.execute({ batchId: C1, lane: 'e1', status: 'review' }, EXEC);
-      return h.byName.member_settle.execute({ batchId: C1, lane: 'e1', status: 'merged' }, EXEC);
+      return h.byName.member_settle.execute({ batchId: C1, lane: 'e1', status: 'merged', note: '工具 schema 合规普查：member_settle 成功路径（必填 note 已给）' }, EXEC);
     },
-    reject: async (h) => h.byName.member_settle.execute({ batchId: C1, lane: 'a1', status: 'bogus' }, EXEC),
+    reject: async (h) => h.byName.member_settle.execute({ batchId: C1, lane: 'a1', status: 'bogus', note: '合规普查：故意给非法 status，验 enum 拒绝（note 已给 ⇒ 拒因只能是 enum）' }, EXEC),
   },
   handoff_submit: {
     success: async (h) => h.byName.handoff_submit.execute(

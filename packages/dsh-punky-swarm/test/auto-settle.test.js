@@ -530,7 +530,7 @@ function seedVerdictFork(root, S, B, verdictLine) {
   for (const lane of ['p1', 'e1']) {
     store.setMember(S, B, lane, 'running');
     store.setMember(S, B, lane, 'review');
-    store.setMember(S, B, lane, 'merged');
+    store.setMember(S, B, lane, 'merged', '夹具 seedBatch：' + lane + ' 合法合并链（为 verdict 断言前置终态）');
   }
   store.setMember(S, B, 'a1', 'running');
   return store;
@@ -837,7 +837,7 @@ test('J7: 【R-4 结算归位 · L-AC-11】停用后 Leader 两步经既有写�
   // 停用态下 lane 停在 running（J5 已证）；Leader 显式两步 = `member_set_status`/`member_settle` 的**同一写路径**
   //   （工具面 `lib/tools/member-tools.js` 亦经 `store.setMember`，无第二套判定）
   store.setMember(S, 'j7', 'e1', 'review');
-  store.setMember(S, 'j7', 'e1', 'merged');
+  store.setMember(S, 'j7', 'e1', 'merged', 'J7 用例：停用 auto-settle 后 Leader 经既有写路径两步收口到 merged');
   const b = store.readBatch(S, 'j7');
   assert.deepEqual(
     b.events.filter((e) => e.type === EVT_MEMBER_SETTLED && e.lane === 'e1' && e.from !== 'pending').map((e) => e.from + '->' + e.to),

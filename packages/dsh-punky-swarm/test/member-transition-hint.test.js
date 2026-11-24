@@ -60,7 +60,7 @@ test('D4-2 合法路径 running→review→merged 正常，不产生无关提示
   // running → skipped 属**合法迁移**（另有「condition unmet」分支），本用例不对其断言。
   store.setMember(S, 'b-d4', 'e1', 'review');
   assert.equal(store.readBatch(S, 'b-d4').lanes.e1, 'review');
-  store.setMember(S, 'b-d4', 'e1', 'merged');
+  store.setMember(S, 'b-d4', 'e1', 'merged', '验合法路径 running→review→merged 不产生 D4 中转提示');
   assert.equal(store.readBatch(S, 'b-d4').lanes.e1, 'merged');
   const evs = store.readBatch(S, 'b-d4').events.filter((e) => e.type === 'member.settled' && e.lane === 'e1');
   assert.ok(evs.some((e) => e.to === 'merged'), '合并事件须落盘');

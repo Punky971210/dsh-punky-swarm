@@ -190,7 +190,7 @@ test('legacy-passthrough [V-8] legacy 批（无 subtasks 键）⇒ 派发与结�
   const d = await h.by.lane_dispatch.execute({ batchId: 'b-v8', lane: 'e1' }, EXEC);
   assert.equal(d.status, 'running', 'legacy 批派发必须照常成功');
   await h.by.member_set_status.execute({ batchId: 'b-v8', lane: 'e1', status: 'review' }, EXEC);
-  const m = await h.by.member_settle.execute({ batchId: 'b-v8', lane: 'e1', status: 'merged' }, EXEC);
+  const m = await h.by.member_settle.execute({ batchId: 'b-v8', lane: 'e1', status: 'merged', note: '验 legacy 批结算零感知：gate.checkpoints.* 事件必须不出现' }, EXEC);
   assert.equal(m.status, 'merged', 'legacy 批结算必须照常成功（存量零感知）');
   const ckptEvts = eventsOf(h.store, 'b-v8').filter((e) => String(e.type ?? '').startsWith('gate.checkpoints.'));
   assert.deepEqual(ckptEvts.map((e) => e.type), [], 'legacy 批事件流中 gate.checkpoints.* 必须零条');
@@ -206,7 +206,7 @@ test('settle-gate-reject [V-16] 声明 2 项但只留痕 1 项 ⇒ 拒 GATE_CHEC
   await h.by.member_set_status.execute({ batchId: 'b-v16', lane: 'e1', status: 'review' }, EXEC);
 
   await assert.rejects(
-    () => h.by.member_settle.execute({ batchId: 'b-v16', lane: 'e1', status: 'merged' }, EXEC),
+    () => h.by.member_settle.execute({ batchId: 'b-v16', lane: 'e1', status: 'merged', note: '验声明 2 项只留痕 1 项 ⇒ 拒 GATE_CHECKPOINTS_INCOMPLETE 且 lane 留 review' }, EXEC),
     (e) => {
       assert.match(String(e.message), /^GATE_CHECKPOINTS_INCOMPLETE/, '须以新码拒 settle：' + e.message);
       return true;
@@ -238,7 +238,7 @@ test('settle-gate-pass-explicit [V-17] 2 项 + 2 条显式 subtask 事件（均�
   assert.equal(latestCheckpointOf(h.store.readBatch(SID, 'b-v17'), 'e1'), null,
     '前置：两条事件都无 step/total ⇒ 序贯判据不成立（本用例不借序贯档放行）');
   await h.by.member_set_status.execute({ batchId: 'b-v17', lane: 'e1', status: 'review' }, EXEC);
-  const m = await h.by.member_settle.execute({ batchId: 'b-v17', lane: 'e1', status: 'merged' }, EXEC);
+  const m = await h.by.member_settle.execute({ batchId: 'b-v17', lane: 'e1', status: 'merged', note: '验两条显式 subtask 留痕齐备 ⇒ 结算门放行' }, EXEC);
   assert.equal(m.status, 'merged', '显式覆盖齐备 ⇒ 必须放行');
   assert.equal(ofType(h.store, 'b-v17', 'gate.checkpoints.incomplete').length, 0, '放行路径不得落拒码事件');
 });
@@ -258,7 +258,7 @@ test('settle-gate-pass-sequential [V-18] 2 项 + 1 条 progress{step:2,total:2}�
     '前置：进度确实走到末项（total===2 且 step>=2）—— 旧判据在这一形态下会放行');
   await h.by.member_set_status.execute({ batchId: 'b-v18', lane: 'e1', status: 'review' }, EXEC);
   await assert.rejects(
-    () => h.by.member_settle.execute({ batchId: 'b-v18', lane: 'e1', status: 'merged' }, EXEC),
+    () => h.by.member_settle.execute({ batchId: 'b-v18', lane: 'e1', status: 'merged', note: '验单次报到末项（无 subtaskId）⇒ 序贯覆盖已废，必须被拒' }, EXEC),
     (e) => {
       assert.match(String(e.message), /^GATE_CHECKPOINTS_INCOMPLETE/,
         '单次报末项不得再放行（序贯覆盖已废）：' + e.message);
@@ -310,7 +310,7 @@ test('settle-gate-exempt [V-20] skipped / failed / conflict 三次结算均不�
   const hs = await mkHarness({ batchId: 'b-v20s', tasks: tasksWith({ e1: AB }), smoke: true });
   await hs.by.member_set_status.execute({ batchId: 'b-v20s', lane: 'e1', status: 'running' }, EXEC);
   await hs.by.member_set_status.execute({ batchId: 'b-v20s', lane: 'e1', status: 'review' }, EXEC);
-  const sm = await hs.by.member_settle.execute({ batchId: 'b-v20s', lane: 'e1', status: 'merged' }, EXEC);
+  const sm = await hs.by.member_settle.execute({ batchId: 'b-v20s', lane: 'e1', status: 'merged', note: '验 smoke 批的 checkpoint 结算门整条豁免（零留痕也放行）' }, EXEC);
   assert.equal(sm.status, 'merged', 'smoke 批 merged 不得被 checkpoint 结算门拦');
   assert.equal(eventsOf(hs.store, 'b-v20s').filter((e) => e.type === 'gate.checkpoints.incomplete').length, 0);
 });

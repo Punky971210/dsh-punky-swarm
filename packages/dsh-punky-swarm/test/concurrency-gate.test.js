@@ -279,7 +279,7 @@ test('T7 终态不计入：4 条 running 全部走 running→review→merged ⇒
   }
   for (const id of ['l1', 'l2', 'l3', 'l4']) {
     store.setMember(SID, 'b-t7', id, 'review');
-    store.setMember(SID, 'b-t7', id, 'merged');
+    store.setMember(SID, 'b-t7', id, 'merged', '验终态 lane 不计入并发占用（' + id + ' 全部合并后 occupied=0）');
   }
   assert.equal(store.readBatch(SID, 'b-t7').lanes.l4, 'merged');
   const r = await by.lane_dispatch.execute({ batchId: 'b-t7', lane: 'l5' }, exec);

@@ -213,7 +213,7 @@ test('R3-2 GATE_HANDOFF_SETTLE_LEGACY_PASSTHROUGH：存量批 + 出口门开启 
     process.env.PSWARM_HANDOFF_GATE = '1'; // 结算当刻择入出口门（每例 try/finally 还原）
     let r;
     try {
-      r = await h.byName.member_settle.execute({ batchId: 'r32-sl', lane: 'e1', status: 'merged' }, SESS);
+      r = await h.byName.member_settle.execute({ batchId: 'r32-sl', lane: 'e1', status: 'merged', note: '验存量批的出口交接门判据 ①=B：legacy 放行且落 GATE_HANDOFF_SETTLE_LEGACY_PASSTHROUGH' }, SESS);
     } finally {
       delete process.env.PSWARM_HANDOFF_GATE;
     }

@@ -143,16 +143,16 @@ test('B2-A2/A7：六个 gateKind 首触各落一条，且同键不会再发（�
   // P-2 plan 契约（layer=plan 的 merged 前置）
   settle(bid, 'p1', 'running');
   settle(bid, 'p1', 'review');
-  settle(bid, 'p1', 'merged');
+  settle(bid, 'p1', 'merged', '验 plan 契约门首触落一条 contract_missing（P-2）');
   // P-1 entry_requires（exec 层派发前）
   settle(bid, 'e1', 'running');
   // P-5 targets + P-4 gate_command（exec 层 merged 前置）
   settle(bid, 'e1', 'review');
-  settle(bid, 'e1', 'merged');
+  settle(bid, 'e1', 'merged', '验 exec 层 targets / gate_command 两门首触各落一条（P-5 / P-4）');
   // P-1 entry_requires（audit 层）+ P-3 needhuman（audit 层 review / merged 两次触达）
   settle(bid, 'a1', 'running');
   settle(bid, 'a1', 'review');
-  settle(bid, 'a1', 'merged');
+  settle(bid, 'a1', 'merged', '验 audit 层 entry_requires / needhuman 首触留痕，且同键不重发（P-1 / P-3）');
   // P-6 complete（批次收口门）
   store.setPhase(SID, bid, 'complete');
 

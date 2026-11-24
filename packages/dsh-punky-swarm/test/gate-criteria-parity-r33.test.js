@@ -90,8 +90,8 @@ function art(batchId, rel, content) {
   fs.writeFileSync(abs, content, 'utf8');
   return abs;
 }
-function set(batchId, lane, to) {
-  try { return store.setMember(SID, batchId, lane, to); } catch (e) { return e; }
+function set(batchId, lane, to, note) {
+  try { return store.setMember(SID, batchId, lane, to, note); } catch (e) { return e; }
 }
 /** 驱动 entry 判据来源门：audit lane 派发。返回 Error 或 null。 */
 function dispatchAudit(batchId, specBody) {
@@ -108,7 +108,7 @@ function settlePlan(batchId, specBody) {
   if (r1 instanceof Error) return r1;
   const r2 = set(batchId, 'p1', 'review');
   if (r2 instanceof Error) return r2;
-  const r3 = set(batchId, 'p1', 'merged');
+  const r3 = set(batchId, 'p1', 'merged', '夹具 settlePlan：驱动 plan 契约门（六裸标题判据的通过/拒绝两面都在本文件）');
   return r3 instanceof Error ? r3 : null;
 }
 
