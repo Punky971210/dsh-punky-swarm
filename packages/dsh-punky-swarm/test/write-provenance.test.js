@@ -44,6 +44,9 @@ const EXPECTED_WRITE_FAMILY = Object.freeze([
   'asset_claim', 'assign_check', 'batch_control', 'batch_phase', 'batch_tasks_add',
   'handoff_accept', 'handoff_submit', 'lane_checkpoint', 'lane_claim', 'lane_dispatch',
   'lane_release', 'lane_worktree_create', 'lane_worktree_merge', 'log_export', 'member_settle', 'member_set_status',
+  // 【批 `infra-guards` · lane `guard-impl`】+`owns_coverage`（题二覆盖守卫唯一写面 `batch.owns`；
+  //   `write:true` 且非宿主面 ⇒ 进写族，须声明 `sourceRunId` 溯源位）。19 → **20 名**。
+  'owns_coverage',
   'swarm_cc', 'swarm_report', 'task_update', 'wave_plan',
 ]);
 

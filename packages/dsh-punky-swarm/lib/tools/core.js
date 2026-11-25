@@ -37,6 +37,10 @@ import { buildLaneTools, buildDispatchTools, buildMemberStatusTools } from './me
 import { buildHandoffTools } from './handoff-tools.js';
 import { buildSwarmTools } from './swarm-tools.js';
 import { buildTaskTools } from './task-tools.js';
+// 【批 `infra-guards` · lane `guard-impl`】题二覆盖守卫的唯一写面（`owns_coverage`）：
+//   落账 / 只读扫描 / 清除三模式，写面唯一 = `batch.owns`。门与扫描器各自零事件、零写盘
+//   （`state/gates/owns.js` + `state/owns-coverage.js`），事件与 `commitBatch` 全在本工具面承担。
+import { buildOwnsTools } from './owns-tools.js';
 
 export { TEXT_OUTPUT, sessionOf } from './shared.js';
 export { EXEC_TOOLS, assertMemberActionTierC, assertModeActive, lockPath, installDifficultyGuard } from './tier-gate.js';
@@ -142,5 +146,6 @@ export function createCoreTools(ctx, deps) {
     ...buildSwarmTools(cx),
     ...buildMemberStatusTools(cx),
     ...buildTaskTools(cx),
+    ...buildOwnsTools(cx),
   ];
 }

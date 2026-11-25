@@ -734,7 +734,7 @@ test('Q-C 派生化：残留清单现算（旧硬编码清单已失配）+ 检�
   //   `MIXED_LEGACY_TWO_ARG` 那份在册点数自此**只服务下方沙箱反证用例**（`asIsMixed` 的对照值），
   //   不再描述真实仓 —— 真实仓的「零混合」由本行独立锁住（回退即 mixed 非空 ⇒ 判红）。
   assert.deepEqual(mixed, [], '真实仓：D-02 后已无混合既有形态件（在册表仅服务沙箱反证）：' + mixed.join(', '));
-  assert.deepEqual(pureWired.slice().sort(), ['asset-tools.js', 'assign-tools.js', 'core.js', 'handoff-tools.js', 'lane-worktree-tools.js', 'log-tools.js', 'member-tools.js', 'query-tools.js', 'shared.js', 'task-tools.js', 'wave-plan-tools.js'], '已接线且零两参的文件集（现算，11 件 = 三参 24 个调用点的全部落点）');
+  assert.deepEqual(pureWired.slice().sort(), ['asset-tools.js', 'assign-tools.js', 'core.js', 'handoff-tools.js', 'lane-worktree-tools.js', 'log-tools.js', 'member-tools.js', 'owns-tools.js', 'query-tools.js', 'shared.js', 'task-tools.js', 'wave-plan-tools.js'], '已接线且零两参的文件集（现算，12 件 = 三参 25 个调用点的全部落点；`owns-tools.js` 由批 `infra-guards` · lane `guard-impl` 新增，其 `sessionOf(args, exec, resolveBatchSession)` 为三参单点）');
   // 已接线文件数 = 纯已接线 + 混合件（**现算**，不再拿在册表长度当加数——D-02 后两者已不等）
   assert.equal(wired.length, pureWired.length + mixed.length, '已接线文件数 = 纯已接线 + 混合件（现算）');
   // ⑤ 未接线调用点**计数**留档（新增未接线调用点会让本行数字变 ⇒ 审计可见）

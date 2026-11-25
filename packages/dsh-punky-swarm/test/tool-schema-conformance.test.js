@@ -159,6 +159,13 @@ const CASES = {
     success: async (h) => h.byName.role_guide.execute({ role: 'coder' }, EXEC),
     reject: async (h) => h.byName.role_guide.execute({ role: '__no_such_role__' }, EXEC),
   },
+  owns_coverage: {
+    // 【批 `infra-guards` · lane `guard-impl` 补登】题二覆盖守卫的唯一写面（落账 / 只读扫描 / clearOwns）。
+    //   成功路径刻意用 `dryRun:true`（**零写入**：不写台账、不改键、不落事件 —— 普查只验返回值形态，
+    //   不制造副作用）；拒态 = 批不存在 ⇒ 工具层显式 throw（不返回空对象）。
+    success: async (h) => h.byName.owns_coverage.execute({ batchId: C1, dryRun: true }, EXEC),
+    reject: async (h) => h.byName.owns_coverage.execute({ batchId: 'ghost-batch' }, EXEC),
+  },
   taskpack_for: {
     // 【2026-11-07 · G-2 补登（批 `punky-engine-core-deepdive-20261107`）】D 档任务包取件口（只读）。
     //   成功 = 已建批的 lane `l1` 取件（内部调 `composeWorkerPrompt`，与引擎自派路径同一函数）；

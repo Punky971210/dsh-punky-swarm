@@ -479,6 +479,9 @@ const EXPECTED_GOVERNANCE_FACES = Object.freeze([
   'lane_checkpoint_status', 'lane_claim', 'lane_dispatch', 'lane_release',
   'lane_worktree_merge',
   'list_agents', 'log_export', 'member_settle', 'member_set_status',
+  // 【批 `infra-guards` · lane `guard-impl`】`owns_coverage` 入 deny ⇒ 按口径进「引擎治理面」
+  //   （它是题二覆盖守卫的台账写面；成员面被 deny，判据见 `lib/engine/suite.js` 表内注释）。
+  'owns_coverage',
   'role_guide', 'send_message', 'spawn_teammate', 'subagent',
   'subagent_fork', 'swarm_cc', 'swarm_report', 'task_pool',
   'task_update', 'taskpack_for', 'wait_agent', 'wave_plan',

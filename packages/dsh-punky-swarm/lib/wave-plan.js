@@ -43,6 +43,11 @@ import { BLIND_REVIEW_ROLES } from './assembly/schema.js';
 //   禁两套逻辑（T35 L3 要求 `lib/wave-plan.js` 内 `presenceJudge` **定义处 = 0** 且**引用**该标识符）。
 //   无环证明：`lib/**` 内导入 `wave-plan.js` 的只有 `lib/tools/core.js`（不在 gates.ts 的导入图内）。
 import { presenceJudge, declaredKindOf } from './state/gates.js';
+// 题二 lane 级认领声明面 `owns[]` 的**双根路径词法**单点（批 `infra-guards` · lane `guard-impl`；
+//   `normalizeOwnsPath` 的唯一实现处 = `lib/state/owns-coverage.js`，本文件只调用、不另写一份判据）。
+//   无环：`owns-coverage.js` **零 import**（纯函数模块）⇒ 加到 `wave-plan → gates → gates/owns → owns-coverage`
+//   这条既有单向上的末端，不引入任何回边。
+import { normalizeOwnsPath } from './state/owns-coverage.js';
 import { isAbsPath } from './state/constants.js'; // 单点（自有实现收敛改 import）
 // 【批 `punky-type-assert-purge-20261103`】类型守卫：替代 6 处 `Array.isArray(x) ? (x as …) : []`
 //   里「靠断言补元素类型」的写法 —— `Array.isArray` 只窄化到 `any[]`，元素类型仍由断言声明；
@@ -457,6 +462,44 @@ export function normalizeTargetsContract(t) {
         targetsNoChange = t.targetsNoChange;
     }
     return { targets, targetsMarker, targetsNoChange };
+}
+// ── lane 级认领声明面 `owns[]` 归一化（批 `infra-guards` · lane `guard-impl`；判据源 =
+//    `plan/infra-speclang.yaml` 的 `modularity_design.modules[owns_declaration]`）──────────────
+//   语义**单一**：「本 lane 认领写这些路径」。与 `targets` / `produce` / `outputs` 的边界：
+//     · `targets`   = **结算期**「声明的交付文件必须存在且被改动过」（绝对路径、`GATE_TARGET_*`）；
+//     · `produce` / `outputs` = 「本 lane 交付的**报告产物**」（相对批次产物根，如 `exec/x.md`）；
+//     · `owns`      = **派发期**「谁认领写这个路径」（双根相对路径、**不判存在性**）。
+//   三者语义不共享 ⇒ 不合并、不互相借用（`declaredArtifactsOf` 一族**不**收 `owns`：它不是产物）。
+//
+//   风格照 `normalizeTargetsContract`：缺省 `null`（**未声明 ≠ 声明空**）、非法 fail-closed、
+//   **普通 Error**（不新造 `GATE_*` 码 —— 与 targets 现有做法同款，形态错误不另造一套码）。
+//
+//   ⚠ **幂等是硬要求**（R-23 / C-IG-26）：`addPoolTasks` / `addTaskEdges` 会重跑 `buildWavePlan`
+//   把**已落盘**任务再归一化一次；若二次归一改变元素次序或长度，`assertWavePlanImmutable`
+//   （`state/store.js` IMM-2/IMM-3）会判「字段被改写: owns」⇒ **任何声明了 `owns[]` 的批永久无法
+//   追加任务或补依赖边**（正是 `normalizeCheckpoints` 当初被修的形态）。故实现刻意是
+//   「trim + 去重保序、不重排」：`normalizeOwns(normalizeOwns(x))` 与一次归一逐字相等。
+export function normalizeOwns(t) {
+    if (t.owns == null)
+        return null; // 缺省 ⇒ null ⇒ return 字面量**不写该键**（存量批零感知）
+    if (!Array.isArray(t.owns) || t.owns.length === 0) {
+        throw new Error('task ' + t.id + ' owns must be a non-empty string array');
+    }
+    const seen = new Set();
+    const out = [];
+    for (const raw of t.owns) {
+        if (typeof raw !== 'string' || !raw.trim()) {
+            throw new Error('task ' + t.id + ' owns must be non-empty strings');
+        }
+        const p = raw.trim();
+        // 双根词法 fail-closed（绝对路径 / `..` / 空串 / 反斜杠 / `Engine:` 变体一律抛普通 Error）。
+        normalizeOwnsPath(p);
+        if (seen.has(p))
+            continue; // 去重**保序**（不重排 ⇒ 幂等）
+        seen.add(p);
+        out.push(p);
+    }
+    return out;
 }
 export function normalizeCheckpoints(raw) {
     try {
@@ -1308,6 +1351,11 @@ export function buildWavePlan({ batchId, tasks, concurrency = 5, team, assembly,
             //   `{items:[…]}` 原样返回分支（:474-476）保证 ⇒ `addPoolTasks`/`addTaskEdges` 重归一化
             //   不会触发 IMM-2/3「字段被改写」双拒（spec V-2 / V-5）。
             const subtasksRef = normalizeCheckpoints(t.subtasks); // 未声明 ⇒ null ⇒ **不写键**
+            // 【批 `infra-guards` · lane `guard-impl`】`owns[]` 认领声明面的归一化（题二）。
+            //   ⚠ 这里只**算**不**落**——落盘必须靠下方 return 字面量里的 `...(ownsRef !== null ? { owns: ownsRef } : {})`。
+            //   同一文件已因「只归一化、不写进白名单 return」踩过两次（`:1336-1340` subtasks /
+            //   `:1364-1367` singleArtifactWrite）；这是第三次机会，两处**必须同时存在**。
+            const ownsRef = normalizeOwns(t);
             const contractRef = (() => {
                 if (t.contract == null)
                     return null; // 缺省 ⇒ 不写键（读取方按 null 处理，兼容存量批）
@@ -1338,6 +1386,14 @@ export function buildWavePlan({ batchId, tasks, concurrency = 5, team, assembly,
                 //   恒 false）⇒ 强制面形同未声明。缺省**不写键**（存量批零感知：未声明的任务上
                 //   `'subtasks' in task === false`，spec V-4 逐字可核）。
                 ...(subtasksRef !== null ? { subtasks: subtasksRef } : {}),
+                // 【批 `infra-guards` · lane `guard-impl`】**`tasks[].owns` 真落盘**（B-8 的第三处同型坑）：
+                //   本 return 是**逐字段枚举**的字面量（没有 `...t` 展开）⇒ 少了这一行，`normalizeOwns`
+                //   的结果在持久化时被白名单**静默丢弃** ⇒ 派发门 `scanOwnsCoverage` 恒读不到 `owns[]`
+                //   ⇒ 守卫 `enabled` 永远 false ⇒ 题二全部 AC 绿而功能不存在（且**不报错**）。
+                //   缺省**不写键**（`ownsRef === null` ⇒ 存量批的 `'owns' in task === false`，读面零变化）。
+                //   判据：`spec/probe/owns-persist-probe.mjs` 的 `persist.owns_in_task=true`
+                //   （同探针的 `persist.subtasks_in_task=true` 是对照组：同一机制下的既有落盘字段）。
+                ...(ownsRef !== null ? { owns: ownsRef } : {}),
                 // 【pk-impl · R-4】**`tasks[].contract` 真落盘**：缺省不写键；非法在上方 `contractRef` 处
                 //   fail-closed 抛（普通 Error）。
                 ...(contractRef !== null ? { contract: contractRef } : {}),

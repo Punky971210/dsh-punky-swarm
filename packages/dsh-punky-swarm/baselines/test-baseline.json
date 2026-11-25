@@ -32,6 +32,14 @@
       "tests": 2,
       "todos": 0
     },
+    "test/acceptance-coverage-gate.test.js": {
+      "asserts": 61,
+      "blankLines": 34,
+      "lines": 395,
+      "tautologies": 0,
+      "tests": 19,
+      "todos": 0
+    },
     "test/agent-channels.test.js": {
       "asserts": 35,
       "blankLines": 20,
@@ -603,7 +611,7 @@
     "test/engine-dispatch.test.js": {
       "asserts": 202,
       "blankLines": 58,
-      "lines": 859,
+      "lines": 862,
       "tautologies": 0,
       "tests": 41,
       "todos": 0
@@ -766,6 +774,14 @@
       "lines": 262,
       "tautologies": 0,
       "tests": 7,
+      "todos": 0
+    },
+    "test/fragility-diagnostics.test.js": {
+      "asserts": 38,
+      "blankLines": 36,
+      "lines": 287,
+      "tautologies": 0,
+      "tests": 6,
       "todos": 0
     },
     "test/g10-accept-edge.test.js": {
@@ -1104,6 +1120,14 @@
       "tests": 6,
       "todos": 0
     },
+    "test/handoff-assert-guard.test.js": {
+      "asserts": 57,
+      "blankLines": 38,
+      "lines": 349,
+      "tautologies": 0,
+      "tests": 16,
+      "todos": 0
+    },
     "test/handoff-authz.test.js": {
       "asserts": 54,
       "blankLines": 42,
@@ -1400,6 +1424,14 @@
       "tests": 15,
       "todos": 0
     },
+    "test/machine-rules-completeness.test.js": {
+      "asserts": 38,
+      "blankLines": 21,
+      "lines": 197,
+      "tautologies": 0,
+      "tests": 12,
+      "todos": 0
+    },
     "test/machine.test.js": {
       "asserts": 35,
       "blankLines": 20,
@@ -1427,7 +1459,7 @@
     "test/mcp-data-plane.test.js": {
       "asserts": 71,
       "blankLines": 42,
-      "lines": 518,
+      "lines": 521,
       "tautologies": 0,
       "tests": 12,
       "todos": 0
@@ -1526,6 +1558,30 @@
       "lines": 215,
       "tautologies": 0,
       "tests": 7,
+      "todos": 0
+    },
+    "test/owns-coverage.test.js": {
+      "asserts": 40,
+      "blankLines": 26,
+      "lines": 256,
+      "tautologies": 0,
+      "tests": 9,
+      "todos": 0
+    },
+    "test/owns-dispatch-gate.test.js": {
+      "asserts": 101,
+      "blankLines": 62,
+      "lines": 539,
+      "tautologies": 0,
+      "tests": 15,
+      "todos": 0
+    },
+    "test/owns-hardening.test.js": {
+      "asserts": 17,
+      "blankLines": 20,
+      "lines": 144,
+      "tautologies": 0,
+      "tests": 2,
       "todos": 0
     },
     "test/p2-deps-compat.test.js": {
@@ -1760,6 +1816,14 @@
       "tests": 4,
       "todos": 0
     },
+    "test/root-pkg-derived-sync.test.js": {
+      "asserts": 3,
+      "blankLines": 10,
+      "lines": 101,
+      "tautologies": 0,
+      "tests": 1,
+      "todos": 0
+    },
     "test/roster-identity-fallback.test.js": {
       "asserts": 42,
       "blankLines": 20,
@@ -1832,6 +1896,14 @@
       "tests": 4,
       "todos": 0
     },
+    "test/settle-output-gate.test.js": {
+      "asserts": 57,
+      "blankLines": 28,
+      "lines": 303,
+      "tautologies": 0,
+      "tests": 16,
+      "todos": 0
+    },
     "test/shell-text.test.js": {
       "asserts": 12,
       "blankLines": 10,
@@ -1883,7 +1955,7 @@
     "test/suite-consistency-and-hot.test.js": {
       "asserts": 43,
       "blankLines": 20,
-      "lines": 387,
+      "lines": 391,
       "tautologies": 0,
       "tests": 5,
       "todos": 0
@@ -1947,7 +2019,7 @@
     "test/tool-descriptor.test.js": {
       "asserts": 71,
       "blankLines": 19,
-      "lines": 240,
+      "lines": 242,
       "tautologies": 0,
       "tests": 10,
       "todos": 0
@@ -1963,7 +2035,7 @@
     "test/tool-schema-conformance.test.js": {
       "asserts": 18,
       "blankLines": 23,
-      "lines": 396,
+      "lines": 403,
       "tautologies": 0,
       "tests": 2,
       "todos": 0
@@ -1971,7 +2043,7 @@
     "test/tools.test.js": {
       "asserts": 108,
       "blankLines": 44,
-      "lines": 501,
+      "lines": 504,
       "tautologies": 0,
       "tests": 23,
       "todos": 0
@@ -2168,6 +2240,14 @@
       "tests": 8,
       "todos": 0
     },
+    "test/wave-plan-seat-collision.test.js": {
+      "asserts": 45,
+      "blankLines": 30,
+      "lines": 332,
+      "tautologies": 0,
+      "tests": 12,
+      "todos": 0
+    },
     "test/wave-plan-subtasks.test.js": {
       "asserts": 34,
       "blankLines": 32,
@@ -2243,13 +2323,13 @@
     "test/write-provenance.test.js": {
       "asserts": 46,
       "blankLines": 29,
-      "lines": 284,
+      "lines": 287,
       "tautologies": 0,
       "tests": 14,
       "todos": 0
     }
   },
-  "generatedAt": "2026-11-23T13:50:23Z",
+  "generatedAt": "2026-11-25T11:08:10Z",
   "generatedBy": "scripts/baseline-snapshot.mjs",
   "kind": "test-baseline",
   "metricSemantics": {
@@ -2260,15 +2340,15 @@
     "tests": "top-level `test(` call sites in code region (test.todo excluded)",
     "todos": "`test.todo(` call sites in code region"
   },
-  "reason": "批次 punky-dm-engine-20261123 / m1 F-2 修：agent-descriptor 增上界成员断言（禁数量锚点）导致的 test/ 行数变化",
+  "reason": "infra-guards 入库补：登记 owns-hardening（Leader 硬化）+ 补齐 owns-coverage / owns-dispatch-gate 三条未登记用例件",
   "schema": 1,
   "totals": {
-    "asserts": 12338,
-    "blankLines": 7115,
-    "files": 281,
-    "lines": 75313,
+    "asserts": 12795,
+    "blankLines": 7420,
+    "files": 291,
+    "lines": 78241,
     "tautologies": 0,
-    "tests": 2578,
+    "tests": 2686,
     "todos": 0
   }
 }

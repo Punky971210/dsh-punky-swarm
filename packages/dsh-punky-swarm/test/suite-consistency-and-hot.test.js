@@ -91,9 +91,13 @@ const FROZEN_DENY = [
   //   原有两条保留理由已随名单一起下沉到 `lib/governance/host-tools.js` 的注释（wait_agent 保留、
   //   AG-20 席位拉起面），此处不再手写第二份名单。
   ...HOST_CONTINUATION_SUBSET,
+  // 【批 `infra-guards` · lane `guard-impl`】`owns_coverage` 入 deny：题二覆盖守卫的台账是「规格
+  //   `created[]` 有没有人承接」的**证据面**，被判定的恰是 exec 成员 ⇒ 不得由成员改写自己的证据面
+  //   （与 `batch_tasks_add` / `task_update` 的图变更口径同向）。追加在**末尾**，既有 18 项相对顺序逐字不变。
+  'owns_coverage',
 ];
 /** P3a 之后新增的 deny 项（用于「旧 13 项相对顺序逐字不变」的过滤判据）。 */
-const POST_LEGACY_DENY_ADDED = ['batch_control', 'batch_tasks_add', 'task_update', 'lane_worktree_merge', 'interrupt_agent', 'list_agents', 'wait_agent', 'spawn_teammate'];
+const POST_LEGACY_DENY_ADDED = ['batch_control', 'batch_tasks_add', 'task_update', 'lane_worktree_merge', 'interrupt_agent', 'list_agents', 'wait_agent', 'spawn_teammate', 'owns_coverage'];
 const FROZEN_MODE_GATED = [
   'assign_check', 'wave_plan', 'member_set_status', 'member_settle', 'batch_phase',
   'lane_dispatch', 'lane_claim', 'lane_release',

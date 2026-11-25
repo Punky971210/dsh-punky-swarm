@@ -81,6 +81,12 @@ import { buildSettleOutput } from './gates/settle-output.js';
 //   同款形态：只 import `./gates/detect.js`（叶）＋ node 内置；判据原料（subtask 明细）由调用方按 `prims`
 //   注入 ⇒ 不 import `../resume.js`，不成环。corpus 只**读**批次产物根下的 `audit/gap-list.*`（零写盘）。
 import { buildAcceptanceCoverage } from './gates/acceptance-coverage.js';
+// 【批 `infra-guards` · lane `guard-impl`】题二 exec 派发门（G2，孤儿产物覆盖）builder。
+//   同款形态：只 import `./gates/detect.js`（叶）＋ `../owns-coverage.js`（**零 import** 纯函数叶）
+//   ⇒ 不 import `../../wave-plan.js`（会与 `wave-plan.js:45` 的既有导入成环），不成环。
+//   门是**纯判定**（零写盘 / 零事件 / 不读文件）；事件与 `commitBatch` 由调用方
+//   `state/store/member.js` 的 G2 插点承担（与 entry / targets / checkpoints / settle-output 同款契约）。
+import { buildOwns } from './gates/owns.js';
 import { declaredKindOf, emptyReasonOf, substantiveContentOf } from './gates/presence.js';
 // 【RQ-8 / N-06 · env 阀单点】门禁环境阀的唯一读点（`lib/state/gates/env-gate.js`）。
 //   收敛前 `process.env.GATE_*` 散在 3 个 builder（command / status / targets）共 5 处 ⇒ 无法审计
@@ -394,10 +400,14 @@ function assembleGates(cx) {
     // 验收项覆盖反查门（B-J5，码 `GATE_ACCEPTANCE_UNCOVERED`）：同一形态。
     const acv = buildAcceptanceCoverage(cx);
     Object.assign(cx, acv);
-    return { ...e, ...p, ...x, ...c, ...t, ...m, ...s, ...f, ...cp, ...so, ...acv };
+    // 题二 exec 派发门（G2，批 `infra-guards`）：同一契约（纯判定 + 调用方发射事件）。
+    //   位置刻意**追加在末尾**：既有 12 个 builder 的构建序零改动（构建期解构依赖前序槽位）。
+    const ow = buildOwns(cx);
+    Object.assign(cx, ow);
+    return { ...e, ...p, ...x, ...c, ...t, ...m, ...s, ...f, ...cp, ...so, ...acv, ...ow };
 }
 /** 导出面装配（原 `return {...}` 字面量逐字保留于下方；键序即对外契约）。 */
 function composeGates(parts) {
     // TD-21 / N-13：`gateStatus`（兼容外壳）+ 两个批级入口（`gateStatusOfBatch` / `gateStatusMapOfBatch`）同面导出。
-    return { checkEntryGate: parts.checkEntryGate, checkPlanContract: parts.checkPlanContract, checkExitGate: parts.checkExitGate, checkNeedHumanGate: parts.checkNeedHumanGate, checkCommandGate: parts.checkCommandGate, checkTargetsGate: parts.checkTargetsGate, checkCompleteGate: parts.checkCompleteGate, checkSettleHandoffGate: parts.checkSettleHandoffGate, gateStatus: parts.gateStatus, gateStatusOfBatch: parts.gateStatusOfBatch, gateStatusMapOfBatch: parts.gateStatusMapOfBatch, teamAssetViewOf: parts.teamAssetViewOf, presenceJudge, checkCheckpointsDispatchGate: parts.checkCheckpointsDispatchGate, checkCheckpointsSettleGate: parts.checkCheckpointsSettleGate, checkSettleOutputGate: parts.checkSettleOutputGate, checkAcceptanceCoverage: parts.checkAcceptanceCoverage };
+    return { checkEntryGate: parts.checkEntryGate, checkPlanContract: parts.checkPlanContract, checkExitGate: parts.checkExitGate, checkNeedHumanGate: parts.checkNeedHumanGate, checkCommandGate: parts.checkCommandGate, checkTargetsGate: parts.checkTargetsGate, checkCompleteGate: parts.checkCompleteGate, checkSettleHandoffGate: parts.checkSettleHandoffGate, gateStatus: parts.gateStatus, gateStatusOfBatch: parts.gateStatusOfBatch, gateStatusMapOfBatch: parts.gateStatusMapOfBatch, teamAssetViewOf: parts.teamAssetViewOf, presenceJudge, checkCheckpointsDispatchGate: parts.checkCheckpointsDispatchGate, checkCheckpointsSettleGate: parts.checkCheckpointsSettleGate, checkSettleOutputGate: parts.checkSettleOutputGate, checkAcceptanceCoverage: parts.checkAcceptanceCoverage, checkOwnsDispatchGate: parts.checkOwnsDispatchGate };
 }

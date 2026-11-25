@@ -60,6 +60,14 @@ export const SUITE_TOOLS = Object.freeze([
   entry('role_guide', 'read', false, false, false),
   entry('taskpack_for', 'read', false, false, false),
   entry('handoff_accept', 'blackboard', false, false, true),
+  // 【批 `infra-guards` · lane `guard-impl`】题二覆盖守卫的唯一写面（写 `batch.owns` 台账）。
+  //   `memberDeny: true` —— 台账是「规格 `created[]` 有没有 lane 承接」这条判据的**证据面**，
+  //     而被判定的恰是 exec 成员；让被判方改写自己的证据面 = 自证放行（与 `batch_tasks_add` /
+  //     `task_update` 同口径：成员不得改图，也不得改判图的那道门的判据原料）。落账时机是
+  //     「规格落盘后、exec 派发前」——本就是 Leader 侧动作。
+  //   `modeGate: false` —— 本工具不过 `assertModeActive`（写模式只过属主门 `authorizeBatchWrite`）；
+  //     故不变量 `modeGate ⊆ memberDeny` 保持，且不引入未实现的模式门。
+  entry('owns_coverage', 'blackboard', false, true, true),
 ]);
 
 function memberDenyTools() {

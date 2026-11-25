@@ -162,3 +162,18 @@ export const EVT_GATE_SETTLE_EMPTY_OUTPUT = 'gate.settle.empty_output';
 //   载荷：`{ lane, code, uncovered: string[], covered: [{id, evidence, source}], acceptance: [{id, acceptance}],
 //            problems: string[], corpusProblems?: string[] }`。
 export const EVT_GATE_ACCEPTANCE_UNCOVERED = 'gate.acceptance.uncovered';
+
+// ── batch `infra-guards` · 题二「规格要了、没人产」覆盖守卫（owns）────────────────────────────────
+// 命名纪律（判据源 = `plan/infra-speclang.yaml` 的 `modules[owns_dispatch_hook]`）：常量名一律
+//   `EVT_<NAME>`（与本文件既有 70 条同一约定），调用点写 `EVT.EVT_<NAME>`。**不得**写成
+//   `EVT.OWNS_RECORDED` —— 那会引入一个不带 `EVT_` 前缀的常量名，破坏本文件约定。
+// 发射位（三处，全部由**调用方**发射；门与扫描器自身零事件）：
+//   · `EVT_GATE_OWNS_BLOCKED` ← `state/store/member.js#setMember` 的 G2 派发门拒态
+//   · `EVT_OWNS_RECORDED`     ← `tools/owns-tools.js#owns_coverage` 落账（写 `batch.owns` 台账）
+//   · `EVT_OWNS_SCAN`         ← `tools/owns-tools.js#owns_coverage` 只读扫描 / `clearOwns` 清除
+// `gate.*` 前缀 ⇒ `lib/client.js` 的 `/^gate\./` 人话兜底映射自动生效（后两个是工具面留痕、
+//   不是门禁拒态，故不带该前缀）。
+//   载荷（BLOCKED）：`{ lane, code, problems: string[], reportOnly, waived, duplicateOwners, deadWaiver, staleSource }`。
+export const EVT_GATE_OWNS_BLOCKED = 'gate.owns.blocked';
+export const EVT_OWNS_RECORDED = 'owns.recorded';
+export const EVT_OWNS_SCAN = 'owns.scan';

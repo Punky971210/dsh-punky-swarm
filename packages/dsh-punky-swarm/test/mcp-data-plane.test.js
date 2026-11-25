@@ -50,6 +50,9 @@ const EXPECTED_EXPOSED_DECLARED = Object.freeze([
   'artifact_types', 'asset_claim', 'batch_control', 'batch_phase', 'batch_status',
   'batch_tasks_add', 'gate_status', 'handoff_accept', 'handoff_submit', 'handoff_view',
   'lane_checkpoint_status', 'list_agents', 'log_export', 'member_settle', 'member_set_status',
+  // 【批 `infra-guards` · lane `guard-impl`】`owns_coverage`（kind:'blackboard'）⇒ 进声明面（21 → 22 件）；
+  //   **不进可调面**（不在 `RESIDENT_TOOL_NAMES`）⇒ 两态差集仍为空。
+  'owns_coverage',
   'role_guide', 'task_pool', 'task_update', 'taskpack_for', 'wait_agent', 'wave_plan',
 ]);
 /** 常驻可调面（MCP `tools/list` 的唯一判据主体；与 `RESIDENT_TOOL_NAMES` 逐名一致）。 */

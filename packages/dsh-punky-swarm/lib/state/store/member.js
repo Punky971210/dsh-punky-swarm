@@ -21,6 +21,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import * as schema from '../../schema.js';
 import * as machine from '../machine.js';
 import * as EVT from '../event-types.js';
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
 import { laneProgressClear } from '../resume.js';
 // 【批 `punky-checkpoint-enforce-20261112` · lane `e2-gate`】G1 派发门的判据原料（**参数注入**，非门内 import）。
 //   方向 = store → resume（既有分层）；门模块 `state/gates/checkpoints.js` 只判不遍历，
@@ -47,6 +49,22 @@ export const CHECKPOINT_PRIMITIVES = Object.freeze({
 import { EXEMPT_GATE_CODES, normalizeExemptPayload } from '../lane-exempt.js';
 import { countConsecutiveFailedSettles, laneHandoffGapPayload } from './events.js';
 const EVT_LANE_EXEMPT_INHERITED = EVT.EVT_LANE_EXEMPT_INHERITED;
+
+// 派发点读规格算 sha256（批 `infra-guards` · lane `guard-impl`；R-22 / C-IG-24 / C-IG-22）。
+//   **读文件只发生在这里**，门（`state/gates/owns.js`）保持纯判定、不读盘 —— C-IG-22 禁的是
+//   「门模块自己读文件」，不是禁「调用方把事实传进来」（门的其余入参 sessionId/batchId/batch/lane
+//   本来就是调用方提供的）。读取发生在派发点、判断发生在门里，两边职责都干净。
+//   `null` 的三种语义合并为一：台账无 `source.specPath` / 路径读不到 / 读失败 ⇒ 门**不判**陈旧。
+//   ⚠ **不解析 YAML**（C-IG-16）：只做字节级 sha256 绑定。
+function currentSpecShaOf(batch) {
+  const specPath = batch?.owns?.source?.specPath;
+  if (typeof specPath !== 'string' || specPath.length === 0) return null;
+  try {
+    return createHash('sha256').update(fs.readFileSync(specPath)).digest('hex');
+  } catch {
+    return null;
+  }
+}
 
 export function buildMember(cx) {
   const { gates, readBatch, newEvent, commitBatch, appendGatePayloadEvents, runMergedGateChain, laneExemptClear, applyLaneExemptOnDispatch, makeContractMissingSink, conditionFileExists, emitStateChange, escalatePausedWrite, ratchet } = cx;
@@ -134,6 +152,29 @@ export function buildMember(cx) {
         batch.updatedAt = new Date().toISOString();
         commitBatch(sessionId, batchId, batch);
         throw new Error(ck.code + ': ' + (ck.problems ?? []).join('；'));
+      }
+      // ── G2 · 题二 exec 派发门（孤儿产物覆盖；批 `infra-guards` · lane `guard-impl`）──────────────
+      //   门序：entry 门 → G1 checkpoint 派发门 → **本门**——放在 checkpoint 之后，避免两个码同时出现
+      //   （与 G1 的「门序」纪律一致）。零状态变更口径同 G1：lane 仍 pending、无句柄、无 `member.dispatch`、
+      //   批相位不变（本处不做任何 `applyMemberTransition` 写入 ⇒ 拒态零写入可机械复验，C-IG-21）。
+      //   **层谓词由门自己判**（判定树⓪）：本处**不做** `layer` 分流——两处各有一份层判据会漂；
+      //   对 plan / audit 层 lane 调用门时它返回 `{ok:true, enabled:false}`，本处据此零事件零写入。
+      //   `enabled:false`（存量批 / 无关批）同样零事件零写入（C-IG-5 零感知）。
+      const ownsVerdict = gates.checkOwnsDispatchGate(sessionId, batchId, batch, lane, currentSpecShaOf(batch));
+      if (!ownsVerdict.ok) {
+        batch.events.push(newEvent(EVT.EVT_GATE_OWNS_BLOCKED, {
+          lane,
+          code: ownsVerdict.code,
+          problems: ownsVerdict.problems ?? [],
+          reportOnly: ownsVerdict.reportOnly ?? [],
+          waived: ownsVerdict.waived ?? [],
+          duplicateOwners: ownsVerdict.duplicateOwners ?? [],
+          deadWaiver: ownsVerdict.deadWaiver ?? [],
+          staleSource: ownsVerdict.staleSource === true,
+        }));
+        batch.updatedAt = new Date().toISOString();
+        commitBatch(sessionId, batchId, batch);
+        throw new Error(ownsVerdict.code + (ownsVerdict.problems?.length ? ': ' + ownsVerdict.problems.join('；') : ''));
       }
       if (exempt != null) {
         exemptGrant = normalizeExemptPayload(exempt);
