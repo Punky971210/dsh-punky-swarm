@@ -129,3 +129,48 @@
 > **本批已就地修掉的两条（不留 followup）**：`F1` `events.js` 发射点计数不实（原写「五个」时实为 6、接线后 8）—— 改为**不写死数字 + 给复算口径**（在 `lib/**` 内数 `laneHandoffGapPayload(` 调用点）+ 记当前实测 8；`F5` `handoff_submit` 的 description 写「多行（≥3 行）」而代码是「换行 ≥3（= 4 行）」—— 已按代码口径改文案。
 > **一条流程教训**：该批规格把 docstring 里**已经腐烂的「五个」当事实**，于是要求「同步为 6」—— 把腐烂数字又抄了一遍。**规格里凡出现站点数/条数这类会漂移的量，一律写成「口径 + 复算命令 + 当前实测值」，不写死。**
 > **一条操作事实（不可宣称面）**：断言守卫的切点 `HANDOFF_ASSERTION_STRICT_SINCE = 2026-11-26T00:00:00.000Z` 在**未来** ⇒ 本机 10/10 真实批当前 `strict=false`，即**新判据对现存批只告警、不拒**。任何「fail-closed 已在生产生效」的说法在切点之前都不成立。
+
+## 八、2026-11-25 代码评审遗留（sdflow 三镜）+ **原迭代计划冻结**
+
+> **冻结声明（用户 2026-11-25 裁决）**：原已批准迭代计划（`punky-iter-arch-20261123` 的 9 项 / 3 波）**冻结**——
+> Wave 3（`B-4` 探针三态 + `B-J6` `baselines/**` 守卫 + 0w 机械面）**不开工**；引擎侧另有一个外部对照项目
+> （`https://github.com/agentscope-ai/AgentTeams`）在调研，结果出来再定后续。本节是**解冻时的最短入口**：
+> 每条 finding 都带可复现判据，不需要重跑评审。
+>
+> 评审对象 = `8117e2b..6b7d804`（6 提交 / 91 文件 / +5915 / −146），索引 = codegraph 9611 节点 + code-review-graph
+> （`built_at_sha=6b7d804`、`head_matches_build=true`）。报告全文：`reports/code-review-20261125.md`
+> 由会话产物根另行落盘同名文件。**代码零改动**——本节只登记，不修。
+
+### 8.1 结论与计数
+
+**有条件通过**：block 0 / major 3 / minor 5 / nit 2。10 条 finding 全部由 Leader **独立复现**（不采信子代理自述），
+子代理另报的 3 条 dismissed 经复核认可（corpus 读失败只可能误拒 / `acceptance` 缺省 opt-in / 非字符串断言链上不可达）。
+
+**病根（一句话）**：三条 major 与两条 minor 同族 —— **新加的判据面各漏一个正交维度**
+（layer / 能力位开关 / 人工裁决归属 / 模属主模式 / 计数 / 文案消费点）。说明「加门」这件事的失败模式
+（判据面完备性）还没有自己的机检覆盖；这是比逐个修 finding 更值得做的一层。
+
+### 8.2 遗留表
+
+| 编号 | 级别 | 位置 | 现象 | 复现判据 | 处置 |
+| --- | --- | --- | --- | --- | --- |
+| `R-1` | **major** | `lib/state/owns-coverage.js:124` `ownsOfTasks` | 索引不看 `layer`：**plan/audit 层一句 `owns[]` 即可让 exec 派发门放行**（认领 ≠ 生产） | `{e1,exec}` + `{p1,plan,owns:['backend/x.py']}` + 台账 ⇒ 门 `ok:true, blocking:[]` | 修：索引只收 `layer==='exec'`（无 layer 的 generic 批需显式留注释）；补对照组「plan 层认领仍报 `GATE_OWNS_ORPHAN`」 |
+| `R-2` | **major** | `lib/tools/handoff-assert-guard.js:86` | 读阈值但**无视 `injectBudget.enabled`**：关掉能力位写侧仍拒；且裸 `{enabled:false}` ⇒ **裸 `TypeError`**（非 `GATE_*`，违背工具对外契约）。装配层对 `enabled!==true` 零校验（`lib/assembly/schema.js:121`）⇒「只写 `{enabled:false}`」这种最自然的关法必崩 | ① `assertionVerdictOf(['x'*3073], {enabled:false, perItemBytes:3072, perBlockBytes:12288})` ⇒ `GATE_HANDOFF_ASSERTION_TOO_LONG`；② 同调用传 `{enabled:false}` ⇒ `TypeError: assertionVerdictOf: thresholds 须含有限正数字段` | 修：`enabled===false ⇒ skipped:'capability-disabled'`（与读侧同开关）；阈值非法改走 `GATE_*` 码。**注**：读侧另有既有缺陷 `§七 F3`（`handoff_view` 的 `const deps` 遮蔽闭包）⇒ **关掉 `injectBudget` 这条路今天两头都不通**，两条宜同批修 |
+| `R-3` | **major** | `lib/state/gates/acceptance-coverage.js:88` + `lib/state/store/member-gates.js:303` | `acceptance-waiver:<任意非空>` 即放行，并把事件记成 **`EVT_HUMAN_DECISION`** ⇒ 一行 AI 文本与真人裁决在审计面上不可区分（同仓 `HUMAN_EVIDENCE_RE` 是更严先例） | `member_settle` note 含 `acceptance-waiver: ok` ⇒ 门放行 + 事件类型 = `human.decision` | 修：理由复用 `human:` 族格式（或至少要求前缀）；事件改独立类型，不打 `EVT_HUMAN_DECISION`；空理由 `waiverRejected:'empty-reason'` 保留 |
+| `R-4` | minor | `lib/tools/owns-tools.js:162` | 属主门只挂 record/clear；**scan 模式照样 `commitBatch`**（写事件 + `updatedAt` + rev），文案却称「只读扫描」 | 传显式 `session` 指向他会话批 + 不带 `requiredCreated` ⇒ 事件写入成功且未过 `authorizeBatchWrite` | 修：属主门移到三模式之外统一施行（`dryRun` 已是真零写入通道） |
+| `R-5` | minor | `lib/state/vocabulary.json:6` | `meta.counts.gateCodes=69`，实测 **72**（基线 `8117e2b` 是 64/64 自洽 ⇒ 本轮引入的算术漂移；`check-vocab-counts` 有意不读该字段，故机器不红） | `node -e "const v=require('./lib/state/vocabulary.json');[v.gates.length, v.meta.counts.gateCodes]"` | 修（一行改 72） |
+| `R-6` | minor | `lib/state/store/member.js:91` | 文案仍称「`merged` 不受本要求约束」，与本轮 `GATE_SETTLE_EMPTY_OUTPUT`（note 轴对 merged 一致适用）**直接相反** ⇒ 会被拒的人按文案去踩下一道门 | 读该行 + 对照 `lib/state/gates/settle-output.js:72` | 修（改成「merged 由空产物门单独判 note 非空」） |
+| `R-7` | minor | `lib/tools/handoff-assert-guard.js:117` | 默认 `perBlockBytes/3 = 4096 > perItemBytes = 3072` ⇒「超块三分之一」判据**永不决定性**（3073 只命中 per-item，4097 才两条同现）；两条同源数字之间无关系式 | `assertionVerdictOf(['x'*3073], 默认阈值)` 与 `4097` 的 `reasons` 对比 | 缓。真要它生效需在 `schema.js` 加 `perBlockBytes/3 >= perItemBytes` 关系式；否则在描述里注明「默认被 per-item 支配」 |
+| `R-8` | minor | `test/owns-dispatch-gate.test.js:254` | `C443` 以**真实用户目录**下 p-b/p-c/p-d 批次为前提，缺失即 `t.skip` ⇒ 换机 / 清目录 / CI 上该面恒跳过（skip ≠ pass） | 隔离 HOME 跑该文件 ⇒ 该用例 skip | 缓/修：三批任务骨架脱敏成 `test/fixtures/` 最小样本，真实目录检查降为附加项 |
+| `R-9` | nit | `lib/tools/owns-tools.js:250` | 台账不存在时 `clearOwns` 返回 `wrote:false`，文案仍称「已删」（幂等重试看到与事实不符的陈述） | 对无台账批调 `clearOwns` ⇒ `wrote:false` + note 含「已删」 | 修（一句三元） |
+| `R-10` | nit | `lib/tools/owns-tools.js:61` | `specPath` 由入参直达 `readFileSync`，落进台账后又被派发门反复读，全程无路径约束（同机同权，失败已降级为「不判陈旧」） | 读 `readSpecSha256` + `member.js#currentSpecShaOf` | 不必修（若将来 `owns_coverage` 下放成员面再收紧） |
+
+### 8.3 解冻时的最短路径
+
+1. **修 `R-1..R-6` + `R-9`（≈25 行 + 4 条对照组用例）**，建议独立小批（勿并入 Wave 3）；`R-2` 与 `§七 F3` 同批修（同一个能力位的两头）。
+2. 修完再解冻 Wave 3（`B-4` 探针三态 / `B-J6` `baselines/**` 守卫）—— 注意 `B-J6` 的前提已被两轮基线重冻改变，动工前先定「基线改写权归属」。
+3. 与本节同源的观察项（不属 finding）：词表 3 条新码标 `since: 0.6.3` 而 `package.json` 仍是 `0.6.2`；该批审计产物 `artifacts/infra-guards/audit/infra-accept.md` 仍写「不通过 / blocking 3」（事后已由 Leader 修掉，报告未复写）⇒ 读者须以 merged note + 相位事由为准。
+
+> **评审方法学的一条硬教训（供下一轮复用）**：本轮「加门」的产出质量与**门的骨架**高度正相关（纯函数 / 门序 / 拒态零写入 / 写面唯一 —— 四条都做对的模块零 major），
+> 而与**判据面的正交维度是否被枚举**高度负相关（漏一个维度 = 一条 major）。⇒ 下一轮加门前应先列「判据涉及的全部维度」（层 / 开关 / 归属 / 模式 / 计数 / 文案），
+> 再让每条维度都带一个可证伪用例，最后才写实现。
