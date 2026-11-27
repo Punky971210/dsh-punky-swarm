@@ -16,14 +16,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 
 // 产物面工具（自 `lib/tools/core.js` **原样搬移**）：artifact_types（类型注册表，只读）/ asset_claim（归位）。
-import { hostOf } from './host-binding.js';
+import { toolSpec } from './spec.js';
 import { TEXT_OUTPUT, sessionOf } from './shared.js';
 import { artifactTypesView } from '../artifact-types.js';
 
 export function buildArtifactTools(cx) {
-  const { defineTool } = hostOf(cx);
   return [
-    defineTool({
+    toolSpec({
       name: "artifact_types",
       description: "产物类型注册表（只读）：列出产物类型 → 层/目录前缀约定，供 wave_plan 声明产物时对齐。",
       parameters: {},
@@ -39,11 +38,10 @@ export function buildArtifactTools(cx) {
 }
 
 export function buildAssetClaimTools(cx) {
-  const { defineTool } = hostOf(cx);
   const { store, deps = {} } = cx;
   const { resolveBatchSession } = deps;
   return [
-    defineTool({
+    toolSpec({
       name: "asset_claim",
       description: "归位：把产物注册为批次资产——复制 source 进 <artifacts>/<batchId>/<target>（保留内容，不移动），落 asset.claimed 事件，返回批次内路径供 wave_plan consume/produce 声明。target 必须是批次内相对路径（拒绝 .. 与绝对路径）。引擎产物根 = <~/.dsh/punky-preset>/sessions/<sessionId>/artifacts/<batchId>/，Leader 直做与成员按工作区落盘的产物结算前都应经本工具归位到该根下。",
       parameters: {sourceRunId:{"type":"string","description":"来源 run（缺省取 agent.session.id），缺失即拒"},"batchId":{"type":"string","required":true,"description":"批次 ID"},"source":{"type":"string","required":true,"description":"源文件绝对路径（已直做产物）"},"target":{"type":"string","required":true,"description":"批次内目标路径（相对 artifacts/<batchId>/，不得含 .. 或绝对路径）"},"session":{"type":"string","description":"批次归属会话（缺省=当前执行会话）"}},

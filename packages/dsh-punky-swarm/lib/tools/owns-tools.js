@@ -37,7 +37,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //   规格 `impacted_files.created[]` 的抽取由能读规格的一方（spec lane）机械完成后**传进来**，
 //   本工具只做「非空字符串数组 → 台账 + sha256 绑定」。
 
-import { hostOf } from './host-binding.js';
+import { toolSpec } from './spec.js';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 
@@ -90,11 +90,10 @@ function reportOf(batch, currentSpecSha) {
 }
 
 export function buildOwnsTools(cx) {
-    const { defineTool } = hostOf(cx);
     const { deps, store } = cx;
     const { resolveBatchSession } = deps ?? {};
     return [
-        defineTool({
+        toolSpec({
             name: 'owns_coverage',
             description: '题二覆盖守卫的唯一写面与只读扫描口。三模式：① 落账（传 requiredCreated，把规格 impacted_files.created[] 机械抽取结果写进 batch.owns 台账并绑定规格 sha256）；② 只读扫描（都不传，用既有台账算 blocking/reportOnly/waived/deadWaiver/staleSource）；③ 清除（clearOwns:true，删 batch.owns 键回到 enabled:false 零感知态，这是唯一停用口）。dryRun:true ⇒ 零写入只回报告。互斥：clearOwns 与 requiredCreated 不得同传；requiredCreated:[] 必须带 noRequirementReason。判据：blocking = requiredCreated − waivedCreated − ∪lane.owns（必覆盖）；reportOnly = reportOnlyModified − waivedCreated − ∪lane.owns（只报不拦）；deadWaiver = waivedCreated − (requiredCreated ∪ reportOnlyModified)。engine: 前缀 = 引擎包根相对，裸路径 = 宿主仓相对。',
             parameters: {

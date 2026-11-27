@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 // 蟛蜞模式治理工具聚合注册入口（core 11 ＋ lane/worktree 工具族 + 可选能力组；可选组按装配键
 import { createCoreTools, installDifficultyGuard } from './core.js';
-import { bindHostSdk } from './host-binding.js';
+import { hostAdapter } from './host-binding.js';
 import { createToolsPort } from '../provider-dsh/tools-http.js';
 import { installWriteProvenanceGuard } from './write-provenance-guard.js';
 import { installInterventionThrottle } from './intervention-throttle-guard.js';
@@ -32,26 +32,32 @@ import { buildAgentCatalog } from '../aip/agent-descriptor.js';
 import { resolveAssembly, DEFAULT_ASSEMBLY } from '../assembly.js';
 import * as aipFormat from '../comms/aip-format.js';
 import { readCapability } from '../assembly/schema.js';
+// 【批 `punky-engine-pure-spec` · lane `e3-probe`】F-1 宿主内自检（`suite_selfcheck`）：
+//   四类事实（binding / registry / schema-compile / wake-path）+ `exitCode` 三值口径，宿主内可直调。
+import { buildSuiteSelfcheck } from './selfcheck.js';
 
 export function createTools(ctx, deps) {
-  // 【首行 · 单点 fail-fast】宿主 SDK 绑定：引擎不再把宿主包当静态依赖（批 `punky-provider-facade`）。
-  //   未绑定 ⇒ 此处即抛 `HOST_SDK_UNBOUND`（不返回空工具集、不静默降级）；同步快路径在
-  //   `apply` 首行已完成，故本行在生产装配里恒为已绑定短路。`host` 经 deps 单向透传到各工具工厂。
-  const host = bindHostSdk();
+  // 【本批语义变化（批 `punky-engine-pure-spec`，plan §S-4 变化 1）】`createTools` **不再** fail-fast：
+  //   原先「构造即绑」⇒ 裸检出（无宿主闭包）连工具对象都造不出来；现在「**构造产 spec、使用才绑**」——
+  //   本函数全程不触碰宿主，`tools` 是 29 件纯 spec（数据），可直接读 catalog、可在无宿主进程里加载。
+  //   `HOST_SDK_UNBOUND` **不消失**，只是把 fail-fast 点从「构造」搬到 `register()` / `adapt()`。
   installDifficultyGuard(ctx, deps);
   installWriteProvenanceGuard(ctx, deps);
   // 【N-2】干预节流守卫（约束兼增强）：`send_message` 前算目标 lane 状态，
   //   observe 缺省开（落 `intervention.observed` 快照，零行为变更）/ enforce 缺省关（真拒须显式开启）。
   //   解析不到 lane ⇒ fail-open 放行（只对本批 dispatch 出去的成员生效）。
   installInterventionThrottle(ctx, deps);
-  //   ⚠ `deps.dispatchIndex` 不可序列化（Map 实例）⇒ 只走 JS 侧装配（`lib/index.js` 直传），yml 静态块不适用；
-  //   `host` 随 deps 透传给三族工厂（`cx.host` / `deps.host` 唯一写入方 = 上方 `bindHostSdk()`）。
-  const hostDeps = { ...deps, host };
+  //   ⚠ `deps.dispatchIndex` 不可序列化（Map 实例）⇒ 只走 JS 侧装配（`lib/index.js` 直传），yml 静态块不适用。
+  //   【本批】不再向三族工厂注入宿主符号（`hostDeps` / `deps.host` 已成孤儿并删除）：引擎不持宿主编译产物。
   const tools = [
-    ...createCoreTools(ctx, hostDeps),
-    ...createLaneTools(ctx, hostDeps),
-    ...createLogTools(ctx, hostDeps),
+    ...createCoreTools(ctx, deps),
+    ...createLaneTools(ctx, deps),
+    ...createLogTools(ctx, deps),
     //   本处只保留**语义判据**：两次装载的工具名差集恒 = `['log_export']`，且裸配置里它必须缺席（证明该开关是真开关）。
+    // 【批 `punky-engine-pure-spec` · lane `e3-probe`】F-1 宿主内自检（第 30 件）：
+    //   它的 `registry` 检查要判「注册面是否完整」⇒ 必须看到**本数组的最终形态**（含自己）⇒ 传惰性取件
+    //   `() => tools`（箭头体在 execute 期求值，数组字面量求值时不会触碰 TDZ 里的 `tools`）。
+    buildSuiteSelfcheck({ ctx, deps, specs: () => tools }),
   ];
 
   // 生成器只读遍历 tools，不替换、不包装任何已注册工具对象（红线：既有工具契约不变）。
@@ -90,10 +96,14 @@ export function createTools(ctx, deps) {
   const register = (targetCtx = ctx, { only } = {}) => {
     buildCatalog();
     const allow = Array.isArray(only) ? new Set(only) : null;
+    // 【本批】`register()` 是「使用才绑」的时点：`tools` 是纯 spec，宿主只在这里把 spec 变成可执行 tool。
+    //   先**全量适配**再逐个注册 ⇒ 未绑定态在**任何注册发生之前**抛 `HOST_SDK_UNBOUND`
+    //   （与改造前 `createTools` 首行 fail-fast 的可观测语义等价：零注册、不留半截注册面）。
+    const host = hostAdapter();
+    const registrable = tools.filter((t) => !allow || allow.has(t.name)).map((t) => host.adapt(t));
     const disposers = [];
-    for (const t of tools) {
-      if (allow && !allow.has(t.name)) continue;
-      const d = createToolsPort(targetCtx).registerTool(t);
+    for (const definition of registrable) {
+      const d = createToolsPort(targetCtx).registerTool(definition);
       if (typeof d === 'function') disposers.push(d);
     }
     return () => {

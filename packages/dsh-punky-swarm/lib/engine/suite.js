@@ -68,6 +68,13 @@ export const SUITE_TOOLS = Object.freeze([
   //   `modeGate: false` —— 本工具不过 `assertModeActive`（写模式只过属主门 `authorizeBatchWrite`）；
   //     故不变量 `modeGate ⊆ memberDeny` 保持，且不引入未实现的模式门。
   entry('owns_coverage', 'blackboard', false, true, true),
+  // 【批 `punky-engine-pure-spec` · lane `e3-probe`】F-1 宿主内自检（plan §S-6）：
+  //   · `kind: 'diagnostics'` —— **新族，刻意不入 `EXPOSED_KINDS`**（blackboard/read）：它不是 MCP 数据面的一部分，
+  //     归入暴露族会让 `callableToolNamesOf`（常驻 7 件 ∩ 注册面）与 kind 派生面对不上 ⇒ 假红。
+  //   · `modeGate: false` —— 纯只读诊断，不写任何批次状态，无须模式门（不变量 `modeGate ⊆ memberDeny` 保持）。
+  //   · `memberDeny: true` —— 成员无诊断需求；让成员自证「宿主面完整性」会把审计面交给被审方。
+  //   · `write: false` —— 零写入（不落事件、不改台账），故不入写族与溯源守卫面。
+  entry('suite_selfcheck', 'diagnostics', false, true, false),
 ]);
 
 function memberDenyTools() {

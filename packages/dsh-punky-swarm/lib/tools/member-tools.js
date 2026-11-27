@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 
 // 成员 / lane 工具面（自 `lib/tools/core.js` **原样搬移**）：lane_claim / lane_release / member_settle /
-import { hostOf } from './host-binding.js';
+import { toolSpec } from './spec.js';
 import { TEXT_OUTPUT, sessionOf } from './shared.js';
 import { assertModeActive, assertMemberActionTierC, readLiveConfig, lockPath, ownerOfExec } from './tier-gate.js';
 import { assertNotSentinelSessionArg, authorizeBatchWrite } from '../state/session-authority.js';
@@ -32,11 +32,10 @@ import {
 import { maybeAutoCreateWorktree } from '../engine/dispatch-autoworktree.js';
 
 export function buildLaneTools(cx) {
-  const { defineTool } = hostOf(cx);
   const { ctx, deps, store, root } = cx;
   const { resolveBatchSession } = deps ?? {};
   return [
-    defineTool({
+    toolSpec({
       name: "lane_claim",
       description: "以 O_EXCL 单写者锁认领 lane（同一批次同一 lane 同时只允许一个写者）。冲突先拒，可 wait 或 force 接管；锁按会话隔离。",
       parameters: {sourceRunId:{"type":"string","description":"来源 run（缺省取 agent.session.id），缺失即拒"},"batchId":{"type":"string","required":true},"lane":{"type":"string","required":true,"description":"任务 ID"},"waitMs":{"type":"integer","description":"等待毫秒（默认 0 = 直接冲突返回）"},"force":{"type":"boolean","description":"force 接管（默认 false）"},"session":{"type":"string","description":"批次归属会话（缺省=当前执行会话）"}},
@@ -60,7 +59,7 @@ export function buildLaneTools(cx) {
         return { ok: true, token: r.token };
       },
     }),
-    defineTool({
+    toolSpec({
       name: "lane_release",
       description: "释放 lane 锁（须持 token，不匹配即拒）；锁按会话隔离。",
       parameters: {sourceRunId:{"type":"string","description":"来源 run（缺省取 agent.session.id），缺失即拒"},"batchId":{"type":"string","required":true},"lane":{"type":"string","required":true},"token":{"type":"string","required":true},"session":{"type":"string","description":"批次归属会话（缺省=当前执行会话）"}},
@@ -76,7 +75,7 @@ export function buildLaneTools(cx) {
         return lock.release(lockPath(root, sessionId, args.batchId, args.lane), args.token);
       },
     }),
-    defineTool({
+    toolSpec({
       name: "member_settle",
       description: "成员结算：running->review->merged/failed/skipped/conflict，限该批 owner。**结算即表态（产品契约）**：`note` 必填 —— 用一句话说清本次结论/交付（改了什么、验了什么、结论是什么），只留元数据、不复制正文；零信息值（ok / done）等同未表态，门链 `GATE_SETTLE_EMPTY_OUTPUT` 亦会拒 merged。merged 前验 Tier3（plan 契约、exec outputs、audit produce、targets 落盘）；audit lane 产物含独立行 needHuman: true 时 merged 的 note 须带 human:<裁决人>:<时间>:<结论>，缺则拒 GATE_NEEDHUMAN_PENDING（conflict 驳回不强制）；exec 层可声明 gate: <命令>（exit 0 通过）。audit lane 不自动结算 ⇒ 先 member_set_status(review) 再调本工具；完成判定靠三查（batch_status、log_export、产物根 glob）。abort 批 danglingLanes 属预期残留。失败必带 GATE_* 码。**成员长时间无响应的正确出口**：send_message 只能「喊」（下一步边界生效），本工具才是「收」；且结算不经过干预节流守卫（守卫被拒时改用它）。注意 settle(failed) 只表示账本收口，**不代表成员已停**（本模式不引入 interrupt_agent）。",
       parameters: {sourceRunId:{"type":"string","description":"来源 run（缺省取 agent.session.id），缺失即拒"},"batchId":{"type":"string","required":true},"lane":{"type":"string","required":true},"status":{"type":"string","required":true,"enum":TERMINAL_MEMBER_STATES},"note":{"type":"string","required":true,"description":"结算表态（**必填**，产品契约「结算即表态」）：一句话说清本次结论/交付 —— 改了什么、验了什么、结论是什么；只留元数据，不复制正文。零信息值（ok / done / 见上）等同未表态"},"session":{"type":"string","description":"批次归属会话（缺省=当前执行会话）"}},
@@ -113,11 +112,10 @@ export function buildLaneTools(cx) {
 }
 
 export function buildDispatchTools(cx) {
-  const { defineTool } = hostOf(cx);
   const { ctx, deps, store, root } = cx;
   const { resolveBatchSession } = deps ?? {};
   return [
-    defineTool({
+    toolSpec({
       name: "lane_dispatch",
       description: '集群派发：为 lane 发一次性句柄 + 置 running + 引擎自派 worker；门禁同 member_set_status(running)（限 owner，exec 需 consume 齐备）。自派按次收窄成员工具面并写 member.dispatch；能力位 fail-closed：provider 不支持 toolFilter/depthLimit 或为 startActivation 形态 ⇒ 拒派（mode=rejected、code=GATE_DISPATCH_CAPABILITY_UNAVAILABLE），打在状态变更之前。仅当 ctx.subagents 不可取、或服务在位但两入口皆不可调用 ⇒ 降级为「仅发句柄」（spawned:false + 成因）。句柄含 firstLine（供人工直派形态粘贴），TTL 30 分钟。',
       parameters: {sourceRunId:{"type":"string","description":"来源 run（缺省取 agent.session.id），缺失即拒"},"batchId":{"type":"string","required":true},"lane":{"type":"string","required":true},"session":{"type":"string","description":"批次归属会话（缺省=当前执行会话）"},"prompt":{"type":"string","description":"Leader 补充的任务要点（可选）：接在引擎「角色/契约/纪律」骨架之后"},"exempt":{"type":"object","additionalProperties":false,"description":"longrun 豁免：type=ai-render|large-download|dep-install|none（档位 8/6/4/4）；multiplier [1,100]；stalled 缺省 true","properties":{"type":{"type":"string","required":true,"enum":["ai-render","large-download","dep-install","none"]},"multiplier":{"type":"number"},"stalled":{"type":"boolean"}}}},
@@ -164,12 +162,11 @@ export function buildDispatchTools(cx) {
 }
 
 export function buildMemberStatusTools(cx) {
-  const { defineTool } = hostOf(cx);
   const { deps, store } = cx;
   const { resolveBatchSession } = deps ?? {};
   return [
     //   （不得反向修：把 `idle` 做成可设 = 动迁移表语义，属另一批）。
-    defineTool({
+    toolSpec({
       name: "member_set_status",
       description: '成员状态操作（非终态）：pending->running（派发）、running->review（提交评审）、idle->running（恢复重派）；闭集不含 idle（该态只能经恢复/回收单点进入）。限该批 owner。running 可带 exempt。终态结算用 member_settle。',
       parameters: {sourceRunId:{"type":"string","description":"来源 run（缺省取 agent.session.id），缺失即拒"},"batchId":{"type":"string","required":true},"lane":{"type":"string","required":true},"status":{"type":"string","required":true,"enum":SETTABLE_MEMBER_STATES,"description":"目标成员态（闭集不含 idle：该态只能经恢复/回收单点进入，设置必被状态机拒）"},"session":{"type":"string","description":"批次归属会话（缺省=当前执行会话）"},"exempt":{"type":"object","additionalProperties":false,"description":"longrun 豁免（仅 status=running 可带）：type=ai-render|large-download|dep-install|none（档位 8/6/4/4）；multiplier [1,100]；stalled 缺省 true","properties":{"type":{"type":"string","required":true,"enum":["ai-render","large-download","dep-install","none"]},"multiplier":{"type":"number"},"stalled":{"type":"boolean"}}}},

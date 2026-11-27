@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 
 // 成员套件通信工具面（自 `lib/tools/core.js` **原样搬移**）：swarm_report / swarm_cc。
-import { hostOf } from './host-binding.js';
+import { toolSpec } from './spec.js';
 import { TEXT_OUTPUT } from './shared.js';
 import * as EVT from '../state/event-types.js';
 import { REPORT_CHANNEL } from '../engine/dispatch.js';
@@ -26,10 +26,9 @@ import { readLiveConfig } from './tier-gate.js';
 import { reportTargetOf, deliverSwarmMessage, appendSwarmEventOf, budgetSummaryForReport, WAKE_TYPES, wakeLeaderForReport, UNBOUND_BATCH_KEY } from './swarm-comms.js';
 
 export function buildSwarmTools(cx) {
-  const { defineTool } = hostOf(cx);
   const { ctx, deps, store, root } = cx;
   return [
-    defineTool({
+    toolSpec({
       name: "swarm_report",
       description: '成员 → Leader 回报（集群内部同步走本套件，不用通用通信）。身份 best-effort 解析，未绑定不拒：消息照发，解析到批次才落事件，回显 unbound/eventWritten/notice。参数最小化：类型 + 摘要 + 产物路径，不复制正文；留痕双写 swarm.report + Leader 通道。type=settle-request 兼触发自动结算（全绿 merged，否则 onFail 缺省 pause 停轮，不影响本次投递）；completed 只唤醒 Leader 不结算；progress 只留痕。',
       parameters: {sourceRunId:{"type":"string","description":"来源 run（缺省取 agent.session.id），缺失即拒"},"type":{"type":"string","required":true,"enum":["progress","blocked","settle-request","completed"]},"summary":{"type":"string","required":true,"description":"一句话摘要（元数据，勿贴正文）"},"artifactPath":{"type":"string","description":"产物相对路径（可选）"},"batchId":{"type":"string","description":"可选：目标批次（仅在无 member.dispatch 绑定时自报归属；给得出则事件面也能落）"},"lane":{"type":"string","description":"可选：目标 lane（同上；缺省占位 (unbound)）"}},
@@ -102,7 +101,7 @@ export function buildSwarmTools(cx) {
         };
       },
     }),
-    defineTool({
+    toolSpec({
       name: "swarm_cc",
       description: '成员 → 批 owner 抄送（异常 / 待裁决 / 长跑候选）。身份 best-effort 解析，未绑定不拒：消息照发，解析到批次才落事件，回显 unbound/eventWritten/notice。参数最小化，不复制正文；留痕双写 swarm.cc + owner 收件箱。',
       parameters: {sourceRunId:{"type":"string","description":"来源 run（缺省取 agent.session.id），缺失即拒"},"type":{"type":"string","required":true,"enum":["anomaly","decision-request","longrun-candidate"]},"summary":{"type":"string","required":true,"description":"一句话摘要（元数据，勿贴正文）"},"artifactPath":{"type":"string","description":"产物相对路径（可选）"},"batchId":{"type":"string","description":"可选：目标批次（仅在无 member.dispatch 绑定时自报归属）"},"lane":{"type":"string","description":"可选：目标 lane（同上；缺省占位 (unbound)）"}},

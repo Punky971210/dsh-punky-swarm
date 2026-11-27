@@ -35,7 +35,12 @@ export function toToolId(name) {
 }
 
 function toInputParam(parameters = {}) {
-  if (parameters && typeof parameters === 'object' && 'type' in parameters) {
+  // 「已是编译后 JSON Schema」的判据：**顶层 type 必须是字面量 'object'**。
+  // 历史判据是 `'type' in parameters`，但那是作者面 DSL 与编译面的**弱区分**——
+  // 只要某个工具恰好有一个名为 `type` 的作者面参数（如 `swarm_report`），就会误命中。
+  // 引擎改为产出纯 spec 后（批 punky-engine-pure-spec），`tool.parameters` 恒为作者面 DSL，
+  // 该误判会让 inputParam 直接返回参数表本身、`inputParam.type` 变成参数描述对象。
+  if (parameters && typeof parameters === 'object' && parameters.type === 'object') {
     const clone = structuredClone(parameters);
     if (!('required' in clone)) clone.required = [];
     return clone;

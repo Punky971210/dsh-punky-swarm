@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 
 // 只读查询投影工具面（自 `lib/tools/core.js` **原样搬移**）：batch_status / gate_status。
-import { hostOf } from './host-binding.js';
+import { toolSpec } from './spec.js';
 import { TEXT_OUTPUT, sessionOf, sessionOfResolved } from './shared.js';
 import { readLiveConfig } from './tier-gate.js';
 import { handoffGateStateOf } from '../wave-plan.js';
@@ -38,11 +38,10 @@ import { stintRunningSinceOf } from '../watch/heartbeat/primitives.js';
 const BATCH_LIST_LIMIT_DEFAULT = 50;
 
 export function buildBatchStatusTools(cx) {
-  const { defineTool } = hostOf(cx);
   const { ctx, deps, store } = cx;
   const { resolveBatchSession } = deps;
   return [
-    defineTool({
+    toolSpec({
       name: "batch_status",
       description: "查询批次状态（唯一事实源）。不传 batchId 则列批次：未解析到调用方会话（MCP 直连）⇒ 列全部会话、每批带 sessionId 且标 sessionScope:'all'，显式 session 仍优先。多批按最近活跃排序，limit 缺省 50（0=不限，点名不受限）。单批返回 laneActivity（每 lane 已跑时长，终态标 terminal）、lanes 与事件摘要；view 只裁 wavePlan。",
       parameters: {"batchId":{"type":"string","description":"批次 ID；缺省时列出该会话全部"},"ids":{"type":"array","items":{"type":"string"},"description":"批量读面：给批次 ID 清单时只读这些批（≥2 件不扫目录），恰 1 件透传；与 batchId 同给时 batchId 优先"},"session":{"type":"string","description":"批次归属会话（缺省=当前执行会话）"},"limit":{"type":"integer","description":"多批读面条数上限（只作用于「列全部」的两条分支：全会话并集 / 单会话列表）：缺省 50，按批文件 mtime 降序取最近活跃的前 N 件；传 0 = 不限（全量，成本随批数线性增长，511 批实测约 770ms）；`ids` / `batchId` 显式点名不受限（点名即全给）。负数回落缺省 50；小数 / 字符串 / null 等非整数由宿主参数校验直接拒绝（`INVALID_ARGS`）—— 两者都不静默当作「不限」，也不静默截断成 0 件。生效上限经返回体 limitApplied 回显（0 = 未裁剪），裁剪前总数经 total 回显 —— 裁剪不冒充全量。"},"view":{"type":"json","description":"读面裁剪视图，三枚举 summary|active|full，**缺省 full**（不裁剪：返回体与不传该参数时逐字一致，零回归）。active 只裁 wavePlan —— 只保留 status 不属于 merged/failed/skipped 的 lane 对应任务（任务 id 不在 lanes 表内视为非终态、保留），过滤后为空的波条目丢弃、wave 序号不重编号；lanes/lanesState/danglingLanes/eventCount/settled/handoffGate/recentEvents 一律不动。summary 本批等价 full（不引入第三语义）。**非法值回落 full 且不抛错**（空串 / 大小写不符 / null / 数字 / 对象等），生效视图经返回体 viewApplied（'full'|'active'）回显 —— 回显生效值而非请求值，裁剪视图不冒充全量事实源。view 仅作用于单批投影（多批列表读面不含 wavePlan，故其返回体不回显 viewApplied）。"}},
@@ -221,7 +220,6 @@ export function buildBatchStatusTools(cx) {
 }
 
 export function buildGateTools(cx) {
-  const { defineTool } = hostOf(cx);
   const { store, deps } = cx;
   const { resolveBatchSession } = deps;
   /**
@@ -234,7 +232,7 @@ export function buildGateTools(cx) {
     return (Array.isArray(lanes) ? lanes : []).filter((l) => l && l.subtasksDeclared !== null && l.subtasksDeclared !== undefined).map((l) => l.lane + '=' + l.subtasksCovered + '/' + l.subtasksDeclared).join(', ');
   }
   return [
-    defineTool({
+    toolSpec({
       name: "gate_status",
       description: "查询批次/lane 的门禁状态：layer、consume/produce/outputs 缺失清单、plan 契约问题，以及批次级装配声明。不传 lane 时按全部 lane 逐个投影；对不在 wavePlan.tasks 内的 lane id 返回 gates:'orphan'（layer:null），该读数是损坏/悬空 lane 的显式标记。本工具不定义批级聚合（批级汇总读 batch_status）。",
       parameters: {"batchId":{"type":"string","required":true},"lane":{"type":"string","description":"lane ID；缺省列出全部"},"session":{"type":"string","description":"批次归属会话（缺省=当前执行会话）"}},
@@ -272,11 +270,10 @@ export function buildGateTools(cx) {
  * ## 为什么需要它
  */
 export function buildTaskpackTools(cx) {
-  const { defineTool } = hostOf(cx);
   const { ctx, deps, store } = cx;
   const { resolveBatchSession } = deps;
   return [
-    defineTool({
+    toolSpec({
       name: "taskpack_for",
       description: "取某 lane 的**完整任务包**（D 档派发专用取件口）。从批次黑板读该 lane 的 role/cmd/契约/产物/检查点，调引擎自派路径的**同一渲染函数** `composeWorkerPrompt` 生成 ⇒ 与 C 档任务包逐字同源。返回 text（可直接作 `spawn_teammate` 的 prompt）与 fields（结构化核对用）。只读、零副作用。⚠ 若该 lane 尚无 `owner`/未派发，仍可取件（用于预演）；lane 不存在则报错。",
       parameters: {
@@ -359,10 +356,9 @@ export function buildTaskpackTools(cx) {
 }
 
 export function buildRoleGuideTools(cx) { // eslint-disable-line no-unused-vars -- 本批起 `cx.deps` 用于 injectBudget 阈值同源（见 execute）；其余字段仍由 register 侧统一注入
-  const { defineTool } = hostOf(cx);
   const { deps } = cx ?? {};
   return [
-    defineTool({
+    toolSpec({
       name: "role_guide",
       description: "取某个 role 的已渲染三段（职责 / 授权 / 交付要求），供 Leader 自写任务包时取件拼装，不得手抄；渲染色与引擎自派任务包内同一 role 三段逐字一致。role 缺失/非字符串/空串/纯空白或零命中一律报错，不静默返回空串。传 preflight ⇒ 返回值多出 preflight 字段（开工前必做四段，可直接粘进任务包）；不传则返回键集不变。只读、零副作用。",
       parameters: {

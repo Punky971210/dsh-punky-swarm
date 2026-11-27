@@ -35,9 +35,15 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //
 // 约束（逐条可机核）：
 //   · 无 TLA、模块求值期零宿主求值 ⇒ 干净环境 `import('./lib/tools/core.js')` / `import('./lib/index.js')` 成功。
-//   · 绑定对象是**冻结白名单** `{ defineTool, Logger }`：不透传整个宿主模块（`export *` / 展开全禁），
-//     白名单 = 13 个消费点的符号集；多一个符号即须改本表。
-//   · 唯一调用点 = `lib/index.js#apply` 首行 + `lib/tools/register.js#createTools` 首行；
+//   · 绑定对象是**冻结白名单** `{ defineTool, validateArgs, Logger }`：不透传整个宿主模块
+//     （`export *` / 展开全禁），白名单 = 消费点的符号集；多一个符号即须改本表。
+//     【批 `punky-engine-pure-spec`】+1 = `validateArgs`（取源 `dsh-tools/src/schema.ts:479-481`）：
+//     引擎产纯 spec 后，「DSL 能否编译 + 实参是否合法」的**唯一宿主口径**就是它
+//     （`parameterSchemaSpecToJsonSchema(spec) → validateJsonSchemaValue`），供宿主内自检在
+//     **不跑 `execute`** 的前提下拿违例清单。**缺席不抛**（见 `pickHost`）：宿主旧版本没导它时
+//     降级为 `null` ⇒ 调用方判 `unmeasurable`（未测量 ≠ 绿），而不是让整个插件装不上。
+//   · 唯一调用点 = `lib/index.js#apply` 首行 + `lib/provider-dsh/host-bind.js#hostFace().adapt`
+//     （`createTools` 自本批起**不再**首行绑定 —— 「构造产 spec、使用才绑」）；
 //     禁在工具 `execute`、事件回调、watch 定时器内调用。
 //   · `apply` 必须保持**同步**（40+ 处测试以同步形态取 disposer）⇒ 同步快路径是技术前提，不是性能优化。
 //
@@ -73,7 +79,7 @@ class HostSdkUnboundError extends Error {
 /** 本文件的同步 require 句柄（`require(esm)` 快路径；模块求值期零宿主求值）。 */
 const REQUIRE_FROM_HERE = createRequire(import.meta.url);
 
-/** 已绑定的白名单对象（`{ defineTool, Logger }`，冻结）。 */
+/** 已绑定的白名单对象（`{ defineTool, validateArgs, Logger }`，冻结）。 */
 let bound = null;
 /** 已绑定态的短路 Promise（幂等：同一引用）。 */
 let boundPromise = null;
@@ -82,7 +88,7 @@ let inFlight = null;
 /** 最近一次绑定的失败原因（供未绑定错误的 cause 面与诊断）。 */
 let lastCause = null;
 
-/** 从两个宿主模块里取**白名单两符号**并冻结（多一个符号即须改本表）。 */
+/** 从两个宿主模块里取**白名单三符号**并冻结（多一个符号即须改本表）。 */
 function pickHost(modules, origin) {
   const dshTools = modules[0];
   const cordis = modules[1];
@@ -90,8 +96,11 @@ function pickHost(modules, origin) {
   if (typeof defineTool !== 'function') {
     throw new HostSdkUnboundError(HOST_SDK_SPECIFIERS[0] + ' 已解析但未导出 defineTool（loader=' + origin + '）');
   }
+  // `validateArgs` **缺席不抛**（与 `defineTool` 的 fail-fast 不同）：它是自检面的增强口径，
+  // 不是插件能否装上/注册的前提。缺席 ⇒ `null` ⇒ 调用方判 `unmeasurable`（exitCode 2），不冒充绿。
+  const validateArgs = typeof dshTools?.validateArgs === 'function' ? dshTools.validateArgs : null;
   const Logger = (cordis && typeof cordis === 'object' && cordis.Logger) ? cordis.Logger : null;
-  return Object.freeze({ defineTool, Logger });
+  return Object.freeze({ defineTool, validateArgs, Logger });
 }
 
 /** 落定绑定：置状态 + 把宿主渲染器交给 auditlog（本文件是唯一写入方）。 */
@@ -130,7 +139,7 @@ function loadByDynamicImport() {
 
 /**
  * 绑定宿主 SDK（幂等；同步快路径优先，失败回退变量形态 `import()`）。
- * @returns {Promise<{defineTool: Function, Logger: object|null}>} 已绑定/正在绑定的 Promise（已绑定恒同一引用）
+ * @returns {Promise<{defineTool: Function, validateArgs: Function|null, Logger: object|null}>} 已绑定/正在绑定的 Promise（已绑定恒同一引用）
  */
 export function loadHostSdk() {
   if (boundPromise) return boundPromise;
@@ -151,7 +160,7 @@ export function loadHostSdk() {
 
 /**
  * 取已绑定的宿主白名单对象（**同步**、**不触发加载**）。
- * @returns {{defineTool: Function, Logger: object|null}}
+ * @returns {{defineTool: Function, validateArgs: Function|null, Logger: object|null}}
  * @throws {Error} `err.code === 'HOST_SDK_UNBOUND'`（未绑定；`cause` 面含失败原因）
  */
 export function hostSdk() {

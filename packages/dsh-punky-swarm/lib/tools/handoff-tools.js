@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 
-import { hostOf } from './host-binding.js';
+import { toolSpec } from './spec.js';
 import { TEXT_OUTPUT, sessionOf } from './shared.js';
 import * as EVT from '../state/event-types.js';
 import { presenceJudge, declaredKindOf } from '../state/gates.js';
@@ -123,11 +123,10 @@ function assertionGuardRejectionOf({ store, sessionId, batchId, batch, to, asser
 }
 
 export function buildHandoffTools(cx) {
-  const { defineTool } = hostOf(cx);
   const { ctx, store, root, deps = {} } = cx;
   const { resolveBatchSession } = deps;
   return [
-    defineTool({
+    toolSpec({
           name: "handoff_submit",
       description: "交接门：提交上游→下游交接（原子写 batch.handoffs + 事件 lane.handoff），是 DAG 下游开工的硬前提。入参 from（上游 lane）/to（下游 lane，须有建批期 deps 声明）/artifacts（相对批次产物根，逐个须在场，缺则拒并回显缺口）/assertions（非空）。提交成功即写入交接真源；from 侧锁**保持 held-by-token**（本工具不代持、不释放 —— 须持 token 经 lane_release 释放）；to 侧仅在无锁时尝试获取（不可用只落 hint，不阻塞交接；返回值 lockTransfer 回显 fromRelease/toAcquire 两面）。officialTaskId 仅自填回填位，引擎不写不校验。失败必带 GATE_* 码（码表见 references/discipline.md），缺口同时落 lane.handoff.gap。断言写入契约（启发式，非保证）：断言只写下游可核的事实、不搬正文；单条上限取装配能力位 capabilities.injectBudget.perItemBytes；含代码围栏 / 换行 ≥3（即 4 行及以上）/ 超 perBlockBytes 三分之一视为疑似正文（新批拒 GATE_HANDOFF_ASSERTION_TOO_LONG 或 GATE_HANDOFF_ASSERTION_EMBEDDED_BODY，存量批只落 WARN_HANDOFF_ASSERTION_SUSPECT 告警）。",
       parameters: {sourceRunId:{"type":"string","description":"来源 run（缺省取 agent.session.id），缺失即拒"},"batchId":{"type":"string","required":true,"description":"批次 ID"},"from":{"type":"string","required":true,"description":"上游 lane id（该批内）"},"to":{"type":"string","required":true,"description":"下游 lane id（须有建批期 deps 声明）"},"artifacts":{"type":"array","required":true,"items":{"type":"string"},"description":"交付产物路径（相对批次产物根；逐个须在场）"},"assertions":{"type":"array","required":true,"items":{"type":"string"},"description":"下游可核断言（非空）"},"overwrite":{"type":"boolean","description":"该入边已 submitted 时重交须显式 true，否则拒 GATE_HANDOFF_OVERWRITE_UNDECLARED（缺省 false 即旧调用零破坏）"},"officialTaskId":{"type":"string","description":"官方任务板 task id（未启用：仅自填回填位，引擎不写不校验）"},"session":{"type":"string","description":"批次归属会话（缺省=当前执行会话）"}},
@@ -207,7 +206,7 @@ export function buildHandoffTools(cx) {
         return { ok: true, code: 'HANDOFF_OK', from: args.from, to: args.to, artifacts, assertions, overwrite: rOverwrite, previousAssertions: rPreviousAssertions, missing: [], problems: [], lockTransfer };
       },
     }),
-    defineTool({
+    toolSpec({
           name: "handoff_view",
       description: "交接门（只读）：列出该 lane 的已声明入边（deps ∪ 经 handoff_accept 接受的入边），与 entry/出口门同源。每条回显上游 lane、状态（submitted/pending）、来源 source（deps/accept）、交付产物绝对路径 + 是否可读、上游 assertions；另给上游 produce∪outputs 清单。blocking 与 pending 分列。存量批回 legacy:true（门放行）。零写入；officialTaskId 同属未启用面，不得读作已双写。",
       parameters: {"batchId":{"type":"string","required":true,"description":"批次 ID"},"lane":{"type":"string","required":true,"description":"下游 lane id"},"session":{"type":"string","description":"批次归属会话（缺省=当前执行会话）"}},
@@ -313,7 +312,7 @@ export function buildHandoffTools(cx) {
     }),
     //   结构性拿不到声明位（它恒落声明序末尾，不可能成为既有下游的 `deps`）⇒ 其产物进不了既有 audit lane
     //   「放宽校验」相反：**净收紧**（补一条声明 ⇒ `from` 多一条**必须交**的义务，缺交即转红）。
-    defineTool({
+    toolSpec({
       name: "handoff_accept",
       description: "交接门（受限反向声明）：下游 lane 接受批运行中追加的后置 lane 作为入边（写方=消费方），在下游入边表 batch.handoffs[to] 补一条 pending 声明；声明存在则 from 必须交，缺交即拒并落 lane.handoff.gap。不写 deps、不改拓扑真源。入参 from（须为 plan.mutated.added[] 内的后置 lane）/to（须已声明且 layer=audit）/reason/author。拒绝均零写入：层/序号/存量批/终态不符或幂等。成功必落 plan.mutated 并 planRevision+1。失败必带 GATE_* 码。",
       parameters: {sourceRunId:{"type":"string","description":"来源 run（缺省取 agent.session.id），缺失即拒"},"batchId":{"type":"string","required":true,"description":"批次 ID"},"from":{"type":"string","required":true,"description":"上游 lane id（必须是 plan.mutated.added[] 内的后置 lane）"},"to":{"type":"string","required":true,"description":"下游 lane id（须已声明且 layer=audit）"},"reason":{"type":"string","description":"声明理由（落 plan.mutated.reason）"},"author":{"type":"string","description":"声明作者（落 plan.mutated.author；缺省取调用方）"},"session":{"type":"string","description":"批次归属会话（缺省=当前执行会话）"}},

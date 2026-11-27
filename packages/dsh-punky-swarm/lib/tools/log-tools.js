@@ -18,7 +18,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 // 蟛蜞模式日志导出工具（1 个）：log_export
 import fs from 'node:fs';
 import path from 'node:path';
-import { hostOfDeps } from './host-binding.js';
+import { toolSpec } from './spec.js';
 import { TEXT_OUTPUT, sessionOf } from './shared.js'; // 共享辅助直引零依赖 shared.js（不再经 core.js）
 import { isSafeId, TERMINAL } from '../state/constants.js';
 import { assertNotSentinelSessionArg, authorizeBatchWrite } from '../state/session-authority.js';
@@ -120,13 +120,12 @@ function buildReport(batch, sessionId, filtered, args) {
 }
 
 export function createLogTools(ctx, deps) {
-  const { defineTool } = hostOfDeps(deps);   // `(ctx, deps)` 形态：宿主符号取 `deps.host`
   const config = deps?.config ?? {};
   if (readCapability(config, 'logs')?.enabled !== true) return [];
   const { root, store, resolveBatchSession } = deps;
 
   return [
-    defineTool({
+    toolSpec({
       name: "log_export",
       description: "导出批次事件日志（读投影；给 writeTo 时按 markdown 报告落盘到引擎产物根）：按 lane/type(前缀)/since 过滤；json 返回结构化事件数组（ts/type 保序），markdown 返回可审计报告（批次头 + 时间线表 + 汇总）。writeTo 为批次内相对路径（防逃逸），落盘是**写操作**（受写族溯源守卫：缺 sourceRunId 即拒）。**成员停摆取证用本工具**：先用 batch_status 的 laneActivity 看哪条 lane 跑得久，再按该 lane 过滤本工具，看最后一条是合法长命令还是已无进展，配合产物根 mtime 复核。三读数齐了才下「卡死」结论；随后 send_message 一次只发一条、等回应再追问（连发会被干预节流守卫拒绝并回带状态摘要——前提是 governance.hook.throttle.enforce 已显式开启；缺省 observe:true / enforce:false 只记录不拒），账本收口改用 member_settle。",
       parameters: {"sourceRunId":{"type":"string","description":"来源 run（缺省取 agent.session.id），缺失即拒"},"batchId":{"type":"string","required":true,"description":"批次 ID"},"session":{"type":"string","description":"批次归属会话（缺省=当前执行会话）"},"lane":{"type":"string","description":"按 lane 过滤"},"type":{"type":"string","description":"按事件 type 过滤（支持前缀匹配）"},"since":{"type":"string","description":"ISO 时间戳，仅返回该时刻之后的事件"},"format":{"type":"string","enum":["json","markdown"],"description":"json 默认 / markdown 可审计报告"},"writeTo":{"type":"string","description":"可选：相对批次产物根的落盘路径（如 audit/event-log.md），仅落引擎产物根"}},

@@ -22,7 +22,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 
 
-import { hostOf } from './host-binding.js';
+import { toolSpec } from './spec.js';
 import { TEXT_OUTPUT, sessionOf } from './shared.js';
 import { assertModeActive, clearPendingBatch } from './tier-gate.js';
 import { assertNotSentinelSessionArg, authorizeBatchWrite } from '../state/session-authority.js';
@@ -49,11 +49,10 @@ export { WAKE_MIN_INTERVAL_MS, LEADER_WAKE_WINDOWS, wakeLeaderForReport } from '
 export { CARD_FIELDS, buildConfirmCard } from '../engine/confirm-card.js';
 
 function buildPhaseTools(cx) {
-  const { defineTool } = hostOf(cx);   // 宿主符号在**工厂体内**取（禁模块顶层求值宿主）
   const { deps, store } = cx;
   const { resolveBatchSession } = deps ?? {};
   return [
-    defineTool({
+    toolSpec({
       name: "batch_phase",
       description: "阶段迁移 planning->running->paused->aborted|complete（终态拒写）；complete 前置 audit 层验收齐备。批次按会话隔离；reason 缺省 manual:batch_phase:<phase>。",
       parameters: {sourceRunId:{"type":"string","description":"来源 run（缺省取 agent.session.id），缺失即拒"},"batchId":{"type":"string","required":true},"phase":{"type":"string","required":true,"enum":["running","paused","aborted","complete"]},"reason":{"type":"string","description":"相位迁移事由（写入 batch.phase 事件；缺省 manual:batch_phase:<phase>）"},"session":{"type":"string","description":"批次归属会话（缺省=当前执行会话）"}},
@@ -76,7 +75,7 @@ function buildPhaseTools(cx) {
         return out;
       },
     }),
-    defineTool({
+    toolSpec({
       name: "batch_control",
       description: "对批次的人工干预：pause（running→paused，停自动推进）/ resume（paused→running，停轮批的唯一恢复入口）/ abort（→aborted 收口，有悬挂成员时回 danglingLanes）。幂等：目标相位已达成 ⇒ no-op。绝不改任何成员状态。非法迁移走既有相位机报错码。批次按会话隔离，缺省取当前执行会话。",
       parameters: {sourceRunId:{"type":"string","description":"来源 run（缺省取 agent.session.id），缺失即拒"},"batchId":{"type":"string","required":true,"description":"批次 ID"},"action":{"type":"string","required":true,"enum":["pause","resume","abort"],"description":"干预动作：pause=停轮 / resume=唯一恢复入口 / abort=收口（不可逆）"},"preview":{"type":"boolean","description":"预演（缺省 false）：true ⇒ 零写入，只返回 {affected,skipped,warnings,totals} 预测面；随后不带 preview 再真执行"},"session":{"type":"string","description":"批次归属会话（缺省=当前执行会话）"}},
@@ -130,10 +129,11 @@ function buildPhaseTools(cx) {
 
 export function createCoreTools(ctx, deps) {
   const { store, root, config = {} } = deps;
-  // `host` = **引擎内部透传位**（唯一写入方 = `register.js#createTools` 首行 `hostSdk()`）：
-  //   不是插件 `config` 契约字段（`config.host` 不读、不校验、无 schema 位）；未注入时由
-  //   `host-binding.js` 回落门面已绑定实例（未绑定即抛 HOST_SDK_UNBOUND，禁静默降级）。
-  const cx = { ctx, deps, store, root, config, host: deps.host ?? null };
+  // 【批 `punky-engine-pure-spec`】引擎**不再向工厂注入宿主符号**：工厂上下文只带装配期就绪的
+  //   引擎侧依赖（`ctx` / `deps` / `store` / `root` / `config`）。工具定义产**纯 spec**
+  //   （`tools/spec.js#toolSpec`），宿主编译/校验发生在注册时点（`register.js#register` → `hostAdapter().adapt`）。
+  //   ⚠ 别把 `host` 加回来：那是「构造即绑」，会让裸检出（无宿主闭包）连工具对象都造不出来。
+  const cx = { ctx, deps, store, root, config };
   return [
     ...buildWavePlanTools(cx),
     ...buildPhaseTools(cx),

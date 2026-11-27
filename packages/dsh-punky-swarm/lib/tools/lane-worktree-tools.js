@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 
 import fs from 'node:fs';
-import { hostOfDeps } from './host-binding.js';
+import { toolSpec } from './spec.js';
 import { TEXT_OUTPUT, sessionOf } from './shared.js'; // 共享辅助直引零依赖 shared.js（不再经 core.js）
 import { resolveMergeConflict } from './merge-agent.js';
 import { overBudgetOf, hasOverBudgetEvent, recordCheckpointTotalMismatch, laneProgressWrite, laneProgressRead, recordEarlyExitProgress, dialectOfLane, declaredSubtasksOf, coveredSubtasksOf } from '../state/resume.js';
@@ -32,9 +32,8 @@ function gitProbe() {
 }
 
 export function worktreeToolCreate(ctx, deps) {
-  const { defineTool } = hostOfDeps(deps);
   const { store, root, resolveBatchSession } = deps;
-  return defineTool({
+  return toolSpec({
     name: 'lane_worktree_create',
     description: '为 lane 建 git worktree 物理隔离（集成分支 punky/orch 常驻 + lane 分支 punky/<laneId>，基线 orch HEAD）。幂等复用；残留先 remove --force + prune；git 身份缺失兜底 punky/punky@localhost。根 = <root>/sessions/<sessionId>/worktrees/<batchId>/<laneId>。仅 C 类批多 lane 同仓库时于 exec 派发前调用，返回路径作 worker 的 cwd。',
     parameters: {
@@ -116,9 +115,8 @@ function emitSubtaskCoverageHint(store, sessionId, batchId, batch, laneId, subta
 }
 
 export function worktreeToolCheckpoint(ctx, deps) {
-  const { defineTool } = hostOfDeps(deps);
   const { store, root, resolveBatchSession } = deps;
-  return defineTool({
+  return toolSpec({
     name: 'lane_checkpoint',
     description: 'lane checkpoint：在 lane worktree 内 git add -A && git commit -m "<batchId>/<laneId>: <message>"；无变更则 no-op。worker 纪律：每完成一个子步骤即 checkpoint，禁攒批。可选 progress={step,total}（step 1-based，正整数且 step ≤ total）：commit message 内嵌 "step N/total" 且 worktree.checkpoint 事件携带，供续跑查已完步骤。',
     parameters: {
@@ -258,9 +256,8 @@ export function worktreeToolCheckpoint(ctx, deps) {
 }
 
 export function worktreeToolCheckpointStatus(ctx, deps) {
-  const { defineTool } = hostOfDeps(deps);
   const { store, root, resolveBatchSession } = deps;
-  return defineTool({
+  return toolSpec({
     name: 'lane_checkpoint_status',
     description: '只读查询该 lane 的 worktree.checkpoint 事件序列（ts/step/total），返回 checkpoint 历史与 latest 进度，不依赖 git 调用、零副作用。新 worker 续跑前用它跳过已完成步骤。优先序：有 worktree.checkpoint 事件时以事件为准（两者不一致时事件胜出，不做数值合并）；事件面为空时回落读取 laneProgress 断点指针（无 worktree 批的唯一来源），latestSource 标明来源。',
     parameters: {
@@ -318,9 +315,8 @@ export function worktreeToolCheckpointStatus(ctx, deps) {
 }
 
 export function worktreeToolMerge(ctx, deps) {
-  const { defineTool } = hostOfDeps(deps);
   const { store, root, resolveBatchSession } = deps;
-  return defineTool({
+  return toolSpec({
     name: 'lane_worktree_merge',
     description: 'merge lane 分支进 orch：串行执行（merge 队列锁，同批串行化）。成功 → 产物并入 punky/orch 并清理 lane worktree 与分支；冲突 → 保留现场并返回冲突文件清单，不自动处置（失败 lane 终态，重做 = 重开新批次）。本工具管物理合并，lane_claim 仍管批次状态写。',
     parameters: {
