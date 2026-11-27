@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 
 // 只读查询投影工具面（自 `lib/tools/core.js` **原样搬移**）：batch_status / gate_status。
-import { defineTool } from '@deepseek-ai/dsh-tools';
+import { hostOf } from './host-binding.js';
 import { TEXT_OUTPUT, sessionOf, sessionOfResolved } from './shared.js';
 import { readLiveConfig } from './tier-gate.js';
 import { handoffGateStateOf } from '../wave-plan.js';
@@ -38,6 +38,7 @@ import { stintRunningSinceOf } from '../watch/heartbeat/primitives.js';
 const BATCH_LIST_LIMIT_DEFAULT = 50;
 
 export function buildBatchStatusTools(cx) {
+  const { defineTool } = hostOf(cx);
   const { ctx, deps, store } = cx;
   const { resolveBatchSession } = deps;
   return [
@@ -220,6 +221,7 @@ export function buildBatchStatusTools(cx) {
 }
 
 export function buildGateTools(cx) {
+  const { defineTool } = hostOf(cx);
   const { store, deps } = cx;
   const { resolveBatchSession } = deps;
   /**
@@ -270,6 +272,7 @@ export function buildGateTools(cx) {
  * ## 为什么需要它
  */
 export function buildTaskpackTools(cx) {
+  const { defineTool } = hostOf(cx);
   const { ctx, deps, store } = cx;
   const { resolveBatchSession } = deps;
   return [
@@ -356,6 +359,7 @@ export function buildTaskpackTools(cx) {
 }
 
 export function buildRoleGuideTools(cx) { // eslint-disable-line no-unused-vars -- 本批起 `cx.deps` 用于 injectBudget 阈值同源（见 execute）；其余字段仍由 register 侧统一注入
+  const { defineTool } = hostOf(cx);
   const { deps } = cx ?? {};
   return [
     defineTool({

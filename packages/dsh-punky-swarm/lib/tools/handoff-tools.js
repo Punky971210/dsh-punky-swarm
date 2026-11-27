@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 
-import { defineTool } from '@deepseek-ai/dsh-tools';
+import { hostOf } from './host-binding.js';
 import { TEXT_OUTPUT, sessionOf } from './shared.js';
 import * as EVT from '../state/event-types.js';
 import { presenceJudge, declaredKindOf } from '../state/gates.js';
@@ -123,6 +123,7 @@ function assertionGuardRejectionOf({ store, sessionId, batchId, batch, to, asser
 }
 
 export function buildHandoffTools(cx) {
+  const { defineTool } = hostOf(cx);
   const { ctx, store, root, deps = {} } = cx;
   const { resolveBatchSession } = deps;
   return [

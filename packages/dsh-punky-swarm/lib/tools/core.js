@@ -22,7 +22,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 
 
-import { defineTool } from '@deepseek-ai/dsh-tools';
+import { hostOf } from './host-binding.js';
 import { TEXT_OUTPUT, sessionOf } from './shared.js';
 import { assertModeActive, clearPendingBatch } from './tier-gate.js';
 import { assertNotSentinelSessionArg, authorizeBatchWrite } from '../state/session-authority.js';
@@ -49,6 +49,7 @@ export { WAKE_MIN_INTERVAL_MS, LEADER_WAKE_WINDOWS, wakeLeaderForReport } from '
 export { CARD_FIELDS, buildConfirmCard } from '../engine/confirm-card.js';
 
 function buildPhaseTools(cx) {
+  const { defineTool } = hostOf(cx);   // 宿主符号在**工厂体内**取（禁模块顶层求值宿主）
   const { deps, store } = cx;
   const { resolveBatchSession } = deps ?? {};
   return [
@@ -129,7 +130,10 @@ function buildPhaseTools(cx) {
 
 export function createCoreTools(ctx, deps) {
   const { store, root, config = {} } = deps;
-  const cx = { ctx, deps, store, root, config };
+  // `host` = **引擎内部透传位**（唯一写入方 = `register.js#createTools` 首行 `hostSdk()`）：
+  //   不是插件 `config` 契约字段（`config.host` 不读、不校验、无 schema 位）；未注入时由
+  //   `host-binding.js` 回落门面已绑定实例（未绑定即抛 HOST_SDK_UNBOUND，禁静默降级）。
+  const cx = { ctx, deps, store, root, config, host: deps.host ?? null };
   return [
     ...buildWavePlanTools(cx),
     ...buildPhaseTools(cx),

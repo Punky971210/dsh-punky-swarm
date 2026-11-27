@@ -37,7 +37,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //   规格 `impacted_files.created[]` 的抽取由能读规格的一方（spec lane）机械完成后**传进来**，
 //   本工具只做「非空字符串数组 → 台账 + sha256 绑定」。
 
-import { defineTool } from '@deepseek-ai/dsh-tools';
+import { hostOf } from './host-binding.js';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 
@@ -90,6 +90,7 @@ function reportOf(batch, currentSpecSha) {
 }
 
 export function buildOwnsTools(cx) {
+    const { defineTool } = hostOf(cx);
     const { deps, store } = cx;
     const { resolveBatchSession } = deps ?? {};
     return [

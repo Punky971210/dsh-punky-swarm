@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 
 // 成员 / lane 工具面（自 `lib/tools/core.js` **原样搬移**）：lane_claim / lane_release / member_settle /
-import { defineTool } from '@deepseek-ai/dsh-tools';
+import { hostOf } from './host-binding.js';
 import { TEXT_OUTPUT, sessionOf } from './shared.js';
 import { assertModeActive, assertMemberActionTierC, readLiveConfig, lockPath, ownerOfExec } from './tier-gate.js';
 import { assertNotSentinelSessionArg, authorizeBatchWrite } from '../state/session-authority.js';
@@ -32,6 +32,7 @@ import {
 import { maybeAutoCreateWorktree } from '../engine/dispatch-autoworktree.js';
 
 export function buildLaneTools(cx) {
+  const { defineTool } = hostOf(cx);
   const { ctx, deps, store, root } = cx;
   const { resolveBatchSession } = deps ?? {};
   return [
@@ -112,6 +113,7 @@ export function buildLaneTools(cx) {
 }
 
 export function buildDispatchTools(cx) {
+  const { defineTool } = hostOf(cx);
   const { ctx, deps, store, root } = cx;
   const { resolveBatchSession } = deps ?? {};
   return [
@@ -162,6 +164,7 @@ export function buildDispatchTools(cx) {
 }
 
 export function buildMemberStatusTools(cx) {
+  const { defineTool } = hostOf(cx);
   const { deps, store } = cx;
   const { resolveBatchSession } = deps ?? {};
   return [

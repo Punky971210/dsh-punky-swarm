@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 
 // 公共池任务面工具（自 `lib/tools/core.js` **原样搬移**）：task_pool / batch_tasks_add / task_update。
-import { defineTool } from '@deepseek-ai/dsh-tools';
+import { hostOf } from './host-binding.js';
 import { TEXT_OUTPUT, sessionOf } from './shared.js';
 import { assertModeActive, ownerOfExec, readLiveConfig } from './tier-gate.js';
 import { assertNotSentinelSessionArg, authorizeBatchWrite } from '../state/session-authority.js';
@@ -54,6 +54,7 @@ export function poolViewOf(batch) {
 }
 
 export function buildTaskTools(cx) {
+  const { defineTool } = hostOf(cx);
   const { deps, store } = cx;
   const { resolveBatchSession } = deps;
   return [

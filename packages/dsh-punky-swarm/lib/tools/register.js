@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 // 蟛蜞模式治理工具聚合注册入口（core 11 ＋ lane/worktree 工具族 + 可选能力组；可选组按装配键
 import { createCoreTools, installDifficultyGuard } from './core.js';
+import { bindHostSdk } from './host-binding.js';
 import { createToolsPort } from '../provider-dsh/tools-http.js';
 import { installWriteProvenanceGuard } from './write-provenance-guard.js';
 import { installInterventionThrottle } from './intervention-throttle-guard.js';
@@ -33,6 +34,10 @@ import * as aipFormat from '../comms/aip-format.js';
 import { readCapability } from '../assembly/schema.js';
 
 export function createTools(ctx, deps) {
+  // 【首行 · 单点 fail-fast】宿主 SDK 绑定：引擎不再把宿主包当静态依赖（批 `punky-provider-facade`）。
+  //   未绑定 ⇒ 此处即抛 `HOST_SDK_UNBOUND`（不返回空工具集、不静默降级）；同步快路径在
+  //   `apply` 首行已完成，故本行在生产装配里恒为已绑定短路。`host` 经 deps 单向透传到各工具工厂。
+  const host = bindHostSdk();
   installDifficultyGuard(ctx, deps);
   installWriteProvenanceGuard(ctx, deps);
   // 【N-2】干预节流守卫（约束兼增强）：`send_message` 前算目标 lane 状态，
@@ -40,10 +45,12 @@ export function createTools(ctx, deps) {
   //   解析不到 lane ⇒ fail-open 放行（只对本批 dispatch 出去的成员生效）。
   installInterventionThrottle(ctx, deps);
   //   ⚠ `deps.dispatchIndex` 不可序列化（Map 实例）⇒ 只走 JS 侧装配（`lib/index.js` 直传），yml 静态块不适用；
+  //   `host` 随 deps 透传给三族工厂（`cx.host` / `deps.host` 唯一写入方 = 上方 `bindHostSdk()`）。
+  const hostDeps = { ...deps, host };
   const tools = [
-    ...createCoreTools(ctx, deps),
-    ...createLaneTools(ctx, deps),
-    ...createLogTools(ctx, deps),
+    ...createCoreTools(ctx, hostDeps),
+    ...createLaneTools(ctx, hostDeps),
+    ...createLogTools(ctx, hostDeps),
     //   本处只保留**语义判据**：两次装载的工具名差集恒 = `['log_export']`，且裸配置里它必须缺席（证明该开关是真开关）。
   ];
 

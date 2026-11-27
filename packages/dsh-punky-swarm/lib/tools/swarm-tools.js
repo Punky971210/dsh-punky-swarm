@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 
 // 成员套件通信工具面（自 `lib/tools/core.js` **原样搬移**）：swarm_report / swarm_cc。
-import { defineTool } from '@deepseek-ai/dsh-tools';
+import { hostOf } from './host-binding.js';
 import { TEXT_OUTPUT } from './shared.js';
 import * as EVT from '../state/event-types.js';
 import { REPORT_CHANNEL } from '../engine/dispatch.js';
@@ -26,6 +26,7 @@ import { readLiveConfig } from './tier-gate.js';
 import { reportTargetOf, deliverSwarmMessage, appendSwarmEventOf, budgetSummaryForReport, WAKE_TYPES, wakeLeaderForReport, UNBOUND_BATCH_KEY } from './swarm-comms.js';
 
 export function buildSwarmTools(cx) {
+  const { defineTool } = hostOf(cx);
   const { ctx, deps, store, root } = cx;
   return [
     defineTool({

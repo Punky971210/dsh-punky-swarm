@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 // 建批工具面（自 `lib/tools/core.js` **原样搬移**）：wave_plan。
 //   PR-8 硬编码文件面 `lib/tools/core.js` 且要求「须至少一处 setPhase 调用点」，测试不得修改 ⇒ 该两件不迁出。
-import { defineTool } from '@deepseek-ai/dsh-tools';
+import { hostOf } from './host-binding.js';
 import { buildWavePlan, validateWavePlan, normalizeAssemblyDecl, assemblyGate, normalizeChannelDecl, handoffGateEnabledOf, handoffGateStateOf, consumeDepsAsymmetryOf, collectSeatLayerCollisions } from '../wave-plan.js';
 import { resolveAssembly } from '../assembly.js';
 import { TEXT_OUTPUT, sessionOf } from './shared.js';
@@ -37,6 +37,7 @@ const WARN_EVENT_OF = {
 const WARN_SILENT_CODES = new Set(['WARN_ROSTER_UNKNOWN', 'WARN_SEAT_LAYER_COLLISION']);
 
 export function buildWavePlanTools(cx) {
+  const { defineTool } = hostOf(cx);
   const { ctx, deps, store, config } = cx;
   const { resolveBatchSession } = deps ?? {};
   return [

@@ -16,11 +16,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 
 // 产物面工具（自 `lib/tools/core.js` **原样搬移**）：artifact_types（类型注册表，只读）/ asset_claim（归位）。
-import { defineTool } from '@deepseek-ai/dsh-tools';
+import { hostOf } from './host-binding.js';
 import { TEXT_OUTPUT, sessionOf } from './shared.js';
 import { artifactTypesView } from '../artifact-types.js';
 
 export function buildArtifactTools(cx) {
+  const { defineTool } = hostOf(cx);
   return [
     defineTool({
       name: "artifact_types",
@@ -38,6 +39,7 @@ export function buildArtifactTools(cx) {
 }
 
 export function buildAssetClaimTools(cx) {
+  const { defineTool } = hostOf(cx);
   const { store, deps = {} } = cx;
   const { resolveBatchSession } = deps;
   return [

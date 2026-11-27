@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 
 import fs from 'node:fs';
-import { defineTool } from '@deepseek-ai/dsh-tools';
+import { hostOfDeps } from './host-binding.js';
 import { TEXT_OUTPUT, sessionOf } from './shared.js'; // 共享辅助直引零依赖 shared.js（不再经 core.js）
 import { resolveMergeConflict } from './merge-agent.js';
 import { overBudgetOf, hasOverBudgetEvent, recordCheckpointTotalMismatch, laneProgressWrite, laneProgressRead, recordEarlyExitProgress, dialectOfLane, declaredSubtasksOf, coveredSubtasksOf } from '../state/resume.js';
@@ -32,6 +32,7 @@ function gitProbe() {
 }
 
 export function worktreeToolCreate(ctx, deps) {
+  const { defineTool } = hostOfDeps(deps);
   const { store, root, resolveBatchSession } = deps;
   return defineTool({
     name: 'lane_worktree_create',
@@ -115,6 +116,7 @@ function emitSubtaskCoverageHint(store, sessionId, batchId, batch, laneId, subta
 }
 
 export function worktreeToolCheckpoint(ctx, deps) {
+  const { defineTool } = hostOfDeps(deps);
   const { store, root, resolveBatchSession } = deps;
   return defineTool({
     name: 'lane_checkpoint',
@@ -256,6 +258,7 @@ export function worktreeToolCheckpoint(ctx, deps) {
 }
 
 export function worktreeToolCheckpointStatus(ctx, deps) {
+  const { defineTool } = hostOfDeps(deps);
   const { store, root, resolveBatchSession } = deps;
   return defineTool({
     name: 'lane_checkpoint_status',
@@ -315,6 +318,7 @@ export function worktreeToolCheckpointStatus(ctx, deps) {
 }
 
 export function worktreeToolMerge(ctx, deps) {
+  const { defineTool } = hostOfDeps(deps);
   const { store, root, resolveBatchSession } = deps;
   return defineTool({
     name: 'lane_worktree_merge',

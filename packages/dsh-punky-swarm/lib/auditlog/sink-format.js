@@ -18,8 +18,19 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 // 审计日志 sink：常量契约 + 基础工具 + L8 行长上限 + 行构造。
 // 本文件的常量数值即**契约口径**（README/测试与之逐字一致），改数值等于改契约。
 
-import { Logger } from '@deepseek-ai/cordis';
 import { state } from './sink-state.js';
+
+// ── 宿主日志渲染器：**反向注入**位（批 `punky-provider-facade`）──
+// 本模块**不再**静态 import 宿主 cordis 包（静态加载面归零判据 A）：`Logger.format` 由
+//   `lib/provider-dsh/host-sdk.js` 绑定成功时经 `setHostLoggerFormat` 注入；未注入 ⇒ `fallbackFormat`
+//   + `formatFallbacks` 计数，且**不得**把「未绑定」送进 `recordError()`（否则每行日志都覆盖 `lastError`，
+//   把真正的 sink 故障冲掉 —— 诊断面自伤）；只有宿主渲染真抛出才记错。
+let hostLoggerFormat = null;
+
+/** 注入宿主日志渲染器（唯一写入方 = `lib/provider-dsh/host-sdk.js`；传 null/非函数即清除）。 */
+export function setHostLoggerFormat(fn) {
+  hostLoggerFormat = typeof fn === 'function' ? fn : null;
+}
 
 // ── 常量（数值为本模块契约口径，README/测试与之逐字一致）──
 
@@ -85,7 +96,8 @@ export const MAX_ROTATE_ATTEMPTS = 10000;
  * `message.type` 查本表（见 levelNumberOf），全程不读 `message.level`，两域不一致因而对本模块
  * 行为零影响；反之若改读 `message.level`，默认阈值 1 会连 warn 一起吞掉。
  *
- * 本模块 import 了 cordis 的 `Logger`（供 Logger.format 渲染），但未也无需 import `LoggerLevel`。
+ * 本模块的宿主渲染经**注入位**取得（`hostLoggerFormat`，由 `lib/provider-dsh/host-sdk.js` 在绑定成功时写入），
+ * 未注入即走下方 `fallbackFormat`；本文件不 import 宿主包，也不 import `LoggerLevel`。
  */
 export const LEVEL_BY_TYPE = { error: 0, warn: 1, info: 2, debug: 3 };
 
@@ -198,18 +210,19 @@ function safeJson(value) {
   }
 }
 
-/** 本地同源渲染（仅在内核渲染抛出时使用；%s/%d/%i/%f/%o 语义与内核 defaultFormatters 一致） */
+/** 宿主编排的单行字符上限（= 注入 context 的 `maxLength`，内核默认 10240）：绑定/未绑定**同一真源**。 */
+const HOST_FORMAT_MAX_LENGTH = 10240;
+
+/** 本地同源渲染（宿主缺失/未绑定时使用）：printf 语义（%s/%d/%i/%f/%o/%c/%C）与内核 defaultFormatters 同口径，
+ *  并复刻内核的**逐行 maxLength 裁剪**（`slice(0,max) + (超长 ? '...' : '')`）—— 缺了它未绑定态行长会
+ *  比绑定态大数倍（行长构造/截断面与宿主不同源）。 */
 function fallbackFormat(args) {
   const list = Array.isArray(args) ? args.slice() : [];
   if (list.length === 0) return '';
-  let format;
-  if (list[0] instanceof Error) {
-    format = String(list[0].stack || list[0].message);
-    list.unshift('%s');
-  } else if (typeof list[0] !== 'string') {
-    list.unshift('%o');
-  }
-  format = toMessageString(list.shift());
+  // 与内核同序：Error 首参先把 args[0] 换成 stack，再补 `%s`（直接赋 format 会把 stack 丢掉）
+  if (list[0] instanceof Error) { list[0] = String(list[0].stack || list[0].message); list.unshift('%s'); }
+  else if (typeof list[0] !== 'string') list.unshift('%o');
+  let format = toMessageString(list.shift());
   format = format.replace(/%([a-zA-Z%])/g, (match, char) => {
     if (match === '%%') return '%';
     const value = list.shift();
@@ -218,18 +231,27 @@ function fallbackFormat(args) {
     if (char === 'f') return String(Number(value));
     if (char === 'o' || char === 'O') return safeJson(value);
     if (char === 'c') return '';
+    if (char === 'C') return String(value);   // 内核 `Logger.color(…, colors:false)` ⇒ 纯 String
     return match;
   });
   for (let value of list) {
     if (typeof value === 'object' && value !== null) value = safeJson(value);
     format += ' ' + String(value);
   }
-  return format;
+  return format
+    .split(/\r?\n/g)
+    .map((line) => line.slice(0, HOST_FORMAT_MAX_LENGTH) + (line.length > HOST_FORMAT_MAX_LENGTH ? '...' : ''))
+    .join('\n');
 }
 
 function safeFormat(message, rawArgs) {
+  // 未注入宿主渲染器（宿主缺失 / 尚未绑定）⇒ 走既有本地兼容面，**不**进 recordError（见文件头）。
+  if (hostLoggerFormat === null) {
+    state.formatFallbacks += 1;
+    return fallbackFormat(rawArgs);
+  }
   try {
-    return Logger.format({ colors: false, maxLength: 10240 }, { ...message, args: rawArgs });
+    return hostLoggerFormat({ colors: false, maxLength: HOST_FORMAT_MAX_LENGTH }, { ...message, args: rawArgs });
   } catch (error) {
     recordError(error);
     state.formatFallbacks += 1;
@@ -239,7 +261,7 @@ function safeFormat(message, rawArgs) {
 
 /**
  * 构造一条审计记录（10 字段契约：v/ts/level/name/msg/args/sn/truncated/pid/kind）。
- * `msg` 经内核 `Logger.format` 渲染（printf 占位符替换结果与宿主日志逐字一致）。
+ * `msg` 经内核 `Logger.format` 渲染（已绑定态与宿主日志逐字一致）；宿主缺失时走 `fallbackFormat`。
  * @param {object} message cordis logger 消息 { sn, ts, type, level, name, args }
  */
 export function buildRow(message) {

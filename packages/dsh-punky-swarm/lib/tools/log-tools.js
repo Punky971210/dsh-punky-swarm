@@ -18,7 +18,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 // 蟛蜞模式日志导出工具（1 个）：log_export
 import fs from 'node:fs';
 import path from 'node:path';
-import { defineTool } from '@deepseek-ai/dsh-tools';
+import { hostOfDeps } from './host-binding.js';
 import { TEXT_OUTPUT, sessionOf } from './shared.js'; // 共享辅助直引零依赖 shared.js（不再经 core.js）
 import { isSafeId, TERMINAL } from '../state/constants.js';
 import { assertNotSentinelSessionArg, authorizeBatchWrite } from '../state/session-authority.js';
@@ -120,6 +120,7 @@ function buildReport(batch, sessionId, filtered, args) {
 }
 
 export function createLogTools(ctx, deps) {
+  const { defineTool } = hostOfDeps(deps);   // `(ctx, deps)` 形态：宿主符号取 `deps.host`
   const config = deps?.config ?? {};
   if (readCapability(config, 'logs')?.enabled !== true) return [];
   const { root, store, resolveBatchSession } = deps;

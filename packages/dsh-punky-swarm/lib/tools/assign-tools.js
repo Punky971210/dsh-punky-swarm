@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 
 // 难度评估工具（自 `lib/tools/core.js` **原样搬移**）：assign_check。
-import { defineTool } from '@deepseek-ai/dsh-tools';
+import { hostOf } from './host-binding.js';
 import { TEXT_OUTPUT, sessionOf } from './shared.js';
 import { assertModeActive } from './tier-gate.js';
 import { assertNotSentinelSessionArg } from '../state/session-authority.js';
@@ -31,6 +31,7 @@ export const tierRank = (t) => (t === 'D' ? 4 : t === 'C' ? 3 : t === 'B' ? 2 : 
 export const accessTierRank = (t) => ((t === 'C' || t === 'D') ? 3 : t === 'B' ? 2 : t === 'A' ? 1 : 0);
 
 export function buildAssignTools(cx) {
+  const { defineTool } = hostOf(cx);
   const { deps, store } = cx;
   const { resolveBatchSession } = deps ?? {};
   return [

@@ -39,6 +39,10 @@ import { corePort, hasCorePort, registerCorePort, unregisterCorePort } from './c
 //   `panel/stream.js`（SSE 摘要）与 `watch/heartbeat/scan.js`（512B 预筛）都经端口读盘 ⇒ 不再各读一套。
 import { createBatchFeed } from './state/batch-feed.js';
 import { createTools } from './tools/register.js';
+// 【批 `punky-provider-facade`】宿主 SDK 门面：本文件是**唯一**在装配根发起绑定的位置
+//   （`apply` 首行 `loadHostSdk()`）；引擎静态加载面自此不再出现宿主包 specifier。
+//   `index.js` 在 `test/deps-direction.test.js` 的棘轮里豁免，故此处直连门面**不新增**白名单条目。
+import { loadHostSdk } from './provider-dsh/host-sdk.js';
 import { RESIDENT_TOOL_NAMES, governedToolNames } from './engine/suite.js';
 import { EXEC_TOOLS } from './tools/core.js';
 import { wakeLeaderForReport } from './tools/swarm-comms.js';
@@ -1429,6 +1433,11 @@ const mountHotConfigRuntime = ({ ctx, config, store, mailbox, root, rt, topicSin
 //   ② **工厂约束**：新挂载面必须做成具名工厂（形参显式声明依赖），**不得在本函数内联展开**。
 //      若某步确实需要表驱动，须先证明它既无顺序依赖也无跨步数据流 —— 本文件当前没有这样的步。
 export const apply = (ctx, config = {}) => {
+  // 【首行 · 宿主 SDK 绑定】必须**先于**下方 `mountStartupPrelude`（`:1454`）：auditlog 挂载后的第一行
+  //   日志渲染要用宿主 `Logger.format`（门面在绑定成功时注入渲染器）。同步快路径保证本行返回时已绑定；
+  //   拿不到只可能是 pending Promise（异步兜底），**不 await** —— `apply` 必须保持同步（40+ 处测试以
+  //   同步形态取 disposer），后续首个消费点（`createTools` 首行）以 `HOST_SDK_UNBOUND` fail-fast。
+  loadHostSdk();
   const rawRoot = config.root ?? '~/.dsh/punky-preset';
   const root = rawRoot.startsWith('~') ? join(homedir(), rawRoot.slice(1)) : rawRoot;
   ctx.logger?.info?.('[dsh-punky-swarm] engine root: ' + root + '；产物根 = <root>/sessions/<sessionId>/artifacts/<batchId>/');
