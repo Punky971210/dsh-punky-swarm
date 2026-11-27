@@ -173,14 +173,17 @@ test('j1-2 样本自检（防恒真）：修前逐字夹具必命中、目标态
     '判据过敏（目标态文案被判成写死读数 ⇒ 合法改法也会被拦）：\n  ' + falsePositives.join('\n  '));
 });
 
-/** 运行期注册面读数：`createTools(...).register()` 的在册工具名（本件不写死任何绝对值）。 */
+/** 运行期注册面读数：`createTools(...)` 产出的在册工具名（本件不写死任何绝对值）。
+ *  【批 `punky-engine-pure-spec` · plan M-17 改写】原读数走 `createTools(...).register()`：
+ *    e1 起 `register()` 是「使用才绑」的唯一时点，未绑定态必抛 `HOST_SDK_UNBOUND`（AC-3）。
+ *    语义等价（无 `only` 名单时**注册面 = specs 名集**，`register()` 内部就是 `tools.filter(...)`）
+ *    ⇒ 改读 `tools.map(t => t.name)`，不触发宿主绑定。 */
 function runtimeToolNames(config) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'punky-judging-toolcount-'));
   try {
     const store = createStore(root);
-    const registered = [];
-    createTools({ tools: { register: (t) => registered.push(t) }, logger: console }, { store, root, config }).register();
-    return registered.map((t) => t?.name).filter(Boolean);
+    const { tools } = createTools({ tools: { register: () => {} }, logger: console }, { store, root, config });
+    return tools.map((t) => t?.name).filter(Boolean);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

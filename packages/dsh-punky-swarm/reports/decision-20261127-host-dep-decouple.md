@@ -38,10 +38,40 @@
 2. **约束**：任何产物**不得**在此基础上宣称「已彻底解耦/不再依赖宿主」——本机尚未跑 `npm run smoke:host`（见批内 H-4）。
 3. 若后续需要恢复上述覆盖，须新建批次并配套宿主探针，不得直接恢复依赖 vendor 的测试形态。
 
-## 五、签署
+## 五、后续裁决（S-1：叫停测试桩）
+
+甲′ 落地后实测：删掉宿主解析钩子即新增红 **121 条**（`apply` 装配 / 热更 remount / boot overlay / 多 ctx 钩子族），它们测的是**引擎装配行为**，但只有宿主在场才能跑。
+
+工程侧曾提出「测试专用最小宿主桩」（`defineTool` 恒等 + `Logger` 壳，不做 DSL 编译）以保留这 121 条。**用户裁决：叫停桩，删 121 条。**
+
+| 项 | 数值 |
+|---|---|
+| 本批首次净损（6 件真集成：auditlog-mount 20 / intervention-throttle 37 / -assembly 3 / mcp-data-plane 12 / preset-tool-scope 2 / write-provenance 14） | **88** |
+| 本批二次净损（S-1 裁决：撤桩后删宿主依赖族） | **121** |
+| **本批累计净损** | **209 = 88 + 121** |
+| 另计：上批 `punky-provider-facade` 已退（assembly-gate 22 + install-smoke-contract 6） | 28 |
+| 两批合计 | 237 |
+| `test/*.test.js` 文件数 | 290 → **276** |
+| 删后全量链 | **exit 0**、新增红 0、登记红 10/10 |
+
+二次净损族分解：**A 装配（apply/boot/路由/disposer）70 ｜ B 热更 remount 16 ｜ D 治理钩子行为（preset/toolban/escalate）7 ｜ E 唤醒寻址与结算副路 25 ｜ F 棘轮注入探针 3**。
+
+**性质声明**：这 121 条是**净损而非转承接**——F-1 `suite_selfcheck` 的四类 check（binding / registry / schema-compile / wake-path）不覆盖上述治理面行为。任何后续产物不得声称「覆盖已由 F-1 补齐」。
+
+## 六、验收口径裁定（a1 四条 blocking 的处置）
+
+| 编号 | 内容 | 处置 |
+|---|---|---|
+| **G-03** | M-10 未落地：`test/helpers/schema-conformance.mjs` 只读顶层 `required`，作者面 spec 的必填写在 `properties[k].required` ⇒ 25 件工具对「缺必填键」失明，波及 6 文件 / 21 处断言；F-1 不承接 | **已修**（Leader 直改，≤15 行）：按宿主编译语义先提升 `properties[k].required` 再走统一判据。双向验证：作者面 spec 缺必填键 ⇒ `value.difficulty is required`；已编译形态不受影响 |
+| **G-04** | AC-6 判据写「文件数差集 −6」，实测 −14 | **接受为 deviation**：−6 为首次退役，另 −8 为二次退役（用户 S-1 裁决授权），判据文案按「−6（首退）+ −8（S-1 授权）」理解，不回改代码 |
+| **G-01 / G-02** | AC-4/AC-5 需真宿主读数：本机 `node_modules/@deepseek-ai` 是悬空链接、`vendor/` 已删不可恢复、`suite_selfcheck` 不在已启动会话的工具面内 | **降为 followup（显式，不静默过门）**。取数步骤：重启宿主或新开会话 ⇒ 调用 `suite_selfcheck` ⇒ 期望 `exitCode=0` 且 `binding/registry/schema-compile/wake-path` 四类均有读数；或用 `GET /mcp tools/list` 核对 30 件工具 |
+
+**措辞上限（硬约束）**：在 G-01/G-02 取到读数之前，任何产物对该面的表述只能是「**静态面已归零，宿主内未测量**」；禁写「已彻底解耦」「宿主面已验证」「完全隔离」。
+
+## 七、签署
 
 | 角色 | 内容 |
 |---|---|
 | 用户裁决 | D-1..D-4（2026-11-27 会话内作出） |
 | Leader 门禁裁决 | 净损登记方式、`deps-direction` 棘轮净增 1 条（`A3:10→11`）、`fixture-team-ledger:73` 悬挂条目清理 |
-| 验收 | `audit/gap-list.md`（批 `punky-provider-facade`）：AC 13/14 通过、0 blocking，条件项以本文件解除 |
+| 验收 | 批 `punky-provider-facade`：AC 13/14 通过、0 blocking；批 `punky-engine-pure-spec`：G-03 修复后通过、G-01/G-02 显式降为 followup、verdict = pass / blocking 0 |

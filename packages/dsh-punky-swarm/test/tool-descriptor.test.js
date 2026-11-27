@@ -25,6 +25,7 @@ import { createTools } from '../lib/tools/register.js';
 import { createStore } from '../lib/state/store.js';
 import { createApi } from '../lib/panel/api.js';
 import { buildToolDescriptor, buildToolCatalog, toToolId, engineVersion } from '../lib/aip/tool-descriptor.js';
+import { isToolSpec } from '../lib/tools/spec.js';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'punky-aip-'));
 const store = createStore(root);
@@ -45,16 +46,24 @@ const PKG_VERSION = engineVersion(); // 0.2.1（package.json）
 //   （受限反向声明，常驻注册）⇒ `DEFAULT_TOOL_COUNT` 派生 30 → **31**。
 // 【批 `infra-guards` · lane `guard-impl`】名单补 `owns_coverage`（题二覆盖守卫的唯一写面）：
 //   与 `test/tools.test.js` 的冻结名单同源同步（同一个「缺省默认开面」的两处列举）。
-const TOOL_NAMES = ['wave_plan', 'batch_phase', 'batch_control', 'batch_status', 'assign_check', 'asset_claim', 'gate_status', 'artifact_types', 'lane_claim', 'lane_release', 'lane_dispatch', 'swarm_report', 'swarm_cc', 'member_set_status', 'member_settle', 'handoff_submit', 'handoff_accept', 'handoff_view', 'lane_worktree_create', 'lane_worktree_merge', 'lane_checkpoint', 'lane_checkpoint_status', 'task_pool', 'batch_tasks_add', 'task_update', 'owns_coverage', 'role_guide', 'taskpack_for'];
+// 【批 `punky-engine-pure-spec` · W-3 同步】名单补 `suite_selfcheck`（28 → 29）：F-1 宿主内自检工具
+//   默认注册 ⇒ 与 `test/tools.test.js` 的冻结名单同源同步（同一个「缺省默认开面」的两处列举）。
+const TOOL_NAMES = ['wave_plan', 'batch_phase', 'batch_control', 'batch_status', 'assign_check', 'asset_claim', 'gate_status', 'artifact_types', 'lane_claim', 'lane_release', 'lane_dispatch', 'swarm_report', 'swarm_cc', 'member_set_status', 'member_settle', 'handoff_submit', 'handoff_accept', 'handoff_view', 'lane_worktree_create', 'lane_worktree_merge', 'lane_checkpoint', 'lane_checkpoint_status', 'task_pool', 'batch_tasks_add', 'task_update', 'owns_coverage', 'role_guide', 'taskpack_for', 'suite_selfcheck'];
 const DEFAULT_TOOL_COUNT = TOOL_NAMES.length; // 派生（N1-R4-1a +task_pool；R4-1c +batch_tasks_add；R4-2 +task_update；R-1 +role_guide；G-10 +handoff_accept；2026-11-07 G-2 +taskpack_for；infra-guards guard-impl +owns_coverage）
 
 // 注册上下文（enabled 开关两态）
+// 【批 `punky-engine-pure-spec` · plan M-17 改写】原此处调 `made.register()`：
+//   旧形态下 `register()` 只做装配（宿主符号在 `createTools` 首行就绑上了，靠 vendor 闭包兜住），
+//   故无宿主夹具也能拿到注册面。e1 起 `register()` 是「**使用才绑**」的唯一时点 ⇒ 未绑定态
+//   **必抛 `HOST_SDK_UNBOUND`**（AC-3），夹具不该为了读 catalog 去触发它。
+//   `buildCatalog()` 本就是独立导出面（与注册解耦：引擎要在挂 `/tools`、`/discover` 前读到它）
+//   ⇒ 这里直接构建目录，语义与「register() 内的 buildCatalog()」逐字等价（enabled=false 时仍是 no-op）。
 function makeCtx(enabled) {
   const registered = [];
   const ctx = { tools: { register: (t) => registered.push(t) }, logger: console };
   const deps = { store, root, config: enabled ? { aip: { enabled: true } } : {} };
   const made = createTools(ctx, deps);
-  made.register();
+  made.buildCatalog();
   return { ctx, made, registered };
 }
 
@@ -93,29 +102,41 @@ test('生成：toolId 命名规则 dsh.punky-swarm.<name>（双向可逆）', ()
   assert.deepEqual(made.catalog.list().map((d) => d.name).sort(), [...TOOL_NAMES].sort());
 });
 
-test('生成：4 项透传 2 项派生（inputParam 与 defineTool 归一化结果一致）', () => {
+test('生成：4 项透传 2 项派生（inputParam 与作者面参数逐项一致 + required 提升）', () => {
   const { made } = makeCtx(true);
   const byName = Object.fromEntries(made.catalog.list().map((d) => [d.name, d]));
   // 派生 1：version 缺省取引擎版本
   for (const d of made.catalog.list()) assert.equal(d.version, PKG_VERSION);
   // 派生 2：toolId（上一用例已验）
-  // 透传：name/description 与工具定义一致；inputParam 与 defineTool 归一化后的 parameters 一致
+  // 透传：name/description 与工具定义一致；inputParam 是 tools 的 `parameters` 经 `toInputParam`
+  //   （`lib/aip/tool-descriptor.js` 的**既有 DSL 分支**：per-property `required:true` → 同级 `required:[]`）
   const source = makeCtx(false); // enabled=false 时 tools 数组不受影响，可作对照源
   const srcByName = Object.fromEntries(source.made.tools.map((t) => [t.name, t]));
+  // 【批 `punky-engine-pure-spec` · plan M-16 实测修正】原断言拿 `t.parameters` 与 `d.inputParam` 全等，
+  //   前提是 `t.parameters` 已由宿主 `defineTool` 归一化（同级 required 数组）。e1 之后 `t.parameters`
+  //   是**作者面 DSL**（per-property 旗标）⇒ 两者形态不同，全等必然红（M-16 的「零改动」结论被实测证伪）。
+  //   正确判据（强度不降）：`inputParam` 的 `type` 恒 `'object'`、`properties` 与作者面**逐键逐值**一致
+  //   （只摘掉 `required` 旗标）、`required` 恰等于作者面标了 `required:true` 的键集（顺序即声明顺序）。
   for (const d of made.catalog.list()) {
     const t = srcByName[d.name];
     assert.equal(d.name, t.name);
     assert.equal(d.description, t.description);
-    // inputParam：国标要求 required 恒存在——defineTool 已归一化则全等透传；
-    // 全可选参数时 defineTool 无 required 键，生成器补空数组（仅此一处差异）
-    if ('required' in t.parameters) {
-      assert.deepEqual(d.inputParam, t.parameters, 'inputParam 不一致 @' + d.name);
-    } else {
-      assert.deepEqual(d.inputParam, { ...structuredClone(t.parameters), required: [] }, 'inputParam 不一致（缺 required 补空数组）@' + d.name);
+    assert.equal(d.inputParam.type, 'object', '国标 inputParam 必须是 object 节点 @' + d.name);
+    assert.ok(Array.isArray(d.inputParam.required), '国标要求 required 恒存在（数组）@' + d.name);
+    const authorKeys = Object.keys(t.parameters ?? {});
+    const wantRequired = authorKeys.filter((k) => t.parameters[k]?.required === true);
+    assert.deepEqual(Object.keys(d.inputParam.properties ?? {}), authorKeys,
+      'inputParam.properties 键序必须等于作者面参数键序 @' + d.name);
+    assert.deepEqual(d.inputParam.required, wantRequired,
+      'inputParam.required 必须等于作者面 required:true 的键集（顺序即声明顺序）@' + d.name);
+    for (const k of authorKeys) {
+      const { required: _flag, ...rest } = t.parameters[k] ?? {};
+      void _flag;
+      assert.deepEqual(d.inputParam.properties[k], rest, '属性 `' + k + '` 除 required 旗标外必须逐字透传 @' + d.name);
     }
     // 透传约束抽查：enum 保留 —— B1 后已无 `box` enum 工具（mailbox 三件套已删），
     //   该分支保留为**通用形态守卫**（任何带 `box` 属性的工具出现时才生效），不针对已删工具硬编码。
-    if (t.parameters?.properties?.box) {
+    if (t.parameters?.box) {
       assert.deepEqual(d.inputParam.properties.box.enum, ['inbox', 'outbox', 'broadcast']);
     }
   }
@@ -131,7 +152,7 @@ test('生成：4 项透传 2 项派生（inputParam 与 defineTool 归一化结�
 test('生成：toolVersion 可覆盖缺省版本', () => {
   const ctx = { tools: { register: () => {} }, logger: console };
   const made = createTools(ctx, { store, root, config: { aip: { enabled: true, toolVersion: '9.9.9' } } });
-  made.register();
+  made.buildCatalog();
   for (const d of made.catalog.list()) assert.equal(d.version, '9.9.9');
 });
 
@@ -143,24 +164,39 @@ test('开关口径：缺省配置默认开启（catalog 非空）；显式 aip.e
   // 显式 aip.enabled=false → 关闭，catalog 为 null
   const ctx2 = { tools: { register: () => {} }, logger: console };
   const made2 = createTools(ctx2, { store, root, config: { aip: { enabled: false } } });
-  made2.register();
+  made2.buildCatalog();
   assert.equal(made2.catalog, null);
 });
 
-test('行为不变抽查：register() 注册的正是 tools 数组原对象（生成器不替换/不包装）', () => {
+test('行为不变抽查：目录生成不替换/不包装 tools 数组本体；注册面名序 = tools 名序（本批起注册的是适配后定义）', () => {
   const off = makeCtx(false);
   const on = makeCtx(true);
-  // 同一实例内：register 注册的每个工具就是 tools 数组里的对象（enabled 两态一致）
-  assert.equal(off.registered.length, DEFAULT_TOOL_COUNT);
-  assert.equal(on.registered.length, DEFAULT_TOOL_COUNT);
-  assert.equal(off.registered.length, off.made.tools.length);
-  assert.equal(on.registered.length, on.made.tools.length);
-  for (let i = 0; i < DEFAULT_TOOL_COUNT; i++) {
-    assert.equal(off.registered[i], off.made.tools[i], '工具对象引用必须一致（未被替换/包装）@' + off.made.tools[i].name);
-    assert.equal(on.registered[i], on.made.tools[i], '工具对象引用必须一致（未被替换/包装）@' + on.made.tools[i].name);
+  // ① 生成路径零替换：`buildCatalog()` 不得替换 `tools` 数组本体、也不得改写其元素引用
+  const beforeTools = on.made.tools;
+  const beforeElems = on.made.tools.slice();
+  on.made.buildCatalog();
+  assert.equal(on.made.tools, beforeTools, 'tools 数组本体不得被替换（生成器只读遍历）');
+  assert.equal(on.made.tools.length, beforeElems.length);
+  for (let i = 0; i < beforeElems.length; i++) {
+    assert.equal(on.made.tools[i], beforeElems[i], '元素引用必须一致（未被包装/替换）@' + beforeElems[i].name);
   }
-  // 两态工具名集合不变
-  assert.deepEqual(on.registered.map((t) => t.name).sort(), off.registered.map((t) => t.name).sort());
+  // ② 两态工具名集合与顺序不变（enabled 只影响 catalog 是否构建，不影响 tools 本体）
+  assert.deepEqual(on.made.tools.map((t) => t.name), off.made.tools.map((t) => t.name),
+    'enabled 两态 tools 名序必须逐字相同');
+  assert.equal(on.made.tools.length, DEFAULT_TOOL_COUNT);
+  // ③ 【批 `punky-engine-pure-spec` · 语义变更显式登记（plan §S-4 变化 3）】
+  //   旧断言「`register()` 注册的正是 tools 数组原对象」在本批**有意失去对象**：注册面现在吃的是
+  //   `hostAdapter().adapt(spec)` 产出的宿主 `ToolDefinition`（适配必产新对象，否则就不叫适配）。
+  //   spec 侧的等价不变量在此断言：每件 `tools` 元素是**纯 spec**（不持 `validate`、不带编译产物），
+  //   即「注册面拿到的东西 = tools 里的原 spec」这一环没有被谁偷改。
+  for (const t of on.made.tools) {
+    assert.equal(isToolSpec(t), true, 'tools 元素必须是纯 spec @' + t.name);
+    assert.equal('validate' in t, false, 'spec 不得自带 validate（由宿主编译时闭进 execute）@' + t.name);
+    // 「已是编译后 JSON Schema」的判据必须与 `lib/aip/tool-descriptor.js#toInputParam` 同源：
+    //   **顶层 `type === 'object'`**（不能只看「有没有 `type` 键」——`swarm_report` 恰有一个名叫
+    //   `type` 的作者面参数，弱判据会误命中）。
+    assert.notEqual(t.parameters?.type, 'object', 'spec 的 parameters 不得已是编译后 JSON Schema @' + t.name);
+  }
 });
 
 // —— 端点层（只读 GET /api/dsh-punky-swarm/tools）——

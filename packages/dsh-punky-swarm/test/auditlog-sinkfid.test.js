@@ -43,7 +43,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { hostDepFallbackImportArgs } from './helpers/host-dep-fallback.mjs';
 import { AUDITLOG_DEFAULTS, resolveAuditLogConfig } from '../lib/auditlog/config.js';
 import { AUDITLOG_CONFIG_KEYS } from '../lib/schema.js';
 
@@ -248,7 +247,7 @@ function runProbe({ mode, sinkDir, tag, seed = false, cfg = {}, env = {}, maxTot
   for (const k of Object.keys(childEnv)) {
     if (/^PUNKY_AUDITLOG/.test(k) || k === 'PUNKY_LOGGER_STDOUT') delete childEnv[k];
   }
-  const r = spawnSync(process.execPath, [...hostDepFallbackImportArgs(), probeFile()], {
+  const r = spawnSync(process.execPath, [probeFile()], {
     env: childEnv,
     encoding: 'utf8',
     timeout: 180000,

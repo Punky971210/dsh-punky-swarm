@@ -40,13 +40,16 @@ const EXPECTED_AICS = [
 ];
 
 // 注册上下文（enabled 开关两态；aipExtra 并入 aip 配置，assembly 可选注入 config.assembly）
+// 【批 `punky-engine-pure-spec` · plan M-17 改写】`made.register()` → `made.buildCatalog()`：
+//   e1 起 `register()` 是「使用才绑」的唯一时点，未绑定态必抛 `HOST_SDK_UNBOUND`（AC-3）；
+//   本文件要的是 **agent 目录**（由 `buildCatalog()` 一并构建），与注册无关 ⇒ 直接构建目录。
 function makeCtx(enabled, aipExtra = {}, assembly = null) {
   const registered = [];
   const ctx = { tools: { register: (t) => registered.push(t) }, logger: console };
   const config = { aip: { enabled, ...aipExtra }, ...(assembly ? { assembly } : {}) };
   const deps = { store, root, config };
   const made = createTools(ctx, deps);
-  made.register();
+  made.buildCatalog();
   return { ctx, made, registered };
 }
 
@@ -121,7 +124,7 @@ test('接线：aip.enabled=false 时 agentCatalog 为 null、零生成', () => {
   assert.equal(made.agentCatalog, null);
   const ctx2 = { tools: { register: () => {} }, logger: console };
   const made2 = createTools(ctx2, { store, root, config: { aip: { enabled: false } } });
-  made2.register();
+  made2.buildCatalog();  // 【plan M-17】同上：`buildCatalog()` 替代 `register()`（未绑定态 register 必抛）
   assert.equal(made2.agentCatalog, null);
 });
 

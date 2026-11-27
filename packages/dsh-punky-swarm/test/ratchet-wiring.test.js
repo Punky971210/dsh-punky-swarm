@@ -51,9 +51,8 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { loadRules, DEFAULT_MEMBER_RULES, DEFAULT_BATCH_RULES } from '../lib/state/machine-rules.js';
-// R-5@techdebt2：探针子进程**不继承**主测试进程的 `--import` ⇒ 解析钩子须**显式注入** argv
-//   （惰性回退：本地可解析时零介入；依据见 `test/helpers/host-dep-fallback.mjs` 头注与 lane 产物 proof/）
-import { hostDepFallbackImportArgs } from './helpers/host-dep-fallback.mjs';
+// 批 `punky-engine-pure-spec` · lane `e2-retire`：宿主依赖解析钩子已随 vendor 链删除
+//   ⇒ 探针子进程不再注入宿主面；依赖真装配（`apply()`）的棘轮注入用例随该族整体删除。
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PKG = path.resolve(HERE, '..');
@@ -218,7 +217,7 @@ function runProbe(tag, ratchet) {
     PUNKY_PROBE_BATCH: 'rw-' + tag,
     PUNKY_PROBE_RATCHET: ratchet === undefined ? 'none' : JSON.stringify(ratchet),
   };
-  const stdout = execFileSync(process.execPath, [...hostDepFallbackImportArgs(), probeFile()], { env: childEnv, encoding: 'utf8', timeout: 180000 });
+  const stdout = execFileSync(process.execPath, [probeFile()], { env: childEnv, encoding: 'utf8', timeout: 180000 });
   const marker = '__PROBE_JSON__';
   const idx = stdout.lastIndexOf(marker);
   assert.ok(idx >= 0, '探测体必须输出结果标记（实际 stdout 尾部: ' + stdout.slice(-500) + '）');
@@ -234,54 +233,8 @@ const SHRINK_MEMBER = { memberRules: { pending: ['failed'] } };
 const SHRINK_BATCH = { batchRules: { running: ['paused'] } };
 
 // ── E1-a 基线：无 ratchet ⇒ 拒因落在 entry 门（缺件），lane 零写入 ──
-test('E1-a 基线（不传 config.ratchet）：装配可跑通，拒因 = entry 门 consume 缺件', () => {
-  const out = runProbe('base', undefined);
-  assert.equal(out.ok, true, '探针自身必须成功（实际: ' + JSON.stringify(out.error ?? null) + '）');
-  assert.equal(out.applyThrew, false, '缺省 config 下 apply() 不得抛错');
-  assert.ok(out.toolCount > 0, '装配点必须注册工具（实际 ' + out.toolCount + '）');
-  assert.equal(out.hasMemberTool, true, 'member_set_status 必须经装配点注册');
-  assert.equal(out.memberThrew, true, '基线路径必须被拒（该 lane 的 consume 刻意未落盘）');
-  assert.match(out.memberMessage, /^GATE_ENTRY_MISSING: exec\/e1\/absent\.md$/, '基线拒因 = entry 门 consume 缺件（码字 + 缺件清单）');
-  assert.equal(out.laneState, 'pending', '被拒 ⇒ lane 状态零变更');
-  assert.ok(out.entryGateEvents >= 1, 'entry 门拒派须留痕 gate.entry.missing');
-});
-
 // ── E1-b 注入生效（本用例的最小可判别形态）：同输入、码字不同 ──
-test('E1-b 注入生效：ratchet.memberRules 收紧 ⇒ 拒因前移到棘轮判定点（≠ 基线码字）', () => {
-  const base = runProbe('b-base', undefined);
-  const inj = runProbe('b-inject', SHRINK_MEMBER);
-  assert.equal(inj.ok, true, '探针自身必须成功（实际: ' + JSON.stringify(inj.error ?? null) + '）');
-  assert.equal(inj.applyThrew, false, '合法收紧配置不得在装配期抛错');
-
-  // 判别性核心：同一次调用、同一构造，两种装配给出**不同码字**
-  assert.match(inj.memberMessage, /^invalid member transition: pending -> running$/,
-    '注入收紧后必须由棘轮判定点拒（store.js:462-463）：' + String(inj.memberMessage));
-  assert.doesNotMatch(inj.memberMessage, /GATE_ENTRY_MISSING/,
-    '注入生效时不得再落到 entry 门（否则与未修复态不可区分 = 恒绿）');
-  assert.notEqual(inj.memberMessage, base.memberMessage,
-    '注入前后的拒因码字必须不同（未修复态两者同为 GATE_ENTRY_MISSING ⇒ 本断言红）');
-
-  // 零写入证据：棘轮拒在 entry 门之前 throw ⇒ 不落盘、不改 batch、不产 entry 缺件事件
-  assert.equal(inj.laneState, 'pending', '棘轮拒派 ⇒ lane 仍 pending（零写入）');
-  assert.equal(inj.entryGateEvents, 0, '棘轮判定点拒 ⇒ 不得产 gate.entry.missing（未走到 entry 门）');
-});
-
 // ── E1-c 第二消费点（批次面）+ 面间独立性 ──
-test('E1-c 批次面注入：ratchet.batchRules 收紧 ⇒ 拒因落在 store.js:690（批次阶段迁移）', () => {
-  const base = runProbe('c-base', undefined);
-  const inj = runProbe('c-inject', SHRINK_BATCH);
-  assert.equal(inj.ok, true, '探针自身必须成功（实际: ' + JSON.stringify(inj.error ?? null) + '）');
-  assert.match(inj.batchMessage, /^invalid batch phase transition: running -> complete$/,
-    '注入 batchRules 后必须由批次阶段棘轮判定点拒：' + String(inj.batchMessage));
-  assert.equal(inj.phase, 'running', '批次阶段拒 ⇒ 状态零变更');
-
-  // 面间独立：只收紧 batch 面 ⇒ member 面与基线逐字相同（证明注入按面生效，而非「全局乱拒」）
-  assert.equal(inj.memberMessage, base.memberMessage, 'batch 面收紧不得影响 member 面拒因（面间独立）');
-  // 反向对照：基线（默认批次表）不得出现批次棘轮拒因 ⇒ 差异只来自注入
-  assert.doesNotMatch(String(base.batchMessage), /invalid batch phase transition: running -> complete/,
-    '基线（未注入）不得出现批次棘轮拒因');
-});
-
 // ── E1-d 缺省零差异：无 ratchet 与 ratchet:{} 两次装配逐字相同 ──
 test('E1-d 缺省零差异：不传 ratchet 与 ratchet:{} 的同一调用序列结果逐字相同', () => {
   const a = runProbe('d-none', undefined);

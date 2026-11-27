@@ -95,9 +95,14 @@ const FROZEN_DENY = [
   //   `created[]` 有没有人承接」的**证据面**，被判定的恰是 exec 成员 ⇒ 不得由成员改写自己的证据面
   //   （与 `batch_tasks_add` / `task_update` 的图变更口径同向）。追加在**末尾**，既有 18 项相对顺序逐字不变。
   'owns_coverage',
+  // 【批 `punky-engine-pure-spec` · W-3】`suite_selfcheck` 入 deny：F-1 宿主内自检工具的定位由
+  //   plan §S-6.5 钉死为 `{modeGate:false, memberDeny:true, write:false}`（成员不得自行跑「宿主内
+  //   工具面自检」并据此自证绿——那恰是交付面的证据，归 Leader/审计）。`memberDeny:true` ⇒ 必进 deny 表。
+  //   追加在**末尾**，既有 19 项相对顺序逐字不变。
+  'suite_selfcheck',
 ];
 /** P3a 之后新增的 deny 项（用于「旧 13 项相对顺序逐字不变」的过滤判据）。 */
-const POST_LEGACY_DENY_ADDED = ['batch_control', 'batch_tasks_add', 'task_update', 'lane_worktree_merge', 'interrupt_agent', 'list_agents', 'wait_agent', 'spawn_teammate', 'owns_coverage'];
+const POST_LEGACY_DENY_ADDED = ['batch_control', 'batch_tasks_add', 'task_update', 'lane_worktree_merge', 'interrupt_agent', 'list_agents', 'wait_agent', 'spawn_teammate', 'owns_coverage', 'suite_selfcheck'];
 const FROZEN_MODE_GATED = [
   'assign_check', 'wave_plan', 'member_set_status', 'member_settle', 'batch_phase',
   'lane_dispatch', 'lane_claim', 'lane_release',
@@ -130,7 +135,7 @@ test('SC-1 套件一致性（全量）：deny ≡ 注册表派生（' + FROZEN_D
   }
   // ③ deny 面：注册表派生 ≡ 再导出 ≡ 现值（**前 10 项**顺序逐字不变 + P3a 追加项）
   const derivedDeny = SUITE_TOOLS.filter((t) => t.memberDeny).map((t) => t.name);
-  assert.deepEqual([...SUITE_DENY_TOOLS], FROZEN_DENY, '成员 deny 必须是精确集合（18 项：冻结前缀 10 项相对顺序不变 + P3a batch_control + R4 两件图写入口 batch_tasks_add/task_update + QA-02 lane_worktree_merge + S2 宿主连续控制族 3 件（send_message 已放开）+ AG-20 spawn_teammate 1 件；task-22 后 handoff_submit 不入 deny；2026-09-27 三项全放后 gate_status/artifact_types/asset_claim 均已移出）');
+  assert.deepEqual([...SUITE_DENY_TOOLS], FROZEN_DENY, '成员 deny 必须是精确集合（' + FROZEN_DENY.length + ' 项：冻结前缀 10 项相对顺序不变 + P3a batch_control + R4 两件图写入口 batch_tasks_add/task_update + QA-02 lane_worktree_merge + S2 宿主连续控制族 3 件（send_message 已放开）+ AG-20 spawn_teammate 1 件 + infra-guards owns_coverage 1 件 + punky-engine-pure-spec suite_selfcheck 1 件；task-22 后 handoff_submit 不入 deny；2026-09-27 三项全放后 gate_status/artifact_types/asset_claim 均已移出）');
   assert.deepEqual([...SUITE_DENY_TOOLS].filter((n) => !POST_LEGACY_DENY_ADDED.includes(n)), LEGACY_DENY,
     '去掉 P3a 之后追加的项后必须**逐字等于** `LEGACY_DENY`（2026-09-27 三项放开后为 10 项）序列（新项只允许追加，不得重排/删项）');
   assert.equal([...SUITE_DENY_TOOLS].indexOf('batch_control'), BATCH_CONTROL_INSERT_AT,
@@ -227,7 +232,8 @@ test('SC-3 派发失败 ⇒ lane 置 failed 且**无残留句柄**（无幽灵 t
 
 // ── SC-4 注册表 ↔ 实现面 双向一致（批 `suite-registry-20260916`） ──────────────
 // 「实现面」取**两份独立证据**（同源于注册表会假绿，故不用人肉清单、也不只读常量）：
-//   ① 静态声明面：`lib/tools/*.js` 每个 `defineTool({...})` 块内是否真的落模式门——
+//   ① 静态声明面：`lib/tools/*.js` 每个 `toolSpec({...})` 块内是否真的落模式门——
+//      （【批 `punky-engine-pure-spec`】块标记随产出形态从 `defineTool({` 改为 `toolSpec({`，见 M-12）
 //      `assertModeActive(`（首行直调）或经 `assertMemberActionTierC(` 链式覆盖（后者内部首行即调前者）；
 //   ② 行为面：`config.modes.gate = ['punky-preset']` + 会话 preset = `standard`（非白名单）下，
 //      用**最小合法入参**（由工具自身 `parameters` schema 派生）逐件调用 ⇒ 必须拒 `GATE_MODE_INACTIVE`，
@@ -261,12 +267,16 @@ function stripComments(src) {
   }
   return out;
 }
-/** 静态声明面：逐文件切 `defineTool({` 块 → 取块内首个 `name: "…"` → 看块内有无模式门标记。 */
+/** 静态声明面：逐文件切 `toolSpec({` 块 → 取块内首个 `name: "…"` → 看块内有无模式门标记。
+ *  【批 `punky-engine-pure-spec` · plan M-12 改写】来源标记从 `defineTool({` 换成 `toolSpec({`：
+ *    e1 之后 12 个工具文件只产纯 spec（`tools/spec.js#toolSpec` 身份函数），`defineTool(` 在 `lib/tools/**`
+ *    内出现 0 次 ⇒ 旧切片会切出空集（实测 actual=[]）。`toolSpec(` 是本批**唯一**的工具定义块标记
+ *    （`spec.js` 内的 `export function toolSpec(spec)` 不带 `({` 字面量，不参与切片）⇒ 切片粒度与原判据等价。 */
 function staticModeGateDecls(dir) {
   const found = [];
   for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.js'))) {
     const src = stripComments(fs.readFileSync(new URL(f, dir), 'utf8'));
-    for (const chunk of src.split('defineTool({').slice(1)) { // 每块 = 一件工具定义（下一 defineTool 之前）
+    for (const chunk of src.split('toolSpec({').slice(1)) { // 每块 = 一件工具定义（下一 toolSpec 之前）
       const m = /name:\s*["']([A-Za-z_][\w]*)["']/.exec(chunk);
       if (!m) continue;
       if (/assertModeActive\(|assertMemberActionTierC\(/.test(chunk)) found.push(m[1]);
@@ -274,12 +284,14 @@ function staticModeGateDecls(dir) {
   }
   return found;
 }
-/** 最小合法入参：只填 schema 的 required 槽（模式门先于参数/状态校验，故取值本身不参与判定）。 */
+/** 最小合法入参：只填作者面标了 `required:true` 的槽（模式门先于参数/状态校验，故取值本身不参与判定）。
+ *  【批 `punky-engine-pure-spec` · plan M-13 改写】必填不再读宿主编译后的 `parameters.required` 数组
+ *  （现已不存在），改为读作者面 per-property `required === true` 旗标；取值仍按 `type`/`enum`。 */
 function minArgs(def) {
   const spec = def.parameters ?? {};
   const out = {};
-  for (const k of spec.required ?? []) {
-    const p = spec.properties?.[k] ?? {};
+  for (const [k, p] of Object.entries(spec)) {
+    if (!p || p.required !== true) continue;
     if (Array.isArray(p.enum) && p.enum.length) out[k] = p.enum[0];
     else if (p.type === 'string') out[k] = 'probe';
     else if (p.type === 'integer' || p.type === 'number') out[k] = 1;

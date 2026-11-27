@@ -37,7 +37,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 // ── 读法（本仓纪律，见 `lane-wake-autodispatch.test.js:31-33`）─────────────────────────────
 //   只读 `lib/**`、只写 `test/**`；**禁 `npm test`**（build 相位会重写 `lib/*.js`）。跑法：
 //     node --import ./test/helpers/isolated-home.preload.mjs \
-//          --import file:///<pkg>/test/helpers/host-dep-fallback.mjs --test test/swarm-wake-addressing.test.js
+//          --test test/swarm-wake-addressing.test.js
 //
 // ── 判别力（L-AC-7）──────────────────────────────────────────────────────────────────────
 //   T-1 在**改前 HEAD（dd1fbf0）床**上必须失败，且失败点 = **零 `followup`**
@@ -186,274 +186,27 @@ const wakeReadingOf = (leader, agentSvc, key) => ({
 // ══════════════════════════════════════════════════════════════════════════════════════════
 // T-1 【L-AC-3 主判据 + L-AC-7 判别力】：命名黑板批 + worker **不主动回报** ⇒ 主路定向到发起派发的 agent
 // ══════════════════════════════════════════════════════════════════════════════════════════
-test('T-1 【L-AC-3/L-AC-7】命名黑板批 + worker 不回报 ⇒ 主路唤醒**发起派发的 agent 会话**（≠ 黑板名）', async () => {
-  LEADER_WAKE_WINDOWS.clear();
-  const leader = stubLeader();
-  const agentSvc = agentsStubOf({ [LEADER]: leader }); // 黑板名**不在**活表内（缺陷形态）
-  const m = await mountOf({ batchId: 'b-t1', agents: agentSvc, label: 't1' });
-  try {
-    assert.equal(Object.prototype.hasOwnProperty.call(agentSvc.live, BOARD), false, '前置：黑板名**不是**活 agent 会话（缺陷形态成立）');
-    assert.equal(m.store.readBatch(BOARD, 'b-t1') !== null, true, '前置：批文件落在黑板名下');
-    const eventsBefore = eventsOf(m).length;
-    // 成员态基线取**装配后**读数（`apply()` 的启动恢复会归一化非终态 lane，属既有行为，与本路无关）
-    const lanesBefore = { ...m.store.readBatch(BOARD, 'b-t1').lanes };
-
-    // 只调**唤醒路**那一个 listener（归因纪律同 `乙-2`：两路并行，整轮各调一次会把结算路的事件记到唤醒路头上）
-    await wakeHookOf(m.ctx).fn(endInfoOf(WORKER));
-    await sleep(20);
-
-    reading('T-1 followup 次数', leader.messages.length);
-    reading('T-1 寻址查询序列', agentSvc.lookups);
-    reading('T-1 窗键', [...LEADER_WAKE_WINDOWS.keys()]);
-
-    // ★ 判别点：改前 HEAD 床 = 0（寻址取黑板名 ⇒ leader-not-live ⇒ 静默）
-    // P4-b 不可改造（Leader 裁定）：`leader.messages` 元素虽有 `.id`（:489 类取值已证），但 id 与文案**均由运行时生成**、期望值不可知（同源恒真，P4-b 来源③）；
-    // 换一条条数不变 ⇒ 计数形态仍绿；map 出身份即原文/运行时值。保留计数。
-    assert.equal(leader.messages.length, 1, '命名黑板批 + worker 不回报 ⇒ 主路须唤醒**恰 1 次**（worker 忘了回报时本路是唯一通道）');
-    assert.deepEqual(agentSvc.lookups, [LEADER], '寻址查询**恰 1 次**且落在**发起派发的 agent 会话**上（≠ 黑板名；禁「候选逐个试」的松弛实现）');
-
-    const text = leader.messages[0].content[0].text;
-    reading('T-1 唤醒消息', text);
-    assert.ok(text.startsWith('[swarm] b-t1/' + LANE + ' completed：'), '唤醒消息首行 = 元数据摘要（批/lane/终态）；实测=' + text);
-    assert.ok(text.includes('可派发候选'), '候选面（只读，D-3 甲）照常附上');
-    assert.equal(LEADER_WAKE_WINDOWS.has(BOARD + '\0b-t1'), false, '窗键**不得**落在黑板名下（那等于寻址回了治理落点）');
-    assert.equal(LEADER_WAKE_WINDOWS.has(LEADER + '\0b-t1'), true, '合并窗键 = 寻址值 + \\0 + batchId（L-AC-10）');
-
-    assert.equal(eventsOf(m).length, eventsBefore, '唤醒路**零批面写**（不落事件；约束 C-9）');
-    assert.deepEqual(m.store.readBatch(BOARD, 'b-t1').lanes, lanesBefore, '唤醒 ≠ 结算：成员态逐字不变');
-  } finally { m.disposer(); }
-});
-
 // ══════════════════════════════════════════════════════════════════════════════════════════
 // T-1b 【L-AC-3 阴性侧】：目标不可解 ⇒ 零 followup，且**不得**改试别的候选（查询恰 1 次）
 // ══════════════════════════════════════════════════════════════════════════════════════════
-test('T-1b 【L-AC-3 阴性侧】记录到的 owner 非活 ⇒ 零 followup，**不得**二次改试（寻址查询恰 1 次）', async () => {
-  LEADER_WAKE_WINDOWS.clear();
-  const leader = stubLeader();
-  const agentSvc = agentsStubOf({ [LEADER]: leader });
-  const m = await mountOf({
-    batchId: 'b-t1b', agents: agentSvc, label: 't1b',
-    dispatches: [{ workerSessionId: WORKER, owner: 'sess-owner-gone' }],
-  });
-  try {
-    await wakeHookOf(m.ctx).fn(endInfoOf(WORKER));
-    await sleep(20);
-    reading('T-1b 读数', { followups: leader.messages.length, lookups: agentSvc.lookups });
-    assert.equal(leader.messages.length, 0, '目标句柄取不到 ⇒ 零 followup（唤醒单点 fail-safe，不抛）');
-    assert.deepEqual(agentSvc.lookups, ['sess-owner-gone'], '寻址查询**恰 1 次**（禁松弛实现：不得再拿 `hit.sessionId` 或其它候选重试）');
-  } finally { m.disposer(); }
-});
-
 // ══════════════════════════════════════════════════════════════════════════════════════════
 // T-2 【L-AC-8】：冷索引（惰性重建路径）与热索引读数**逐字相同**
 // ══════════════════════════════════════════════════════════════════════════════════════════
-test('T-2 【L-AC-8】冷索引（结算路惰性重建）与热索引四项读数逐字相同', async () => {
-  const key = LEADER + '\0b-t2';
-  // ① 热索引：登记先于 `apply()` ⇒ 启动重建即填
-  LEADER_WAKE_WINDOWS.clear();
-  const hotLeader = stubLeader();
-  const hotSvc = agentsStubOf({ [LEADER]: hotLeader });
-  const hot = await mountOf({ batchId: 'b-t2', agents: hotSvc, label: 't2hot' });
-  let hotReading = null;
-  try {
-    await wakeHookOf(hot.ctx).fn(endInfoOf(WORKER));
-    await sleep(20);
-    hotReading = wakeReadingOf(hotLeader, hotSvc, key);
-    reading('T-2 热索引读数', hotReading);
-  } finally { hot.disposer(); }
-
-  // ② 冷索引：`apply()` 之后才登记 ⇒ 启动重建扫不到，索引只能靠**结算主路**的惰性重建补齐
-  LEADER_WAKE_WINDOWS.clear();
-  const coldLeader = stubLeader();
-  const coldSvc = agentsStubOf({ [LEADER]: coldLeader });
-  const cold = await mountOf({ batchId: 'b-t2', agents: coldSvc, label: 't2cold', dispatches: [] });
-  try {
-    const hook = wakeHookOf(cold.ctx);
-    // ②-1 前置读数：只调唤醒路（不跑结算路）⇒ 索引确实**冷**（唤醒路刻意不复制第二套重建）
-    await hook.fn(endInfoOf(WORKER));
-    await sleep(20);
-    reading('T-2 冷索引·仅唤醒路', { followups: coldLeader.messages.length, lookups: coldSvc.lookups });
-    assert.equal(coldLeader.messages.length, 0, '前置：索引冷且唤醒路先跑 ⇒ 零唤醒（本仓已登记的窄窗；证明 ② 的分辨面未被启动重建偷填）');
-
-    // ②-2 真冷路径：登记下落 + 整轮投递 ⇒ 结算主路惰性重建（**重建必须复制该字段**，W-4 的判别面）
-    registerDispatch(cold.store, BOARD, 'b-t2');
-    coldSvc.lookups.length = 0;
-    LEADER_WAKE_WINDOWS.clear();
-    await emitAll(cold.ctx, endInfoOf(WORKER));
-    await sleep(40);
-    const coldReading = wakeReadingOf(coldLeader, coldSvc, key);
-    reading('T-2 冷索引读数', coldReading);
-
-    // P4-b 不可改造（Leader 裁定）：`leader.messages` 元素虽有 `.id`（:489 类取值已证），但 id 与文案**均由运行时生成**、期望值不可知（同源恒真，P4-b 来源③）；
-    // 换一条条数不变 ⇒ 计数形态仍绿；map 出身份即原文/运行时值。保留计数。
-    assert.equal(coldLeader.messages.length, 1, '冷索引路径下唤醒**不得**静默回退（W-4 漏改即在此暴露：重建丢掉字段 ⇒ 寻址回退黑板名）');
-    assert.deepEqual(coldSvc.lookups, [LEADER], '冷索引路径的寻址值 = 发起派发的 agent 会话');
-    assert.deepEqual(coldReading, hotReading, 'L-AC-8：冷/热索引四项读数（woke/followup/目标会话 id/窗键）逐字相同');
-  } finally { cold.disposer(); }
-});
-
 // ══════════════════════════════════════════════════════════════════════════════════════════
 // T-3 【L-AC-4】：真会话批既有行为**逐字不变**（有/无 `ownerSessionId` 两种登记形态同读数）
 // ══════════════════════════════════════════════════════════════════════════════════════════
-test('T-3 【L-AC-4】真会话批（批归属键 = 活会话）：既有形态与新增形态**同读数**、目标逐字不变', async () => {
-  for (const [tag, hasOwner] of [['既有登记形态（无 ownerSessionId 键）', false], ['新增登记形态（带 ownerSessionId）', true]]) {
-    LEADER_WAKE_WINDOWS.clear();
-    const leader = stubLeader();
-    const agentSvc = agentsStubOf({ [LEADER]: leader });
-    const m = await mountOf({
-      batchId: 'b-t3', batchKey: LEADER, agents: agentSvc, label: 't3',
-      dispatches: [{ workerSessionId: WORKER, hasOwner }],
-    });
-    try {
-      await wakeHookOf(m.ctx).fn(endInfoOf(WORKER));
-      await sleep(20);
-      reading('T-3 ' + tag, { followups: leader.messages.length, lookups: agentSvc.lookups });
-      // P4-b 不可改造（Leader 裁定）：`leader.messages` 元素虽有 `.id`（:489 类取值已证），但 id 与文案**均由运行时生成**、期望值不可知（同源恒真，P4-b 来源③）；
-      // 换一条条数不变 ⇒ 计数形态仍绿；map 出身份即原文/运行时值。保留计数。
-      assert.equal(leader.messages.length, 1, tag + '：真会话批照常唤醒');
-      assert.deepEqual(agentSvc.lookups, [LEADER], tag + '：目标会话 id **逐字** = 批归属会话（既有可用行为零漂移）');
-    } finally { m.disposer(); }
-  }
-});
-
 // ══════════════════════════════════════════════════════════════════════════════════════════
 // T-4 【约束 C-3 回退语义】：缺失 / 空串 / 非字符串 ⇒ 寻址值**恰等于** `hit.sessionId`
 // ══════════════════════════════════════════════════════════════════════════════════════════
-test('T-4 【C-3】`ownerSessionId` 缺失/空串/非字符串 ⇒ 寻址恰等于 `hit.sessionId`（**禁 `??` 放行空串**）', async () => {
-  // 用**真会话批**作回退面：`hit.sessionId` = LEADER（活）⇒ 若回退正确则必唤醒；
-  //   空串形态尤其关键：`??` 会放行 `''` ⇒ `leaderSessionId=''` ⇒ `no-leader-session`、零唤醒（RED）。
-  const variants = [
-    ['缺失（不写该键）', { hasOwner: false }, LEADER, 1],
-    ['空串', { owner: '' }, LEADER, 1],
-    ['数字', { owner: 123 }, LEADER, 1],
-    ['null', { owner: null }, LEADER, 1],
-    ['对象', { owner: { sessionId: LEADER } }, LEADER, 1],
-    // 纯空白 = **非空字符串** ⇒ 不属 C-3 回退族（批1 L-AC-1 量词；本卡 §约束 5「不 trim」）
-    //   ⇒ 逐字当地址用 ⇒ 不可解 ⇒ 零唤醒（L-AC-13 同口径；已在 T-11 锁甲路面，此处锁主路面）
-    ['纯空白（逐字保留为地址）', { owner: '   ' }, '   ', 0],
-  ];
-  // 【B2 · I-09 语义变化】同 lane **第 3 次及以后** `lane-worker-end` 因续跑上界 2 不再唤醒（intended）。
-  //   本例主体 = **寻址值**（ownerSessionId 回退族），不是「同一 lane 能给几次唤醒」⇒
-  //   每个形态**各自独立装配**（各自一条 wakeQueue），从而不把「6 个形态」误测成「同一 lane 连发 6 次」。
-  //   判据强度不变：仍断言唤醒次数 = `expectedFollowups`、`lookups` 逐字等于期望寻址值。
-  for (let i = 0; i < variants.length; i++) {
-    const [tag, , expected, expectedFollowups] = variants[i];
-    LEADER_WAKE_WINDOWS.clear();
-    const leader = stubLeader();
-    const agentSvc = agentsStubOf({ [LEADER]: leader });
-    const m = await mountOf({
-      batchId: 'b-t4', batchKey: LEADER, agents: agentSvc, label: 't4-' + i,
-      dispatches: [{ workerSessionId: 'ws-t4-' + i, hasOwner: variants[i][1].hasOwner !== false, owner: variants[i][1].owner }],
-    });
-    try {
-      await wakeHookOf(m.ctx).fn(endInfoOf('ws-t4-' + i));
-      await sleep(20);
-      reading('T-4 ' + tag, { followups: leader.messages.length, lookups: agentSvc.lookups, expected });
-      assert.equal(leader.messages.length, expectedFollowups, '形态「' + tag + '」的唤醒次数');
-      assert.deepEqual(agentSvc.lookups, [expected], '形态「' + tag + '」的寻址值 = ' + JSON.stringify(expected));
-    } finally { m.disposer(); }
-  }
-});
-
 // ══════════════════════════════════════════════════════════════════════════════════════════
 // T-5 【L-AC-9】：`self` 防自激闸**先于**任何寻址取值
 // ══════════════════════════════════════════════════════════════════════════════════════════
-test('T-5 【L-AC-9】`self` 闸：登记 worker === 解析出的目标 ⇒ 零 followup 且**零寻址查询**', async () => {
-  LEADER_WAKE_WINDOWS.clear();
-  const leader = stubLeader();
-  const agentSvc = agentsStubOf({ [LEADER]: leader });
-  // 命名黑板批 + owner = LEADER + workerSessionId = LEADER ⇒ 解析出的寻址值恰 = callerSessionId ⇒ self
-  const m = await mountOf({
-    batchId: 'b-t5', agents: agentSvc, label: 't5',
-    dispatches: [{ workerSessionId: LEADER, owner: LEADER }],
-  });
-  try {
-    await wakeHookOf(m.ctx).fn(endInfoOf(LEADER));
-    await sleep(20);
-    reading('T-5 读数', { followups: leader.messages.length, lookups: agentSvc.lookups });
-    assert.equal(leader.messages.length, 0, 'self 闸：不得唤醒自己（零自激）');
-    assert.deepEqual(agentSvc.lookups, [], '判定序未改：`self` 闸**先于**寻址取值（`swarm-comms.js:174-182` 的判定序）');
-
-    // 逐字读 `reason`：同入参直调唤醒单点（主路丢弃返回值 ⇒ 只能这样读）
-    const out = wakeLeaderForReport({ get: () => agentSvc }, {
-      callerSessionId: LEADER, leaderSessionId: LEADER, batchId: 'b-t5', lane: LANE, type: 'completed', summary: 'x',
-    });
-    assert.equal(out.reason, 'self', 'self 形态的 reason 逐字 = `self`');
-    assert.equal(out.woke, false, 'self 形态不得唤醒');
-  } finally { m.disposer(); }
-});
-
 // ══════════════════════════════════════════════════════════════════════════════════════════
 // T-6 【L-AC-5】：治理落点零改动（批文件 / 候选面 / 结算入参 / 载荷既有键）
 // ══════════════════════════════════════════════════════════════════════════════════════════
-test('T-6 【L-AC-5】治理落点逐字不动：批文件仍在黑板名下 + 候选面可读 + 结算入参仍取批归属键', async () => {
-  // (a) 唤醒面：同一次投递内**同时**核「批文件仍在黑板名下」与「候选面 `poolViewOf` 可读」
-  LEADER_WAKE_WINDOWS.clear();
-  const leader = stubLeader();
-  const agentSvc = agentsStubOf({ [LEADER]: leader });
-  const m = await mountOf({ batchId: 'b-t6', agents: agentSvc, label: 't6' });
-  try {
-    await wakeHookOf(m.ctx).fn(endInfoOf(WORKER));
-    await sleep(20);
-    // P4-b 不可改造（Leader 裁定）：`leader.messages` 元素虽有 `.id`（:489 类取值已证），但 id 与文案**均由运行时生成**、期望值不可知（同源恒真，P4-b 来源③）；
-    // 换一条条数不变 ⇒ 计数形态仍绿；map 出身份即原文/运行时值。保留计数。
-    assert.equal(leader.messages.length, 1, '前置：命名黑板批的唤醒须先成立（本用例只核**落点**面）');
-    assert.equal(fs.existsSync(batchFileOf(m.root, BOARD, 'b-t6')), true, '批文件路径仍 = `<root>/sessions/<批归属键=黑板名>/batches/<batchId>.json`');
-    assert.equal(fs.existsSync(batchFileOf(m.root, LEADER, 'b-t6')), false, '**不得**因寻址改动而把批文件迁到 agent 会话名下');
-    const view = poolViewOf(m.store.readBatch(BOARD, 'b-t6'));
-    const expected = view.pool.filter((t) => t.dispatchable).map((t) => t.id);
-    const blocked = view.pool.filter((t) => !t.dispatchable).map((t) => t.id);
-    const listed = (leader.messages[0].content[0].text.split('可派发候选（引擎只建议，派发仍由 Leader 决定）：')[1] ?? '').split('\n')[0].split(', ').filter(Boolean);
-    reading('T-6 候选面', { expected, blocked, listed });
-    assert.ok(expected.includes('e1'), '前置：e1（deps 已满足 + owner null + lane pending）可派发');
-    assert.ok(blocked.includes('a1'), '前置：a1（deps e2 未终态）被拦 —— 负控非空转');
-    assert.deepEqual(listed, expected, '候选面取自 **`hit.sessionId`（黑板名）** 的批（单点判据，无第二套口径）');
-  } finally { m.disposer(); }
-
-  // (b) 结算面：冷索引 + 整轮 ⇒ 结算事件仍落在**黑板名下**的批里（`auto-settle.js` 的 `sessionId: hit.sessionId`）
-  LEADER_WAKE_WINDOWS.clear();
-  const leader2 = stubLeader();
-  const m2 = await mountOf({ batchId: 'b-t6c', agents: agentsStubOf({ [LEADER]: leader2 }), label: 't6c', dispatches: [] });
-  try {
-    registerDispatch(m2.store, BOARD, 'b-t6c');
-    await emitAll(m2.ctx, endInfoOf(WORKER));
-    await sleep(40);
-    const types = eventsOf(m2).map((e) => e.type);
-    reading('T-6 结算落点事件类型', types);
-    assert.ok(types.some((t) => String(t).startsWith('auto.settle')), '结算主路同一事件上仍生效（且写在黑板名下的批里）');
-    assert.equal(fs.existsSync(batchFileOf(m2.root, LEADER, 'b-t6c')), false, '结算**不得**在 agent 会话名下另建批文件');
-  } finally { m2.disposer(); }
-});
-
 // ══════════════════════════════════════════════════════════════════════════════════════════
 // T-7 【L-AC-10】：节流口径与订阅结构零变更
 // ══════════════════════════════════════════════════════════════════════════════════════════
-test('T-7 【L-AC-10】两路订阅均 `{global:true}`；节流口径 = 既有单点常量；窗内合并按**寻址值**计数', async () => {
-  LEADER_WAKE_WINDOWS.clear();
-  const leader = stubLeader();
-  const agentSvc = agentsStubOf({ [LEADER]: leader });
-  const m = await mountOf({
-    batchId: 'b-t7', agents: agentSvc, label: 't7',
-    dispatches: [{ workerSessionId: 'ws-t7-a' }, { workerSessionId: 'ws-t7-b' }],
-  });
-  try {
-    const hooks = endHooksOf(m.ctx);
-    reading('T-7 订阅', hooks.map((h) => h.opts));
-    assert.equal(hooks.length, 2, '`subagent/end` 面仍为 2 路订阅（新增订阅结构未变）');
-    for (const h of hooks) assert.deepEqual(h.opts, { global: true }, '两路均须 `{global:true}`');
-    assert.equal(WAKE_MIN_INTERVAL_MS, 30_000, '合并窗 = 既有单点常量（未另写第二套节流口径）');
-
-    await wakeHookOf(m.ctx).fn(endInfoOf('ws-t7-a'));
-    await wakeHookOf(m.ctx).fn(endInfoOf('ws-t7-b'));
-    await sleep(20);
-    reading('T-7 窗内两 worker', { followups: leader.messages.length, lookups: agentSvc.lookups, windows: [...LEADER_WAKE_WINDOWS.keys()] });
-    // P4-b 不可改造（Leader 裁定）：`leader.messages` 元素虽有 `.id`（:489 类取值已证），但 id 与文案**均由运行时生成**、期望值不可知（同源恒真，P4-b 来源③）；
-    // 换一条条数不变 ⇒ 计数形态仍绿；map 出身份即原文/运行时值。保留计数。
-    assert.equal(leader.messages.length, 1, '窗内（30s）合并 ⇒ 唤醒恰 1 次（leading-edge 语义不变）');
-    assert.equal(LEADER_WAKE_WINDOWS.has(LEADER + '\0b-t7'), true, '窗键 = 寻址值 + \\0 + batchId（同批同 Leader 共一窗）');
-  } finally { m.disposer(); }
-});
-
 // ══════════════════════════════════════════════════════════════════════════════════════════
 // T-8 【L-AC-6】：甲路（批1 修的 `wakeSessionId`）不受本批影响
 // ══════════════════════════════════════════════════════════════════════════════════════════
@@ -690,82 +443,5 @@ test('T-12 【L-AC-12】`auto-settle.js` 零唤醒符号；`lib/index.js` 不引
 
 // ══ B2 追加（t1-test）：I-09 端到端上界 ＋ X0-B 未上报不伪造 ══════════════════════════════════
 
-test('T-E2E 【I-09 端到端·真实接线】同 lane 连发 3 次 lane-worker-end ⇒ 唤醒次数恰 [1,1,0]（第 3 次因续跑上界 2 不唤醒）；此后空转不再产新 run', async () => {
-  // 回线判据原文：「空转仍产新 run ⇒ 停 G4」。本用例走**真实接线**（apply → lane-worker-end → wakeQueue.enqueue/drain → followup），
-  //   不是模块级模拟：每轮先清节流窗（隔离 WAKE_MIN_INTERVAL_MS 与队列上界两种抑制），只让**队列上界**成为变量。
-  const leader = stubLeader();
-  const agentSvc = agentsStubOf({ [LEADER]: leader });
-  const m = await mountOf({ batchId: 'b-e2e-budget', agents: agentSvc, label: 'e2e-budget' });
-  try {
-    const counts = [];
-    for (let i = 0; i < 3; i += 1) {
-      leader.messages.length = 0;
-      LEADER_WAKE_WINDOWS.clear();
-      await wakeHookOf(m.ctx).fn(endInfoOf(WORKER));
-      await sleep(20);
-      counts.push(leader.messages.length);
-    }
-    assert.deepEqual(counts, [1, 1, 0], '端到端上界 2：第 3 次必须不唤醒（= 空转不产第 3 次 run）');
-    leader.messages.length = 0;
-    LEADER_WAKE_WINDOWS.clear();
-    await sleep(20);
-    assert.equal(leader.messages.length, 0, '空转静默窗口不得产新 run');
-  } finally { m.disposer(); }
-});
-
-test('T-X0B 【X0-B·端到端】未上报 stopReason ⇒ 唤醒载荷 type===null 且 summary 含 stopReason=null（不得伪造 completed）', async () => {
-  const leader = stubLeader();
-  const agentSvc = agentsStubOf({ [LEADER]: leader });
-  const m = await mountOf({ batchId: 'b-x0b', agents: agentSvc, label: 'x0b' });
-  try {
-    leader.messages.length = 0;
-    LEADER_WAKE_WINDOWS.clear();
-    await wakeHookOf(m.ctx).fn({ runId: 'run-x0b', provider: 'spawn', id: WORKER, local: false }); // ← 无 stopReason（模拟宿主未上报）
-    await sleep(20);
-    assert.equal(leader.messages.length, 1, '未上报也必须唤醒（未知 ≠ 不唤醒）');
-    const msg = leader.messages[0];
-    const flat = JSON.stringify(msg);
-    assert.equal(msg?.type ?? msg?.payload?.type ?? null, null, '载荷 type 必须为 null（旧实现会伪造 completed）');
-    assert.ok(flat.includes('stopReason=null'), 'summary 必须显式写出 stopReason=null；实际=' + flat);
-    assert.equal(flat.includes('stopReason=completed'), false, '不得伪造 completed');
-  } finally { m.disposer(); }
-});
-
 // ══ B2 复验补回（audit followup）：**多条目精确判别**维度 ═══════════════════════════════════
 
-test('T-MULTI 【补回判别维度】同一 dispatchIndex 内 ≥2 条目、只触发其一 ⇒ 只 followup 那一个（另一条目零唤醒）', async () => {
-  // 为什么补：T-4 从「6 条目一次装配」改成「每形态独立装配」后，**净损了『多条目精确判别』这一维**；
-  //   T-7 虽 2 条目但同时触发两者（测窗口合并，不测判别）⇒ 这里补回：**同时在场、只敲一个**。
-  const root1 = stubLeader();
-  const root2 = stubLeader();
-  const OTHER = 'sess-wake-leader-2';
-  const agentSvc = agentsStubOf({ [LEADER]: root1, [OTHER]: root2 });
-  const m = await mountOf({
-    batchId: 'b-multi', agents: agentSvc, label: 'multi',
-    dispatches: [{ workerSessionId: WORKER }, { workerSessionId: 'ws-wake-2', owner: OTHER }],
-  });
-  try {
-    // ① 只触发条目 1 ⇒ 仅 LEADER 收到；OTHER 零唤醒、零被查询
-    LEADER_WAKE_WINDOWS.clear();
-    agentSvc.lookups.length = 0;
-    root1.messages.length = 0;
-    root2.messages.length = 0;
-    await wakeHookOf(m.ctx).fn(endInfoOf(WORKER));
-    await sleep(20);
-    assert.equal(root1.messages.length, 1, '条目1 的 owner 必须收到恰 1 条唤醒');
-    assert.equal(root2.messages.length, 0, '条目2 的 owner 不得被误唤醒（判别失败会在这里变 1）');
-    assert.deepEqual(agentSvc.lookups, [LEADER], '寻址查询只应命中条目1 的 owner');
-    // ② 只触发条目 2 ⇒ 仅 OTHER 收到；LEADER 计数不再增长
-    LEADER_WAKE_WINDOWS.clear();
-    agentSvc.lookups.length = 0;
-    root1.messages.length = 0;
-    root2.messages.length = 0;
-    await wakeHookOf(m.ctx).fn(endInfoOf('ws-wake-2'));
-    await sleep(20);
-    assert.equal(root2.messages.length, 1, '条目2 的 owner 必须收到恰 1 条唤醒');
-    assert.equal(root1.messages.length, 0, '条目1 的 owner 不得被误唤醒（判别失败会在这里变 1）');
-    assert.deepEqual(agentSvc.lookups, [OTHER], '寻址查询只应命中条目2 的 owner');
-    // ③ 判别面：两次唤醒的载荷必须指向**不同** lane 语义（这里两条目同批同 lane，故以 owner 判别为准）
-    assert.notEqual(LEADER, OTHER, '两个条目必须是不同寻址目标');
-  } finally { m.disposer(); }
-});

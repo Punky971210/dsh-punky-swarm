@@ -181,7 +181,13 @@ test('⑤ 工具回显与 artifactTypesView **逐字同源**（单一读端，�
 
 test('⑤ `output.schema` 不新增 required（additionalProperties:true 已允许可选新键）', () => {
   const schema = byName.artifact_types.output.schema;
-  assert.deepEqual(schema.required, ['types'], '顶层 required 不得新增键');
+  // 【批 `punky-engine-pure-spec` · plan M-11 改写】本源现为**作者面 DSL**（per-property `required:true` 旗标），
+  //   不再是宿主 `defineTool` 编译后的同级 `required:[]` 数组 ⇒ 判据改为读作者面，**断言意图逐字保留**
+  //   （「顶层不得新增必填键」+「条目层不得引入 required 白名单」）。
+  //   编译后形态（`required===['types']`）的对应读数由 F-1 `suite_selfcheck` 的 `schema-compile` 承接。
+  assert.equal(schema.required, undefined, '顶层不得出现同级 required 数组（作者面形态：必填只由 per-property 旗标表达）');
+  assert.deepEqual(Object.entries(schema.properties).filter(([, v]) => v?.required === true).map(([k]) => k),
+    ['types'], '顶层必填属性恰为 types（不得新增必填键）');
   assert.equal(schema.additionalProperties, false, '顶层 additionalProperties 不变');
   assert.deepEqual(Object.keys(schema.properties), ['types'], '顶层属性面不新增');
   const val = schema.properties.types;

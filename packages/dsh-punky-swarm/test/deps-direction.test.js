@@ -219,7 +219,12 @@ export const WHITELIST = [
   // 【2026-11-27 新增 · 宿主 SDK 门面绑定】本批**唯一一处净增**（Leader 门禁签收，非用户裁决面）：
   //   宿主依赖收敛到 lib/provider-dsh/host-sdk.js 后，工具工厂仍需一个「取宿主」的单点；
   //   仓内约 120 处夹具以 createTools(ctx,{store,root}) 直调、不传 host ⇒ 纯注入不可行，须留回落入口。
-  { file: 'tools/host-binding.js', symbol: 'bindHostSdk', class: 'A3', reason: '宿主 SDK 门面的**绑定动作**单点：注入位缺席（直调工厂夹具）时的回落入口；生产装配由 createTools 首行绑定' },
+  // 【2026-11-27 · 批 punky-engine-pure-spec · M-23】**符号改名，条数不变（净增仍 0）**：
+  //   工具文件改产纯 spec 后，「取宿主」不再是 `defineTool` 而是整个**适配面**（`adapt`/`validate`/`bound`），
+  //   provider 侧对应导出改名 `bindHostSdk` → `hostFace`（plan §S-3「导出恰 1 符号」）。
+  //   本仓判据比对的是 (file, **import 的符号名**)，故此处填 `hostFace`；
+  //   引擎侧导出名 `hostAdapter()`（`tools/host-binding.js`）不是 import 符号，不进本表。
+  { file: 'tools/host-binding.js', symbol: 'hostFace', class: 'A3', reason: '宿主**适配面**单点（spec→宿主 tool 的唯一调用点）：`hostAdapter()` 里转 `hostFace()`；未绑定态在 `adapt()` 上抛 HOST_SDK_UNBOUND（构造产 spec、使用才绑）' },
 ];
 
 // ── D-2：白名单结构可审计（4 字段 + class 值域 + reason 非空）────────────────────────────

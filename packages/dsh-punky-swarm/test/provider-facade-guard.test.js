@@ -34,8 +34,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //     **变量形态 `import(spec)` 允许**：门面的两条绑定路径（`createRequire(...)(spec)` / `import(spec)`）
 //     都是变量形态 ⇒ 不进派生器的静态加载面（这是判据 A 能成立的技术前提），本规则**不误伤**它。
 //   **R2（字面量加载形态归零 = AC-3 形状）**：`lib/**` 内**任何**字面量加载形态（含 `import('<宿主包>')`
-//     与 `require('<宿主包>')`）必须为 **0**。为什么比 R1 更严：派生器（`test/helpers/host-dep-fallback.mjs`
-//     的四类形态扫描）把**字面量** dynamic / require **也**计入 `libSiteCount` ⇒ 它们同样会让 AC-3 变红。
+//     与 `require('<宿主包>')`）必须为 **0**。为什么比 R1 更严：本文件下方的四类形态扫描（与批
+//     `punky-engine-pure-spec` 之前那个解析钩子的 `LOAD_FORM_PATTERNS` 同源）把**字面量** dynamic /
+//     require **也**计入 `libSiteCount` ⇒ 它们同样会让 AC-3 变红。
 //     「dynamic 允许」指的是**变量形态**，不是「写成字面量的 dynamic」。
 //
 // 扫描口径（与派生器同源，**故意的**）：文本级逐行匹配、**不剥注释**。理由：注释里留一行
@@ -78,7 +79,8 @@ const PROBE_REL = path.join('scripts', 'dev', 'probe-clean-import.mjs');
 const HOST_SCOPE = '@deepseek-ai/';
 
 /**
- * 四类字面量加载形态（与派生器 `test/helpers/host-dep-fallback.mjs#LOAD_FORM_PATTERNS` 同源）。
+ * 四类字面量加载形态（本文件即口径真源；形态集与批 `punky-engine-pure-spec` 之前那个解析钩子的
+ *  `LOAD_FORM_PATTERNS` 逐条同源，钩子已随 vendor 链删除 ⇒ 判据不随之消失）。
  * `isStatic` 区分 R1 的判据面（ESM 静态 import / re-export）与 R2 的判据面（全部字面量形态）。
  */
 const LOAD_FORMS = Object.freeze([

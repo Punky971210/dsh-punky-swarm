@@ -24,45 +24,34 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //   ② 10 条已登记红（`baselines/test-baseline.json` 按用户裁决 Q-B 删除后，`test/helpers/baseline-guard.mjs`
 //      把 10 个 `readBaseline` 承接点改成显式 RED，等 F-7 重冻）使 `npm test` **恒 exit 1**
 //      ⇒ 「这次红了是新退化，还是已裁决的已知面」在退出码上不可区分。
-// 本件把「跑」与「判」拆开：段**全部无条件执行**（唯二前置短路 = 环境不可用 / 用法错），
+// 本件把「跑」与「判」拆开：段**全部无条件执行**（唯一前置短路 = 用法错），
 //   判定一律落在**名集**上（`失败名集 − 登记名集`），**禁**以失败数、`fail=0`、`✖0` 判绿。
 //
 // ── 码表（0 / 1 / 2 三值，承既有语义，不新造第四值）────────────────────────────────────────
-// 沿用 `scripts/evidence-guard.mjs:47`、`scripts/dev/link-host-deps.mjs:26`、
-//   `test/readings-exitcode.test.js:114-126` 的既有三值口径：
-//     0 = 无新增红   失败名集 ⊆ 登记名集 **且** 6 段全 0 **且** 环境段可用
+// 沿用 `scripts/evidence-guard.mjs:47`、`test/readings-exitcode.test.js:114-126` 的既有三值口径：
+//     0 = 无新增红   失败名集 ⊆ 登记名集 **且** 各段全 0
 //     1 = 跑了且判红 `失败名集 − 登记名集 ≠ ∅` **或** 任一守卫段非 0
 //         （测试段的**自身退出码不重复计入**「段红」—— 它的裁定面就是名集，这正是 R-1 的立意：
 //           把「有失败」与「有新增红」分开；仅当它非零而 TAP 一个失败都没报时兜底判红。
 //          唯一另一例外见「段级归因」段：evidence-guard 会重跑套件并再判一次用例失败，其非零若
 //           **完全**由已登记面构成、且它独有的覆盖不变式齐备，则记为 `attributed`、不再计一次红。
 //           两处均为**规格缺口的显式处置**，交 audit / Leader 裁决，不做静默处理。）
-//     2 = 未测量 / 不可归因  环境不可用（新鲜度阻断：`stale-blocked` / `unverifiable` / `absent`）、
-//                            TAP 名数与 `# fail` 不一致、登记集不可用（schema / 文件锚失效）、用法错
-//   优先级：环境不可用(2) > 不可归因(2) > 新增红或段红(1) > 0。
+//     2 = 未测量 / 不可归因  TAP 名数与 `# fail` 不一致、登记集不可用（schema / 文件锚失效）、用法错
+//   优先级：不可归因(2) > 新增红或段红(1) > 0。
 //   **禁**把 2 折算成 1（「环境坏了」会被读成「代码坏了」），**禁**把 1 折算成 0。
 //
-// ── 环境门在**跑测试段之前**（B-1：环境不可用与代码红必须在链侧环境段分离）──────────────
-// 病态（audit B-1 实测）：`PSWARM_HOST_ASAR` 指向不存在路径 + `vendor/host-deps` 不在场 ⇒
-//   环境段 `--check`=2、`freshness=absent`，但 `absent` **不阻断** ⇒ 测试段照跑 ⇒ 宿主依赖装载失败
-//   （钩子向上兜底只映射 3/5，缺 `@deepseek-ai/dsh-scope` / `@deepseek-ai/dsh-tool-executor-native`）
-//   ⇒ 5 条**文件级** `ERR_MODULE_NOT_FOUND` 以「新增红」进名集 ⇒ exit **1**。
-//   这正是本批要消除的形态：**环境问题被读成代码坏了**（plan C-7 禁互相折算）。
-// 处置：`absent` 起并入阻断集 ⇒ 环境段判定后**立即** exit 2、后续段一律 `SEG i/N <id> SKIPPED(env)`，
-//   测试段根本不跑（故不存在「事后按名集补救」：装载失败面在跑之前就被排除了）。
-//   `absent` 的语义是「无闭包在场 **且** asar 不可核」——此时没有任何可复用/可验证的依赖面，属未测量；
-//   若 pretest 已「首次自动抽取」把闭包建起来，则环境段自己会判 0，走下面 `extracted` 读数而非 absent。
-//
-// ── 首次抽取不得冒充 fresh（B-1 第二半）──────────────────────────────────────────────────
-// `vendor/host-deps` 不在场、asar 可达时，pretest 会「首次自动抽取」（Q-E）后复检 FRESH ⇒ 环境确实可用
-//   ⇒ 链仍须 exit 0。但把读数写成 `freshness=fresh` 会掩盖「本 run 测的闭包是它自己刚造出来的、
-//   **未经事前已验证**」这一事实（audit B-1 对照构造实测读数 ✘）。故新增第五态 `extracted`：
-//   判据 = 环境段 `--check`=0 **且** 坐标文件 `vendor/host-deps/.current-coordinate.json` 的
-//   `source` 记录着「after first extract」（pretest 在首次抽取成功分支写它）。
-//   · 该文件只提供**来源注记**，坐标比对仍归 `link-host-deps --check`（C-2 判据单源不受影响）；
-//   · 下一次 `npm test` 的 pretest 走 FRESH 快路径会把 `source` 覆写为 `(FRESH)` ⇒ 自动回到 `fresh`；
-//   · `extracted` **不阻断**（环境已复检 FRESH）；READOUT 另给 `freshnessOrigin`（`verified` / `first-extract`），
-//     故若裁决要求回落到 AC-12 的四态值域，替换面只有 `classifyFreshness` 一行。
+// ── 环境段已在批 `punky-engine-pure-spec`（lane `e2-retire`）整段退役 ───────────────────────
+// 历史：本件曾内置「环境段」——只读调用宿主依赖闭包的新鲜度判定器，把
+//   `fresh` / `stale-blocked` / `unverifiable` / `absent` / `extracted` 五态折算成「阻断(exit 2)」
+//   或「不阻断」，以便把「宿主依赖装载失败」与「代码红了」分开。
+// 退役理由（vendor 链整链删除是本批目标）：宿主依赖闭包（`vendor/`）与解析钩子已整体删除，
+//   引擎改为产出**纯 spec**、只在注册时点向宿主绑定 ⇒ 测试进程不再需要宿主包在场，
+//   「闭包新鲜度」这个判据**失去对象**。留着它只会让链在每次运行时去找一个已不存在的目录。
+// 替代面（不丢判据）：宿主内在场性由 **F-1 自检工具** `suite_selfcheck`（`lib/tools/selfcheck.js`）
+//   在真宿主进程内给四类读数（binding / registry / schema-compile / wake-path），
+//   其 `exitCode` 0/1/2 与本链同源（`0=全 pass / 1=有 fail / 2=有 unmeasurable|skipped`）。
+//   ⇒ 「环境是否可用」不再由本链猜，改由那个工具在宿主内**实测**；本链只保留「跑没跑全 + 红在哪」。
+//   **0/1/2 三值分义与登记红机读（`scripts/dev/known-red.json`）逐字保留**。
 //
 // ── 段清单的唯一真源 = `package.json` 的 `scripts.test` 值 ────────────────────────────────
 // 本件**不内置缺省段清单**：缺 `--segments` ⇒ 用法错 exit 2。段清单留在 package.json 里有两个
@@ -109,13 +98,13 @@ const PKG_ROOT = path.resolve(path.dirname(SELF), '..', '..');
 const PKG_DIR_NAME = path.basename(PKG_ROOT);
 
 const KNOWN_RED_REL = path.join('scripts', 'dev', 'known-red.json');
-/** 环境段（判据单源，只读调用）：新鲜度判据只有它，本件**不另写第二套坐标比对**（C-2）。 */
-const ENV_JUDGE_REL = path.join('scripts', 'dev', 'link-host-deps.mjs');
-/** pretest 落盘的当前坐标文件（本件只读其 `source` 注记，**不**读坐标值、不算指纹）。 */
-const COORDINATE_REL = path.join('vendor', 'host-deps', '.current-coordinate.json');
+/** 测试段的 preload 钩子（按序注入；**不存在则跳过**）。
+ *  【批 `punky-engine-pure-spec` · lane `e2-retire`】原第二项 = 宿主依赖解析钩子（把宿主包映射到
+ *  `vendor/` 闭包的 510 行 hook），**随 vendor 链整链删除**；用户裁决（2026-11-27）明确**不引入宿主桩**
+ *  ⇒ 本列回到**只有隔离 home**。后果：测试进程内无宿主面，依赖 `apply()`/`register()` 的用例整族删除
+ *  （净损登记见 `exec/e2-retire.md`）。 */
 const PRELOAD_RELS = Object.freeze([
   path.join('test', 'helpers', 'isolated-home.preload.mjs'),
-  path.join('test', 'helpers', 'host-dep-fallback.mjs'),
 ]);
 const TEST_GLOB = 'test/*.test.js';
 const TAP_DEST_NAME = 'tests.tap';
@@ -130,27 +119,6 @@ const GENERATOR_PREFIX_RE = new RegExp(
 const EXIT_GREEN = 0;
 const EXIT_RED = 1;
 const EXIT_UNMEASURED = 2;
-
-/**
- * 新鲜度状态值域。
- * 前四态 = plan AC-12 的原始值域（`stale-blocked` / `unverifiable` 阻断；`absent` 自 B-1 修复起也阻断）；
- * 第五态 `extracted` = 「首次抽取」如实读数，见文件头「首次抽取不得冒充 fresh」。
- * ⚠ 扩值域属 **declared deviation**（plan AC-12 文本需一行同步，本 lane 不改 plan 文件、不靠改 AC 文本掩盖）；
- *   回落到四态的替换面在 `classifyFreshness` 一行，且 `READOUT.freshnessOrigin` 已并给同一事实。
- */
-export const FRESHNESS_STATES = Object.freeze([
-  'fresh',
-  'stale-blocked',
-  'unverifiable',
-  'absent',
-  'extracted',
-]);
-
-/** `freshnessOrigin` 值域（与 `freshness` 正交的「来源」轴；只改读数措辞，不参与判绿/判阻断）。 */
-export const FRESHNESS_ORIGINS = Object.freeze(['verified', 'first-extract']);
-
-/** pretest 首次抽取成功分支写进坐标文件的 `source` 注记形态（只读正则，不做任何坐标/指纹计算）。 */
-const FIRST_EXTRACT_SOURCE_RE = /after\s+first\s+extract/i;
 
 /**
  * 中立名集读数：段清单**未声明**内建 `tests` 段时使用。
@@ -182,10 +150,12 @@ const USAGE = `${CHAIN_TAG} 测试链分段执行器 + 汇总器
 段清单真源 = package.json 的 scripts.test 值（本件不内置缺省清单）。
 
 退出码（三值，不新造第四值）：
-  0 = 无新增红（失败名集 ⊆ 登记名集，且各段全 0，且环境段可用）
+  0 = 无新增红（失败名集 ⊆ 登记名集，且各段全 0）
   1 = 跑了且判红（新增红 ≠ ∅，或任一段非 0）
-  2 = 未测量 / 不可归因（环境不可用：freshness=stale-blocked|unverifiable|absent；
-      TAP 名数与 # fail 不一致、登记集不可用、用法错）`;
+  2 = 未测量 / 不可归因（TAP 名数与 # fail 不一致、登记集不可用、用法错）
+
+注：宿主依赖闭包新鲜度这一历史「环境段」已随 vendor 链整链退役（批 \`punky-engine-pure-spec\`）；
+    宿主内在场性改由自检工具 \`suite_selfcheck\` 在真宿主进程内实测（其 exitCode 0/1/2 与本链同源）。`;
 
 // ---------------------------------------------------------------------------
 // 段语法解析（纯函数）
@@ -463,70 +433,6 @@ export function validateRegistry(registry, pkgRoot = PKG_ROOT) {
 }
 
 // ---------------------------------------------------------------------------
-// 环境段读数（四态）
-// ---------------------------------------------------------------------------
-
-/**
- * 新鲜度状态分类（值域见 `FRESHNESS_STATES`）。
- *   `--check 0` + 坐标文件注记「after first extract」 ⇒ extracted（首次抽取，如实读数，不阻断）
- *   `--check 0`                                  ⇒ fresh
- *   `--check 非 0` 且 vendor 根**不在场**          ⇒ absent（无闭包且坐标不可核 ⇒ 未测量）
- *   `--check 1` 且 vendor 根在场                   ⇒ stale-blocked
- *   其余非 0（含 `--check 2` / 无法 spawn）且 vendor 根在场 ⇒ unverifiable
- * @param {{envExit: number|null, vendorPresent: boolean, origin?: string}} input
- */
-export function classifyFreshness(input) {
-  const { envExit, vendorPresent, origin = 'verified' } = input ?? {};
-  if (envExit === 0) return origin === 'first-extract' ? 'extracted' : 'fresh';
-  if (!vendorPresent) return 'absent';
-  return envExit === 1 ? 'stale-blocked' : 'unverifiable';
-}
-
-/**
- * 读 pretest 写的来源注记（`verified` / `first-extract`）。
- * **只改读数措辞，不参与任何判定**：新鲜度判据仍是 `link-host-deps --check`（C-2），
- * 这里既不算指纹也不比对坐标 —— 只认它自己落在 `source` 字段里的一句话。
- * 文件缺失 / 不可解析 / 无该注记 ⇒ `verified`（退回原口径，不制造第二种判据）。
- * @param {string} [pkgRoot]
- */
-export function readFreshnessOrigin(pkgRoot = PKG_ROOT) {
-  try {
-    const raw = fs.readFileSync(path.join(pkgRoot, COORDINATE_REL), 'utf8').replace(/^\uFEFF/, '');
-    const parsed = JSON.parse(raw);
-    const source = String(parsed?.source ?? '');
-    return FIRST_EXTRACT_SOURCE_RE.test(source) ? 'first-extract' : 'verified';
-  } catch {
-    return 'verified';
-  }
-}
-
-/**
- * 阻断判据（**任何阻断态一律 exit 2，并在跑测试段之前短路**）。
- *   `stale-blocked` / `unverifiable`：旧闭包在场但坐标不可核 ⇒ 复用会让「用例红」不可归因（R-3 禁做）。
- *   `absent`（B-1 修复）：无闭包在场**且**坐标不可核 ⇒ 宿主依赖无从装载，测试段只会在装载期失败；
- *     那不是代码红而是**未测量**，判 1 等于把环境问题读成代码问题（plan C-7）。
- *   `extracted` **不阻断**：首次抽取后 `--check` 已复检 FRESH，环境可用；它只影响读数措辞。
- * @param {string} freshness
- */
-export function isFreshnessBlocking(freshness) {
-  return freshness === 'stale-blocked' || freshness === 'unverifiable' || freshness === 'absent';
-}
-
-/** vendor 落地目录清单（在场判据：`vendor/host-deps/` 下至少一个子目录）。 */
-export function vendorLandingDirs(pkgRoot = PKG_ROOT) {
-  const root = path.join(pkgRoot, 'vendor', 'host-deps');
-  try {
-    return fs
-      .readdirSync(root, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => path.join(root, entry.name))
-      .sort((a, b) => a.localeCompare(b));
-  } catch {
-    return [];
-  }
-}
-
-// ---------------------------------------------------------------------------
 // 段级归因：evidence-guard 的非零**可能不是**新的缺口
 // ---------------------------------------------------------------------------
 //
@@ -639,7 +545,6 @@ export function attributeGuardRed(input) {
  *   ② `attributed: registered-reds` 的守卫段不再计一次红（只对 evidence-guard，窄口径）。
  * @param {object} input
  * @param {boolean} [input.usageError]
- * @param {string}  [input.freshness]
  * @param {boolean} [input.registryOk]
  * @param {boolean} [input.unattributable]
  * @param {string[]} [input.newRed]
@@ -649,7 +554,6 @@ export function attributeGuardRed(input) {
 export function decideExitCode(input) {
   const {
     usageError = false,
-    freshness = 'fresh',
     registryOk = true,
     unattributable = false,
     newRed = [],
@@ -657,7 +561,7 @@ export function decideExitCode(input) {
     segments = [],
   } = input ?? {};
   if (usageError) return EXIT_UNMEASURED;
-  if (isFreshnessBlocking(freshness)) return EXIT_UNMEASURED;
+  if (!registryOk) return EXIT_UNMEASURED;
   if (!registryOk) return EXIT_UNMEASURED;
   if (unattributable) return EXIT_UNMEASURED;
   if (newRed.length > 0) return EXIT_RED;
@@ -725,40 +629,6 @@ export function buildChainEnv(baseEnv) {
 }
 
 // ---------------------------------------------------------------------------
-// 环境段（判据单源：scripts/dev/link-host-deps.mjs --check）
-// ---------------------------------------------------------------------------
-
-async function runEnvSegment(workDir) {
-  const scriptPath = path.join(PKG_ROOT, ENV_JUDGE_REL);
-  if (!fs.existsSync(scriptPath)) {
-    return { exit: null, durMs: 0, output: '', missing: true };
-  }
-  const logPath = path.join(workDir, 'env-check.log');
-  const fd = fs.openSync(logPath, 'w');
-  let result;
-  try {
-    result = await runChild(process.execPath, [scriptPath, '--check'], {
-      cwd: PKG_ROOT,
-      env: buildChainEnv(),
-      stdio: ['ignore', fd, fd],
-    });
-  } finally {
-    try {
-      fs.closeSync(fd);
-    } catch {
-      /* noop */
-    }
-  }
-  let output = '';
-  try {
-    output = fs.readFileSync(logPath, 'utf8');
-  } catch {
-    output = '';
-  }
-  return { ...result, output, missing: false };
-}
-
-// ---------------------------------------------------------------------------
 // 渲染面（人类可读 + 机器可读）
 // ---------------------------------------------------------------------------
 
@@ -783,47 +653,6 @@ function segmentReading(segment) {
   }
   if (segment.exit === 1) return 'RED';
   return 'UNMEASURED（守卫自身未能判定：usage / 环境错）';
-}
-
-function renderGuidance(freshness, envSegment, landingDirs) {
-  const lines = [];
-  lines.push(
-    CHAIN_TAG +
-      ' 环境段不可用（freshness=' +
-      freshness +
-      '，env 段 exit=' +
-      exitLabel(envSegment.exit) +
-      '）⇒ exit 2（**未测量**，不是「代码红了」）',
-  );
-  if (landingDirs.length > 0) {
-    lines.push(CHAIN_TAG + '   在场闭包：' + landingDirs.map((dir) => path.basename(dir)).join('、'));
-    lines.push(CHAIN_TAG + '   有旧闭包在场时不得静默复用（坐标不可核 ⇒ 拒绝判绿）');
-  } else {
-    // `absent`：无闭包可复用**且** asar 不可核 ⇒ 依赖无从装载。这一步必须挡在跑测试段之前，
-    //   否则装载失败会以「文件级新增红」进名集，把环境问题读成代码红（B-1 病态）。
-    lines.push(CHAIN_TAG + '   且 vendor/host-deps 下**没有任何闭包在场**（无复用面，也无从验证）');
-    lines.push(CHAIN_TAG + '   ⇒ 宿主依赖不可装载：此时测试段的红是**装载失败**，不是代码红（禁读作「新增红」）');
-    lines.push(CHAIN_TAG + '   ⇒ 后续段一律 SKIPPED(env)：环境不可测量时任何「段红」都不成立（码表优先级 环境(2) > 新增红(1)）');
-  }
-  lines.push(CHAIN_TAG + '   修法（任选其一，均可执行）：');
-  if (landingDirs.length === 0) {
-    lines.push(CHAIN_TAG + '     1) PSWARM_HOST_ASAR=<app.asar 绝对路径> npm test        ← 先确认 asar 落点；无闭包时 pretest 会「首次自动抽取」后进链');
-    lines.push(CHAIN_TAG + '     2) PSWARM_HOST_ASAR=<...> npm run deps:host:extract     ← 显式重抽样依赖闭包');
-    lines.push(CHAIN_TAG + '     3) node scripts/dev/link-host-deps.mjs --check          ← 看诊断矩阵（asar 是否可核）');
-  } else {
-    lines.push(CHAIN_TAG + '     1) node scripts/dev/link-host-deps.mjs --check        ← 看诊断矩阵');
-    lines.push(CHAIN_TAG + '     2) npm run deps:host:extract                           ← 重抽样依赖闭包');
-    lines.push(CHAIN_TAG + '     3) PSWARM_HOST_ASAR=<app.asar 绝对路径> npm test       ← asar 落点不对时');
-  }
-  const tail = String(envSegment.output ?? '')
-    .split('\n')
-    .filter((line) => line.trim().length > 0)
-    .slice(-6);
-  if (tail.length > 0) {
-    lines.push(CHAIN_TAG + '   环境段输出（末 6 行）：');
-    for (const line of tail) lines.push(CHAIN_TAG + '     | ' + line);
-  }
-  return lines;
 }
 
 // ---------------------------------------------------------------------------
@@ -967,87 +796,7 @@ async function main() {
   const tapPath = path.join(workDir, TAP_DEST_NAME);
   const degraded = [];
   const segmentsDone = [];
-  /** 环境对等注入留痕（不是降级，但要显式可见）。 */
-  const envParity = [];
-  // 环境段读数需在 try 之外参与汇总 ⇒ 提到外层声明（未测量前保持中立初值）
-  let envSegment = { exit: null, durMs: 0, output: '', missing: true };
-  let landingDirs = [];
-  let freshness = 'fresh';
-  /** 与 `freshness` 正交的「来源」读数（`verified` / `first-extract`）：只改措辞，不参与判定。 */
-  let freshnessOrigin = 'verified';
-
   try {
-    // ── 环境段（SEG-0 语义；读数行**不以 SEG 开头**，避免与 6 行段头混淆）──
-    envSegment = await runEnvSegment(workDir);
-    landingDirs = vendorLandingDirs();
-    freshnessOrigin = readFreshnessOrigin();
-    freshness = envSegment.missing
-      ? 'unverifiable'
-      : classifyFreshness({
-          envExit: envSegment.exit,
-          vendorPresent: landingDirs.length > 0,
-          origin: freshnessOrigin,
-        });
-    if (freshness === 'absent') {
-      // 不阻断是本批病态（B-1）：无闭包 + 坐标不可核 ⇒ 装载失败会被读作「新增红」。
-      degraded.push(
-        '环境段：asar 不可核 且 vendor 根不在场（freshness=absent）⇒ 环境**不可测量** ⇒ 后续段 SKIPPED(env)，禁把装载失败读作代码红',
-      );
-    }
-    if (freshness === 'extracted') {
-      degraded.push(
-        '环境段：本次闭包由 pretest「首次自动抽取」建立（freshness=extracted，origin=first-extract）⇒ 已过 FRESH 复检，但**未经事前已验证**；读数如实标出，不冒充 fresh',
-      );
-    }
-    process.stdout.write(
-      CHAIN_TAG +
-        ' ENV env-check exit=' +
-        exitLabel(envSegment.exit) +
-        ' dur=' +
-        envSegment.durMs +
-        'ms freshness=' +
-        freshness +
-        ' origin=' +
-        freshnessOrigin +
-        '\n',
-    );
-
-    if (isFreshnessBlocking(freshness)) {
-      for (const line of renderGuidance(freshness, envSegment, landingDirs)) process.stdout.write(line + '\n');
-      for (let index = 0; index < spec.segments.length; index += 1) {
-        const segment = spec.segments[index];
-        process.stdout.write(
-          'SEG ' + (index + 1) + '/' + spec.segments.length + ' ' + segment.id + ' SKIPPED(env)\n',
-        );
-      }
-      const exitCode = decideExitCode({ freshness, registryOk: registryCheck.ok });
-      const readout = {
-        schemaVersion: 1,
-        freshness,
-        freshnessOrigin,
-        segments: [],
-        failNames: [],
-        newRed: [],
-        registeredHit: [],
-        registryStale: [],
-        unattributable: false,
-        envParity,
-        degraded,
-        exitCode,
-      };
-      process.stdout.write(
-        CHAIN_TAG + ' 新增红（未测量：环境段不可用 ⇒ 本列无意义，不打印 0）\n',
-      );
-      process.stdout.write(
-        CHAIN_TAG +
-          ' 环境不可测量 ⇒ 测试段未跑：本态下**不得**把任何「装载失败」读作新增红（freshness=' +
-          freshness +
-          '）\n',
-      );
-      process.stdout.write('READOUT ' + JSON.stringify(readout) + '\n');
-      process.exitCode = exitCode;
-      return;
-    }
 
     // ── 多 reporter 能力探测（一次性）──
     const multiReporter = await probeMultiReporter(workDir);
@@ -1072,28 +821,7 @@ async function main() {
         : isEvidenceGuard
           ? [segment.scriptPath, ...segment.argv, '--json']
           : [segment.scriptPath, ...segment.argv];
-      // ── 环境对等（evidence-guard 专有）──
-      // 该守卫**逐文件再 spawn 一次运行器**，其子进程只带 `isolated-home.preload.mjs`，
-      //   不带 `host-dep-fallback.mjs` ⇒ 在那套环境里宿主依赖根本不可解析，291 个文件里有
-      //   约 120 个因 import 失败而红 —— 与「有没有跑全」无关，却会让本段恒红，
-      //   于是「红绿不可归因」这个本批要消除的形态会以另一种方式回来（实测读数见 exec 报告）。
-      // 处置：把与测试段同一份依赖侧 preload 经 `NODE_OPTIONS` 注入给它（**不**注入
-      //   `isolated-home.preload.mjs`：隔离根是测试段的语义，守卫自己会逐运行器派生），
-      //   使其嵌套运行器与测试段处在同一依赖面。禁改 `scripts/evidence-guard.mjs`（C-1），
-      //   故走 env 通道而不是改它的 argv 构造。
       const segmentEnv = buildChainEnv();
-      if (isEvidenceGuard) {
-        const fallbackAbs = path.join(PKG_ROOT, PRELOAD_RELS[1]);
-        if (fs.existsSync(fallbackAbs)) {
-          const inject = '--import "' + pathToFileURL(fallbackAbs).href + '"';
-          segmentEnv.NODE_OPTIONS = segmentEnv.NODE_OPTIONS
-            ? segmentEnv.NODE_OPTIONS + ' ' + inject
-            : inject;
-          envParity.push('evidence-guard: NODE_OPTIONS 追加 ' + inject);
-        } else {
-          degraded.push('evidence-guard：宿依赖 preload 不在场 ⇒ 其嵌套运行器与测试段不同环境');
-        }
-      }
       const result = await runChild(
         command,
         args,
@@ -1195,7 +923,6 @@ async function main() {
     );
   }
   const exitCode = decideExitCode({
-    freshness,
     registryOk: registryCheck.ok,
     unattributable: evaluated.unattributable,
     newRed: evaluated.newRed,
@@ -1203,7 +930,7 @@ async function main() {
     segments: segmentsDone.filter((segment) => segment.kind !== 'builtin'),
   });
 
-  process.stdout.write('\n' + CHAIN_TAG + ' === 段表（' + segmentsDone.length + ' 段；环境段单列于上）===\n');
+  process.stdout.write('\n' + CHAIN_TAG + ' === 段表（' + segmentsDone.length + ' 段）===\n');
   const idWidth = Math.max(
     4,
     ...segmentsDone.map((segment) => String(segment.id).length),
@@ -1219,15 +946,6 @@ async function main() {
         '\n',
     );
   }
-  process.stdout.write(
-    CHAIN_TAG +
-      ' freshness=' +
-      freshness +
-      (freshnessOrigin === 'first-extract'
-        ? '（origin=first-extract：本闭包由 pretest 首次自动抽取建立，**未经事前已验证** ⇒ 不冒充 fresh）'
-        : '') +
-      '\n',
-  );
 
   // 段级归因必须显式（禁静默）：evidence-guard 会再判一次用例失败，其非零可能是已登记红的第二次表述。
   for (const segment of segmentsDone) {
@@ -1299,9 +1017,6 @@ async function main() {
     process.stdout.write(CHAIN_TAG + ' REGISTRY_STALE ' + id + '（已转绿，应销账）\n');
   }
 
-  for (const note of envParity) {
-    process.stdout.write(CHAIN_TAG + ' ENV-PARITY ' + note + '\n');
-  }
   if (testsSegmentRecord) {
     process.stdout.write(
       CHAIN_TAG +
@@ -1321,8 +1036,6 @@ async function main() {
 
   const readout = {
     schemaVersion: 1,
-    freshness,
-    freshnessOrigin,
     segments: segmentsDone.map((segment) => {
       const row = { id: segment.id, exit: segment.exit, durMs: segment.durMs };
       if (segment.attribution) {
@@ -1336,7 +1049,6 @@ async function main() {
     registeredHit: evaluated.registeredHit,
     registryStale: evaluated.registryStale,
     unattributable: evaluated.unattributable,
-    envParity,
     degraded,
     exitCode,
   };

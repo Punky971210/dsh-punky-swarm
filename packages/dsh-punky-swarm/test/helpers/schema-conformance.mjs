@@ -45,7 +45,14 @@ export function schemaViolations(value, schema, at = 'value') {
   const isObj = value !== null && typeof value === 'object' && !Array.isArray(value);
   if (type === 'object') {
     if (!isObj) return [at + ' must be an object（实得 ' + JSON.stringify(value) + '）'];
-    for (const r of schema.required ?? []) {
+    // M-10（批 punky-engine-pure-spec）：作者面 spec 的必填写在 `properties[k].required === true`，
+    // 宿主编译期才把它提升到顶层 `required`。引擎改为产出纯 spec 后，只读顶层 `required`
+    // 会对「缺必填键」**整体失明**（25/25 件工具空过）。此处按宿主编译语义先提升一次，再走统一判据。
+    const lifted = new Set(schema.required ?? []);
+    for (const [k, sub] of Object.entries(schema.properties ?? {})) {
+      if (sub && sub.required === true) lifted.add(k);
+    }
+    for (const r of lifted) {
       if (!Object.prototype.hasOwnProperty.call(value, r)) errs.push(at + '.' + r + ' is required');
     }
     for (const [k, v] of Object.entries(value)) {

@@ -73,60 +73,6 @@ function freshRoot() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'punky-legacy-'));
 }
 
-test('T4.1 warn 触发：非法组合 → apply 后 logger.warn 含错误文本（逐条）', () => {
-  // DEP-5：watch.maxMissed 必须 >= 1
-  const ctx = makeCtx();
-  const disposer = apply(ctx, {
-    root: freshRoot(),
-    capabilities: { watch: { enabled: true, maxMissed: 0 } },
-  });
-  const warns = ctx.calls.warn;
-  assert.ok(
-    warns.some((w) => w.includes('[dsh-punky-swarm] config: ') && w.includes('DEP-5')),
-    'warn 含前缀 + DEP-5 错误文本（实际: ' + JSON.stringify(warns) + '）',
-  );
-
-  // DEP-2：trajectory autoFail=true 无 enabled（多错误逐条 warn）
-  const ctx2 = makeCtx();
-  apply(ctx2, { root: freshRoot(), capabilities: { trajectory: { autoFail: true } } });
-  assert.ok(
-    ctx2.calls.warn.some((w) => w.includes('[dsh-punky-swarm] config: ') && w.includes('DEP-2')),
-    'DEP-2 亦逐条 warn（实际: ' + JSON.stringify(ctx2.calls.warn) + '）',
-  );
-  disposer();
-});
-
-test('T4.2 不炸宿主：非法配置 apply 正常返回 disposer、不 throw', () => {
-  const ctx = makeCtx();
-  let disposer;
-  assert.doesNotThrow(() => {
-    disposer = apply(ctx, {
-      root: freshRoot(),
-      capabilities: {
-        watch: { enabled: true, maxMissed: 0 },
-      },
-    });
-  }, '非法配置（DEP-5）apply 不 throw');
-  assert.equal(typeof disposer, 'function', 'disposer 正常产出');
-  assert.doesNotThrow(() => disposer(), 'disposer 可安全调用（幂等清理）');
-});
-
-test('T4.3 缺省零 warn：空/缺省 config 零 warn；默认关能力不触发校验', () => {
-  const ctx = makeCtx();
-  apply(ctx, { root: freshRoot() });
-  assert.equal(ctx.calls.warn.length, 0, '缺省 config → 零 warn');
-
-  // 禁用能力（watch.maxMissed 非法但能力未启用）→ validateCapabilities 零报错 → 零 warn
-  const ctx2 = makeCtx();
-  apply(ctx2, { root: freshRoot(), capabilities: { watch: { enabled: false, maxMissed: 0 } } });
-  assert.equal(ctx2.calls.warn.length, 0, '禁用能力零校验零 warn');
-
-  // 全缺省（config 不传，走默认 {}）
-  const ctx3 = makeCtx();
-  apply(ctx3, { root: freshRoot() });
-  assert.equal(ctx3.calls.warn.length, 0, '空 config → 零 warn');
-});
-
 test('T4.6 语义不变：mount.js 与 lib/schema.js 同一 resolveVerifyConfig（同源引用 + 边界行为一致）', () => {
   assert.equal(mountMod.resolveVerifyConfig, schemaResolve, 'mount.js re-export 即 lib/schema.js 原函数');
   // 边界抽查：缺省默认开 / 显式关才关

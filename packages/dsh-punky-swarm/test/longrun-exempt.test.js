@@ -285,22 +285,22 @@ test('EX-J38: member_set_status 参数表按冻结清单扩两键，既有 4 键
   //   原「工具总数断言（length 字面量）」已删：缺省注册集总数面的**唯一权威** = `test/tools.test.js` 的
   //   `TOOL_NAMES` 精确集合断言；本用例**被检面** = `member_set_status` 参数表，与总数无关（防双权威漂移）。
   const ms = byName.member_set_status;
-  // defineTool 归一化后：parameters = { type:'object', properties:{...}, required:[...] }（声明顺序即 Object.keys 顺序）
-  // 【2026-10-31 S3 · 声明层增键】`sourceRunId` 由 S3 声明层统一加入（非必填）⇒ 冻结清单**加一键**，
-  //   既有 6 键与顺序**逐字不变**；仍是精确 deepEqual（未放宽为「包含 / ≥N」）。
-  // 【P1 · 2026-11-05】`revokeExempt` 参数随撤销面整体移除（用户裁决「删掉 revokeExempt」）
-  //   ⇒ 冻结清单从 7 键减为 6 键；`exempt`（授予面）原样保留。
-  assert.deepEqual(Object.keys(ms.parameters.properties),
+  // 【批 `punky-engine-pure-spec` · plan M-4 改写】`parameters` 现为**作者面 DSL**（键 → 属性规格的平铺
+  //   映射）；必填不再由宿主编译成同级 `required:[]` 数组，而由 per-property `required:true` 旗标表达
+  //   ⇒ 读面从 `parameters.properties` 改为 `parameters`，必填判据从 `required.includes(k)` 改为
+  //   `parameters[k].required === true`。**断言意图（冻结 6 键 / 顺序不变 / status 必填 / exempt 非必填）
+  //   逐字保留**；编译后形态（`required===['…','status']`）由 F-1 `suite_selfcheck` 承接。
+  assert.deepEqual(Object.keys(ms.parameters),
     ['sourceRunId', 'batchId', 'lane', 'status', 'session', 'exempt'],
     'member_set_status 参数表 = 冻结 6 键（顺序不变）＋ S3 的 sourceRunId（归一化后居首）；revokeExempt 已删');
-  assert.equal(ms.parameters.properties.exempt.type, 'object');
-  assert.deepEqual(ms.parameters.properties.exempt.properties.type.enum, LANE_EXEMPT_TYPES);
+  assert.equal(ms.parameters.exempt.type, 'object');
+  assert.deepEqual(ms.parameters.exempt.properties.type.enum, LANE_EXEMPT_TYPES);
   // 【P2 · 2026-11-05】用户裁决「status 进 required」已落地：`status` 现在是参数表必填。
-  //   撤销面已删 ⇒ 「status 可选」的依据消失 ⇒ 断言翻转为 includes。
-  assert.ok(ms.parameters.required.includes('status'), 'P2：status 已进必填（撤销面删除后唯一路径就是状态迁移）');
-  assert.ok(!ms.parameters.required.includes('exempt'));
+  //   撤销面已删 ⇒ 「status 可选」的依据消失 ⇒ 断言翻转为必填。
+  assert.equal(ms.parameters.status?.required, true, 'P2：status 已进必填（撤销面删除后唯一路径就是状态迁移）');
+  assert.equal(Boolean(ms.parameters.exempt?.required), false, 'exempt 仍非必填（不设 required 旗标）');
   // member_settle 调用点仍 5 参（`lib/tools/core.js` 未改）：参数面无 exempt 键
-  assert.equal(Object.prototype.hasOwnProperty.call(byName.member_settle.parameters.properties, 'exempt'), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(byName.member_settle.parameters, 'exempt'), false);
 });
 
 test('EX-J39: 工具面透传 —— member_set_status(exempt) 授予 / 旧调用零变化 / 非派发面拒', async () => {
@@ -332,13 +332,24 @@ test('EX-J39: 工具面透传 —— member_set_status(exempt) 授予 / 旧调�
   // 【P1 · 2026-11-05】**原 ⑤（revokeExempt 与 status 并用 → 拒）与 ⑥（无既有豁免撤销 → REVOKE_REQUIRED）已删**
   //   —— `revokeExempt` 参数本身不存在了，这两个分支在工具面不可达。
 
-  // ⑦ 缺 status → 拒（P2 · 2026-11-05：`status` 已进必填 ⇒ 拦在**宿主 schema 校验**而非运行时门禁）
-  //   ⇒ 错误形态从 `GATE_EXEMPT_NOT_DISPATCH` 变为 `ToolArgsError: invalid arguments: missing required property "status"`。
-  //   这是判据**加强**（更早、更结构化），不是退化。
+  // ⑦ 缺 status → 拒（P2 · 2026-11-05：`status` 已进必填）
+  //   【批 `punky-engine-pure-spec` · plan M-7 改写】层在本批分开：
+  //     · 注册面（生产路径）：宿主按 `status:{required:true}` 编出的 schema 以
+  //       `ToolArgsError: invalid arguments: missing required property "status"` 前置拒
+  //       ⇒ 由 F-1 `suite_selfcheck` 的 `schema-compile` 承接（`member_set_status` 抽样：
+  //       抽掉必填 `status` ⇒ `validateArgs` 返非空违例）。
+  //     · 本源直调纯 spec 的**裸处理器** ⇒ 宿主门不前置，缺值落到引擎侧状态机兜底
+  //       （`lib/schema.js#assertMemberState` ⇒ `unknown member state: undefined`）。
+  //   本处保留「引擎侧兜底」的等价断言：**必须抛错、不得静默放行、且零写入**（成员态与豁免表都不动）。
+  const laneStateBefore = store.readBatch(S, 'b-j39').lanes.l3;
   await assert.rejects(
     () => byName.member_set_status.execute({ batchId: 'b-j39', lane: 'l3' }, EXEC_SESS),
-    /missing required property "status"/,
+    /unknown member state/,
+    '缺 status 必须被拒（引擎侧兜底：状态机不认 undefined）',
   );
+  assert.equal(store.readBatch(S, 'b-j39').lanes.l3, laneStateBefore, '被拒后 lane 状态不动（零写入）');
+  assert.equal(Object.prototype.hasOwnProperty.call(store.readBatch(S, 'b-j39').laneExempt ?? {}, 'l3'), false,
+    '被拒后未写入豁免（零写入）');
 
   // ⑧ 授予后仍有 member.settled（派发语义未被豁免破坏）+ 撤销后成员态可继续正常迁移
   await byName.member_set_status.execute({ batchId: 'b-j39', lane: 'l3', status: 'running', exempt: { type: 'dep-install' } }, EXEC_SESS);

@@ -179,6 +179,17 @@ const CASES = {
       return h.byName.taskpack_for.execute({ batchId: 'census-taskpack-r', lane: 'no_such_lane' }, EXEC);
     },
   },
+  suite_selfcheck: {
+    // 【批 `punky-engine-pure-spec` · W-3 补登】F-1 宿主内自检工具（`lib/tools/selfcheck.js`）。
+    //   ⚠ **显式 SKIPPED，不是漏测**：它的返回值是「宿主内在场性」的证据面，而测试进程内**没有宿主面**
+    //   （批 `punky-engine-pure-spec` 删掉 vendor 链后，用户裁决 2026-11-27 明确不引入宿主桩）⇒ 其
+    //   `binding` 检查会 fail、`schema-compile` 恒 `unmeasurable`、整体 `exitCode` 恒 1。拿无宿主态的
+    //   返回值做 schema 普查会给出**无意义读数**（既不证明真宿主的形态、又会让真问题躲在这条绿后面）。
+    //   真宿主读数只能在真宿主会话内直调取得（plan AC-5）。故此处走「三态之一」的 `skip` 分支并
+    //   显式登记理由（理由为空即本套件判红）。
+    skip: 'F-1 自检工具的读数是宿主内在场性证据：测试进程内为桩绑定（schema-compile 恒 unmeasurable）'
+      + ' ⇒ 其真实读数只能在真宿主会话内取得（plan AC-5/AC-6）；本普查不以桩下返回值充数。',
+  },
   lane_claim: {
     // ⚠ 用**独立批 + 独立 lane**：`handoff_submit` 会做「写权转移」（提交成功即 from 释放 / to 获取锁）
     //   ⇒ 夹具批里的下游 lane 锁已被交接占着，直接 claim 会恒冲突（那是合法返回值，但不是"认领成功"路径）。
@@ -374,10 +385,33 @@ test('TSC-1 全工具 output.schema 一致性普查：逐工具三态（成功 /
   }
 
   assert.deepEqual(findings, [], '普查发现缺陷（须逐个修复）：' + JSON.stringify(findings));
-  assert.ok(hostChecked > 0, '双口径交叉校验须**真实生效**（宿主校验函数不可用 ⇒ 本项退化为空转，禁假绿）');
+  // 【批 `punky-engine-pure-spec` · M-9 注① 允许的显式降级】宿主口径（`validateJsonSchemaValue`）
+  //   在本批之后**只在真宿主进程内**可用：测试进程内没有任何宿主面（vendor 链已删、且按用户裁决
+  //   2026-11-27 不引入宿主桩）⇒ `cross.host` 恒 null（plan W-6「缺席 ⇒ unmeasurable，不冒充绿」）。
+  //   判据不丢，改为**分叉断言**：
+  //     · 宿主口径**可用**时：必须真生效（hostChecked > 0）—— 防「口径在却空转」的假绿（原断言保留）；
+  //     · 宿主口径**不可用**时：必须把「不可用」作为**显式读数**登记（TSC-HOST-UNAVAILABLE + skips[]），
+  //       不得静默当绿；且此时**本地口径必须已真实生效**（hostCheckedLocalSuccess > 0）作为替代牙口。
+  const hostCaliberAvailable = await (async () => {
+    const probeValue = {};
+    const probeSchema = { type: 'object', additionalProperties: true };
+    const { hostSchemaViolations } = await import('./helpers/schema-conformance.mjs');
+    return (await hostSchemaViolations(probeValue, probeSchema)) !== null;
+  })();
+  const localChecked = rows.filter((r) => r.success === '值已核' || r.reject === '返回值已核').length;
+  if (hostCaliberAvailable) {
+    assert.ok(hostChecked > 0,
+      '双口径交叉校验须**真实生效**（宿主校验函数可用却一件都没核 ⇒ 本项退化为空转，禁假绿）');
+  } else {
+    skips.push('host-caliber: 宿主 JSON-Schema 校验器在本进程不可用（测试进程无宿主面：vendor 链已删且不引入宿主桩）'
+      + ' ⇒ 双口径退化为单口径（本地）；真宿主口径证据归 F-1 `suite_selfcheck` 的 schema-compile（AC-5）');
+    assert.ok(localChecked > 0,
+      '宿主口径不可用时，**本地口径必须真实生效**（否则整个普查空转 ⇒ 假绿）');
+  }
   console.log('TSC-TABLE\n' + rows.map((r) => [r.tool, r.success, r.reject].join(' | ')).join('\n'));
   console.log('TSC-SKIPS\n' + (skips.length ? skips.join('\n') : '（无）'));
-  console.log('TSC-HOST 宿主口径交叉核验生效件数=' + hostChecked + '/' + names.length);
+  console.log('TSC-HOST 宿主口径可用=' + hostCaliberAvailable + ' 交叉核验生效件数=' + hostChecked + '/' + names.length
+    + ' 本地口径生效件数=' + localChecked + '/' + names.length);
 });
 
 test('TSC-2 负控（防假绿）：同一校验器对「非法返回值」判违例、对真实返回值零误报', async () => {
@@ -393,8 +427,17 @@ test('TSC-2 负控（防假绿）：同一校验器对「非法返回值」判�
   const local = schemaViolations(bad, schema);
   assert.ok(local.length > 0, '负控：code:null 必须被判违例（否则校验器无牙 ⇒ 普查假绿）：' + JSON.stringify(local));
   const cross = await crossCheckConformance(bad, schema);
-  assert.notEqual(cross.host, null, '宿主校验函数须可用（@deepseek-ai/dsh-tools#validateJsonSchemaValue）');
-  assert.ok(cross.host.length > 0, '宿主口径亦须判违例（双口径同判）');
+  // 【批 `punky-engine-pure-spec` · M-9 注① 显式降级】宿主校验函数在本批之后只在真宿主进程内可用
+  //   （测试进程绑定最小宿主桩，桩刻意不实现它）⇒ 分叉断言，不丢判据、也不假绿：
+  //     · 可用 ⇒ 双口径同判（原断言逐字保留）；
+  //     · 不可用 ⇒ 显式登记读数（TSC-2-HOST-UNAVAILABLE），并把「本地口径必须有牙」提到硬断言
+  //       （正控 + 负控都验），真宿主口径证据归 F-1 `suite_selfcheck`。
+  if (cross.host === null) {
+    console.log('TSC-2-HOST-UNAVAILABLE 宿主校验器不可用（本进程无宿主面）⇒ 本项降级为单口径（本地）；'
+      + '真宿主口径证据归 F-1 `suite_selfcheck` 的 schema-compile（plan AC-5）');
+  } else {
+    assert.ok(cross.host.length > 0, '宿主口径亦须判违例（双口径同判）');
+  }
   // 正控：真实成功返回值不得误报
   const real = await submit.execute(
     { batchId: C2, from: 'x1', to: 'y1', artifacts: ['exec/x1.md'], assertions: ['x1 产物可被 y1 消费'] }, EXEC);

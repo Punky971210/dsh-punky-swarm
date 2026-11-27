@@ -259,10 +259,15 @@ test('T6 B2 progress checkpoint：事件含 step/total + commit message 内嵌 "
   assert.equal(ev2.step, undefined, '无 progress → 事件无 step');
   assert.equal(ev2.total, undefined, '无 progress → 事件无 total');
   assert.equal(ev2.message.includes('step'), false, '无 progress → commit message 无 step 段: ' + ev2.message);
-  // 非法 progress fail-closed（双层：参数 schema 拒非整数 / 执行层校验拒越界）
+  // 非法 progress fail-closed（【批 `punky-engine-pure-spec`】原「双层」在本批收成**引擎层单层**：
+  //   旧形态下 `step:1.5` 由宿主 `defineTool` 的 `progress.step:{type:'integer'}` 参数校验以
+  //   `invalid arguments: "step" must be an integer` 前置拒；e1 之后本源直调纯 spec 的裸处理器
+  //   ⇒ 落到执行层 `Number.isInteger` 守卫（`lib/tools/lane-worktree-tools.js`）抛 `invalid progress`。
+  //   判据意图不变：**任何非法 progress 都必须 fail-closed**（越界与类型错都不得静默放行）。
+  //   宿主参数面那道门由 F-1 `suite_selfcheck` 的 `schema-compile` 承接（`lane_checkpoint` 抽样）。
   await assert.rejects(() => byName.lane_checkpoint.execute({ batchId: 'b-wt6', laneId: 'l1', message: 'x', progress: { step: 0, total: 3 } }, EXEC_SESS), /invalid progress/);
   await assert.rejects(() => byName.lane_checkpoint.execute({ batchId: 'b-wt6', laneId: 'l1', message: 'x', progress: { step: 4, total: 3 } }, EXEC_SESS), /invalid progress/);
-  await assert.rejects(() => byName.lane_checkpoint.execute({ batchId: 'b-wt6', laneId: 'l1', message: 'x', progress: { step: 1.5, total: 3 } }, EXEC_SESS), /must be an integer/);
+  await assert.rejects(() => byName.lane_checkpoint.execute({ batchId: 'b-wt6', laneId: 'l1', message: 'x', progress: { step: 1.5, total: 3 } }, EXEC_SESS), /invalid progress/);
 });
 
 test('T7 B2 lane_checkpoint_status：只读查询 checkpoint 历史 + latest；不依赖 git', async () => {

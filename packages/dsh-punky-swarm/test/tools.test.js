@@ -64,7 +64,11 @@ assessC(store, 'sess-leader', { rationale: 'fixture：tools 套件建批前置�
 // 【批 `infra-guards` · lane `guard-impl`】新增 `owns_coverage`（27 → 28）：
 //   题二「规格要了、没人产」覆盖守卫的**唯一写面**（落账 / 只读扫描 / `clearOwns` 停用口）。
 //   ⇒ 「缺省默认开面」的必然增量，冻结名单须同步（本文件与 `:72` 两处名单已在历史里各自注明过）。
-const TOOL_NAMES = ['wave_plan', 'batch_phase', 'batch_control', 'batch_status', 'artifact_types', 'assign_check', 'asset_claim', 'gate_status', 'role_guide', 'taskpack_for', 'lane_claim', 'lane_release', 'member_settle', 'handoff_submit', 'handoff_accept', 'handoff_view', 'lane_dispatch', 'swarm_report', 'swarm_cc', 'member_set_status', 'task_pool', 'batch_tasks_add', 'task_update', 'owns_coverage', 'lane_worktree_create', 'lane_worktree_merge', 'lane_checkpoint', 'lane_checkpoint_status'];
+// 【批 `punky-engine-pure-spec` · lane `e2-retire` · W-3 同步】新增 `suite_selfcheck`（28 → 29）：
+//   F-1 宿主内自检工具（`lib/tools/selfcheck.js`，e3-probe 产出）**默认注册**（`register.js` 常驻面）
+//   ⇒ 「缺省默认开面」的必然增量，冻结名单须同步；否则本文件与 `judging-toolcount` /
+//   `tool-descriptor` 三处同时漂移。工具定位：诊断面（modeGate:false / memberDeny:true / write:false）。
+const TOOL_NAMES = ['wave_plan', 'batch_phase', 'batch_control', 'batch_status', 'artifact_types', 'assign_check', 'asset_claim', 'gate_status', 'role_guide', 'taskpack_for', 'lane_claim', 'lane_release', 'member_settle', 'handoff_submit', 'handoff_accept', 'handoff_view', 'lane_dispatch', 'swarm_report', 'swarm_cc', 'member_set_status', 'task_pool', 'batch_tasks_add', 'task_update', 'owns_coverage', 'lane_worktree_create', 'lane_worktree_merge', 'lane_checkpoint', 'lane_checkpoint_status', 'suite_selfcheck'];
 const DEFAULT_TOOL_COUNT = TOOL_NAMES.length;
 
 test('all tools registered（缺省默认开面 ≡ 冻结名单 TOOL_NAMES，计数由派生常量核定）', () => {
@@ -77,17 +81,18 @@ test('all tools registered（缺省默认开面 ≡ 冻结名单 TOOL_NAMES，�
   }
 });
 
-test('aip.enabled 缺省默认开启：无 config 时 register() 后 catalog 非空（描述数 = 派生常量，readCapability 默认合并）', () => {
-  const reg = [];
-  const ctxA = { tools: { register: (t) => reg.push(t) }, logger: console };
+test('aip.enabled 缺省默认开启：无 config 时 buildCatalog() 后 catalog 非空（描述数 = 派生常量，readCapability 默认合并）', () => {
   const rootA = fs.mkdtempSync(path.join(os.tmpdir(), 'punky-aip-'));
   const storeA = createStore(rootA);
-  const t = createTools(ctxA, { store: storeA, root: rootA }); // 缺省 config（无 aip 键）
-  assert.equal(t.catalog, null); // register() 前恒 null（懒生成）
-  t.register();
+  const t = createTools({ tools: { register: () => {} }, logger: console }, { store: storeA, root: rootA }); // 缺省 config（无 aip 键）
+  assert.equal(t.catalog, null); // 懒生成：构建前恒 null
+  // 【批 `punky-engine-pure-spec` · plan M-17 改写】原 `t.register()`：e1 起 `register()` 是「**使用才绑**」的
+  //   唯一时点，未绑定态必抛 `HOST_SDK_UNBOUND`（AC-3）⇒ 无宿主夹具不该为读 catalog 触发它。
+  //   `buildCatalog()` 是独立导出面（与注册解耦）⇒ 语义逐字等价（enabled=false 时仍是 no-op）。
+  t.buildCatalog();
   assert.ok(t.catalog, '缺省配置必须实际默认开启（catalog 非空）');
   assert.equal(t.catalog.list().length, DEFAULT_TOOL_COUNT); // 描述数 = 派生常量 DEFAULT_TOOL_COUNT（禁字面量）
-  assert.equal(reg.length, DEFAULT_TOOL_COUNT); // 工具注册数与 catalog 一致（P1-01 缺省默认开）
+  assert.equal(t.tools.length, DEFAULT_TOOL_COUNT); // 可选能力组（logs）缺省关 ⇒ specs 数 = catalog 描述数
 });
 
 // ── R-1/T-10 可达反例（**AC-R1-2 硬门**）────────────────────────────────────────
@@ -123,13 +128,11 @@ test('R-1 可达反例：注入 1 条合成工具 ⇒ 旧「计数」形态 ≥2
   console.log('[R-1 可达反例] 读数①旧形态变红站点 = ' + oldRed + '（指名工具=' + oldNamesTool + '）／读数②新形态变红且指名 = true');
 });
 
-test('aip.enabled=false 显式关闭：register() 后 catalog 恒 null（/tools 不注册）', () => {
-  const reg = [];
-  const ctxB = { tools: { register: (t) => reg.push(t) }, logger: console };
+test('aip.enabled=false 显式关闭：buildCatalog() 后 catalog 恒 null（/tools 不注册）', () => {
   const rootB = fs.mkdtempSync(path.join(os.tmpdir(), 'punky-aip2-'));
   const storeB = createStore(rootB);
-  const t = createTools(ctxB, { store: storeB, root: rootB, config: { aip: { enabled: false } } });
-  t.register();
+  const t = createTools({ tools: { register: () => {} }, logger: console }, { store: storeB, root: rootB, config: { aip: { enabled: false } } });
+  t.buildCatalog();  // 【plan M-17】同前：`buildCatalog()` 替代 `register()`（未绑定态 register 必抛）
   assert.equal(t.catalog, null);
 });
 

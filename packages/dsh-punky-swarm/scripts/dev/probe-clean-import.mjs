@@ -26,9 +26,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //
 // 为什么做成「父进程 → 子进程」两层（而不是自己直接 import 一遍）：
 //   本探针**天然**会在两种污染环境下被调用，而这两种污染都只对**子进程**可控：
-//     ① `node --test` 收集执行时，`test/helpers/host-dep-fallback.mjs` 已被 `--import` 预载
-//        ⇒ 宿主包会被**解析钩子**兜到 vendor 闭包上，「干净环境」根本不存在（假绿）；
-//     ② `scripts/dev/test-chain.mjs` 的 evidence-guard 段把同一份 preload 经 `NODE_OPTIONS` 注入。
+//     ① `node --test` 收集执行时，测试链的 preload 已被 `--import` 预载（隔离 home ＋ **宿主桩** preload）
+//        ⇒ 宿主包会被**解析钩子**兜到桩上，「干净环境」根本不存在（假绿）；
+//     ② 守卫脚本（`scripts/evidence-guard.mjs`）会再派生运行器，其环境面与测试段可能不同。
 //   父进程只做两件事：**洗环境**（删 `PSWARM_*` / `NODE_OPTIONS` / `NODE_PATH` / `NODE_TEST_CONTEXT`）
 //   与**不带任何 `--import`** 起子进程；真正的 import 全在子进程里做 ⇒ 「无钩子」是**结构保证**，不是自述。
 //
@@ -51,7 +51,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //   node scripts/dev/probe-clean-import.mjs --json     # 只打末行 JSON 读数（脚本消费）
 //   node scripts/dev/probe-clean-import.mjs --child    # 子模式（父派生；人工直调亦可，会自检环境）
 //   node scripts/dev/probe-clean-import.mjs -h         # 用法
-// 退出码（承本仓三值口径，见 `scripts/evidence-guard.mjs` / `scripts/dev/link-host-deps.mjs`）：
+// 退出码（承本仓三值口径，见 `scripts/evidence-guard.mjs` 与 `scripts/dev/test-chain.mjs` 的码表）：
 //   0 = 空环境前提**成立** 且 上述 ①–④ 全过
 //   1 = 判红：import 失败 / 关键导出缺席 / stderr 出现 `ERR_MODULE_NOT_FOUND`（真回归：静态加载面又长回宿主包）
 //   2 = **未测量**：前提不成立（宿主包本机可解析、或环境带 `PSWARM_*` / `NODE_OPTIONS` / `--import` 钩子）

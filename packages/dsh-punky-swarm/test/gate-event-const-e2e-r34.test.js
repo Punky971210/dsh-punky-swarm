@@ -41,11 +41,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-// R-5@techdebt2：子进程 argv 的 `--import` 之一（解析钩子）由**单一 helper** 生成
-//   ⇒ 6 处站点不再各自硬编码路径（判据源 §4-3「防再次漂移」；`file:///` 形态由 helper 保证）
-import { hostDepFallbackImportArgs } from './helpers/host-dep-fallback.mjs';
+// 批 `punky-engine-pure-spec` · lane `e2-retire`：宿主依赖解析钩子已随 vendor 链删除
+//   ⇒ 子进程 argv 不再注入宿主面 preload（本文件只注入事件常量守卫 preload）。
 
-const PKG = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PKG = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)), '..');
 const CHILD = path.join(PKG, 'test', 'helpers', 'event-const-missing-child.mjs');
 const PRELOADS = ['./test/helpers/isolated-home.preload.mjs', './test/helpers/event-const-sabotage.preload.mjs'];
 const MARK = '##R34##';
@@ -67,7 +67,7 @@ function runChild(names = [], { weakenGuard = false } = {}) {
   else delete env.PSWARM_WEAKEN_GUARD;
   // R-5@techdebt2：解析钩子（惰性回退）经**单一 helper** 生成 argv（`file:///` 形态），
   //   避免各站点各自硬编码路径而再次漂移（判据源 §4-3）。
-  const args = [...hostDepFallbackImportArgs()];
+  const args = [];
   for (const p of PRELOADS) args.push('--import', p);
   args.push(CHILD);
   const stdout = execFileSync(process.execPath, args, { cwd: PKG, env, encoding: 'utf8' });

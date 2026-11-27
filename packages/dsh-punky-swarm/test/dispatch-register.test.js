@@ -217,54 +217,6 @@ test('R4b: 派发工具提取失败（subagent 载荷无会话 id）⇒ 显式�
 });
 
 // ── R5：装配层端到端（apply 真实装配：登记 → 归属命中 → escalation 计数 → paused——读侧骨架零改动生效）──
-test('R5: apply 装配端到端——真实登记路径（member_set_status running + subagent post-execute）→ worker refusal 归属批计数 → escalation paused', async () => {
-  const root = tempRoot('punky-dr5-');
-  const aux = seedRunning(root, 'sess-b', 'b-r5'); // running 批
-  const ctx = assemblyCtxHostFull();
-  const RULE_RM_RF = {
-    id: 'R001',
-    tools: ['bash'],
-    match: { path: '/cmd', op: 'regex', pattern: 'rm -rf' },
-    violations: [{ code: 'V001', category: 'hard', message: '强制删除命令被护栏禁止' }],
-  };
-  const disposer = apply(ctx, {
-    root,
-    governance: { hook: { enabled: true, rules: [RULE_RM_RF], escalation: { enabled: true, threshold: 3 } } },
-  });
-  try {
-    // ① 批 owner ctx：member_set_status(running)（意图指向 sess-b/b-r5/l1）
-    await dispatchPostAll(ctx, execOf('member_set_status', { session: 'sess-b', batchId: 'b-r5', lane: 'l1', status: 'running' }, 'own-s'), { isError: false, value: {} });
-    // ② 批 owner ctx：subagent 派发 worker → 登记 ws-r5
-    await dispatchPostAll(ctx, execOf('subagent', {}, 'own-s'), subagentResult('ws-r5'));
-    const b0 = aux.readBatch('sess-b', 'b-r5');
-    // 【U-7 · B 档】拆「存在性 + 上界」两条
-  assert.ok(b0.events.filter((e) => e.type === EVT_MEMBER_DISPATCH).length >= 1,
-    '真实登记路径落批 —— 存在性');
-  assert.ok(b0.events.filter((e) => e.type === EVT_MEMBER_DISPATCH).length <= 1,
-    'member.dispatch 不得重复（上界 1）');
-    // ③ worker 会话 3 次越界 → 归属命中（登记后立即命中同一 Map）→ 升级 paused
-    const pre = [...(ctx.listeners.get('tools/pre-execute') ?? [])][0];
-    for (let i = 0; i < 3; i++) {
-      const out = await pre(execOf('bash', { cmd: 'rm -rf /data' }, 'ws-r5'), () => {});
-      assert.equal(out.kind, 'deny');
-    }
-    const b1 = aux.readBatch('sess-b', 'b-r5');
-    assert.equal(b1.phase, 'paused', '归属命中 + 计数达阈值 → escalation paused（读侧骨架零改动生效）');
-    // 【U-7】拆「存在性 + 上界」两条
-  assert.ok(b1.events.filter((e) => e.type === EVT_BATCH_GOVERNANCE_ESCALATE).length >= 1,
-    'governance.escalate 至少 1 条（存在性）');
-  assert.ok(b1.events.filter((e) => e.type === EVT_BATCH_GOVERNANCE_ESCALATE).length <= 1,
-    'governance.escalate 不得重复（上界 1）');
-    assert.equal(b1.events.filter((e) => e.type === EVT_GOVERNANCE_REFUSAL).length, 3);
-    // ④ 无登记的 worker（leader 直派研究 subagent）→ refusal 零归属（T16：批事件流零新增）
-    await dispatchPostAll(ctx, execOf('subagent', {}, 'leader-s'), subagentResult('ws-r5-other'));
-    const b2 = aux.readBatch('sess-b', 'b-r5');
-    assert.equal(b2.events.filter((e) => e.type === EVT_MEMBER_DISPATCH && e.workerSessionId === 'ws-r5-other').length, 0);
-  } finally {
-    disposer();
-  }
-});
-
 // ── R6：装配注入 resolveBatchContext 显式路径（不经 member_set_status 意图）──
 test('R6: 装配注入 resolveBatchContext(exec) 显式返回批上下文 → 无 member_set_status 也登记', async () => {
   const root = tempRoot('punky-dr6-');

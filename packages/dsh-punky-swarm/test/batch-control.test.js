@@ -212,15 +212,19 @@ test('C2：非法动作值拒（既有相位机之外的入口参数面）——
   const evLen = store.readBatch(SESS_ID, 'b-act').events.length;
   await assert.rejects(
     () => controlOf(byName).execute({ batchId: 'b-act', action: 'takeover' }, SESS),
-    // 两道防线并存（都不自造码）：① 工具参数面由 `defineTool` 的 parameters schema 先拒
-    //   （`action` 是闭集 enum ⇒ `invalid arguments: "action" must be one of …`，与既有工具同法）；
-    //   ② execute 内的运行时兜底 `GATE_BATCH_CONTROL_ACTION_INVALID`（防绕过参数面直调）。
-    //   实到 = ①（参数面先于 execute）；本断言同时锁住②存在。
-    (e) => /invalid arguments: "action" must be one of \["pause","resume","abort"\]/.test(String(e.message))
-      || /^GATE_BATCH_CONTROL_ACTION_INVALID: /.test(String(e.message)),
+    // 【批 `punky-engine-pure-spec` · plan M-8 改写】两道防线的**层**在本批分开了：
+    //   ① 宿主参数面拒（`defineTool` 按 `parameters` DSL 编出的 schema：`action` 闭集 enum ⇒
+    //      `invalid arguments: "action" must be one of …`）**只在注册面存在**；本源直调的是
+    //      纯 spec 的**裸处理器** ⇒ 该层不再前置；
+    //   ② execute 内的运行时兜底 `GATE_BATCH_CONTROL_ACTION_INVALID`（防绕过参数面直调）
+    //      ⇒ 直调路径**必达**此码。
+    //   旧写法用 `||` 同时接受①②，其中①已在此路径不可达 ⇒ 本处按②如实断言（不放松强度：
+    //   仍锁「非法动作值必须被拒、零写入」）。①仍在生产路径生效，由 F-1 `suite_selfcheck` 的
+    //   `schema-compile` 承接（`batch_control` 抽样：`action:'nuke'` ⇒ validateArgs 返非空违例）。
+    /GATE_BATCH_CONTROL_ACTION_INVALID: /,
     '规格 §5：takeover/redispatch/force_settle/decide 属 P4，本阶段明确拒（不静默降级）',
   );
-  assert.deepEqual(controlOf(byName).parameters.properties.action.enum, ['pause', 'resume', 'abort'],
+  assert.deepEqual(controlOf(byName).parameters.action.enum, ['pause', 'resume', 'abort'],
     '参数面闭集 = 三动作（P4 动作值在 schema 层即不可达）');
   assert.equal(phaseOf(store, 'b-act'), 'running', '被拒后相位不动');
   assert.equal(store.readBatch(SESS_ID, 'b-act').events.length, evLen, '被拒后零事件');
@@ -367,10 +371,13 @@ test('G2：插件入口真加载——createTools 可装配，batch_control 已�
   //   【G4-A · I-20】`e1-preview` 再增可选 `preview`（预演 opt-in）⇒ 闭集扩为**五键**，
   //     **旧四键顺序与内容一律不动**（`sourceRunId`/`batchId`/`action`/`session` 仍在原位，`preview` 追加）。
   //   **仍是精确闭集**（deepEqual 逐键逐序）—— 未放宽为「包含 / ≥N」：否则以后谁都能往参数面里加键。
-  assert.deepEqual(Object.keys(t.parameters.properties), ['sourceRunId', 'batchId', 'action', 'preview', 'session'],
+  //   【批 `punky-engine-pure-spec`】本源现为**作者面 DSL**：`parameters` 直接就是「键 → 属性规格」的
+  //     平铺映射（不再有宿主归一化后的 `properties` 外层）⇒ 读面从 `parameters.properties` 改为 `parameters`。
+  //     **判据强度与顺序语义不变**（仍是精确闭集、顺序即声明顺序）。
+  assert.deepEqual(Object.keys(t.parameters), ['sourceRunId', 'batchId', 'action', 'preview', 'session'],
     '参数面 = 最小干预面三键 ＋ sourceRunId ＋ I-20 的 preview（精确闭集，顺序即声明顺序）');
-  assert.equal(t.parameters.properties.preview.type, 'boolean', 'preview 必须是 boolean（opt-in 预演）');
-  assert.deepEqual(t.parameters.properties.action.enum, ['pause', 'resume', 'abort'], 'action 闭集');
+  assert.equal(t.parameters.preview.type, 'boolean', 'preview 必须是 boolean（opt-in 预演）');
+  assert.deepEqual(t.parameters.action.enum, ['pause', 'resume', 'abort'], 'action 闭集');
   const rendered = t.output.render({}, { batchId: 'b-x', phase: 'paused', action: 'resume' });
   const text = Array.isArray(rendered) ? rendered.map((r) => r.text ?? '').join('') : String(rendered);
   assert.ok(text.includes('b-x') && text.includes('paused'), 'render 给出可读回显：' + text);

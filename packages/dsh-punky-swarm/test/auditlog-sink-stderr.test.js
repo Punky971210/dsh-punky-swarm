@@ -42,7 +42,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { hostDepFallbackImportArgs } from './helpers/host-dep-fallback.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PKG = path.resolve(HERE, '..');
@@ -173,7 +172,9 @@ function runProbe({ mode, sinkDir, count = 8, tag }) {
   // 防主进程环境污染：这两项会覆盖探测体显式传入的 sinkDir / stdout 语义
   delete env.PUNKY_AUDITLOG_SINK_DIR;
   delete env.PUNKY_LOGGER_STDOUT;
-  const r = spawnSync(process.execPath, [...hostDepFallbackImportArgs(), probeFile()], {
+  //   批 `punky-engine-pure-spec`（lane `e2-retire`）：宿主依赖解析钩子随 vendor 链删除
+  //   ⇒ 子进程 argv 不再注入 `--import <hook>`（`lib/**` 已零宿主静态 import，裸子进程即可装载）。
+  const r = spawnSync(process.execPath, [probeFile()], {
     env,
     encoding: 'utf8',
     timeout: 180000,

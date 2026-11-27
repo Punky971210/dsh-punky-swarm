@@ -32,14 +32,11 @@
     "node": ">=22"
   },
   "scripts": {
-    "pretest": "node ./packages/dsh-punky-swarm/scripts/dev/ensure-host-deps.mjs",
     "test": "node ./packages/dsh-punky-swarm/scripts/dev/test-chain.mjs --segments=tests,scripts/evidence-guard.mjs,scripts/check-memory-caliber.mjs,scripts/check-memory-caliber.mjs@--selftest,scripts/check-skill-frontmatter.mjs,scripts/check-provider-caps.mjs",
     "fragility": "node ./packages/dsh-punky-swarm/scripts/audit/fragility.mjs",
     "fragility:check": "node ./packages/dsh-punky-swarm/scripts/audit/fragility.mjs --check",
     "fragility:selftest": "node ./packages/dsh-punky-swarm/scripts/audit/fragility.mjs --selftest",
-    "smoke:host": "node ./packages/dsh-punky-swarm/scripts/smoke/host-smoke.mjs",
-    "deps:host:check": "node ./packages/dsh-punky-swarm/scripts/dev/link-host-deps.mjs --check",
-    "deps:host:extract": "node ./packages/dsh-punky-swarm/scripts/dev/link-host-deps.mjs --extract-to --force"
+    "smoke:host": "node ./packages/dsh-punky-swarm/scripts/smoke/host-smoke.mjs"
   },
   "keywords": [
     "dsh",

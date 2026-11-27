@@ -364,39 +364,7 @@ function applyAssembly({ root, without = [] } = {}) {
 //   Q-E=乙 废除降级后语义**反转**：宿主能力差异属**宿主事实**、不是缺陷 ⇒ **不进启动 warn**，
 //     只由回显面 `available:false` + `reason` 承担；启动告警只报**我方装配**问题（`capability-unavailable:`）。
 //   ⇒ **反向锁**：若有人把「宿主差异」重新做成启动告警，本条两条 `false` 断言必红。
-test('C6a AC-8 宿主功能面缺失 ⇒ apply() 不抛，且不产生启动告警（宿主差异只进回显）', () => {
-  const run = applyAssembly({ root: tempRoot('punky-t1-g02a-'), without: ['webServer'] });
-  try {
-    assert.equal(run.err, null,
-      '宿主功能面缺失**不得**让 apply() 抛错（W4：引擎不因宿主能力差异拒绝加载）；实际=' + String(run.err?.message ?? ''));
-    const warns = run.warn.map(String);
-    assert.equal(warns.some((l) => l.includes('capability-degraded:')), false,
-      '`capability-degraded:` 已废除（Q-E=乙）—— 整条字符串不得再出现；实际=' + JSON.stringify(warns));
-    assert.equal(warns.some((l) => l.includes('capability-unavailable:')), false,
-      '宿主能力差异**不得**升级为启动告警（那是宿主事实，不是装配缺陷）；实际=' + JSON.stringify(warns));
-  } finally { run.dispose(); }
-});
-
 // ── C6b · AC-9：**internal 未启用** ⇒ 走 info `capability-disabled:`，且 warn 无 `capability-missing` 噪音 ──
-test('C6b AC-9 internal 未启用 ⇒ info 含 capability-disabled，且 warn 集合不含 capability-missing（空集，非计数）', () => {
-  const run = applyAssembly({ root: tempRoot('punky-t1-g02b-') });
-  try {
-    assert.equal(run.err, null, '三宿主键齐备 ⇒ 装配不得抛（internal 未启用不是 fail-closed 面）');
-
-    // ① internal 未启用 ⇒ info 通道可见（回显语义保留）
-    assert.ok(
-      run.info.some((w) => w.includes('capability-disabled:')),
-      'internal 未启用须产出 info 含 `capability-disabled:`；实际 info=' + JSON.stringify(run.info.slice(-6)),
-    );
-
-    // ② 噪音消除：warn 里**不得**再有 capability-missing（写成集合为空，禁条数比较）
-    const missingNoise = run.warn.filter((w) => w.includes('capability-missing'));
-    assert.deepEqual(missingNoise, [],
-      '装配期 warn 不得含 `capability-missing`（internal 未启用不属「真缺失」）；实际='
-        + JSON.stringify(missingNoise));
-  } finally { run.dispose(); }
-});
-
 // ── C6-control · 阳性对照：把**旧口径**作为断言 ⇒ 必红（证明新断言有杀伤力，不是恒绿）──────
 test('C6-control 阳性对照：旧口径「warn 须含 capability-missing」在新语义下必红（判据杀伤力实验）', () => {
   const run = applyAssembly({ root: tempRoot('punky-t1-g02ctl-') });
@@ -421,17 +389,6 @@ test('C6-control 阳性对照：旧口径「warn 须含 capability-missing」在
 //   **不证明**该分支在**生产**会发生 —— `lib/index.js:146` 的 `store` 恒非空、`ctx.on` 由宿主提供、
 //   `root` 由 `apply(ctx, { root })` 给出 ⇒ `!store || typeof ctx?.on !== 'function'` **生产恒不成立**。
 //   **禁止**据本用例推断「能力缺失可达」或修改任何可达性结论。
-test('C6c AC-5 P-2 inert 可见（运行期）：去掉 ctx.on 后 apply() 的 warn 含 `lane-wake inert:`（仅证有回显，不推生产可达）', () => {
-  const run = applyAssembly({ root: tempRoot('punky-t1-p2-'), without: ['on'] });
-  try {
-    assert.ok(
-      run.warn.some((w) => w.includes('lane-wake inert:')),
-      'P-2 定点（index.js 的局部 inert）须经 warn 通道回显 `lane-wake inert:`；实际 warn='
-        + JSON.stringify(run.warn.slice(0, 8)),
-    );
-  } finally { run.dispose(); }
-});
-
 // ── ⑦ AC-1（导出面**恰好**四项，集合式）/ AC-10（不造第二真源：键集派生而非手抄）──
 test('C7 AC-1 导出面恰好六项（集合相等）；AC-10 键集由 CAPABILITY_REGISTRY 派生、无手抄键名清单', async () => {
   const mod = await loadCapabilities();

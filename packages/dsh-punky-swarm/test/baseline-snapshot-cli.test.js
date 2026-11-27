@@ -38,9 +38,8 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-// R-5@techdebt2：夹具子进程**不继承**主测试进程的 `--import` ⇒ 解析钩子显式注入 argv
-//   （惰性回退：本地可解析时零介入；本站点当前实测不受影响，注入属按同一规则的防御面，见 lane 产物 proof/03）
-import { hostDepFallbackImportArgs } from './helpers/host-dep-fallback.mjs';
+// 批 `punky-engine-pure-spec` · lane `e2-retire`：宿主依赖解析钩子已随 vendor 链删除；
+//   夹具子进程不再注入任何 `--import`（本文件被测脚本本身不触宿主）。
 // E5-2（批 punky-dep-link-repair · P-7 基线连带面）：cli-8 的 sha tripwire 在旧基线删除后**显式 RED**
 //   —— 只借用统一消息构造器，不引入任何读盘行为（本文件全程不得触碰真基线，见下）。
 import { baselineMissingMessage } from './helpers/baseline-guard.mjs';
@@ -87,7 +86,7 @@ function makeFixture() {
 
 /** 跑夹具 CLI（cwd = 夹具根；`node` 取 `process.execPath`，不依赖 PATH）。 */
 function runCli(tmp, args) {
-  return spawnSync(process.execPath, [...hostDepFallbackImportArgs(), path.join(tmp, 'scripts', 'baseline-snapshot.mjs'), ...args], {
+  return spawnSync(process.execPath, [path.join(tmp, 'scripts', 'baseline-snapshot.mjs'), ...args], {
     cwd: tmp,
     encoding: 'utf8',
   });

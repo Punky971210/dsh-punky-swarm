@@ -326,67 +326,6 @@ function execOf(name, args, sessionId) {
   };
 }
 
-test('A-1 装配级静态引用：apply preset:l3-tool-ban → pwsh 写文件 DENY + 收据溯源；只读命令透传', async () => {
-  const root = freshRoot();
-  writeRuntime(root, {});
-  const ctx = assemblyCtxHostFull();
-  const disposer = apply(ctx, { root, governance: { hook: { preset: ['l3-tool-ban'] } } });
-  try {
-    await sleep(HOT_SETTLE);
-    assert.equal(ctx.preCount(), 1, 'hook 已挂（toolBan 面就位）');
-    const pre = [...(ctx.listeners.get('tools/pre-execute') ?? [])][0];
-    const out = await pre(execOf('pwsh', { command: 'Set-Content -Path a.txt -Value x' }), () => {});
-    assert.equal(out.kind, 'deny');
-    assert.match(out.reason, /^\[governance:DENY\]/);
-    assert.match(out.reason, /改用 edit \/ write/, '拒绝正文含纠正文本');
-    assert.match(out.reason, /L3-W01（preset l3-tool-ban）/, '规则引用含 preset 归属（wiring 前缀映射）');
-    const receipts = readRefusals(root, 'cli');
-    // 数量 → 身份集合（G1，外部锚 = ruleRefs 命中的规则 L3-W01）
-    assert.deepEqual(receipts.map((r) => r.ruleRefs.join(',')), ['L3-W01'],
-      '收据集须恰为该次 deny（ruleRefs=L3-W01）（实际: [' + receipts.map((r) => r.ruleRefs.join(',')).join(' | ') + ']）');
-    assert.deepEqual(receipts[0].ruleRefs, ['L3-W01']);
-    // Q2：pwsh 只读命令放行（只拦「修改或写文件」）
-    let next = 0;
-    await pre(execOf('pwsh', { command: 'Get-ChildItem -Recurse -Filter *.ts' }), () => { next++; });
-    await pre(execOf('pwsh', { command: 'git status --porcelain' }), () => { next++; });
-    assert.equal(next, 2, '只读命令 ALLOW 透传');
-    // Q6：构建命令放行（tsc 落盘属构建自身行为）
-    await pre(execOf('pwsh', { command: 'npm run build' }), () => { next++; });
-    assert.equal(next, 3, '构建命令 ALLOW 透传');
-    // 数量 → 身份集合（G1）：放行调用后收据集**仍是**那一条 deny（ruleRefs=L3-W01）⇒ 证不产新收据且点名是哪条
-    assert.deepEqual(readRefusals(root, 'cli').map((r) => r.ruleRefs.join(',')), ['L3-W01'],
-      '放行调用不产收据：收据集须仍恰为那条 L3-W01（实际: [' + readRefusals(root, 'cli').map((r) => r.ruleRefs.join(',')).join(' | ') + ']）');
-  } finally {
-    disposer();
-  }
-});
-
-test('A-2 热加载通道：runtime.json 写 inline toolBan → 免重启重挂生效（Q4「仅护栏可热加载」）', async () => {
-  const root = freshRoot();
-  writeRuntime(root, {});                    // 起始：无 toolBan
-  const ctx = assemblyCtxHostFull();
-  const disposer = apply(ctx, { root, governance: { hook: { enabled: true } } });
-  try {
-    await sleep(HOT_SETTLE);
-    const pre0 = [...(ctx.listeners.get('tools/pre-execute') ?? [])][0];
-    let next = 0;
-    await pre0(execOf('pwsh', { command: 'Set-Content -Path a.txt -Value x' }), () => { next++; });
-    assert.equal(next, 1, '未配置 toolBan → 零拦截（出厂空表语义）');
-    // 写入 runtime.json（热更：governance.hook.toolBan）→ 等待 watchdog 重挂
-    writeRuntime(root, { governance: { hook: { enabled: true, toolBan: [banEntry('L3-W01')] } } });
-    await sleep(HOT_SLEEP);
-    const pre1 = [...(ctx.listeners.get('tools/pre-execute') ?? [])][0];
-    const out = await pre1(execOf('pwsh', { command: 'Set-Content -Path a.txt -Value x' }), () => {});
-    assert.equal(out.kind, 'deny', '热更后写文件被拒（未重启进程）');
-    assert.match(out.reason, /L3-W01/);
-    let next2 = 0;
-    await pre1(execOf('pwsh', { command: 'Get-ChildItem' }), () => { next2++; });
-    assert.equal(next2, 1, '热更后只读命令仍透传');
-  } finally {
-    disposer();
-  }
-});
-
 test('A-3 提示文本常量与文档口径一致：WRITE_CHANNEL_HINT 指向在册写工具', () => {
   assert.match(WRITE_CHANNEL_HINT, /edit \/ write \/ str-replace-editor/);
   assert.match(WRITE_CHANNEL_HINT, /编码头/);
@@ -394,27 +333,6 @@ test('A-3 提示文本常量与文档口径一致：WRITE_CHANNEL_HINT 指向在
 
 // A-4（2026-09-15 B1）：装配级 fail-closed——runtime.json 写坏条目 ⇒ boot 载入即 warn 指名条目、
 //   hook 照常挂载（回退空表 = 零拦截，不因坏配置炸装配），随后热更合法条目照常生效
-test('A-4 装配级：runtime.json 坏条目 ⇒ 载入期 warn 指名条目 + 回退空表（hook 照常挂载）', async () => {
-  const root = freshRoot();
-  writeRuntime(root, { governance: { hook: { enabled: true, toolBan: [{ id: 'BAD-1', behavior: 'interpreter-write' }] } } });
-  const ctx = assemblyCtxHostFull();
-  const disposer = apply(ctx, { root, governance: { hook: { enabled: true } } });
-  try {
-    const bootWarns = ctx.calls.warn.filter((m) => /inline toolBan/.test(m));
-    assert.ok(bootWarns.length > 0, 'boot 载入期必须告警（非静默接收坏条目）：' + ctx.calls.warn.join(' | '));
-    assert.ok(bootWarns.some((m) => /toolBan\[0\]\(BAD-1\)/.test(m)), '告警指名条目索引与 id');
-    assert.equal(ctx.preCount(), 1, '坏配置不炸装配：hook 照常挂载（回退空表 = 零拦截）');
-    await sleep(HOT_SETTLE);
-    const pre = [...(ctx.listeners.get('tools/pre-execute') ?? [])][0];
-    let next = 0;
-    await pre(execOf('pwsh', { command: 'Set-Content -Path a.txt -Value x' }), () => { next++; });
-    assert.equal(next, 1, '回退空表 ⇒ 零拦截（坏条目未被静默武装）');
-    assert.equal(readRefusals(root, 'cli').length, 0, '回退空表不产收据');
-  } finally {
-    disposer();
-  }
-});
-
 // ═══════════════════════════════════════════════════════════════════════════════════
 // DT-GAP-1 · T4：分隔符表驱动覆盖 tool-ban 两处 + `.ts` ↔ 回拷 `.js` 双跑一致性
 //   （batch `punky-debt-fix-20261020` / lane `e2-test`；判据源 `plan/scope.md` §2 T4）

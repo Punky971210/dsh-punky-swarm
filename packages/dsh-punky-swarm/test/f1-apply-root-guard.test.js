@@ -74,14 +74,3 @@ test('T-4.2 A1-P0-01 启动日志先于 IO：同一 ENOTDIR 夹具抛错时，lo
   assert.ok(/engine root:\s*(.+?)；/.test(infos[0]), '文案须仍匹配 `test/home-isolation.test.js` 的正则面（逐字未改）');
 });
 
-test('T-4.3 A1-P0-01 阳性对照：可建 root ⇒ 不抛、启动日志照常（同文案同位置），且 disposer 可用', () => {
-  const goodRoot = tempRoot('punky-f1t43-');
-  const ctx = assemblyCtxHostFull();
-  let disposer = null;
-  assert.doesNotThrow(() => { disposer = apply(ctx, { root: goodRoot }); }, '正常 root 不得抛（守卫不得误伤正路）');
-  assert.ok(typeof disposer === 'function', 'apply 返回 disposer');
-  assert.equal(fs.existsSync(goodRoot), true, 'root 已建');
-  assert.ok(ctx.calls.info.some((line) => line.includes('engine root: ' + goodRoot + '；')), '启动日志照常（文案逐字不变）');
-  assert.equal(ctx.calls.info[0].includes('engine root: ' + goodRoot + '；'), true, '日志位置同前（首条 info）');
-  disposer();
-});

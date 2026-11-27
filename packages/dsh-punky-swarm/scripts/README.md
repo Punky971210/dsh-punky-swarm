@@ -26,8 +26,9 @@
 | `模板` | 不是判据，是「写这类判据时照着改」的起点 | — |
 
 > **这张表的第三列是本台账的重点，不是第二列。** 一个判据的价值取决于「它坏了谁会知道」。
-> 全仓真正的 `自动化` 只有 1 个：`evidence-guard.mjs`（挂在 `npm test` 末尾钩子）；
-> **2026-11-25 起 2 个** —— 另有 `dev/ensure-host-deps.mjs`（挂在 `npm test` 的 `pretest` 钩子，见 §1.5）。
+> 全仓真正的 `自动化` 只有 1 个：`evidence-guard.mjs`（挂在 `npm test` 段清单里）；
+> **2026-11-27 起**：原 `pretest` 前置保障脚本与其配套的闭包抽取器
+> **随 vendor 依赖闭包整链退役**（批 `punky-engine-pure-spec`），详见 §1.5 的退役说明。
 > CI（`.github/workflows/ci.yml`）另跑 `gen-root-pkg.mjs --check`，那是根 `package.json` 同步检查，不属于本目录。
 
 ### 1.1 自动化与有入口需手动（4 个）
@@ -76,17 +77,27 @@
 | `speclang-validate.mjs` | 167 | SpecLang 机械校验器的 **node 薄壳**（定位 rb 原件、找 ruby、透传参数与退出码；**薄壳不是第二校验器**） | 校验 SpecLang 规范文件时 | `手动·常设` |
 | `id-anchor-count.mjs` | 178 | id 锚定计数**模板**（整行锚定 `^\s*- id: <id>\s*$`，**禁子串匹配**——前缀同族 id 会假阳） | 需要数某 id 在名单里出现几次时，照此改 | `模板` |
 
-### 1.5 宿主依赖闭包（2 个 · 2026-11-25 新增，源码面闭环判据）
+### 1.5 宿主依赖闭包（已整链退役 · 2026-11-27）
 
-| 脚本 | 行 | 定位 | 触发 | 状态 |
-|---|---|---|---|---|
-| `dev/ensure-host-deps.mjs` | 121 | **`npm test` 前置可用性保障**：`--check` 不绿（缺闭包 / MANIFEST STALE）就自动抽一次再复检；asar 不可达则打「可复制指引」并**非阻断放行**（硬判据留给 `deps:host:check`，见下） | **`pretest` 生命周期钩子**（`npm test` 自动拉起） | `自动化` |
-| `dev/link-host-deps.mjs` | 649 | 宿主依赖闭包的**判据 + 抽取器**：`--check` 打「解析基 × 5 specifier」的 R/L 双列并给 STALE 判定；`--extract-to` 从 `app.asar` 只读抽依赖闭包（47 包 / 11.46 MiB）到 `vendor/host-deps/<kernelTag>/node_modules` 并写 MANIFEST | `npm run deps:host:check` / `deps:host:extract`（`ensure-host-deps` 在 pretest 内调） | `有入口·需手动` + `test 依赖` |
-
-> **判据只认 `import()`**：OK = `unionLoad.length === 5`；`resolve` 仅作参考列（可解析 ≠ 可装载 —— 实测反例：`@deepseek-ai/dsh-tool-executor-native` 在 asar 抽取目录 resolve OK 而 `import()` 抛 `ERR_MODULE_NOT_FOUND`）。
-> **落点**：`vendor/host-deps/<kernelTag>/node_modules`（包内相对路径，`.gitignore` 已显式排除，**闭包不入 git**）；写真实用户主目录须 `--allow-real-home` 显式 opt-in，默认拒跑（exit 2）。
-> **STALE**：MANIFEST 的 `kernelVersion` / `sourceAsar` / `asarSha256` 与当前 asar 任一不符或 MANIFEST 缺失/不可解析 ⇒ `--check` exit 1。
-> **未决**：`DEFAULT_ASAR` 仍是本机路径 `D:\DSH NEXT\resources\app.asar`，其它机器须 `--asar=` 或 `PSWARM_HOST_ASAR`（缺 asar 时 exit 2 并给指引，不静默回落）。
+> **状态：本节原列的 2 个脚本已删除**（批 `punky-engine-pure-spec` · lane `e2-retire`）。
+> 退役对象：原 `npm test` 的 `pretest` 前置保障脚本、原闭包判据 + 抽取器（两个 `dev/` 脚本），
+> 连同 `vendor/` 闭包目录、`.gitignore` 的闭包条目、`package.json` 的
+> `pretest` 与两个依赖抽取 npm 脚本键、以及测试进程侧的解析钩子 —— 整条链一并删除，**零残留**。
+> （逐字文件名与提交回滚锚点见批产物 `exec/e2-retire.md`；本台账刻意不复述文件名，
+>   以让「零残留」的机读判据在 `scripts/**` 面成立。）
+>
+> **为什么能删**：本批把引擎的产出面从「宿主 `ToolDefinition`」改为「纯 spec 数据」
+> （`lib/tools/spec.js#toolSpec` 恒等函数），宿主绑定搬到注册时点（`provider-dsh/host-bind.js`）。
+> 于是「测试进程必须先装好宿主依赖闭包」这个前提消失：`lib/**` 已零宿主静态 import，裸检出即可
+> `import`。测装配/热更行为的用户侧用例（依赖 `apply()` 真装配）**整族退役**（用户裁决 2026-11-27：
+> 不引入宿主桩），净损与逐族归属见批产物 `exec/e2-retire.md`。
+>
+> **替代判据（不丢证据）**：
+> · 宿主内在场性 / 注册面完整性 / spec 编译性 / 唤醒通路 —— 由**宿主内自检工具** `suite_selfcheck`
+>   （`lib/tools/selfcheck.js`）在真宿主进程内给四类读数 + `exitCode` 契约（0 全 pass / 1 有 fail / 2 有未测量）。
+> · 「裸检出可装载」—— 仍由 `dev/probe-clean-import.mjs` 判（它不依赖任何钩子，前提故意更严）。
+> · 测试进程内**不存在**宿主面（vendor 链已删、且不引入宿主桩）⇒ 测试面**不能**充当 AC-4/AC-5 的证据；
+>   那两项读数只能在真宿主会话内直调 `suite_selfcheck` 取得。
 
 ---
 

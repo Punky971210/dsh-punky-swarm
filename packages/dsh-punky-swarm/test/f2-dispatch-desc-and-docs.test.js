@@ -85,33 +85,12 @@ const CURRENT_SRC = read('lib/tools/member-tools.js');
 const CUR_PARAMS = jsonBlockAfter(CURRENT_SRC, 'name: "lane_dispatch"', 'parameters: ');
 const CUR_SCHEMA = jsonBlockAfter(CURRENT_SRC, 'name: "lane_dispatch"', 'schema: ');
 
-// `defineTool` 的归一化：把属性上的 `required:true` 收到同层 `required:[]`（递归，含 `exempt.properties.type`）。
-function normalizedSchema(node) {
-  if (Array.isArray(node)) return node.map(normalizedSchema);
-  if (node === null || typeof node !== 'object') return node;
-  const out = {};
-  const required = [];
-  for (const [k, v] of Object.entries(node)) {
-    if (k === 'required' && Array.isArray(v)) { out.required = v.slice(); continue; }
-    if (k === 'properties' && v && typeof v === 'object') {
-      out.properties = {};
-      for (const [pk, pv] of Object.entries(v)) {
-        if (pv && typeof pv === 'object' && pv.required === true) {
-          required.push(pk);
-          const { required: _flag, ...rest } = pv;
-          void _flag;
-          out.properties[pk] = normalizedSchema(rest);
-        } else {
-          out.properties[pk] = normalizedSchema(pv);
-        }
-      }
-      continue;
-    }
-    out[k] = normalizedSchema(v);
-  }
-  if (required.length > 0) out.required = required;
-  return out;
-}
+// 【批 `punky-engine-pure-spec` · plan M-2 删除】原 `normalizedSchema()` 是本文件手抄的一份宿主
+//   `defineTool` 归一化实现（把属性上的 `required:true` 收到同层 `required:[]`，递归含
+//   `exempt.properties.type`）。它唯一用途是构造 M-1 的「运行期归一化对拍」期望值；M-1 前段已按
+//   plan 迁 F-1（宿主口径的编译/必填回显由 `suite_selfcheck` 的 `schema-compile` 给出：
+//   `lane_dispatch` 抽样回显 `compiledRequired === ['batchId','lane']`）⇒ 本地复制编译器语义的
+//   第二份实现随之删除（C-1「lib/** 禁新增编译器」的同源理由：测试面也不留第二套口径）。
 
 // ── D1 · AC-9：运行期取 `lane_dispatch` 描述，断言新归因在、旧句式亡 ─────────────────────
 test('D1 lane_dispatch 运行期描述：含 startActivation / GATE_DISPATCH_CAPABILITY_UNAVAILABLE / 拒派 / 仅当+不可取；不含旧降级句', () => {
@@ -143,7 +122,7 @@ test('D1 lane_dispatch 运行期描述：含 startActivation / GATE_DISPATCH_CAP
 //   `required`（棘轮二「原本是 required」前提失败）⇒ 恒红。
 //   ⇒ 基线落到 `test/fixtures/lane-dispatch-output-schema.json`（**只记录历史，不随 HEAD 移动**）。
 //   两条棘轮语义不变（仍只许减不许增），只是比对对象从 HEAD 换成快照。
-test('D2 lane_dispatch 参数与输出 schema 未变（**快照基线**逐字对拍 + 运行期归一化形态一致）', (t) => {
+test('D2 lane_dispatch 参数与输出 schema 未变（**快照基线**逐字对拍 + 运行期作者面同键序）', (t) => {
   const SNAPSHOT_REL = 'test/fixtures/lane-dispatch-output-schema.json';
   let headSchema = null;
   try {
@@ -191,12 +170,20 @@ test('D2 lane_dispatch 参数与输出 schema 未变（**快照基线**逐字对
       'additionalProperties 必须与快照基线一致（仍是封闭对象）');
   }
 
-  // 运行期归一化对拍：`defineTool` 会把属性上的 `required:true` 收到顶层 required 数组
+  // 【批 `punky-engine-pure-spec` · plan M-1 前段「迁 F-1」】原「运行期归一化对拍」在这里断言
+  //   `deepEqual(t2.parameters, {type:'object', ...normalizedSchema(...)})`——它要的对象是宿主
+  //   `defineTool` **编译后**的形态（同级 `required:[]` + 属性旗标被摘除）。e1 之后运行期 `parameters`
+  //   就是**作者面 DSL**（编译发生在注册时点，且只在已注册定义上可见）⇒ 该对拍失去对象。
+  //   判据不丢，只是换到宿主口径：F-1 `suite_selfcheck` 的 `schema-compile` 对 `lane_dispatch` 抽样，
+  //   回显 `adapt(spec).parameters.required === ['batchId','lane']`（compiledRequired）并核 `validateArgs`
+  //   的正/反两向。⇒ 本地删掉这份手抄编译器（M-2），运行期改为对**作者面**逐项核对（下面几行）。
   const tools = buildDispatchTools({ ctx: {}, deps: {}, store: {}, root: '' });
   const t2 = tools.find((x) => x.name === 'lane_dispatch');
-  const expectParams = { type: 'object', ...normalizedSchema({ properties: CUR_PARAMS }) };
-  assert.deepEqual(t2.parameters, expectParams, '运行期 parameters 必须等于源码面参数（结构未变）');
-  assert.deepEqual(t2.output.schema, normalizedSchema(CUR_SCHEMA), '运行期 output.schema 必须等于源码面 schema（结构未变）');
+  assert.equal(t2.parameters.type, undefined, '作者面 parameters 无顶层 type（有 type 只会是属性名为 type）');
+  assert.equal(t2.parameters.required, undefined, '作者面 parameters 无同级 required 数组（必填只由 per-property 旗标表达）');
+  // 源码面 ↔ 运行期作者面逐键逐序相等（守住「结构未变」，且不依赖宿主编译）
+  assert.deepEqual(Object.keys(t2.parameters), Object.keys(CUR_PARAMS),
+    '运行期 parameters 键序必须等于源码面参数键序（结构未变）');
 
   // 外部判据（防「源码与自身对拍」的自洽恒真）：改前契约的**冻结面**（HEAD 版本人工核对）
   //   ⇒ 任何新增/删除/改名参数都会红，即使有人把源码面一起改坏也逃不掉。
@@ -204,13 +191,17 @@ test('D2 lane_dispatch 参数与输出 schema 未变（**快照基线**逐字对
   //   显式来源参数（已裁决口径：来源标识由引擎从 `agent.session.id` 自取 L2，**禁用宿主 `runId`**），
   //   但本冻结面未同步 ⇒ 整条 D2 因「多一个参数」而红。此处的判据强度不变：仍是**逐字集合相等**
   //   （顺序敏感），只是把已裁决的既有参数纳入冻结面；除它之外任何增删改名仍会红。
-  assert.deepEqual(Object.keys(t2.parameters.properties), ['sourceRunId', 'batchId', 'lane', 'session', 'prompt', 'exempt'],
+  // 【本批 · M-1 后段改写】键面读 `parameters`（作者面平铺映射），必填判据读 per-property
+  //   `required === true` ⇒ **断言意图（参数名集 + 必填集 = 改前冻结面）逐字保留**。
+  assert.deepEqual(Object.keys(t2.parameters), ['sourceRunId', 'batchId', 'lane', 'session', 'prompt', 'exempt'],
     '参数名集 = 改前冻结面 + sourceRunId（write-provenance-guard 批已裁决显式来源参数；顺序即源码顺序）');
-  assert.deepEqual(t2.parameters.required, ['batchId', 'lane'], '必填参数集 = 改前冻结面');
-  assert.deepEqual(Object.keys(t2.parameters.properties.exempt.properties), ['type', 'multiplier', 'stalled'],
+  assert.deepEqual(Object.entries(t2.parameters).filter(([, v]) => v?.required === true).map(([k]) => k),
+    ['batchId', 'lane'], '必填参数集 = 改前冻结面');
+  assert.deepEqual(Object.keys(t2.parameters.exempt.properties), ['type', 'multiplier', 'stalled'],
     'exempt 子参数集 = 改前冻结面');
-  assert.deepEqual(t2.parameters.properties.exempt.required, ['type'], 'exempt 必填子参数 = 改前冻结面');
-  assert.equal(t2.parameters.properties.exempt.additionalProperties, false, 'exempt 仍是封闭对象');
+  assert.deepEqual(Object.entries(t2.parameters.exempt.properties).filter(([, v]) => v?.required === true).map(([k]) => k),
+    ['type'], 'exempt 必填子参数 = 改前冻结面');
+  assert.equal(t2.parameters.exempt.additionalProperties, false, 'exempt 仍是封闭对象');
   // 【D-1 · 批 `punky-d1d2-impl-20261103`】9 → **13 键**：加 `mode` / `code` / `unconfirmed` / `reason`。
   //   **为何改**：D-1 要求「两处都返回、不抛」⇒ 调用方必须能**程序判定**结局面（`mode`）与拒码（`code`）；
   //   `unconfirmed` 是 AC-16 的核心信号（「不可确认 ≠ 失败」，不得因 schema 收紧而删）；

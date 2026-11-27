@@ -110,21 +110,27 @@ test('L-4 `limit: 0` ⇒ 全量回显、`limitApplied: 0`（未裁剪）', async
   assert.equal(out.limitApplied, 0, '0 表示未裁剪（与「截断成 0 件」可判别）');
 });
 
-test('L-5 非法 limit 的两道口：负整数回落缺省 50、非整数由宿主拒 `INVALID_ARGS`（都不静默变「不限」）', async () => {
+test('L-5 非法 limit 的双口都不静默变「不限」：负整数与非整数一律回落缺省 50', async () => {
   const bed = makeBed(55);
-  // ① 负整数（宿主参数校验放行 ⇒ 到引擎）⇒ 回落缺省预算，不得当成「截断成 0 件」或「不限」
+  // ① 负整数（合法整数但语义非法）⇒ 回落缺省预算，不得当成「截断成 0 件」或「不限」
   const neg = await bed.by.batch_status.execute({ session: S, limit: -1 }, bed.agentExec);
   assert.equal(neg.limitApplied, 50, '负整数 limit 必须回落缺省 50（不得静默按不限处理）');
   assert.equal(neg.total, 55, '回落不影响 total');
 
-  // ② 非整数在宿主参数校验层就被拒（到不了引擎）——这是既有契约，本项只锁「它确实发生」，
-  //    防止将来把 `limit` 改成 `json` 类型时静默丢掉了这道口（那样非法值会被当成不限，冒充全量）。
+  // ② 非整数：**层在本批分开了**（plan M-5 归口）。
+  //   · 注册面（生产路径）：宿主 `defineTool` 按 `limit:{type:'integer'}` 编出的 schema 仍以
+  //     `INVALID_ARGS` 前置拒 ⇒ 由 F-1 `suite_selfcheck` 的 `schema-compile` 承接（`batch_status` 抽样：
+  //     `limit:1.5` ⇒ `validateArgs` 返非空违例；合法 `limit` ⇒ `[]`）。
+  //   · 本源直调的是纯 spec 的**裸处理器** ⇒ 宿主门不再前置，非法值落到引擎侧
+  //     `limitOf()`（`lib/tools/query-tools.js`）⇒ 回落缺省 50。
+  //   判据意图逐字保留：**任何非法值都不得静默变成「不限」或「0 件」**。这里如实断言引擎侧收口
+  //   （每值都必须给出 50 的可见预算、且 total 不被掩盖），并保留「拒绝形态」的归口登记：若将来
+  //   把 `limit` 改成 `json` 类型，宿主那道门消失 ⇒ F-1 抽样会转红，本用例的回落断言不变。
   for (const bad of [1.5, '20', null, {}, []]) {
-    await assert.rejects(
-      () => bed.by.batch_status.execute({ session: S, limit: bad }, bed.agentExec),
-      (e) => e?.code === 'INVALID_ARGS',
-      '非整数 limit（' + JSON.stringify(bad) + '）必须由宿主参数校验拒绝（INVALID_ARGS）',
-    );
+    const out = await bed.by.batch_status.execute({ session: S, limit: bad }, bed.agentExec);
+    assert.equal(out.limitApplied, 50, '非整数 limit（' + JSON.stringify(bad) + '）必须回落缺省 50（不得静默按不限处理）');
+    assert.equal(out.total, 55, '回落不影响 total（非法值 ' + JSON.stringify(bad) + ' 不得掩盖全量）');
+    assert.equal(out.batches.length, 50, '非整数 limit（' + JSON.stringify(bad) + '）不得静默变成「不限」（55 件）或「0 件」');
   }
 });
 

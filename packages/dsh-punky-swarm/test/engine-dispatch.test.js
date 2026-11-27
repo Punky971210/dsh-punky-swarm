@@ -482,6 +482,10 @@ const EXPECTED_GOVERNANCE_FACES = Object.freeze([
   // 【批 `infra-guards` · lane `guard-impl`】`owns_coverage` 入 deny ⇒ 按口径进「引擎治理面」
   //   （它是题二覆盖守卫的台账写面；成员面被 deny，判据见 `lib/engine/suite.js` 表内注释）。
   'owns_coverage',
+  // 【批 `punky-engine-pure-spec` · W-3】`suite_selfcheck`（F-1 宿主内自检工具）入 deny
+  //   （plan §S-6.5 钉死 `memberDeny:true`）⇒ 按口径进「引擎治理面」。追加在**末位**，
+  //   既有 34 族相对顺序逐字不变。
+  'suite_selfcheck',
   'role_guide', 'send_message', 'spawn_teammate', 'subagent',
   'subagent_fork', 'swarm_cc', 'swarm_report', 'task_pool',
   'task_update', 'taskpack_for', 'wait_agent', 'wave_plan',
@@ -801,30 +805,33 @@ test('RO-18 L-AC-2/R-5：`role_guide` 注册面恰 1 件 ＋ 三段与 C-1 逐�
   assert.equal((await hits[0].execute({ role: 'coder', team: 'software-team' }, {})).team, 'software-team', 'team 显式传入 ⇒ 原样回显');
 });
 
-test('RO-19 L-AC-3：非法/未解析 role 一律抛错（零静默；含宿主参数校验前置拦截的如实口径）', async () => {
+test('RO-19 L-AC-3：非法/未解析 role 一律抛错（零静默；六路全达引擎侧判空码）', async () => {
   const root = tempRoot('punky-lac3-rg-');
   const store = seedBatch(root, 'sess-c', 'b-rg2');
   const tools = createCoreTools(mkCtx(null), { store, root, config: {} });
   const tool = tools.find((t) => t.name === 'role_guide');
   assert.ok(tool, 'role_guide 已注册');
-  // 第 3 列 = 是否**达工具层**：宿主 `defineTool` 先按参数 DSL 校验实参（`role` 声明 `required:true`）
-  //   ⇒「缺参数 / 非字符串」两路由 `ToolArgsError` 前置拦截，不可能呈现 `GATE_ROLE_UNRESOLVED`。
-  //   六路**全部抛错、零空 guide** ⇒ 零静默成立（判据源偏差登记见 `exec/e01-impl.md`）。
+  // 【批 `punky-engine-pure-spec`】原第 3 列 = 是否**达工具层**：旧形态下宿主 `defineTool` 先按参数 DSL
+  //   校验实参（`role` 声明 `required:true`）⇒「缺参数 / 非字符串 / null」三路由 `ToolArgsError` 前置拦截，
+  //   不可能呈现 `GATE_ROLE_UNRESOLVED`。e1 之后本源直调的是纯 spec 的**裸处理器** ⇒ 宿主门不前置，
+  //   **六路全达引擎侧判空码** ⇒ 旧的第 3 列失去对象（已删）。
+  //   判据意图不变（且强度更高）：六路**必须抛错、零空 guide、且拒码统一为 `GATE_ROLE_UNRESOLVED`**
+  //   （机器可读契约）。宿主声明面那道门仍在生产路径生效，由 F-1 `suite_selfcheck` 的
+  //   `schema-compile` 承接（`role_guide` 抽样：抽掉必填 `role` ⇒ `validateArgs` 返非空违例）。
   const cases = [
-    ['role 空串', { role: '' }, true],
-    ['role 纯空白', { role: '   ' }, true],
-    ['role 零命中', { role: 'no-such-role-xyz' }, true],
-    ['缺 role 参数', {}, false],
-    ['role 非字符串', { role: 123 }, false],
-    ['role = null', { role: null }, false],
+    ['role 空串', { role: '' }],
+    ['role 纯空白', { role: '   ' }],
+    ['role 零命中', { role: 'no-such-role-xyz' }],
+    ['缺 role 参数', {}],
+    ['role 非字符串', { role: 123 }],
+    ['role = null', { role: null }],
   ];
-  for (const [label, args, reachesToolLayer] of cases) {
+  for (const [label, args] of cases) {
     let threw = false; let msg = ''; let value = null;
     try { value = await tool.execute(args, {}); } catch (e) { threw = true; msg = String(e?.message ?? e); }
     assert.equal(threw, true, label + ' ⇒ 必须抛错（禁返回空 guide/部分结果）');
     assert.equal(value, null, label + ' ⇒ 不得有返回值');
-    if (reachesToolLayer) assert.match(msg, /GATE_ROLE_UNRESOLVED/, label + ' ⇒ 工具层显式判空/复用既有码');
-    else assert.match(msg, /invalid arguments/, label + ' ⇒ 宿主参数 DSL 前置拦截（未达工具层）');
+    assert.match(msg, /GATE_ROLE_UNRESOLVED/, label + ' ⇒ 引擎侧显式判空/复用既有码');
   }
 });
 

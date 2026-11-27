@@ -44,8 +44,10 @@ const samePath = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toL
 //   两个计数常量**保留**（既有交叉校验件 `judging-toolcount` / `housekeeping-h2` 引用它们做真源自洽）。
 //   两层并存：计数先失败快定位，集合再兜住「换名 / 增 / 删」三类漂移（后者计数抓不到）。
 const LOG_TOOLS_EXTRA = ['log_export']; // patch 全开相对裸配置的唯一增量（差集判据见下）
-const EXPECTED_TOOLS_BARE = 28;   // 【批 `infra-guards` · lane `guard-impl`】+1 = `owns_coverage`（题二覆盖守卫唯一写面）；上值 27 = G-2 的 `taskpack_for`
-const EXPECTED_TOOLS_FULL = 29;
+// 【批 `punky-engine-pure-spec` · W-3】两档各 +1 = `suite_selfcheck`（F-1 宿主内自检工具，默认注册面）：
+//   BARE 28 → 29，FULL 29 → 30。上值 28 = `owns_coverage`（`infra-guards` · `guard-impl`），27 = G-2 的 `taskpack_for`。
+const EXPECTED_TOOLS_BARE = 29;
+const EXPECTED_TOOLS_FULL = 30;
 
 /** 冻结名单（唯一权威 = `test/tools.test.js` 的 `TOOL_NAMES`）。派生而非手抄 ⇒ 双源不一致即红。 */
 function frozenToolNames(repoRoot) {
