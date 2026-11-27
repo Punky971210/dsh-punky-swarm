@@ -360,6 +360,19 @@ export function installInterventionThrottle(ctx, deps = {}) {
   //   为什么必须有：本批活体验证里 `intervention.observed` 零命中，而七条早退分支**全都不打日志**
   //   ⇒ 「零命中」在实现内部不可归因，只能靠猜（a1-audit 的 B-2 / F-3 判的就是这一条）。
   //   早退本身是设计内的；**不可观测**不是。
+  //
+  //   【r1 · 对外标识】留痕里的**成员身份位改用 `handle`**（`punky-swarm:<batchId>:<lane>`），
+  //     不再以宿主 `agent-N` 作标识展示（批 `punky-wave2-fixes-b-20261126` · lane `r1-roster-handle`）。
+  //     认不出来时（身份表 miss / 非本套件成员）只能回显入参 —— 那是此时**唯一**可用的标识信息，
+  //     此时显式标 `handle=未登记` 并保留 `入参 target=`，不留空白也不假装认得。
+  const handleOfTarget = (target) => {
+    if (!isNonEmptyString(target)) return null;
+    const index = deps?.identityIndex instanceof Map ? deps.identityIndex : null;
+    if (index === null) return null;
+    // 不传 warn：本处只做标识取用，歧义留痕已由 `laneOfTarget` 的 identWarn 在判定面落过一次
+    //   （重复落痕只会把同一件事说两遍）。
+    try { return resolveIdentity(index, target)?.handle ?? null; } catch { return null; }
+  };
   const skipNoted = new Set();
   const noteSkipOnce = (execution, why) => {
     const caller = execution?.agent?.session?.id ?? 'cli';
@@ -369,8 +382,11 @@ export function installInterventionThrottle(ctx, deps = {}) {
     if (skipNoted.has(key)) return;
     if (skipNoted.size >= 200) skipNoted.clear();
     skipNoted.add(key);
+    const handle = handleOfTarget(target);
     ctx?.logger?.warn?.('[dsh-punky-swarm] intervention.observe skipped: why=' + why
-      + ' · caller=' + caller + ' · target=' + JSON.stringify(target)
+      + ' · caller=' + caller
+      + ' · handle=' + (handle ?? '未登记')
+      + (handle === null ? ' · 入参 target=' + JSON.stringify(target) : '')
       + '（设计内早退，但必须留痕——否则「零命中」不可归因）');
   };
   // 【基线解耦 · 回落可观测性】存量批次（只有 observation 事件）的基线按旧口径读，**必须留痕**：

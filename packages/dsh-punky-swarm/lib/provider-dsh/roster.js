@@ -21,7 +21,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //    （宿主名册只用于身份读端；引擎侧不再维护任何席位登记表）
 //   · `identityRows()`  → 引擎自持身份行（批 `roster-selfhold-20261121` · 判据 `plan/spec.md` §S3）。
 //    **两种语义在此分开是硬约束（C-3 / P4）**：`read()` 只回**宿主名册行**（角色名语义，供
-//    `wave_plan` 的 `reconcileRoster` 对账与 handoff 身份面）；身份行（`name` = 会话 id、`title` = `agent-N`）
+//    `wave_plan` 的 `reconcileRoster` 对账与 handoff 身份面）；身份行（`name` = 会话 id、
+//    `handle` = 对外句柄 `punky-swarm:<batchId>:<lane>`、`title` = 宿主可读名 `agent-N`，**仅供内部反查**）
 //    一律走 `identityRows()`。把身份行并进 `read()` 会让每次建批都发 `WARN_ROSTER_UNKNOWN`。
 import { resolveIdentity } from '../bridge/identity-index.js'; // 零 I/O 纯函数模块（只做名字→身份解析，不读宿主）
 import { serviceOf } from './tools-http.js';
@@ -75,8 +76,11 @@ export function createRosterPort(ctx, agent, deps = {}) {
       }));
     },
 
-    // ── 身份语义（新增面，S3）：投影为 `[{name, id, title?, lane?, batchId?}]`；缺省 ⇒ `[]` ──
+    // ── 身份语义（新增面，S3）：投影为 `[{name, id, handle?, title?, lane?, batchId?}]`；缺省 ⇒ `[]` ──
     //   只读投影、零 I/O；`id` 是**键**（worker 宿主会话 id），`name` 是行里的上游会话 id（常规与键同值）。
+    //   【r1 · 对外标识】`handle` = 成员**对外**的稳定标识（`punky-swarm:<batchId>:<lane>`），由
+    //     `identityEntryOf` 单点派生；名册视图以它为标识。`title`（`agent-N`）**仅供内部反查**
+    //     （`resolveIdentity` ③ 档键），随行带出只为让调用方能对上宿主投影 —— 不得当成员标识展示。
     identityRows() {
       if (!identityIndex) return [];
       const out = [];
@@ -85,6 +89,7 @@ export function createRosterPort(ctx, agent, deps = {}) {
         out.push({
           name: typeof r.name === 'string' && r.name.length > 0 ? r.name : workerSessionId,
           id: workerSessionId,
+          ...(typeof r.handle === 'string' && r.handle.length > 0 ? { handle: r.handle } : {}),
           ...(typeof r.title === 'string' && r.title.length > 0 ? { title: r.title } : {}),
           ...(typeof r.lane === 'string' && r.lane.length > 0 ? { lane: r.lane } : {}),
           ...(typeof r.batchId === 'string' && r.batchId.length > 0 ? { batchId: r.batchId } : {}),

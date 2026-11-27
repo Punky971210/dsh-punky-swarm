@@ -72,20 +72,25 @@ test('AC-1 导出面：createIdentityIndex / identityEntryOf / identityTitleOf /
 });
 
 // ══ S1 · 行构造单点（C-1）+ R-4 / C-9 不造假名 ═══════════════════════════════════════════════
-test('S1 identityEntryOf 是行形状单点：name 缺省 = 键、title 抽不到 = null（不用 id/空串充数）', () => {
+// 【批 punky-wave2-fixes-b-20261126 · lane r1-roster-handle】形状锁同步登记 `handle`（第五字段）：
+//   它是成员**对外**标识，单点派生自 `(batchId, lane)`（`labelOf`）；`title` 保留原语义（仅供内部反查）。
+//   形状锁未同步会让 `identityEntryOf` 的任何字段级改动都无法被本用例发现 —— 故此处不是「放宽」，是**补记**。
+test('S1 identityEntryOf 是行形状单点：name 缺省 = 键、title 抽不到 = null、handle 由 (batchId,lane) 派生', () => {
   assert.deepEqual(
     identityEntryOf('ws-1', { title: 'agent-1', batchId: 'b1', lane: 'l1' }),
-    { name: 'ws-1', title: 'agent-1', batchId: 'b1', lane: 'l1' },
-    '常规情形：name 与键同值（S1），四字段齐备',
+    { name: 'ws-1', title: 'agent-1', batchId: 'b1', lane: 'l1', handle: 'punky-swarm:b1:l1' },
+    '常规情形：name 与键同值（S1），四字段 + 对外句柄齐备',
   );
   assert.deepEqual(
     identityEntryOf('agent-2', { name: 'ws-2', title: 'agent-2' }),
-    { name: 'ws-2', title: 'agent-2', batchId: null, lane: null },
-    '显式 name 必须保留：键被正则回填成名字时，name 仍记真身份（S1 键域漂移兜底）',
+    { name: 'ws-2', title: 'agent-2', batchId: null, lane: null, handle: null },
+    '显式 name 必须保留：键被正则回填成名字时，name 仍记真身份（S1 键域漂移兜底）；缺批键 ⇒ handle 为 null（不造假句柄）',
   );
   assert.equal(identityEntryOf('ws-3', { title: '' }).title, null, '空串 title ⇒ null（不得以空串充数，R-4）');
   assert.equal(identityEntryOf('ws-4', { title: '   ' }).title, null, '纯空白 title ⇒ null（同上）');
   assert.equal(identityEntryOf('ws-5', {}).title, null, '未给 title ⇒ null（**不得**用 worker 会话 id 充数，C-9）');
+  assert.equal(identityEntryOf('ws-6', { batchId: 'b1', lane: 'l1', handle: 'FORGED' }).handle,
+    'punky-swarm:b1:l1', 'handle 不可外部注入：单源派生（R-5），fields 里的同名键必须被派生值覆盖');
 });
 
 test('R-4 identityTitleOf 三级回退：value.name → value.member.target → 结果文本正则；抽不到即 null', () => {

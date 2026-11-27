@@ -90,18 +90,21 @@ test('C-3 无宿主面时 read() = []：身份行绝不顶替名册行（P4 的�
   assert.deepEqual(port.read(), [], '即便身份表有行，read() 也必须为空（无宿主面 ⇒ 无名册行）');
 });
 
-// ══ S3 · identityRows 投影形状 `[{name, id, title?, lane?, batchId?}]` ═════════════════════════
-test('S3 identityRows 投影：id = 键、name = 行内上游 id、title/lane/batchId 可选带出', () => {
+// ══ S3 · identityRows 投影形状 `[{name, id, handle?, title?, lane?, batchId?}]` ═══════════════
+// 【批 punky-wave2-fixes-b-20261126 · lane r1-roster-handle】形状锁同步登记 `handle`：名册视图的
+//   对外标识是句柄（`punky-swarm:<batchId>:<lane>`），`title`（`agent-N`）仅供内部反查。
+test('S3 identityRows 投影：id = 键、name = 行内上游 id、handle 由批键带出、title/lane/batchId 可选带出', () => {
   const rows = createRosterPort(noServiceCtx(), null, { identityIndex: seededIdentity() }).identityRows();
-  assert.deepEqual(rows[0], { name: 'ws-1', id: 'ws-1', title: 'agent-1', lane: 'l1', batchId: 'b1' },
-    '常规行：name 与键同值（S1），title/lane/batchId 原样带出');
+  assert.deepEqual(rows[0], { name: 'ws-1', id: 'ws-1', handle: 'punky-swarm:b1:l1', title: 'agent-1', lane: 'l1', batchId: 'b1' },
+    '常规行：name 与键同值（S1），对外句柄 + title/lane/batchId 原样带出');
   assert.equal(rows[1].name, 'agent-2-alias', 'name 档行：name 保留行内值（键域漂移兜底的可核面）');
   assert.equal(rows[1].id, 'ws-2', 'id 恒为键（权威身份）');
+  assert.equal(rows[1].handle, 'punky-swarm:b1:l2', '句柄随各行自己的 (batchId,lane) 派生（不得串行）');
   // 缺省字段不得以 `undefined` 占位（投影只带在场可选字段）
   const sparse = createIdentityIndex();
   sparse.set('ws-x', {});
   assert.deepEqual(createRosterPort(noServiceCtx(), null, { identityIndex: sparse }).identityRows(),
-    [{ name: 'ws-x', id: 'ws-x' }], '没有 title/lane/batchId 的行 ⇒ 只投影 name/id（不留 undefined 键）');
+    [{ name: 'ws-x', id: 'ws-x' }], '没有 handle/title/lane/batchId 的行 ⇒ 只投影 name/id（不留 undefined 键）');
 });
 
 // ══ S3 · 反查三档仍可辨（身份优先不触宿主；查询失败仍抛 ROSTER_QUERY_FAILED）══════════════════

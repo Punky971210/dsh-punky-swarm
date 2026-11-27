@@ -32,6 +32,8 @@ import { resolveGovernanceConfig } from '../governance/config.js';
 import { decide as decideAllowlist, canonicalDigest } from './allowlist.js';
 import { writeRefusal, patchRefusalAsk } from '../governance/receipt-store.js';
 import { readSessionState, setDeferred, setPaused } from './state-store.js';
+import { installWritePathGuard, writePathPreDecision } from './write-path-guard.js';
+import { expandShellFamilyEntries } from './tool-ban.js';
 import { corePort, hasCorePort } from '../core-ports.js';
 
 // 【P0 端口化 · X-3】订阅唯一入口 = `corePort('hooks')`（冻结节序 verify=10 / dispatch=20 / governance=30，
@@ -141,12 +143,26 @@ export function installGovernanceHook(ctx, { store, root, config, logger, onRefu
   };
   if (cfg.enabled !== true) return inert('disabled', 'info');
   if (!root || typeof ctx?.on !== 'function') return inert('ctx.on unavailable');
-  const kernel = createGovernanceKernel(cfg);
+  // 【shell 工具名族归一 · 批 punky-write-channel-20261126】入场前把 shell 后端条目展开成兄弟条目：
+  //   `l3-tool-ban.json` 只登记 `tool:"pwsh"`，而 `bash` / `ops_bash` 在同一后端、同一活体工具面上
+  //   可见 ⇒ 换工具名即绕过（p1 G-3）。展开在这里做（**不动 `matchToolBan` 的逐条匹配语义**、
+  //   **不动规则表**）—— 两处都各有一条既有结构锁（F-4 / P-1b / R-2），改它们会打红与本事无关的用例。
+  //   已显式登记的 (工具名, 行为面) 不展开，故 L5（逐工具登记）行为零变化。
+  const kernel = createGovernanceKernel({ ...cfg, toolBan: expandShellFamilyEntries(cfg.toolBan) });
   let refusalCount = 0;
   let refusalCb = typeof onRefusal === 'function' ? onRefusal : null;
   const pendingAsks = new Map();
 
   const sessionIdOf = (exec) => exec?.agent?.session?.id ?? 'cli';
+
+  // 【写通道鉴权 · 批 punky-write-channel-20261126 · lane e1-authz-impl】路径面判定的**唯一能拿到
+  //   解析后绝对路径**的挂点：`fs/{write,edit,delete}-intent`（宿主 `dsh-tool-fs:609/:741/:751/:1524`）。
+  //   · 为什么不在 `tools/pre-execute` 判路径：R-1 要求判据是 `ctx.fs.resolve` 之后的绝对路径，
+  //     调用参数是相对路径时其解析基可能与宿主分叉 ⇒ 参数断言会变成「看起来在拦」的假面。
+  //   · 为什么 `prepend`：宿主既有单槽 intent 监听者（`dsh-fs-observation-policy`）**不调 next()**，
+  //     不 prepend 就永远轮不到本监听者。放行时照常 `next()`，不打断既有链路。
+  //   · 生命周期跟 hook 句柄：`dispose()` 一并摘除。
+  const writePathHandle = installWritePathGuard({ ctx, root, log });
 
   const ALLOWLIST_RULE_REF = 'tools.allowlist';
 
@@ -234,7 +250,13 @@ export function installGovernanceHook(ctx, { store, root, config, logger, onRefu
     // 【⑥-2 裁决丙】内核放行后再评 allowlist；内核已拒则以内核为准（不叠加两条拒因）。
     const allowDecision = kernelDecision.primitive === 'ALLOW' ? allowlistDecisionOf(exec) : null;
     const d = allowDecision ?? kernelDecision;
-    if (d.primitive === 'ALLOW') return next();
+    if (d.primitive === 'ALLOW') {
+      // 【写通道鉴权】仅 `verdict='deny'` 的策略行在此生效（当前 = `run_code`：PTC 独立进程，
+      //   进程内无路径可判，R-4 只允许工具面 deny）。路径类判定一律在 `fs/*-intent` 面（见上方装配）。
+      const writePathDenial = writePathPreDecision(exec, { root, log });
+      if (writePathDenial !== null) return writePathDenial;
+      return next();
+    }
     let deferMeta;
     let pauseMeta;
     if (d.primitive === 'DEFER') {
@@ -354,6 +376,7 @@ export function installGovernanceHook(ctx, { store, root, config, logger, onRefu
       disposed = true;
       pendingAsks.clear();
       refusalCb = null;
+      try { writePathHandle.dispose(); } catch { /* 幂等：intent 监听摘除失败不阻断卸载 */ }
       if (typeof disposePre === 'function') disposePre();
       if (typeof disposePost === 'function') disposePost();
     },
