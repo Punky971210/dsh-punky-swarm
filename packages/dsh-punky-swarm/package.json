@@ -31,11 +31,14 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "node --import ./test/helpers/isolated-home.preload.mjs --test test/*.test.js && node scripts/evidence-guard.mjs && node scripts/check-memory-caliber.mjs && node scripts/check-memory-caliber.mjs --selftest && node scripts/check-skill-frontmatter.mjs && node scripts/check-provider-caps.mjs",
+    "pretest": "node scripts/dev/ensure-host-deps.mjs",
+    "test": "node scripts/dev/test-chain.mjs --segments=tests,scripts/evidence-guard.mjs,scripts/check-memory-caliber.mjs,scripts/check-memory-caliber.mjs@--selftest,scripts/check-skill-frontmatter.mjs,scripts/check-provider-caps.mjs",
     "fragility": "node scripts/audit/fragility.mjs",
     "fragility:check": "node scripts/audit/fragility.mjs --check",
     "fragility:selftest": "node scripts/audit/fragility.mjs --selftest",
-    "smoke:host": "node scripts/smoke/host-smoke.mjs"
+    "smoke:host": "node scripts/smoke/host-smoke.mjs",
+    "deps:host:check": "node scripts/dev/link-host-deps.mjs --check",
+    "deps:host:extract": "node scripts/dev/link-host-deps.mjs --extract-to --force"
   },
   "keywords": [
     "dsh",
