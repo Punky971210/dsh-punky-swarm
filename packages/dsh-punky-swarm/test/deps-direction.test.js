@@ -216,6 +216,10 @@ export const WHITELIST = [
   //   ⚠ 本次是本批**唯一一处棘轮放宽**，已在报告 §B-3 显式登记并待用户确认。
   { file: 'tools/intervention-throttle-guard.js', symbol: 'createToolsPort', class: 'A3', reason: '同 tools/write-provenance-guard.js：installGuard 属装配动作现场（不构造 port 就无法注册守卫）' },
   { file: 'tools/intervention-throttle-guard.js', symbol: 'createRosterPort', class: 'A3', reason: '同 bridge/dispatch-register.js：name→worker 会话须按 exec.agent 现取名册（`send_message` 只给名字，无 lane/batchId）' },
+  // 【2026-11-27 新增 · 宿主 SDK 门面绑定】本批**唯一一处净增**（Leader 门禁签收，非用户裁决面）：
+  //   宿主依赖收敛到 lib/provider-dsh/host-sdk.js 后，工具工厂仍需一个「取宿主」的单点；
+  //   仓内约 120 处夹具以 createTools(ctx,{store,root}) 直调、不传 host ⇒ 纯注入不可行，须留回落入口。
+  { file: 'tools/host-binding.js', symbol: 'bindHostSdk', class: 'A3', reason: '宿主 SDK 门面的**绑定动作**单点：注入位缺席（直调工厂夹具）时的回落入口；生产装配由 createTools 首行绑定' },
 ];
 
 // ── D-2：白名单结构可审计（4 字段 + class 值域 + reason 非空）────────────────────────────
@@ -232,7 +236,7 @@ test('D-2 白名单每条 4 字段、class ∈ {A1,A3}、reason 非空', () => {
   assert.deepEqual({
     A1: WHITELIST.filter((e) => e.class === 'A1').length,
     A3: WHITELIST.filter((e) => e.class === 'A3').length,
-  }, { A1: 3, A3: 10 }, '分类构成须为 A1=3 / A3=10（β 后 A1 应归零；A3 演进：2026-11-06 建批期 roster 实读 +1 ⇒ 8；2026-11-18 N-2 干预节流守卫 +2 ⇒ 10）');
+  }, { A1: 3, A3: 11 }, '分类构成须为 A1=3 / A3=11（β 后 A1 应归零；A3 演进：2026-11-06 建批期 roster 实读 +1 ⇒ 8；2026-11-18 N-2 干预节流守卫 +2 ⇒ 10；2026-11-27 宿主 SDK 门面绑定单点 +1 ⇒ 11）');
 });
 
 // ── D-1 / D-3：**双向相等**（本判据的主体）──────────────────────────────────────────────

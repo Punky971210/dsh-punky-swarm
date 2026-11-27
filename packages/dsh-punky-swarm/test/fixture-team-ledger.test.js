@@ -70,7 +70,7 @@ const DIRECT_WRITE_ALLOWLIST = [
 /** `withDefaultTeam` 的允许名单：只允许「建批是手段、被检面是别的门禁」的套件（F2 台账化）。 */
 const WITH_DEFAULT_TEAM_ALLOWLIST = [
   'assembly-gate-extra.test.js',
-  'assembly-gate.test.js',
+  // punky-provider-facade/e2-retire（2026-11-12）：`'assembly-gate.test.js'` 已随文件整体退役（用户裁决不迁移）⇒ 剔除该悬挂条目。
   'batch-control.test.js',
   // consume-deps-guard-20261004（2026-10-04）：新门测试面——建批是**手段**，被检面是 `consume` × `deps`
   //   不对称门（`GATE_CONSUME_DEPS_ASYMMETRY` / `gate.consume_deps_asymmetry`），非 team 标签门禁 ⇒ 登记。
