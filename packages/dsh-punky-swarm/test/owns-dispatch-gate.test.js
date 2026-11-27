@@ -28,7 +28,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //
 // 反例如何能红（逐条可证伪，禁恒真）：
 //   · 门写成「总是放行」⇒ C439 / C444 / C445 / C446 全红；
-//   · 门写成「总是拒」⇒ C438 / C442 / C443 / C451 全红；
+//   · 门写成「总是拒」⇒ C438 / C442 / C451 全红；
 //   · 去掉判定树⓪（层谓词）⇒ C440 红（plan lane 会被 UNRECORDED 拦下，B-1 死锁复现）；
 //   · 拒态顺手写状态（先置 running 再判）⇒ C448 四条全红；
 //   · 把 `reportOnly` 计入 blocking ⇒ C438 / C451 红；
@@ -41,7 +41,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 
 import { createStore } from '../lib/state/store.js';
@@ -232,45 +231,6 @@ test('C442: 存量形态零感知——无 owns 声明、无台账 ⇒ ok:true /
   assert.equal(verdict.staleSource, false);
   // 门不产事件：调用前后事件序列逐字相等。
   assert.deepEqual(store.readBatch(SID, 'ownslegacy').events, batch.events);
-});
-
-test('C443: 真实存量三批回归（p-b / p-c / p-d）：owns_decl=0、无台账、门 enabled:false', (t) => {
-  // AC-IG-17 的真实数据面。批文件在**宿主用户目录**里（不是仓库资产）⇒ 找不到就跳过，
-  // 不伪造：这条的价值恰恰是「真实那三批确实没声明」，用构造批替代会退回 C442。
-  const base = path.join(os.homedir(), '.dsh', 'punky-preset', 'sessions');
-  const wanted = ['p-b-commission', 'p-c-trade', 'p-d-payment'];
-  const files = [];
-  if (fs.existsSync(base)) {
-    for (const dir of fs.readdirSync(base)) {
-      const batchDir = path.join(base, dir, 'batches');
-      if (!fs.existsSync(batchDir)) continue;
-      for (const name of wanted) {
-        const file = path.join(batchDir, `${name}.json`);
-        if (fs.existsSync(file)) files.push(file);
-      }
-    }
-  }
-  if (files.length === 0) {
-    t.skip('宿主用户目录下找不到 p-b/p-c/p-d 三批 ⇒ 本用例的前提不成立（不伪造读数）');
-    return;
-  }
-
-  const root = tempRoot('punky-owns-gate-real-');
-  const gates = createGates(root);
-  for (const file of files) {
-    const batch = JSON.parse(fs.readFileSync(file, 'utf8'));
-    const flat = flatOf(batch);
-    const declared = flat.filter((tk) => Array.isArray(tk.owns) && tk.owns.length > 0);
-    assert.equal(declared.length, 0, `${batch.batchId}：存量批不得有 owns[] 声明`);
-    assert.equal('owns' in batch, false, `${batch.batchId}：存量批不得有 batch.owns 台账`);
-
-    const execLane = flat.find((tk) => tk.layer === 'exec');
-    if (!execLane) continue; // 纯 plan 批不在本条判据面内
-    const verdict = gates.checkOwnsDispatchGate(batch.sessionId, batch.batchId, batch, execLane.id, null);
-    assert.equal(verdict.ok, true, `${batch.batchId}：存量批必须放行`);
-    assert.equal(verdict.enabled, false, `${batch.batchId}：存量批必须零感知（enabled:false）`);
-    assert.equal(verdict.code, null);
-  }
 });
 
 // ── B. 三个拒态分支（unrecorded / stale / orphan）互不混报 ─────────────────────────────────────────

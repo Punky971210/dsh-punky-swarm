@@ -1,0 +1,5 @@
+# 宿主依赖闭包落点（用户裁决 Q-E：闭包不入 git，首次由 npm test 的 pretest 自动抽一次）
+# 树形：vendor/host-deps/<kernelTag>/node_modules/{<pkg>/…, MANIFEST.json}
+# 注：仓根 .gitignore 的 `node_modules/` 规则其实已覆盖其 node_modules 子树；本条目是**显式**声明 ——
+#     把「不入库」这个决定写进本包，而不是依赖仓根规则的副作用（换布局/换规则时不会静默入库）。
+vendor/host-deps/

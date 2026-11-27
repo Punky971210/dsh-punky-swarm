@@ -32,6 +32,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 // ── 判据原语 ────────────────────────────────────────────────────────────────
 
@@ -179,6 +180,93 @@ export function guardFingerprint({ deep = true } = {}) {
 /** 真实 home 真源（`os.userInfo()` 不受 USERPROFILE/HOME 改写影响）。 */
 export function realHomeDir() {
   try { return os.userInfo().homedir; } catch { return ''; }
+}
+
+/**
+ * 文件系统链接类型（**归因读数**，不是可用性判据）。
+ *
+ * Node 侧 `lstat().isSymbolicLink()` 对 Windows Junction 与 SymbolicLink **同为 true**
+ * —— 本批实测：`profiles/desktop`（Junction）与 `profiles/next`（SymbolicLink）两行的
+ * Node 读数逐字相同（`exec/e4-retire/probes/profile-links.json`），只有 PowerShell 的
+ * `Get-Item.LinkType` 能分开。故 Windows 上取它作细分；取不到就如实降级为 `link`（不猜）。
+ *
+ * @param {string} abs 待判路径（不跟随链接）
+ * @returns {'absent'|'directory'|'file'|'other'|'junction'|'symlink'|'link'}
+ */
+export function linkTypeOf(abs) {
+  if (!abs) return 'absent';
+  let stat;
+  try { stat = fs.lstatSync(abs); } catch { return 'absent'; }
+  if (!stat.isSymbolicLink()) {
+    if (stat.isDirectory()) return 'directory';
+    return stat.isFile() ? 'file' : 'other';
+  }
+  if (process.platform !== 'win32') return 'symlink';
+  const probe = pwshJson("$p = Get-Item -LiteralPath '" + String(abs).replace(/'/g, "''")
+    + "'; [pscustomobject]@{ LinkType = $p.LinkType } | ConvertTo-Json");
+  const label = probe.ok ? String(probe.rows?.[0]?.LinkType ?? '').trim() : '';
+  if (/^Junction$/i.test(label)) return 'junction';
+  if (/^SymbolicLink$/i.test(label)) return 'symlink';
+  return 'link';
+}
+
+/**
+ * 现役 profile 部署面入口解析（P-6 / P-8 · E4-5 + E4-6 + E4-7）。
+ *
+ * 三条纪律：
+ *   ① **不写死 profile 名**：枚举 `<realHome>/.dsh/profiles/<name>/node_modules/dsh-punky-swarm/lib/index.js`，
+ *      按名字排序（可复现）。原实现写死单一 profile 名 ⇒ 现役 profile 一换就取证错目标。
+ *   ② **可用性只认 `import()`**（P-3：可解析 / 存在 ≠ 可装载）。`existsSync` 只决定「是否尝试」。
+ *   ③ 全部不可用 ⇒ 回落 `repoEntry` 且 `deployEntryUsable=false`（**不静默**）；退出码语义不变。
+ *
+ * `mod` 是探针那一次装载的命名空间（ESM 缓存 ⇒ 调用方不必再 `import` 一次；探针与实载同一个模块实例）。
+ *
+ * @param {{realHome?: string, repoEntry: string, importModule?: (url: string) => Promise<any>}} options
+ *   `importModule` 可注入：用于构造「resolve/存在 OK 但 import FAIL」的反例对照组。
+ */
+export async function resolveDeployEntry({ realHome, repoEntry, importModule = (url) => import(url) } = {}) {
+  const profilesRoot = path.join(realHome ?? '', '.dsh', 'profiles');
+  let names = [];
+  try {
+    names = fs.readdirSync(profilesRoot, { withFileTypes: true })
+      .filter((e) => e.isDirectory()).map((e) => e.name).sort();
+  } catch { names = []; }
+
+  const deployCandidates = names.map((name) => {
+    const pkgDir = path.join(profilesRoot, name, 'node_modules', 'dsh-punky-swarm');
+    const entry = path.join(pkgDir, 'lib', 'index.js');
+    return { profile: name, pkgDir, entry, present: fs.existsSync(entry), linkType: null, usable: false, importError: null };
+  });
+  for (const candidate of deployCandidates) if (candidate.present) candidate.linkType = linkTypeOf(candidate.pkgDir);
+
+  let chosen = null;
+  let mod = null;
+  for (const candidate of deployCandidates) {
+    if (!candidate.present) continue; // 存在性只决定「是否尝试」，不判可用
+    try {
+      mod = await importModule(pathToFileURL(candidate.entry).href);
+      candidate.usable = true;
+      chosen = candidate;
+      break;
+    } catch (error) {
+      candidate.importError = String(error?.code ?? '') + ' :: ' + String(error?.message ?? error).split('\n')[0];
+    }
+  }
+
+  const firstPresent = deployCandidates.find((c) => c.present) ?? null;
+  const referenced = chosen ?? firstPresent; // 归因对象：可用者优先，否则第一个「存在」的候选
+  return {
+    profilesRoot,
+    deployCandidates,
+    deployEntry: referenced?.entry
+      ?? path.join(profilesRoot, '(none)', 'node_modules', 'dsh-punky-swarm', 'lib', 'index.js'),
+    deployEntryPresent: Boolean(referenced),
+    deployEntryLinkType: referenced ? (referenced.linkType ?? 'absent') : 'absent',
+    deployEntryUsable: Boolean(chosen),
+    deployEntryProfile: referenced?.profile ?? null,
+    entryPath: chosen ? chosen.entry : repoEntry,
+    mod,
+  };
 }
 
 /**

@@ -47,7 +47,9 @@ import { fileURLToPath } from 'node:url';
 import { createStore } from '../lib/state/store.js';
 import { createTools } from '../lib/tools/register.js';
 import * as EVT from '../lib/state/event-types.js';
-import { compareBaseline, findRepoRoot, readBaseline, scanTree } from '../scripts/baseline-snapshot-core.mjs';
+import { compareBaseline, findRepoRoot, scanTree } from '../scripts/baseline-snapshot-core.mjs';
+// E5-2（批 punky-dep-link-repair · P-7 基线连带面）：旧基线按 Q-B 删除 ⇒ 读口加**显式 RED** 守卫（禁 skip）。
+import { requireBaseline } from './helpers/baseline-guard.mjs';
 import { assessC } from './helpers/gate-fixture.mjs';
 
 const SESS_ID = 'sess-r3';
@@ -213,7 +215,7 @@ test('R3-1-B2 反向锁：同夹具只把 exec 结算到 merged ⇒ complete 放
 // ═══════════════════════════════════════════════════════════════════════════════
 test('R3-1-C：基线对账零漂移，且本文件已登记（防「加测试忘更新基线」）', () => {
   const ROOT = findRepoRoot(path.dirname(fileURLToPath(import.meta.url)));
-  const baseline = readBaseline(ROOT);
+  const baseline = requireBaseline(ROOT, 'R3-1-C 基线对账');
   const cmp = compareBaseline(baseline, scanTree(ROOT));
   assert.equal(cmp.ok, true, '基线对账须 0 漂移；逐文件变化=' + JSON.stringify(cmp.filesChanged));
   assert.ok(cmp.asserts.delta >= 0, '断言调用数不得低于基线（禁静默删断言）；delta=' + String(cmp.asserts.delta));

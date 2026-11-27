@@ -39,6 +39,11 @@ import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
+// 批 `punky-dep-link-repair` / lane `e3-subproc`（P-4）：`--import` 只作用于主测试进程，
+// 子进程不继承 ⇒ 本文件的首求值子进程必须自己携带宿主依赖回退钩子（否则 `lib/tools/**`
+// 的 `@deepseek-ai/*` 在子进程侧撞断链，红与本用例要判的 TDZ 无关）。形态与既有 7 个
+// 已携带钩子的测试文件一致（`[...hostDepFallbackImportArgs(), ...]`）。
+import { hostDepFallbackImportArgs } from './helpers/host-dep-fallback.mjs';
 
 const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LIB = path.join(PKG_ROOT, 'lib');
@@ -130,6 +135,7 @@ function firstEvalInChild(rel) {
   const url = pathToFileURL(path.join(PKG_ROOT, rel)).href;
   try {
     const out = execFileSync(process.execPath, [
+      ...hostDepFallbackImportArgs(),
       '--input-type=module', '-e',
       `import(${JSON.stringify(url)}).then(() => console.log('OK'))`,
     ], { cwd: PKG_ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });

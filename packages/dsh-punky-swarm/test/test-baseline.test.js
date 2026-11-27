@@ -47,11 +47,13 @@ import {
   diffBaseline,
   findRepoRoot,
   listTestFiles,
-  readBaseline,
   scanTree,
   serializeBaseline,
   sortKeysDeep,
 } from '../scripts/baseline-snapshot-core.mjs';
+// E5-1/E5-3（批 punky-dep-link-repair）：旧基线按 Q-B 删除 ⇒ 每个 `readBaseline` 承接点前置**显式 RED** 守卫
+//   （缺文件 ⇒ `assert.fail` 且消息点名裁决与修复出口；**禁** `skip`）。文件在场时语义零变更。
+import { baselineMissingMessage, requireBaseline } from './helpers/baseline-guard.mjs';
 
 const ROOT = findRepoRoot(path.dirname(fileURLToPath(import.meta.url)));
 const BASELINE_ABS = path.join(ROOT, BASELINE_REL_PATH);
@@ -85,14 +87,15 @@ function notAddedChanges(cmp) {
 
 // ── 1. 基线自洽：与真实测试树逐文件一致 ─────────────────────────────────
 test('e2-1 基线自洽：baselines/test-baseline.json 与当前 test/ 树逐文件一致（0 漂移 / 0 告警）', () => {
-  assert.ok(fs.existsSync(BASELINE_ABS), `${BASELINE_REL_PATH} 必须入库存在`);
+  // E5-1：旧基线按用户裁决 Q-B 删除、Q-C 暂不落新基线 ⇒ 本守卫**显式 RED**（消息点名裁决与修复出口），不静默 skip。
+  assert.ok(fs.existsSync(BASELINE_ABS), baselineMissingMessage('e2-1 基线自洽'));
   const raw = fs.readFileSync(BASELINE_ABS, 'utf8');
   assert.ok(!raw.startsWith('\uFEFF'), 'UTF-8 无 BOM');
   assert.ok(!raw.includes('\r\n'), 'LF 行尾');
   assert.equal(raw, serializeBaseline(JSON.parse(raw)), '键排序稳定（重新序列化后逐字节一致，可 diff）');
   assert.ok(raw.endsWith('\n'), '末尾保留单个 LF');
 
-  const baseline = readBaseline(ROOT);
+  const baseline = requireBaseline(ROOT, 'e2-1 基线自洽');
   assert.equal(baseline.schema, 1);
   assert.equal(baseline.kind, 'test-baseline');
 
@@ -200,7 +203,7 @@ test('e2-12 判红不变：既有用例文件的断言数增减与文件消失�
 // ── 2. 判红：断言调用数下降 ⇒ 逐文件 diff 点名 ──────────────────────────
 test('e2-2 判红：断言总数低于基线 ⇒ ok:false，且逐文件 diff 点名到文件与数量', () => {
   const scan = scanTree(ROOT);
-  const base = readBaseline(ROOT);
+  const base = requireBaseline(ROOT, 'e2-2 判红（断言总数低于基线）');
   // 【2026-09-27 漂移免疫】合成基线锚到 **live scan**（`scan.totals.asserts + 1`）而非落盘基线值：
   //   本用例测的是**比较器**的判红语义（「基线高于实测 ⇒ 必须红」），与「基线文件是否与当前测试树逐字节一致」
   //   是两件事——后者由 e2-1 单点负责。锚落盘基线会让本用例在**基线尚未重生成的窗口**里假红（断言数只会增），
@@ -497,7 +500,7 @@ test('e6-7 边界：存量恒真形态与命中数下降都不判红（判据是
 });
 
 test('e6-8 真实树：基线 tautologies 自洽，且命中明细可点名（文件 + 行 + 形态）', () => {
-  const baseline = readBaseline(ROOT);
+  const baseline = requireBaseline(ROOT, 'e6-8 真实树 tautologies 自洽');
   const scan = scanTree(ROOT);
   assert.equal(baseline.totals.tautologies, scan.totals.tautologies, '总量与基线一致（0 漂移的一部分）');
   const sum = Object.values(scan.files).reduce((a, f) => a + f.tautologies, 0);
@@ -523,8 +526,13 @@ if (UPDATE_ARMED && process.env.NODE_TEST_CONTEXT === undefined) {
   if (reason === '') {
     throw new Error('BASELINE_UPDATE 需要 BASELINE_UPDATE_REASON（拒绝静默更新基线）');
   }
+  // E5-3 逐点核：本处 `existsSync` 三元**不是**「缺则放行的静默读」——它是**写通道**（显式更新基线）
+  //   的自举分支：三前提齐备才进入（`BASELINE_UPDATE` + `BASELINE_UPDATE_REASON` + 非用例子进程），
+  //   缺基线时以空骨架起算并**打印逐文件变化清单**（不静默）。若在此加 `assert.fail`，
+  //   重冻新基线的唯一受准通道会被自己锁死（Q-C 之后 Leader 仍须能落新基线）。
+  //   故本处保留三元语义，仅把读口换成守卫版（在场时逐字等价）。
   const before = fs.existsSync(BASELINE_ABS)
-    ? readBaseline(ROOT)
+    ? requireBaseline(ROOT, '更新通道（BASELINE_UPDATE）自举')
     : syntheticBaseline({ files: 0, tests: 0, todos: 0, asserts: 0, lines: 0, blankLines: 0 });
   const scan = scanTree(ROOT);
   const after = {
@@ -590,17 +598,17 @@ function baselineTotalsDrift(baseline) {
 }
 
 test('e2-13 基线新鲜度：baseline.files 与实测 scan 逐文件逐字段全等（6 metrics 含 lines/blankLines）', () => {
-  const drift = freshnessDrift(readBaseline(ROOT), scanTree(ROOT));
+  const drift = freshnessDrift(requireBaseline(ROOT, 'e2-13 基线新鲜度'), scanTree(ROOT));
   assert.deepEqual(drift, [], `基线已滞后于实测 test/ 树（须由 Leader 重跑 scripts/baseline-snapshot.mjs 重冻）：\n${drift.join('\n')}`);
 });
 
 test('e2-14 基线内部自洽：totals 等于 files 逐文件求和（与当前树无关）', () => {
-  const drift = baselineTotalsDrift(readBaseline(ROOT));
+  const drift = baselineTotalsDrift(requireBaseline(ROOT, 'e2-14 基线内部自洽'));
   assert.deepEqual(drift, [], `基线自身算错（不依赖当前树）：\n${drift.join('\n')}`);
 });
 
 test('e2-15 有牙：给基线某文件 lines +4 ⇒ freshnessDrift 必须报 1 条（e2-13 的负例对照）', () => {
-  const baseline = JSON.parse(JSON.stringify(readBaseline(ROOT)));
+  const baseline = JSON.parse(JSON.stringify(requireBaseline(ROOT, 'e2-15 有牙（e2-13 负例对照）')));
   const anyRel = Object.keys(baseline.files).sort()[0];
   baseline.files[anyRel].lines += 4;                        // 模拟 audit 描述的「滞后 lines +4」
   const drift = freshnessDrift(baseline, scanTree(ROOT));

@@ -39,6 +39,10 @@ import { execFileSync } from 'node:child_process';
 // 【M1】宿主工具口径**单点**：本文件不再手写第二份名单。
 import { HOST_PROVIDED_TOOLS, CONDITIONAL_REGISTRATION } from '../lib/governance/host-tools.js';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+// 批 `punky-dep-link-repair` / lane `e3-subproc`（P-4）：`--import` 只作用于主测试进程，子进程不继承
+// ⇒ `-e` 探针 import `scripts/tool-face-diff.mjs`（其 `:29-30` → `lib/state/store.js` + `lib/tools/register.js`）
+// 必须在子进程侧自带回退钩子，否则断链态下红的是「子进程解析失败」而不是本用例要判的「import 即执行 CLI」。
+import { hostDepFallbackImportArgs } from './helpers/host-dep-fallback.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const readText = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -122,7 +126,7 @@ test('AC-7 脚本可复用：导出 diffToolFace，且 import 该脚本不产生
 
   let stdout;
   try {
-    stdout = execFileSync(process.execPath, ['-e', probe], {
+    stdout = execFileSync(process.execPath, [...hostDepFallbackImportArgs(), '-e', probe], {
       cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
     });
   } catch (err) {

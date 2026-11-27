@@ -48,7 +48,9 @@ import { createStore } from '../lib/state/store.js';
 import { createTools } from '../lib/tools/register.js';
 import { clearFlowCache } from '../lib/assembly/flows.js';
 import * as EVT from '../lib/state/event-types.js';
-import { compareBaseline, findRepoRoot, readBaseline, scanTree } from '../scripts/baseline-snapshot-core.mjs';
+import { compareBaseline, findRepoRoot, scanTree } from '../scripts/baseline-snapshot-core.mjs';
+// E5-2（批 punky-dep-link-repair · P-7 基线连带面）：旧基线按 Q-B 删除 ⇒ 读口加**显式 RED** 守卫（禁 skip）。
+import { requireBaseline } from './helpers/baseline-guard.mjs';
 import { SPEC_OK, assessC } from './helpers/gate-fixture.mjs';
 // 【2026-09-27 批 3 · T-15/D-6 归因】原 `writeTempTeam` 具名导入已删除项（真实骨架已删，T-4/A-9）；
 //   `writeSyntheticTeam` 仍由 `writeTeamFlow` 使用 ⇒ 保留。
@@ -192,7 +194,7 @@ const warnCodes = (out) => (out.warnings ?? []).map((w) => w.code);
 // ═══════════════════════════════════════════════════════════════════════════════
 test('GAP-S2-C5：基线对账——断言零下降 / 恒真零新增，且本文件已登记（新增断言数 > 0）', () => {
   const ROOT = findRepoRoot(path.dirname(fileURLToPath(import.meta.url)));
-  const baseline = readBaseline(ROOT);
+  const baseline = requireBaseline(ROOT, 'GAP-S2-C5 基线对账');
   const scan = scanTree(ROOT);
   const cmp = compareBaseline(baseline, scan);
   assert.ok(cmp.asserts.delta >= 0, '断言调用数不得低于基线（禁静默删断言）；delta=' + String(cmp.asserts.delta));

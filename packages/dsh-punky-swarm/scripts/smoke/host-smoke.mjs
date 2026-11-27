@@ -49,7 +49,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import {
   createLedger, expect, findDeadPid, findRunTagInProductionSinks, git, guardFingerprint, makeAssemblyCtx,
-  productionSnapshot, sha256File, toolIndex,
+  productionSnapshot, resolveDeployEntry, sha256File, toolIndex,
 } from './lib/support.mjs';
 import { buildK } from './lib/checks-k.mjs';
 import { buildS } from './lib/checks-s.mjs';
@@ -208,23 +208,30 @@ async function runMain() {
   const session = runTag;
 
   // ── 部署面入口（D-1.1-2：加载的是**部署面**，不是仓内路径）──
+  //   P-8 / E4-5：**不写死 profile 名** —— 枚举 `<realHome>/.dsh/profiles/*`，逐个用 `import()` 探针判
+  //   「可装载」；全部不可用 ⇒ 回落仓内入口并显式记 `deployEntryUsable=false`（P-3：存在 ≠ 可装载）。
+  //   读数（E4-6）：`deployEntryLinkType` / `deployEntryUsable` / 逐候选明细 ⇒ 失败可归因（junction 陷阱可辨）。
   const realHome = productionBefore.realHome;
-  const deployPkgDir = path.join(realHome, '.dsh', 'profiles', 'desktop', 'node_modules', 'dsh-punky-swarm');
-  const deployEntry = path.join(deployPkgDir, 'lib', 'index.js');
   const repoEntry = path.join(REPO_ROOT, 'lib', 'index.js');
-  const entryPath = fs.existsSync(deployEntry) ? deployEntry : repoEntry;
+  const deploy = await resolveDeployEntry({ realHome, repoEntry });
+  const entryPath = deploy.entryPath;
   const entryBase = path.dirname(entryPath);
 
   const head = git(['rev-parse', 'HEAD'], REPO_ROOT);
   const dirtyAtStart = (git(['status', '--porcelain'], REPO_ROOT) ?? '').trim().length > 0;
 
-  let mod;
-  try {
-    mod = await import(pathToFileURL(entryPath).href);
-  } catch (error) {
-    process.stderr.write('[host-smoke] 插件入口不可加载（' + entryPath + '）：' + String(error?.stack ?? error) + '\n');
-    process.exitCode = 1;
-    return;
+  let mod = deploy.mod;
+  if (!mod) {
+    try {
+      mod = await import(pathToFileURL(entryPath).href);
+    } catch (error) {
+      process.stderr.write('[host-smoke] 插件入口不可加载（' + entryPath + '）：' + String(error?.stack ?? error) + '\n');
+      process.stderr.write('[host-smoke] 部署面候选=' + JSON.stringify(deploy.deployCandidates.map((c) => ({
+        profile: c.profile, present: c.present, linkType: c.linkType, usable: c.usable, importError: c.importError,
+      }))) + '；deployEntryUsable=' + deploy.deployEntryUsable + ' ⇒ 已回落仓内入口\n');
+      process.exitCode = 1;
+      return;
+    }
   }
   const { createStore } = await import(pathToFileURL(path.join(entryBase, 'state', 'store.js')).href);
   const sink = await import(pathToFileURL(path.join(entryBase, 'auditlog', 'sink.js')).href);
@@ -264,7 +271,13 @@ async function runMain() {
 
   const sm = {
     repoRoot: REPO_ROOT, isoRoot, engineRoot, session, runTag, ledger,
-    realHome, deployEntry, repoEntry, entryPath, mod, store, sink,
+    realHome, deployEntry: deploy.deployEntry, repoEntry, entryPath, mod, store, sink,
+    // E4-6 归因读数：链接类型 + 可用性（P-3：可用只认 import()，不认 existsSync）+ 逐候选明细。
+    deployEntryPresent: deploy.deployEntryPresent,
+    deployEntryLinkType: deploy.deployEntryLinkType,
+    deployEntryUsable: deploy.deployEntryUsable,
+    deployEntryProfile: deploy.deployEntryProfile,
+    deployCandidates: deploy.deployCandidates,
     // H-07 的形态探针：返回**布尔**（能否收窄），不返回内部形态值（provider 不外泄 form）。
     //   `{start}` 宿主 ⇒ true；`{startActivation}` 宿主（无 preset 见证）⇒ false。
     dispatchProbe: (ctx) => agentMod.createAgentPort(ctx).canNarrow({ toolFace: { deny: ['__smoke_probe__'] } }),
@@ -343,7 +356,14 @@ async function runMain() {
     node: process.version, platform: process.platform,
     repoRoot: REPO_ROOT, head: head ?? '(git 不可用)', dirty: dirtyAtStart,
     entryPath, entrySha256: fs.existsSync(entryPath) ? sha256File(entryPath) : null,
-    deployEntryPresent: fs.existsSync(deployEntry),
+    deployEntry: deploy.deployEntry,
+    deployEntryPresent: deploy.deployEntryPresent,
+    deployEntryLinkType: deploy.deployEntryLinkType,
+    deployEntryUsable: deploy.deployEntryUsable,
+    deployEntryProfile: deploy.deployEntryProfile,
+    deployCandidates: deploy.deployCandidates.map(({
+      profile, entry, present, linkType, usable, importError,
+    }) => ({ profile, entry, present, linkType, usable, importError })),
     isolation: {
       root: isoRoot, engineRoot, kept: args.keep, removed: isolation.removed,
       vars: ['DSH_HOME', 'USERPROFILE', 'HOME'],
@@ -388,7 +408,9 @@ function renderReport(stamp, results, isolation) {
   lines.push('══ 宿主级生效冒烟 · host-smoke ══');
   lines.push('HEAD ' + String(stamp.head).slice(0, 12) + ' · 工作树' + (stamp.dirty ? '**脏**' : '干净')
     + ' · runTag=' + stamp.runTag);
-  lines.push('入口 ' + stamp.entryPath + (stamp.deployEntryPresent ? '（部署面）' : '（仓内 —— 部署面缺失）'));
+  lines.push('入口 ' + stamp.entryPath + (stamp.deployEntryUsable ? '（部署面）' : '（仓内 —— 部署面不可装载）')
+    + ' · deployEntry=' + stamp.deployEntry + '（linkType=' + stamp.deployEntryLinkType
+    + '，present=' + stamp.deployEntryPresent + '，profile=' + String(stamp.deployEntryProfile) + '）');
   lines.push('隔离根 ' + isolation.root + '（DSH_HOME / USERPROFILE / HOME 三变量齐隔离；真实 home=' + stamp.isolation.realHome + '）');
   lines.push('');
   for (const r of results) {

@@ -36,7 +36,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 import { apply } from '../lib/index.js';
 import { createStore } from '../lib/state/store.js';
@@ -395,64 +395,3 @@ test('乙-8 (验收② 净增 0)：导出面 / 事件常量 / `GATE_*` 码净增
     '装配段不得**铸造**新 `GATE_*` 码（净增 0；改名/删除不触红，新增须在本包其它文件先出现或登记）；'
     + '铸造点=' + JSON.stringify(minted) + ' 现存码表抽样=' + JSON.stringify([...codesElsewhere].sort().slice(0, 12)));
 });
-
-// ══════════════════════════════════════════════════════════════════════════════
-// ⑩ 真宿主加载冒烟（#10）：真 cordis Context + **真插件入口** `lib/index.js` + 真事件投递
-//    （宿主核心包根不可解析 ⇒ 本组 skip；其余各组的判据不因此静默失效）
-// ══════════════════════════════════════════════════════════════════════════════
-const HOST_ROOT_CANDIDATES = [
-  process.env.DSH_CORE_ROOT,
-  'D:/Program Files/npm-global/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai',
-];
-function resolveHostRoot() {
-  for (const root of HOST_ROOT_CANDIDATES) {
-    if (!root) continue;
-    try { if (fs.existsSync(path.join(root, 'cordis', 'lib', 'index.js'))) return root; } catch { /* 继续 */ }
-  }
-  return null;
-}
-const HOST_ROOT = resolveHostRoot();
-const loadHost = (pkg) => import(pathToFileURL(path.join(HOST_ROOT, pkg, 'lib', 'index.js')).href);
-
-test('⑩ HOST：真宿主加载 —— 真 cordis Context 装载真插件入口，`subagent/end` 真投递 ⇒ 真唤醒',
-  { skip: HOST_ROOT === null && '宿主核心包根不可解析（需含 cordis 的 dsh 发行目录）⇒ 本组 skip' }, async () => {
-    LEADER_WAKE_WINDOWS.clear();
-    const { Context } = await loadHost('cordis');
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'punky-lanewake-host-'));
-    const store = createStore(root);
-    const batchId = 'b-host';
-    seedLaneBatch(store, root, { batchId });
-
-    const leader = stubLeader();
-    const app = new Context();
-    app.provide('tools', { register() {}, guard: () => () => {} });
-    app.provide('webServer', { register: () => () => {} });
-    app.provide('subagents', { start: async () => ({ id: 'w-host', result: Promise.resolve({ output: [], stopReason: 'completed' }) }) });
-    app.provide('agents', agentsOf(leader));
-
-    const plugin = await import(pathToFileURL(path.join(PKG, 'lib', 'index.js')).href);
-    let thrown = null;
-    let fiber = null;
-    try { fiber = await app.plugin(plugin, { root }); } catch (e) { thrown = String(e?.message ?? e); }
-    reading('⑩ 真宿主装载', { thrown, fiberState: fiber?.state ?? null, hostRoot: HOST_ROOT, inject: plugin.inject });
-
-    assert.equal(thrown, null, '真宿主插件生命周期装载不得抛错（RED 对照：缺能力时本组的行为断言全灭）');
-    // cordis `FiberState`：`state = 2` = ACTIVE（`cordis/lib/index.js:1105` 置 2；0=idle/待载、3=FAILED、4=DISPOSED）
-    assert.equal(fiber?.state, 2, 'fiber 处于 ACTIVE（真宿主加载完成，非仅 node --check）');
-    assert.equal(typeof fiber?.ctx?.on, 'function', 'fiber ctx 可用（真宿主上下文）');
-    assert.equal(typeof app.get('agents'), 'object', '宿主服务面就绪（leader 句柄可解析）');
-
-    // 真投递：从**根 ctx** 发宿主 `subagent/end`（事件名 = 引擎既有契约 `AUTO_SETTLE_SUBAGENT_END`）
-    app.emit('subagent/end', endInfoOf(WORKER));
-    await sleep(120);
-    const wakeText = leader.messages[0]?.content?.[0]?.text ?? null;
-    reading('⑩ 真链路唤醒读数', { followupCalls: leader.messages.length, wakeText });
-
-    // P4-b 不可改造（Leader 裁定）：`leader.messages` 元素 id/文案**均由运行时生成**、期望值不可知（同源恒真，P4-b 来源③）；
-    // 换一条条数不变 ⇒ 计数形态仍绿；map 出身份即原文/运行时值。保留计数。
-    assert.equal(leader.messages.length, 1, '真宿主链路上：完成类事件 ⇒ Leader 被唤醒（新增能力的可观测效果）');
-    assert.ok(String(wakeText).startsWith('[swarm] b-host/e2 '), '唤醒消息 = 摘要元数据（批/lane）');
-    assert.ok(String(wakeText).includes('可派发候选'), 'D-3甲：候选清单在真链路上同样附上');
-    assert.equal(fiber.ctx.get('agents'), app.get('agents'), '唤醒取的是**Leader 句柄**（父会话，经 ctx.get 非注入读 J-6）');
-    fiber?.dispose?.();
-  });

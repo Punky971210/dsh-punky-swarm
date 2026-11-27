@@ -49,7 +49,9 @@ import { fileURLToPath } from 'node:url';
 import { createStore } from '../lib/state/store.js';
 import { createTools } from '../lib/tools/register.js';
 import * as EVT from '../lib/state/event-types.js';
-import { compareBaseline, findRepoRoot, readBaseline, scanTree } from '../scripts/baseline-snapshot-core.mjs';
+import { compareBaseline, findRepoRoot, scanTree } from '../scripts/baseline-snapshot-core.mjs';
+// E5-2（批 punky-dep-link-repair · P-7 基线连带面）：旧基线按 Q-B 删除 ⇒ 读口加**显式 RED** 守卫（禁 skip）。
+import { requireBaseline } from './helpers/baseline-guard.mjs';
 import { SPEC_OK, assessC, seedArtifacts } from './helpers/gate-fixture.mjs';
 // 【2026-09-27 批 3 · T-15/D-6 归因（去退役前置）】原 `import { writeTempTeam } from './helpers/team-fixture.mjs'`
 //   已删：唯一消费点（S9-1 / S9-2 两例的临时团队资产）随**团队资产声明面**整体退役而删除（见下方登记）。
@@ -228,7 +230,7 @@ test('S3b-3b 回归锁：running / paused 相位不落 batch.abort_dangling（�
 
 test('S3b-S9-C6：基线对账——断言零下降 / 恒真零新增，且本文件已登记（新增断言数 > 0）', () => {
   const ROOT = findRepoRoot(path.dirname(fileURLToPath(import.meta.url)));
-  const baseline = readBaseline(ROOT);
+  const baseline = requireBaseline(ROOT, 'S3b-S9-C6 基线对账');
   const scan = scanTree(ROOT);
   const cmp = compareBaseline(baseline, scan);
   assert.ok(cmp.asserts.delta >= 0, '断言调用数不得低于基线（禁静默删断言）；delta=' + String(cmp.asserts.delta));

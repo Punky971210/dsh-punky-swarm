@@ -19,7 +19,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //   的**常驻进仓回归锁**（判据源 `plan/scope.md` §方案 W-5；验收项 L-AC-1..L-AC-16）。
 //
 // ── 为什么必须**新增**本文件（判据源 P-5 / R-4 / §约束 6）────────────────────────────────
-//   既有三套 wake 夹具（`lane-wake-autodispatch` / `worker-notify-wake` / `s2-prime-wake-probe`）
+//   既有 wake 夹具（`lane-wake-autodispatch` / `worker-notify-wake`；`s2-prime-wake-probe` 已按用户裁决
+//   **R-2 退役**——一次性能力实验，非回归判据）
 //   的**批 owner 会话本身就是 live 桩**（`agentsOf(leader)` 恰把批会话键映射到活句柄）
 //   ⇒ 「批归属键 ≠ 活 agent 会话」（命名黑板批）这一形态**从未被建模**——这正是缺陷潜伏的根因。
 //   本文件**自建**该形态：`store.createBatch(<黑板名>)` 且黑板名**不在**活表内、

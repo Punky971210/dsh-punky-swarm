@@ -24,7 +24,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //
 // 本文件承载的六组判据（编号 = 任务包「任务」面）：
 //   ① GREEN     —— handler 被调（`type ∈ {blocked,settle-request}`）⇒ 唤醒路径被触发（可观测信号：
-//                    `wake.woke=true` + `followup` 被调用 + 真宿主分片内 Leader `idle→running`）；
+//                    `wake.woke=true` + `followup` 被调用）；
 //   ② RED①      —— 不调 handler ⇒ 不唤醒（阴性基线）；触发集外（`progress`）⇒ 亦不唤醒；
 //   ③ RED②      —— `ctx.get('agents')` 缺失（服务未挂 / `ctx` 无 `get`）⇒ **不抛**且 fail-safe 降级；
 //   ④ 节流/合并 —— 同键窗内连发 N=10 条 ⇒ 唤醒次数 **= 1**（上限 ⌈跨度/W⌉+1，与 N 解耦）；跨窗累计 2 次，
@@ -35,10 +35,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //                    同一窗内不产生第二条 wake `user/message`（id 唯一）。
 //
 // ⚠ 边界声明（如实）：
-//   1. 「①GREEN」的**宿主级**读数（真 `Agent` 的 `status idle→running` / `turn/start` / `user/message`）
-//      由本文件末组在**本进程自建的真实宿主分片**内取得（复刻 `test/s2-prime-wake-probe.test.js` 装配），
-//      **不触碰本会话、不触碰运行中宿主的任何 Leader 会话**；被唤醒的是本进程内新建的探针 Agent。
-//      宿主包根不可解析时**该组整组 skip**（不失败）——其余六组**无条件**执行，判据不会因 skip 静默失效。
+//   1. 原 ⑦「宿主分片端到端（真 Agent）」组已按用户裁决 **R-2 退役**（该组以 plain node 模拟宿主，
+//      宿主核心包根不可解析 ⇒ 恒 skip、无法核实现状 ⇒ 无判别力）。退役后本文件**不再**取宿主级读数
+//      （真 `Agent` 的 `status idle→running` / `turn/start` / `user/message`）；同口径的替代表达改为
+//      「宿主进程内探针」，**本批不实现**（登记 followup）。**不得**把本文件的六组读作宿主级证据。
 //   2. 本文件只读 `lib/**`、只写 `test/**`；不 `git commit`、不跑 `npm test`（build 相位会重写 `lib/*.js`）。
 //   3. 节流组的 `now` 注入经**测试专属注入缝**（实现 D-2 明确导出 `wakeLeaderForReport` / `LEADER_WAKE_WINDOWS`
 //      / `WAKE_MIN_INTERVAL_MS`）；工具面**无第二消费者**，生产路径不传 `now`。
@@ -51,7 +51,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 
 import {
   createCoreTools, WAKE_MIN_INTERVAL_MS, LEADER_WAKE_WINDOWS, wakeLeaderForReport,
@@ -64,27 +63,6 @@ import { EVT_MEMBER_DISPATCH, EVT_SWARM_REPORT } from '../lib/state/event-types.
 function reading(tag, value) {
   console.log('[notify-wake] ' + tag + ' = ' + JSON.stringify(value));
 }
-
-// ── 宿主核心包根（宿主分片组用；不可解析 ⇒ 该组 skip） ──────────────────────────
-const HOST_ROOT_CANDIDATES = [
-  process.env.DSH_CORE_ROOT,
-  'D:/Program Files/npm-global/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai',
-];
-
-function resolveHostRoot() {
-  for (const root of HOST_ROOT_CANDIDATES) {
-    if (!root) continue;
-    try {
-      if (fs.existsSync(path.join(root, 'dsh-agent-loop', 'lib', 'index.js'))) return root;
-    } catch { /* 候选无效，继续 */ }
-  }
-  return null;
-}
-
-const HOST_ROOT = resolveHostRoot();
-const HOST_SKIP = HOST_ROOT === null;
-const HOST_SKIP_REASON = '宿主核心包根不可解析（需 dsh 发行目录含 dsh-agent-loop）⇒ 宿主分片组 skip；其余六组无条件执行';
-const loadHost = (pkg) => import(pathToFileURL(path.join(HOST_ROOT, pkg, 'lib', 'index.js')).href);
 
 // ── 夹具：批次 + `member.dispatch` 绑定（与 `lib/engine/dispatch.js#laneBindingOf` 同源） ──
 const OWNER = 'sess-leader';
@@ -519,206 +497,4 @@ test('⑥ 不回归：未绑定且未自报 batchId ⇒ 仍 best-effort 放行�
   // 结构事实（规格 §4.1 的可达构造在此亦成立）：未绑定且 `session.header` 无 `parentSession`
   //   ⇒ `tgt.sessionId` 退化为 caller 自身 ⇒ 被 `self` 闸拦下。此处是「孤儿会话」形态下的同一闸面。
   assert.equal(r.wake.reason, 'self', '⑥：未绑定 + 无 parentSession ⇒ sessionId 退化 = caller ⇒ self 闸生效（零误唤醒）');
-});
-
-// ══════════════════════════════════════════════════════════════════════════════
-// ⑦ 宿主分片端到端：真 Agent 的 status idle→running / turn/start / user/message
-//    （判据源 G-1 / G-2；不可用时整组 skip —— 其余六组无条件执行，判据不静默失效）
-// ══════════════════════════════════════════════════════════════════════════════
-async function mountHostShard({ withAgents, store, root }) {
-  const { Context } = await loadHost('cordis');
-  const Sessions = (await loadHost('dsh-session')).default;
-  const LlmMod = await loadHost('dsh-llm');
-  const Tools = (await loadHost('dsh-tools')).default;
-  const SysPrompt = (await loadHost('dsh-system-prompt')).default;
-  const Proj = (await loadHost('dsh-session-projection')).default;
-
-  const app = new Context();
-  await app.plugin(Sessions, {});
-  await app.plugin(Proj, {});
-  await app.plugin(LlmMod.default, {});
-  await app.plugin(Tools, { mode: 'native' });
-  await app.plugin(SysPrompt, {});
-  if (withAgents) {
-    const Agents = (await loadHost('dsh-agent')).default;
-    await app.plugin(Agents, {});
-    const AgentLoop = (await loadHost('dsh-agent-loop')).default;
-    await app.plugin(AgentLoop, { maxParallelToolCalls: 10, agents: [] });
-  }
-  // onto 真工具经**独立 fiber**注册：`inject` 不含 `agents`（复刻 lib/index.js:86 注入面）
-  //   ⇒ handler 必须走 `ctx.get('agents')` 非注入读（这正是被测判据面）。
-  await app.plugin({
-    name: 'onto-notify-wake-under-test',
-    inject: ['tools'],
-    apply(ctx) {
-      for (const t of createCoreTools(ctx, { store, root, config: {} })) ctx.tools.register(t);
-    },
-  }, {});
-  return { app, LlmMod, defineTool: (await loadHost('dsh-tools')).defineTool };
-}
-
-/** 可控 LLM：每轮流被外部 release 阻塞 ⇒ 可稳定观测「唤醒是否开了新轮」。 */
-function installBlockingLlm(LlmMod, app, held) {
-  class BlockingAdapter extends LlmMod.LlmAdapter {
-    stream() {
-      const release = Promise.withResolvers();
-      held.push(release);
-      return (async function* () {
-        await release.promise;
-        yield { type: 'block-start', index: 0, blockType: 'text' };
-        yield { type: 'text-delta', index: 0, text: 'ok' };
-        yield { type: 'finish', reason: 'stop' };
-      })();
-    }
-  }
-  app.llm.registerAdapter(['notifywake'], new BlockingAdapter());
-}
-
-const settleAll = (held) => { held.forEach((r) => r.resolve()); held.length = 0; };
-async function drain(agentsList, held, budgetMs = 5_000) {
-  const started = Date.now();
-  while (Date.now() - started < budgetMs) {
-    settleAll(held);
-    if (agentsList.every((a) => a.status === 'idle')) return true;
-    // eslint-disable-next-line no-await-in-loop
-    await new Promise((r) => setTimeout(r, 20));
-  }
-  return agentsList.every((a) => a.status === 'idle');
-}
-
-test('⑦ 宿主分片端到端（真 Agent）', { skip: HOST_SKIP && HOST_SKIP_REASON, concurrency: false }, async (t) => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'onto-notify-host-'));
-  const store = createStore(root);
-  const BATCH = 'b-host';
-  const SENTINEL = 'WORKER_BODY_SENTINEL_MUST_NOT_APPEAR_IN_WAKE_MSG';
-  const artifactsRoot = seedBatch(store, root, { batchId: BATCH });
-  fs.writeFileSync(path.join(artifactsRoot, 'plan', 'worker-body.md'), SENTINEL, 'utf8');
-
-  const { app, LlmMod } = await mountHostShard({ withAgents: true, store, root });
-  const held = [];
-  installBlockingLlm(LlmMod, app, held);
-
-  const leaderHandle = await app.agents.create({ sessionId: OWNER, agentOptions: { provider: 'notifywake', model: 'notifywake-model' } });
-  const leader = leaderHandle.agent;
-  const callerHandle = await app.agents.create({ sessionId: WORKER, agentOptions: { provider: 'notifywake', model: 'notifywake-model' } });
-  const statusTrail = [];
-  leader.ctx.on('agent/status', (p) => statusTrail.push(p?.status ?? null));
-
-  const turnStarts = () => leader.session.snapshotEvents().filter((e) => e.type === 'turn/start').length;
-  const userMsgs = () => leader.session.snapshotEvents().filter((e) => e.type === 'user/message');
-  const execReport = (args, agent, callId) => app.tools.execute({
-    name: 'swarm_report', arguments: args, callId, signal: new AbortController().signal, agent,
-  });
-
-  reading('⑦ 宿主分片装配', { hostRoot: HOST_ROOT, agentsService: typeof app.get('agents'), leaderRegistered: app.agents.get(OWNER) === leader, leaderStatus: leader.status });
-  assert.equal(app.agents.get(OWNER), leader, '⑦ 前置：Leader 已登记为 live Agent');
-  assert.equal(leader.status, 'idle', '⑦ 前置：Leader 初始 idle');
-
-  // ── ① 阴性基线：不调 handler ⇒ 不唤醒 ────────────────────────────────────────
-  LEADER_WAKE_WINDOWS.clear();
-  await new Promise((r) => setTimeout(r, 300));
-  const baseTurn = turnStarts();
-  const baseMsg = userMsgs().length;
-  reading('⑦ RED① 不调 handler（300ms 观测窗）', { status: leader.status, turnStarts: baseTurn, userMessages: baseMsg, llmCalls: held.length });
-  assert.equal(leader.status, 'idle', '⑦ RED①：不调 handler ⇒ Leader 仍 idle');
-  assert.equal(baseTurn, 0, '⑦ RED①：零 turn/start');
-  assert.equal(baseMsg, 0, '⑦ RED①：零 user/message');
-  assert.deepEqual(held, [], '⑦ RED①：零 LLM 轮（空集契约：整数组逐项）');
-
-  // ── ② 触发集外 progress ⇒ 不唤醒（G-2） ─────────────────────────────────────
-  const prog = await execReport({ type: 'progress', summary: '进度', lane: LANE }, callerHandle.agent, 'host-prog');
-  await new Promise((r) => setTimeout(r, 300));
-  reading('⑦ RED①-b progress', { isError: prog.isError, wake: prog.value.wake, statusAfterWindow: leader.status, turnStarts: turnStarts(), llmCalls: held.length });
-  assert.equal(prog.isError, false, '⑦ progress：工具面无错');
-  assert.equal(prog.value.wake.reason, 'type-not-in-wake-set', '⑦ progress：触发集外');
-  assert.equal(leader.status, 'idle', '⑦ progress：Leader 保持 idle');
-  assert.equal(turnStarts(), 0, '⑦ progress：turn/start Δ=0');
-  assert.deepEqual(held, [], '⑦ progress：零 LLM 轮（空集契约：整数组逐项）');
-
-  // ── ③ 防自激（真 Agent 版）：caller === leader ⇒ 不唤醒 ──────────────────────
-  LEADER_WAKE_WINDOWS.clear();
-  const selfRes = await execReport({ type: 'blocked', summary: '自激构造', lane: LANE }, leader, 'host-self');
-  await new Promise((r) => setTimeout(r, 300));
-  reading('⑦ 防自激（真 Agent）', { wake: selfRes.value.wake, status: leader.status, turnStarts: turnStarts(), llmCalls: held.length });
-  assert.equal(selfRes.value.wake.reason, 'self', '⑦ 防自激：caller===leader ⇒ reason=self（真 Agent 路径同判）');
-  assert.equal(turnStarts(), 0, '⑦ 防自激：turn/start Δ=0');
-  assert.deepEqual(held, [], '⑦ 防自激：零 LLM 轮（空集契约：整数组逐项）');
-
-  // ── ④ GREEN：真 Agent idle→running（可观测信号） ─────────────────────────────
-  LEADER_WAKE_WINDOWS.clear();
-  const turnBefore = turnStarts();
-  const msgBefore = userMsgs().length;
-  const green = await execReport({ type: 'blocked', summary: '上游阻塞', artifactPath: 'plan/worker-body.md', lane: LANE }, callerHandle.agent, 'host-green');
-  const opened = await (async () => { const t0 = Date.now(); while (Date.now() - t0 < 4_000) { if (held.length >= 1) return true; await new Promise((r) => setTimeout(r, 20)); } return false; })();
-  const wakeEvt = userMsgs().at(-1);
-  const wakeText = wakeEvt ? (wakeEvt.data?.content ?? []).map((b) => b.text ?? '').join('') : '';
-  reading('⑦ GREEN（真 Agent）', {
-    isError: green.isError, wake: green.value.wake, statusSynchronously: leader.status,
-    opened, turnStarts: turnStarts(), userMessages: userMsgs().length, llmCalls: held.length,
-    wakeMessageText: wakeText, statusTrail: [...statusTrail],
-  });
-
-  assert.equal(green.isError, false, '⑦ GREEN：真 ToolRuntime 不判错（`wake` 键已在 output.schema 同改）');
-  assert.equal(green.value.wake.woke, true, '⑦ GREEN：handler 被调 ⇒ 唤醒路径被触发');
-  assert.equal(opened, true, '⑦ GREEN：观测到 Leader 开了新 turn（LLM 轮已发起）');
-  assert.equal(turnStarts(), turnBefore + 1, '⑦ GREEN：会话 turn/start Δ=+1');
-  assert.equal(userMsgs().length, msgBefore + 1, '⑦ GREEN：会话 user/message Δ=+1（唤醒留痕）');
-  assert.ok([...statusTrail].includes('running'), '⑦ GREEN：agent/status 观测到 running');
-  assert.ok(wakeText.startsWith('[swarm] ' + BATCH + '/' + LANE + ' blocked：'), '⑦ GREEN：唤醒消息文本 = 元数据摘要');
-  assert.equal(wakeText.includes(SENTINEL), false, '⑦ G-11：消息**零复制 worker 产物正文**（哨兵在产物文件内，不得进消息）');
-  assert.equal(wakeText.includes('产物：plan/worker-body.md'), true, '⑦ G-11：artifactPath 属允许元数据（以「产物：」行给出）');
-
-  reading('⑦ GREEN 收尾前读数', { turnStarts: turnStarts(), userMessages: userMsgs().length, wakeText });
-  assert.equal(await drain([leader], held), true, '⑦ 收尾：GREEN 的轮跑完回到 idle（后续组基线干净）');
-  reading('⑦ GREEN 收尾', { status: leader.status, turnStarts: turnStarts(), llmCalls: held.length });
-
-  // ── ⑤ 窗内节流（真 Agent 版）：N=10 ⇒ 唤醒 1 次、turn/start +1 ───────────────
-  LEADER_WAKE_WINDOWS.clear();
-  const beforeTurn = turnStarts();
-  const beforeCalls = held.length;
-  const wakes = [];
-  for (let i = 0; i < 10; i += 1) {
-    // eslint-disable-next-line no-await-in-loop
-    const r = await execReport({ type: 'blocked', summary: '窗内 #' + i, lane: LANE }, callerHandle.agent, 'host-w' + i);
-    wakes.push(r.value.wake);
-  }
-  await (async () => { const t0 = Date.now(); while (Date.now() - t0 < 4_000) { if (held.length > beforeCalls) return; await new Promise((r) => setTimeout(r, 20)); } })();
-  reading('⑦ 窗内 N=10（真 Agent）', {
-    wakes, wokeCount: wakes.filter((w) => w.woke).length,
-    turnStartsDelta: turnStarts() - beforeTurn, llmTurnsDelta: held.length - beforeCalls,
-  });
-  assert.equal(wakes.filter((w) => w.woke).length, 1, '⑦ 节流：N=10 ⇒ 唤醒恰 1 次（真 Agent 路径同判）');
-  assert.equal(turnStarts() - beforeTurn, 1, '⑦ 节流：Leader turn/start 仅 +1（N 报 ≠ N 轮）');
-  assert.equal(held.length - beforeCalls, 1, '⑦ 节流：LLM 轮仅 +1');
-
-  // ── ⑥ 无回环：批事件计数 = 绑定路 handler 调用次数 ───────────────────────────
-  const evtCount = reportEventsOf(store, OWNER, BATCH).length;
-  reading('⑦ 批事件计数', { evtCount, boundCallsExpected: 1 /*progress*/ + 1 /*GREEN*/ + 10 /*throttle*/ });
-  assert.equal(evtCount, 12, '⑦ 无回环：绑定路 12 次 handler ⇒ EVT_SWARM_REPORT 恰 12（无自增）');
-
-  // ── ⑦ 生产形态：lane worker **自身 running** 时回报（`swarm_report` 的真实调用时序） ──
-  assert.equal(await drain([leader], held), true, '⑦ 前置：Leader 回 idle（窗可再开）');
-  LEADER_WAKE_WINDOWS.clear();
-  const waitFor = async (pred, budgetMs = 4_000) => {
-    const t0 = Date.now();
-    while (Date.now() - t0 < budgetMs) {
-      if (pred()) return true;
-      // eslint-disable-next-line no-await-in-loop
-      await new Promise((r) => setTimeout(r, 20));
-    }
-    return pred();
-  };
-  callerHandle.agent.followup(LlmMod.createUserMessage({ content: [{ type: 'text', text: 'worker 轮（seed）' }], source: { kind: 'user' } }));
-  const callerRunning = await waitFor(() => callerHandle.agent.status === 'running');
-  const midTurn = await execReport({ type: 'blocked', summary: 'worker mid-turn 回报', lane: LANE }, callerHandle.agent, 'host-midturn');
-  reading('⑦ 生产形态（调用方 running）', {
-    callerRunning, callerStatus: callerHandle.agent.status, batchId: midTurn.value.batchId,
-    unbound: midTurn.value.unbound, wake: midTurn.value.wake,
-  });
-  assert.equal(callerRunning, true, '⑦ 生产形态：worker 确在 running（真实时序 = mid-turn 内调工具）');
-  assert.equal(midTurn.value.batchId, BATCH, '⑦ 生产形态：running 期 `exec.agent` 仍解析出绑定 ⇒ 批次/Leader 会话可解析');
-  assert.equal(midTurn.value.unbound, false, '⑦ 生产形态：绑定命中（`member.dispatch` 反查不因 caller running 失效）');
-  assert.equal(midTurn.value.wake.woke, true, '⑦ 生产形态：running 期回报同样唤醒 Leader');
-
-  assert.equal(await drain([leader, callerHandle.agent], held), true, '⑦ 最终收尾：全部 Agent 回 idle');
 });

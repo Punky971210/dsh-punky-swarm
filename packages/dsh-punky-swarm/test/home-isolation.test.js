@@ -93,6 +93,10 @@ import { MANIFEST_REL } from '../lib/assets.js';
 //   （`normPath` / `sameFace` / `toPosix`）全部从那里导入 ⇒ 本文件内**零定义**。
 //   ⚠ `liveFaceExcluded` 仍在本文件内，它用 `normPath` —— 靠本行导入即可工作。
 import { normPath, sameFace, toPosix, g1Verdict, attributionVerdict, faceDiff, g2Verdict } from './helpers/verdicts.mjs';
+// 批 `punky-dep-link-repair` / lane `e3-subproc`（P-4）：`--import` 只作用于主测试进程，`spawnSync` 派生的
+// 子进程不继承 ⇒ 本文件的 5 个 `spawnToFiles` 调用点（`:614/:783/:811/:1934/:2156`）全传 `process.execPath`，
+// 其被测目标（机制探针 / 守卫子进程）会 import `lib/index.js`（`INDEX_URL`）⇒ 子进程侧必须自带回退钩子。
+import { hostDepFallbackImportArgs } from './helpers/host-dep-fallback.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PACKAGE_ROOT = path.resolve(HERE, '..');
@@ -528,6 +532,19 @@ function emitAndGate(results, ctx = {}) {
   return sum;
 }
 
+/**
+ * 子进程 argv 装配（P-4）：node 目标（`bin === process.execPath`）必须携带宿主依赖回退钩子。
+ * 插入位置 = 既有前导 `--import <url>` 对**之后** —— `--import` 的求值顺序 = 书写顺序，
+ * 隔离面必须最前（本批约束 C-7：`isolated-home.preload.mjs:83-87` 在取值时机前改写 home 环境）。
+ * 非 node 目标（本函数形参可传任意 bin）原样返回，不向非 node 进程注入 node 专有旗标。
+ */
+function withHostDepHook(bin, args) {
+  if (bin !== process.execPath) return args;
+  let i = 0;
+  while (i + 1 < args.length && args[i] === '--import') i += 2;
+  return [...args.slice(0, i), ...hostDepFallbackImportArgs(), ...args.slice(i)];
+}
+
 /** 用文件承接子进程 stdio（不依赖管道），返回 {status, out}。 */
 function spawnToFiles(bin, args, env, dir) {
   const outFile = path.join(dir, 'child-out.txt');
@@ -541,7 +558,7 @@ function spawnToFiles(bin, args, env, dir) {
     // 并以 0 退出，等于子进程什么也没跑）。
     const childEnv = { ...process.env, ...env };
     for (const k of Object.keys(childEnv)) if (k.startsWith('NODE_TEST_')) delete childEnv[k];
-    status = spawnSync(bin, args, { cwd: PACKAGE_ROOT, env: childEnv, stdio: ['ignore', outFd, errFd] }).status;
+    status = spawnSync(bin, withHostDepHook(bin, args), { cwd: PACKAGE_ROOT, env: childEnv, stdio: ['ignore', outFd, errFd] }).status;
   } finally {
     fs.closeSync(outFd);
     fs.closeSync(errFd);

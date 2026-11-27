@@ -41,6 +41,9 @@ import { fileURLToPath } from 'node:url';
 // R-5@techdebt2：夹具子进程**不继承**主测试进程的 `--import` ⇒ 解析钩子显式注入 argv
 //   （惰性回退：本地可解析时零介入；本站点当前实测不受影响，注入属按同一规则的防御面，见 lane 产物 proof/03）
 import { hostDepFallbackImportArgs } from './helpers/host-dep-fallback.mjs';
+// E5-2（批 punky-dep-link-repair · P-7 基线连带面）：cli-8 的 sha tripwire 在旧基线删除后**显式 RED**
+//   —— 只借用统一消息构造器，不引入任何读盘行为（本文件全程不得触碰真基线，见下）。
+import { baselineMissingMessage } from './helpers/baseline-guard.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
@@ -209,7 +212,12 @@ test('cli-7 fail-closed：`--reason ""` 空事由 ⇒ 拒绝（空事由等于�
 
 // ── 5. 仓库真基线护栏（tripwire）：本文件全程不得触碰真基线 ──────────────
 test('cli-8 护栏：仓库 `baselines/test-baseline.json` 全程未被本用例改写', () => {
-  assert.notEqual(REAL_BASELINE_SHA, null, '仓库基线必须已入库（缺则本护栏失去对象）');
+  // E5-2：旧基线已按 Q-B 删除 ⇒ 本护栏**显式 RED**（缺则不是「跳过」而是「红且可归因」）。
+  assert.notEqual(
+    REAL_BASELINE_SHA,
+    null,
+    baselineMissingMessage('cli-8 仓库真基线 sha 护栏') + '（缺则本护栏失去对象）',
+  );
   const now = sha16(fs.readFileSync(path.join(ROOT, BASELINE_REL)));
   assert.equal(now, REAL_BASELINE_SHA, '真基线 sha256 与本用例启动时一致（夹具隔离生效）');
 });
