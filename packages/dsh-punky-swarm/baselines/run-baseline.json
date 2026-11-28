@@ -1,6 +1,6 @@
 {
   "coord": {
-    "casesBase": 2521,
+    "casesBase": 2539,
     "engineVersion": "0.6.2",
     "hostHostVersion": null,
     "hostKernel": "2.0.24-next",
@@ -35,19 +35,18 @@
     "capture": {
       "chainMode": "full",
       "coordReadable": 5,
-      "coordTotal": 6,
+      "coordTotal": 7,
       "notes": [
-        "登记集为空集且 validateRegistry 已接受（空集合法：任何红都记为新增红）",
-        "track1 量值为**落盘后绿态**：采集时刻有 5 条 B-* 守卫因基线缺席而显式 RED（设计内），落盘后即转绿；按 Leader 裁决 D-2 记绿态，否则基线会自带 5 条不在空登记集里的红名集、使守卫判 NEW_RED 自相矛盾",
-        "track1.exitCode 来源：test-chain 纯函数面（等价 --segments=tests）与全链实测两面交叉核对",
-        "反向对照 observedExitCode 由 Leader 在真宿主内实测填入（suite_selfcheck 带 probeArgs{limit:1.5} ⇒ exitCode=1、schema-compile=fail）"
+        "登记集为空集且 `validateRegistry` 已接受（空集合法：任何红都记为新增红）",
+        "track1.exitCode 来源：test-chain 纯函数面（等价 `--segments=tests`）",
+        "track1.exitCode 来源：全链实测（`test-chain.mjs --segments=<scripts.test>`）"
       ],
-      "track1Source": "measured-post-landing",
-      "track2Source": "render"
+      "track1Source": "measured",
+      "track2Source": "raw"
     },
-    "generatedAt": "2026-11-27T14:25:47.122Z",
+    "generatedAt": "2026-11-28T08:10:51.844Z",
     "generator": "scripts/dev/baseline-capture.mjs",
-    "reason": "A-2 首次重冻：旧词法基线已按 Q-B 全废删除；甲′ 批后引擎零宿主静态 import、真机自检四类全 pass；本基线为双轨（轨一 plain-node 全量 / 轨二宿主自检），绑定解析源与版本坐标，判据按名集不按计数"
+    "reason": "待 Leader 填写重冻事由（采集器不代填：baselines/** 单写者 = Leader，C-1）"
   },
   "redRegistry": {
     "count": 0,
@@ -55,12 +54,12 @@
   },
   "schemaVersion": 1,
   "track1": {
-    "cases": 2521,
+    "cases": 2539,
     "exitCode": 0,
     "fail": 0,
     "failNames": [],
-    "files": 277,
-    "pass": 2516,
+    "files": 281,
+    "pass": 2534,
     "skipped": 1,
     "todo": 4
   },
@@ -92,19 +91,13 @@
     {
       "field": "hostHostVersion",
       "level": "advisory",
-      "reason": "引擎侧无宿主包解析面（@deepseek-ai/dsh-tools / cordis 在 plain node 下均 MODULE_NOT_FOUND），渲染文本面亦不含 binding 的 readout.hostVersion ⇒ 唯一合法来源是 --track2=<原始 JSON>。按 Leader 裁决（同 Q-3 法）降为 advisory：不参与坐标比对、不阻断，轨二仍可判 0",
+      "reason": "引擎侧无宿主包解析面（`@deepseek-ai/dsh-tools` / `@deepseek-ai/cordis` 在 plain node 下均 MODULE_NOT_FOUND），渲染文本面亦不含 `checks[binding].readout.hostVersion` ⇒ 唯一合法来源是 `--track2=<原始 JSON>`（C-7 禁手抄）",
       "track": "track2"
     },
     {
       "field": "hostScopeVersion",
       "level": "advisory",
-      "reason": "引擎侧无 @deepseek-ai/dsh-scope 的 package.json 解析面（node_modules 无该包）；按 Leader 裁决 Q-3=A 降为 advisory：不参与坐标比对、不阻断，轨二仍可判 0",
-      "track": "track2"
-    },
-    {
-      "field": "track2.checks[].readout",
-      "level": "advisory",
-      "reason": "渲染文本面只给 id=status 汇总，不含逐项 readout ⇒ readout 面未取到（如需，改用 --track2=<原始 JSON>）",
+      "reason": "引擎侧无 `@deepseek-ai/dsh-scope` 的 package.json 解析面（node_modules 无该包）；按 Leader 裁决 Q-3=A 降为 advisory：不参与坐标比对、不阻断，轨二仍可判 0",
       "track": "track2"
     }
   ]
