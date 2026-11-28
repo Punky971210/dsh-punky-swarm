@@ -47,7 +47,7 @@
 | A2 | `evidence-guard` | `scripts/evidence-guard.mjs` 711 行 | `npm test` **末尾钩子** | **有，且是全仓最强的**：`RED-1`~`RED-4` 反伪造构造、`L3-AC-2b 变①` 空目标集必须 RED、`变⑥` 正负同口径、`对照组：无 env 时结论为 RED`（`test/test-evidence-guard.test.js:375`） | `npm test` 红 | **是**：A/B 两侧均**运行期计算**（`A=273` / `B=273` 实测），不写死期望值；`S1/S2` 自校验 | 覆盖完整性判据 | 保留。这是本仓唯一「判据自身有对照组」的范本，其他判据应照此写 |
 | A3 | `baseline 棘轮` | `baselines/test-baseline.json` + `test/test-baseline.test.js` | `npm test` | **有**：`baseline-snapshot-cli.test.js:236` 断言 `RED：用例数低于基线` 这条 stderr，即证明该判据会红；本会话实测过一次真红（删 1 条断言 ⇒ 5 项全红） | `npm test` 红 | **是**：读数由 `baseline-snapshot-core` 现算，非写死 | 数量断言（棘轮，**绑定"禁静默删断言"这一功能**） | 保留。本条是「数量断言**绑定功能**」的合法范例——它绑定的是治理功能本身 |
 | A4 | CI `gen-root-pkg --check` | `scripts/gen-root-pkg.mjs` | CI（**本地不跑**） | **有**：漂移时打印前 20 行差异并 exit 1（`ci.yml` 注释原文）；**是否跑过真红**＝未核 | CI 红 | **是**：比对派生层与真源 | 结构断言 | 保留。注意本地可绕过（V-3 可绕过面） |
-| A5 | CI `fragility --check` | `scripts/audit/fragility.mjs` 1622 行 | CI（**本地不跑**，需手跑 `npm run fragility:check`） | **有**：`--selftest` 正样本 13/13 · 负样本 5/5 · 干扰项 7/7；本会话实测 `--check` exit 0 且「改一条已登记行 ⇒ 旧机制必红、新机制仍绿」的对照成立 | CI 红（本地红只有人主动跑） | **是**：blocking = 未登记 P1 命中数，实算 | 结构断言 + 登记豁免 | 保留。⚠ 本地可绕过面见 V-3 |
+| A5 | CI `fragility --check` | `scripts/audit/fragility.mjs` 1622 行 | CI（**本地不跑**，需手跑 `npm run fragility:check`） | **有**：`--selftest` 正样本 13/13 · 负样本 5/5 · 干扰项 7/7；2026-11-28 实测 `--check` **退出码 1**（4 条存量 `F-line stale-missing` 未登记）；把未登记 P1 全部登记时可转绿（可达构造见批 `punky-r-fixup-20261128` 的 `plan/fixup-spec.md`）且「改一条已登记行 ⇒ 旧机制必红、新机制仍绿」的对照成立 | CI 红（本地红只有人主动跑） | **是**：blocking = 未登记 P1 命中数，实算 | 结构断言 + 登记豁免 | 保留。⚠ 本地可绕过面见 V-3 |
 | A6 | CI 前置（两条，**不是判据**） | `Install dependencies` / `Seed real-home fixture` | CI | — | — | — | 环境前置 | 记录在案，避免被当成「已检查」的条目 |
 
 ### 1.2 有入口·需手动（`package.json` 有 script，但没人自动跑）
@@ -92,7 +92,7 @@
 | E3 | **数量断言** | F-list 48 站点（登记 4）· F-count 5 站点（全登记）· 具名期望表多处于 `test/` | 部分有 | `npm test` 红 | **风险次高**。本仓三次误判均出在此族：全局 `logger.warn` 条数当判据被无关 warn 打穿 / `grep -c` 数数三例实证不可满足 / 注释里的 `GATE_*` 码数量与代码不符 | **不绑定功能的数量断言不建**；已建的列候选 |
 | E4 | **文档检查断言** | `test/integration-comfyui-glue.test.js`（文档防漂移）+ `check-spec-accounting` | 未核 | `npm test` 红 | 是（显式设计的防漂移，不是「测文档」） | 保留。**只允许防漂移用途**；「测试件检验文档内容」不在册 |
 | E5 | **自指判据** | `check-vocab-counts` / `evidence-guard` 的 A≡B / `panel-render` T-S1 | **有**（E5 全部带自证） | `npm test` 红 | 是（运行期核算，无写死期望） | 保留。这是本仓判据质量的高水位，新判据应对齐 |
-| E6 | **fragility 登记面** | `fragility-registry.json` **45 条** | **有**：`--selftest` 13/13 正 · 5/5 负 · 7/7 干扰 | CI 红 | 是。⚠ **匹配口径已于 2026-11-16 改 `file#family`**（原 `file#hitSha8`）：`hitSha8` 降为记录位 + `sha8Drifted` 标记；同键多条打 `registryConflict` 不静默 | 保留。维护：改被登记行后不必重登记（口径已放宽），但 `registryConflict` 出现时须处理 |
+| E6 | **fragility 登记面** | `fragility-registry.json`（**不锚精确条数**：随登记增删而变；2026-11-28 实测 **44 条**，同批 `punky-r-fixup-20261128` 登记第 5 条 P1 后为 45 条；匹配键 `file#family`） | **有**：`--selftest` 13/13 正 · 5/5 负 · 7/7 干扰 | CI 红 | 是。⚠ **匹配口径已于 2026-11-16 改 `file#family`**（原 `file#hitSha8`）：`hitSha8` 降为记录位 + `sha8Drifted` 标记；同键多条打 `registryConflict` 不静默 | 保留。维护：改被登记行后不必重登记（口径已放宽），但 `registryConflict` 出现时须处理 |
 
 ---
 
@@ -133,7 +133,7 @@ cd packages/dsh-punky-swarm
 node scripts/asset-ratio.mjs
 
 # 判据门
-node scripts/audit/fragility.mjs --check      # ⇒ exit 0（未登记 P1 = 0）
+node scripts/audit/fragility.mjs --check      # 退出码 = 未登记 P1 是否为 0（2026-11-28 实测 1：4 条存量 F-line stale-missing）
 node scripts/audit/fragility.mjs --selftest   # ⇒ 正 13/13 · 负 5/5 · 干扰 7/7
 
 # 全量测试（约 47s）

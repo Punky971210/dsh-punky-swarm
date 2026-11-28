@@ -228,10 +228,10 @@
 
 | 面 | 读数（2026-11-28 当场实跑） |
 | --- | --- |
-| 行号漂移事实 | `test/install-selfcheck.test.js:60` 实测 = `for (const e of fs.readdirSync(dir, { withFileTypes: true })) {`，属 `:56-73` 的 `snapshotTree` 只读快照函数，**与恒真断言无关** ⇒ 台账原记的「`:60` 恒真」**按行号已不可核** |
-| 全文规模 | **183 行**，`node:test` 用例 4 条：`I-6(a)`、`I-6(b)`、`I-6(c)`、`I-6(d)` |
+| 锚点（符号/文本，不记行号） | 文件内 `function snapshotTree(root)` 的函数体含 `for (const e of fs.readdirSync(dir, { withFileTypes: true })) {` 循环，且循环体内有目录递归 `walk(p)` 与文件收集 `out.push([p, sha(fs.readFileSync(p))])` ⇒ 它是**只读快照函数**、**与恒真断言无关**；台账原记的「`:60` 恒真」**按行号已不可核**（行号随任何无关改动漂移，禁按行号去核） |
+| 全文规模 | **不记绝对行数**（行数随任何无关改动漂移，需要时用探针现算）；`node:test` 用例 4 条：`I-6(a)`、`I-6(b)`、`I-6(c)`、`I-6(d)` |
 | 恒真形态扫描 | 7 条形态正则（`assert.ok(true)` / `assert.equal(true,true)` / `assert.equal(1,1)` / `deepEqual([],[])` / `.length>=0` / `assert.equal(assert.*)` / `assert.ok(x===x)`）⇒ **0 命中** |
-| 历史佐证 | `:169` 留有「**已删断言**（D 夹具自证）… 原文 `assert.ok(gaps.length > 0, …)`」注释 ⇒ 该文件确曾有过自证型断言，已按 D 夹具自证口径删除 |
+| 历史佐证 | 文件内含注释 `// 已删断言（D 夹具自证）…`（原文 `assert.ok(gaps.length > 0, …`）⇒ 该文件确曾有过自证型断言，已按 D 夹具自证口径删除 |
 
 **判定：已不存在**（不是「漂移到别处仍在」，是确实无恒真形态；且**不要**按行号去核 —— 行号已漂）。
 

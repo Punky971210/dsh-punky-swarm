@@ -91,9 +91,9 @@ export function buildMember(cx) {
           // 【R-6】文案须与门面一致：`merged` 只是**不被本门**（GATE_SETTLE_NOTE_MISSING）约束，
           //   其 note 由空产物门（GATE_SETTLE_EMPTY_OUTPUT 的 note 轴）单独判非空 ⇒ merged 照样必须带结论性 note。
           //   旧句只枚举了四面（Exit/Targets/Command/needHuman），漏了空产物门，读者会误推断「merged 可空 note」。
-          // 【R-6 精度面】门数禁凭记忆写：`runMergedGateChain` 实装 **8 道有序门**（实测行号：
-          //   exit@185 → targets@195 → command@207 → needHuman@228 → 空产物@246 → checkpoints@265
-          //   → 验收项覆盖反查@287 → handoff@305）；文案列举与之逐项对齐，完整门集仍以源码实装为准。
+          // 【R-6 精度面】门数禁凭记忆写：`runMergedGateChain` 实装 **8 道有序门**（按门名锚、**不记行号**：
+          //   checkExitGate → checkTargetsGate → checkCommandGate → checkNeedHumanGate → checkSettleOutputGate
+          //   → checkCheckpointsSettleGate → checkAcceptanceCoverage → checkSettleHandoffGate）；门名门序逐项对齐，完整门集以实装为准。
           + '注：`merged` **不**受 `GATE_SETTLE_NOTE_MISSING` 约束（本门只管 failed/skipped/conflict），'
           + '但其 note 由**空产物门**（`GATE_SETTLE_EMPTY_OUTPUT` 的 `note` 轴）**单独判非空** —— '
           + 'merged 同样必须带结论性 note，空 note 会被该门拒。'

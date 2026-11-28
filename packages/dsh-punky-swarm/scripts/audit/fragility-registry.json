@@ -686,6 +686,18 @@
       "addedAt": "2026-11-23",
       "addedBy": "batch/punky-ci-green-20261123",
       "review": "2027-02-23"
+    },
+    {
+      "id": "test/acceptance-waiver-event.test.js#aa2398ff#F-path",
+      "file": "test/acceptance-waiver-event.test.js",
+      "family": "F-path",
+      "hitSha8": "aa2398ff",
+      "lineAtRegistration": 52,
+      "reason": "authoritative-source",
+      "note": "按字面路径读真源做断言：目标 lib/state/store/member-gates.js 改名/拆分时本应红（readFileSync 抛 ENOENT，或成对断言 src.includes('EVT.EVT_ACCEPTANCE_WAIVER')===true 失配），这是期望失效而非脆点；故登记接受。",
+      "addedAt": "2026-11-28",
+      "addedBy": "batch/punky-r-fixup-20261128",
+      "review": "2027-02-28"
     }
   ]
 }
