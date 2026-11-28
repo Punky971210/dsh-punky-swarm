@@ -1,6 +1,6 @@
 {
   "coord": {
-    "casesBase": 2539,
+    "casesBase": 2542,
     "engineVersion": "0.6.2",
     "hostHostVersion": null,
     "hostKernel": "2.0.24-next",
@@ -44,7 +44,7 @@
       "track1Source": "measured",
       "track2Source": "raw"
     },
-    "generatedAt": "2026-11-28T08:10:51.844Z",
+    "generatedAt": "2026-11-28T11:49:07.775Z",
     "generator": "scripts/dev/baseline-capture.mjs",
     "reason": "待 Leader 填写重冻事由（采集器不代填：baselines/** 单写者 = Leader，C-1）"
   },
@@ -54,12 +54,12 @@
   },
   "schemaVersion": 1,
   "track1": {
-    "cases": 2539,
+    "cases": 2542,
     "exitCode": 0,
     "fail": 0,
     "failNames": [],
     "files": 281,
-    "pass": 2534,
+    "pass": 2537,
     "skipped": 1,
     "todo": 4
   },
