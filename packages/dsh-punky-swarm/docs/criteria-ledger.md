@@ -49,6 +49,7 @@
 | A4 | CI `gen-root-pkg --check` | `scripts/gen-root-pkg.mjs` | CI（**本地不跑**） | **有**：漂移时打印前 20 行差异并 exit 1（`ci.yml` 注释原文）；**是否跑过真红**＝未核 | CI 红 | **是**：比对派生层与真源 | 结构断言 | 保留。注意本地可绕过（V-3 可绕过面） |
 | A5 | CI `fragility --check` | `scripts/audit/fragility.mjs` 1622 行 | CI（**本地不跑**，需手跑 `npm run fragility:check`） | **有**：`--selftest` 正样本 13/13 · 负样本 5/5 · 干扰项 7/7；2026-11-28 实测 `--check` **退出码 0**（未登记 P1 = 0）—— 原先那 4 条存量 `F-line stale-missing` 已由同批**改造夹具**消除（`test/provider-facade-guard.test.js` 的合成夹具路径改运行期拼接，断言面不减少、`fragility-registry.json` 未动）；⚠ **`exit 0` 不是恒真**：未登记 P1 > 0 时仍 `exit 1`（可达构造 = 新增任一未登记 P1；历史读数「4 条存量 ⇒ exit 1」见批 `punky-r-fixup-20261128` 的 `plan/fixup-spec.md`），**且禁以「批量登记清零」代替改造缺陷**（见 §1.2 B1 行）；「改一条已登记行 ⇒ 旧机制必红、新机制仍绿」的对照仍成立 | CI 红（本地红只有人主动跑） | **是**：blocking = 未登记 P1 命中数，实算 | 结构断言 + 登记豁免 | 保留。⚠ 本地可绕过面见 V-3 |
 | A6 | CI 前置（两条，**不是判据**） | `Install dependencies` / `Seed real-home fixture` | CI | — | — | — | 环境前置 | 记录在案，避免被当成「已检查」的条目 |
+| A7 | **装配面验证** | 预设加载 / 钩子接线 / 热更后装配正确性 | — | — | — | — | **不在本仓维护** | **明确不维护**（2026-11-28 用户裁决）：该面由 **DSH 插件安装方式**承担检验，插件不再维护此项。本仓只负责「工具能注册 / schema 能编译 / 门码自洽 / 用例全绿」。⚠ **读者勿把本仓「全绿」读作「装配正确」**；`reports/decision-20261127-host-dep-decouple.md` 净损族分解中的装配/热更/钩子族属**有意放弃**，**非欠账**。此条存在的意义就是防误判：入册前本会话曾把该缺口反复报为「必须补的判据真空」 |
 
 ### 1.2 有入口·需手动（`package.json` 有 script，但没人自动跑）
 
