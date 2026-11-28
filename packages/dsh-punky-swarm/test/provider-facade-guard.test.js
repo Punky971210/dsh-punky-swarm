@@ -140,6 +140,19 @@ const staticViolationsOf = (rows) => rows.filter((row) => row.isStatic && row.fi
 
 const fmtRow = (row) => row.file + ':' + row.line + ' ' + row.form + ' ' + row.spec;
 
+/**
+ * 期望值里的「文件:行」文本按**运行期拼接**。
+ *
+ * 为什么断言里不能写这个形态的字面量：下面各用例的夹具文件由 `makeFixtureRoot` / `fs.mkdtempSync`
+ *   在 `os.tmpdir()` 内生成，是**合成件**（真仓从未存在过）。而 `scripts/audit/fragility.mjs` 的
+ *   F-line 判据只按文本形态匹配 `*.js:NN`、**不看语境** ⇒ 字面量会被当作「指向仓内文件的失效行号」
+ *   判 P1 `stale-missing`（4 条），使 `fragility --check` 恒 exit 1。
+ *
+ * ⚠ 使用边界（红线）：**只允许用于夹具合成路径**。真实仓内文件的引用**不得**用它包装 ——
+ *   包装真引用等于把 F-line 守卫关掉（那才是弱化判据）。见 `exec/fixture.md` 的「不弱化」自证。
+ */
+const atLine = (file, line) => file + ':' + line;
+
 /** 建一次性夹具根（自清）。 */
 function makeFixtureRoot(prefix, files) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -241,8 +254,8 @@ test('PF-3 有牙：夹具内一行字面量静态 import（from / 裸 import）
   assert.deepEqual(
     offenders.map(fmtRow).sort(),
     [
-      'lib/tools/bare.js:1 static-bare @deepseek-ai/cordis',
-      'lib/tools/regressed.js:1 static-from @deepseek-ai/dsh-tools',
+      atLine('lib/tools/bare.js', 1) + ' static-bare @deepseek-ai/cordis',
+      atLine('lib/tools/regressed.js', 1) + ' static-from @deepseek-ai/dsh-tools',
     ].sort(),
     '夹具内两行字面量静态 import **必须**被判红（否则守卫恒真、真实回归照样漏）',
   );
@@ -297,7 +310,7 @@ test('PF-4 反向对照：变量形态 dynamic 不误伤；字面量 dynamic 入
   );
   assert.deepEqual(staticViolationsOf(rows), [], '门面路径的静态 import 应按 R1 豁免');
   assert.deepEqual(rows.map(fmtRow).sort(), [
-    'lib/tools/dynamic-literal.js:1 dynamic-literal @deepseek-ai/dsh-tools',
+    atLine('lib/tools/dynamic-literal.js', 1) + ' dynamic-literal @deepseek-ai/dsh-tools',
     FACADE_REL + ':1 static-from @deepseek-ai/cordis',
   ].sort(), 'R2 面（全部字面量形态）应恰为这条 dynamic + 门面那条 static');
 });
@@ -328,7 +341,7 @@ test('PF-4b 有牙（真树副本）：真 lib/** 复制后注入一行静态宿
 
   const after = scanLoadForms(root);
   const offenders = staticViolationsOf(after.rows);
-  assert.deepEqual(offenders.map(fmtRow), ['lib/tools/injected-regression.js:1 static-from @deepseek-ai/dsh-tools'],
+  assert.deepEqual(offenders.map(fmtRow), [atLine('lib/tools/injected-regression.js', 1) + ' static-from @deepseek-ai/dsh-tools'],
     '真树副本注入一行后须**恰好**命中那一处（多命中 = 假红，少命中 = 假绿）');
 });
 

@@ -47,19 +47,40 @@ import { createTrajectoryBridge } from '../lib/bridge/trajectory.js';
 const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => readFileSync(path.join(PKG_ROOT, rel), 'utf8');
 
-/** 从任意源码文本里抽出指定函数声明的**原文**（括号扫描；不剥注释，只按大括号配平）。 */
-function extractFunction(src, signature) {
+/** 函数体外壳的区间：`start`（签名起点）/ `bodyOpen`（花括号体起点）/ `end`（尾后一位）三下标。
+ *
+ *  ⚠ **先配平圆括号、再取花括号**：`f(a, { x, y })` 的首个 `{` 是**解构参数**、不是函数体。
+ *  旧写法直接 `indexOf('{', start)`，对 `runMergedGateChain(batch, { sessionId, … })` 会抽到参数表
+ *  （实测抽出 0 门）—— 再叠「另一侧也抽空」就成了 `deepEqual([], [])` **恒绿**（本仓「断言空集」历史坑）。
+ */
+function functionBodyRange(src, signature) {
   const start = src.indexOf(signature);
   if (start === -1) return null;
+  let paren = 0;
+  let bodyOpen = -1;
+  for (let i = src.indexOf('(', start); i >= 0 && i < src.length; i += 1) {
+    if (src[i] === '(') paren += 1;
+    else if (src[i] === ')') {
+      paren -= 1;
+      if (paren === 0) { bodyOpen = src.indexOf('{', i); break; }
+    }
+  }
+  if (bodyOpen === -1) return null;
   let depth = 0;
-  for (let i = src.indexOf('{', start); i < src.length; i += 1) {
+  for (let i = bodyOpen; i < src.length; i += 1) {
     if (src[i] === '{') depth += 1;
     else if (src[i] === '}') {
       depth -= 1;
-      if (depth === 0) return src.slice(start, i + 1);
+      if (depth === 0) return { start, bodyOpen, end: i + 1 };
     }
   }
   return null;
+}
+
+/** 从任意源码文本里抽出指定函数声明的**原文**（不剥注释，只按括号配平）。 */
+function extractFunction(src, signature) {
+  const range = functionBodyRange(src, signature);
+  return range === null ? null : src.slice(range.start, range.end);
 }
 
 // ── T-2a · stripStreamMerges：旧实现（git 原文） vs 单点，24 组等价对拍 ──────────────────
@@ -372,4 +393,270 @@ test('⑨-3 sink 拆分：7 模块俱在、单文件 ≤300 行、无逆层引�
 test('⑨-3 sink 拆分：对外导出面与拆分前逐名一致（消费者零改动）', async () => {
   const mod = await import('../lib/auditlog/sink.js');
   assert.deepEqual(Object.keys(mod).sort(), SINK_PUBLIC);
+});
+
+// ── 【N-04 · 2026-11-28】门集大小与门序的双侧机检（注释宣称 vs 实装）──────────────────────────
+//   被检命题：`lib/state/store/member.js` 注释里**宣称**的门名门序，必须与
+//   `lib/state/store/member-gates.js#runMergedGateChain` **实装**的门名门序逐项相等。
+//   此前该命题**无任何机器判据**：验收只判「8 个门名 `includes`（子集在场）」⇒ 门链新增第 9 门、
+//   或门序重排时，注释会安静地不成立而探针仍绿 —— 门集**大小轴**与**门序轴**零覆盖。
+//
+//   ── 判据取向（先读，避免把本用例读成「抽一半也算」）────────────────────────────────────
+//   ① **判据只认门名的有序序列**：`deepEqual(appSeq, docSeq)`。行号只进诊断读数、**不进**判据 ——
+//      本仓已因「拿行号当锚」连吃两次亏（行号会随重构漂移，门名门序不会）。
+//   ② 抽取**两步缺一不可**，两步都由下方 2×2 自足夹具实跑证明（不是凭记忆断言）：
+//      · `maskNonCode`：注释/字符串等长遮罩 ⇒ 剔掉注释里 `gates.checkSettleHandoffGate(…)` 诱饵；
+//      · `functionBodyRange`：**先配平圆括号、再取花括号** ⇒ 剔掉 `setPhase` 里的 `checkCompleteGate`
+//        （缺这一步就会抽到 `runMergedGateChain(batch, { … })` 的**解构参数**）。
+//   ③ **空集守卫**：任一侧 0 门 ⇒ 显式 RED，红因写明「抽取失败而非门集为空」（否则两侧抽空
+//      `deepEqual([], [])` 恒绿 —— 本仓反复出现过的形态）。
+//   ④ **锁死实装是期望行为**（N-04 R1）：合法重排门序 / 增删门时须**先**改注释与
+//      `EXPECTED_GATE_ORDER`、**再**改实装；顺序颠倒则本用例红 —— 这正是要的效果（注释不得当第二真源）。
+const GATE_CALL_RE = /gates\.(check[A-Za-z0-9_]*)\s*\(/g;
+
+/** 实装门序棘轮（与注释侧逐项 `deepEqual`；**行号故意不在其中**）。 */
+const EXPECTED_GATE_ORDER = Object.freeze([
+  'checkExitGate',
+  'checkTargetsGate',
+  'checkCommandGate',
+  'checkNeedHumanGate',
+  'checkSettleOutputGate',
+  'checkCheckpointsSettleGate',
+  'checkAcceptanceCoverage',
+  'checkSettleHandoffGate',
+]);
+
+/** 读两个被判源文件（两侧同源取法；读不到即红，不静默空转）。 */
+function gateChainSources() {
+  const appSrc = read('lib/state/store/member-gates.js');
+  const docSrc = read('lib/state/store/member.js');
+  assert.ok(appSrc.length > 0 && docSrc.length > 0, '被判源文件必须可读（读不到即红，不静默空转）');
+  return { appSrc, docSrc };
+}
+
+/** 等长遮罩：注释与字符串/模板**内容**替换为空格（保留换行）⇒ 下标与原串 1:1，行号可直接回算。 */
+function maskNonCode(src) {
+  const out = src.split('');
+  const blank = (i) => { if (i >= 0 && i < out.length && out[i] !== '\n') out[i] = ' '; };
+  let i = 0;
+  while (i < src.length) {
+    const c = src[i];
+    const n = src[i + 1];
+    if (c === '/' && n === '/') { // 行注释
+      while (i < src.length && src[i] !== '\n') { blank(i); i += 1; }
+      continue;
+    }
+    if (c === '/' && n === '*') { // 块注释
+      blank(i); blank(i + 1); i += 2;
+      while (i < src.length && !(src[i] === '*' && src[i + 1] === '/')) { blank(i); i += 1; }
+      blank(i); blank(i + 1); i += 2;
+      continue;
+    }
+    if (c === '"' || c === "'" || c === '`') { // 字符串 / 模板字面量（含转义）
+      blank(i); i += 1;
+      while (i < src.length && src[i] !== c) {
+        if (src[i] === '\\') { blank(i); i += 1; }
+        blank(i); i += 1;
+      }
+      blank(i); i += 1;
+      continue;
+    }
+    i += 1;
+  }
+  return out.join('');
+}
+
+/** 实装侧：在 `runMergedGateChain` 的**函数体**内按出现序抽门名（行号仅诊断，不参与判据）。 */
+function appGateOrder(src) {
+  const masked = maskNonCode(src);
+  const range = functionBodyRange(masked, 'function runMergedGateChain');
+  if (range === null) return { gates: [], lines: [], failed: '函数体未找到（function runMergedGateChain）' };
+  const gates = [];
+  const lines = [];
+  for (const m of masked.slice(range.bodyOpen, range.end).matchAll(GATE_CALL_RE)) {
+    gates.push(m[1]);
+    lines.push(masked.slice(0, range.bodyOpen + m.index).split('\n').length);
+  }
+  return { gates, lines, failed: null };
+}
+
+const DOC_GATE_ANCHOR = '`runMergedGateChain` 实装';
+const DOC_DECLARED_RE = /实装\s*\*\*(\d+)\s*道有序门\*\*/;
+const DOC_GATE_NAME_RE = /check[A-Z][A-Za-z0-9]*/g;
+
+/** 注释侧：定位「`runMergedGateChain` 实装」锚 → 向两侧扩到连续 `//` 注释块 → 抽门名序 + 自报门数。 */
+function docGateOrder(src) {
+  const lines = src.split('\n');
+  const isComment = (l) => /^\s*\/\//.test(l);
+  const hit = lines.findIndex((l) => l.includes(DOC_GATE_ANCHOR));
+  if (hit === -1 || !isComment(lines[hit])) {
+    return { gates: [], declared: null, range: null, failed: '注释锚未找到（`runMergedGateChain` 实装 …）' };
+  }
+  let lo = hit;
+  let hi = hit;
+  while (lo - 1 >= 0 && isComment(lines[lo - 1])) lo -= 1;
+  while (hi + 1 < lines.length && isComment(lines[hi + 1])) hi += 1;
+  const block = lines.slice(lo, hi + 1);
+  const gates = [...block.map((l) => l.replace(/^\s*\/\//, '')).join('\n').matchAll(DOC_GATE_NAME_RE)].map((m) => m[0]);
+  const declared = DOC_DECLARED_RE.exec(block.join('\n'));
+  return { gates, declared: declared === null ? null : Number(declared[1]), range: [lo + 1, hi + 1], failed: null };
+}
+
+/** 双侧有序序列的**首处差异**（同一循环同时覆盖「多 / 少一门」与「同位不等」）；无差异返回 null。 */
+function firstGateOrderDiff(appSeq, docSeq) {
+  for (let i = 0; i < Math.max(appSeq.length, docSeq.length); i += 1) {
+    if (appSeq[i] !== docSeq[i]) {
+      return '第 ' + (i + 1) + ' 位：实装=' + (appSeq[i] ?? '(无)') + ' 注释=' + (docSeq[i] ?? '(无)');
+    }
+  }
+  return null;
+}
+
+/** 双侧判定：null = 绿；字符串 = 红因（覆盖抽取失败 / 空集守卫 / 门序 / 门集大小四轴）。 */
+function judgeGateOrder(appSrc, docSrc) {
+  const app = appGateOrder(appSrc);
+  const doc = docGateOrder(docSrc);
+  if (app.failed !== null) return '实装侧抽取失败（不是门集为空）：' + app.failed;
+  if (doc.failed !== null) return '注释侧抽取失败（不是门集为空）：' + doc.failed;
+  if (app.gates.length === 0 || doc.gates.length === 0) {
+    return '空集守卫：抽取失败而非门集为空（实装 ' + app.gates.length + ' 门 / 注释 ' + doc.gates.length + ' 门）';
+  }
+  const diff = firstGateOrderDiff(app.gates, doc.gates);
+  if (diff !== null) return '门名门序须逐项相等（多一门 / 少一门 / 顺序错都算）：' + diff;
+  if (doc.declared !== app.gates.length) {
+    return '门集大小轴：注释自报 ' + doc.declared + ' 道 ≠ 实装 ' + app.gates.length + ' 道';
+  }
+  return null;
+}
+
+test('N-04 门序双侧相等：注释宣称的门名门序 == 实装链门名门序（行号只进诊断，不进判据）', () => {
+  const { appSrc, docSrc } = gateChainSources();
+  const app = appGateOrder(appSrc);
+  const doc = docGateOrder(docSrc);
+  const diag = '实装门序（诊断，行号不入判据）= ' + app.gates.map((gate, i) => gate + '@' + app.lines[i]).join(' → ')
+    + '｜注释块行区间 = ' + JSON.stringify(doc.range) + '，自报门数 = ' + JSON.stringify(doc.declared);
+  assert.equal(judgeGateOrder(appSrc, docSrc), null, '双侧门序判据必须绿；' + diag);
+  assert.deepEqual(app.gates, doc.gates, '双侧有序序列须逐项相等（' + diag + '）');
+  assert.deepEqual(app.gates, EXPECTED_GATE_ORDER,
+    '实装链门序变了 ⇒ 先改注释与 EXPECTED_GATE_ORDER、再改实装（N-04 R1：本表是棘轮，' + diag + '）');
+  assert.equal(typeof doc.declared, 'number', '注释自报门数必须可抽（`实装 **N 道有序门**`），实得 ' + JSON.stringify(doc.declared));
+  assert.equal(doc.declared, app.gates.length, '门集大小轴：注释自报门数须等于实装门数（' + diag + '）');
+  assert.equal(app.gates[0], 'checkExitGate', '首门锚：链首必须是 exit 门（顺序轴的可读下界）');
+  assert.equal(app.gates.at(-1), 'checkSettleHandoffGate', '尾门锚：链尾必须是 handoff 门（否则链被截断）');
+});
+
+// 本用例的 C1..C6 与 `plan/scope.md` §④ 的 C1..C6 **逐条同名**（便于审计按编号复现）：
+//   C1 门序重排 / C2 注释增门 / C3 门链增门 / C4 注释删门 / C5 自报门数不符 / C6 阴性对照。
+test('N-04 可证伪对照 C1..C6：换序 / 注释增门 / 门链增门 / 注释删门 / 自报门数 必红（原文必绿）', () => {
+  const { appSrc, docSrc } = gateChainSources();
+  const expectRed = (red, mustMention, why) => {
+    assert.equal(typeof red, 'string', why + '：必须红并给出红因（null = 判绿 ⇒ 对照失效）');
+    for (const needle of mustMention) {
+      assert.ok(red.includes(needle), why + '：红因须点名第一处差异，缺「' + needle + '」；实得：' + red);
+    }
+  };
+
+  // C1 门序重排：交换链首两门 —— **门集与门数都不变**，只测顺序轴（不掺长度轴）
+  const swapped = appSrc
+    .replace('gates.checkExitGate(', 'gates.check__SwappedGate(')
+    .replace('gates.checkTargetsGate(', 'gates.checkExitGate(')
+    .replace('gates.check__SwappedGate(', 'gates.checkTargetsGate(');
+  assert.notEqual(swapped, appSrc, 'C1 构造必须真的改到源码，否则对照无效');
+  assert.deepEqual(appGateOrder(swapped).gates.slice().sort(), appGateOrder(appSrc).gates.slice().sort(),
+    'C1 必须门集不变（改的只有顺序），否则测的是长度轴而非顺序轴');
+  expectRed(judgeGateOrder(swapped, docSrc), ['第 1 位', 'checkTargetsGate'], 'C1 门序重排');
+
+  // C2 注释侧新增一门而实装未跟
+  const docPlus = docSrc.replace('→ checkSettleHandoffGate）', '→ checkSettleHandoffGate → checkPhantomGate）');
+  assert.notEqual(docPlus, docSrc, 'C2 构造必须真的改到注释，否则对照无效');
+  assert.equal(docGateOrder(docPlus).gates.length, appGateOrder(appSrc).gates.length + 1,
+    'C2 构造后注释侧须恰多一门（否则测的不是「注释多一门」）');
+  expectRed(judgeGateOrder(appSrc, docPlus), ['第 9 位', 'checkPhantomGate'], 'C2 注释增门');
+
+  // C3 实装侧新增一门（第 9 门的真实形态）而注释未跟
+  const appPlus = appSrc.replace('const g = gates.checkExitGate(',
+    'gates.checkBrandNewGate(sessionId, batchId, batch, lane);\n  const g = gates.checkExitGate(');
+  assert.notEqual(appPlus, appSrc, 'C3 构造必须真的改到实装，否则对照无效');
+  expectRed(judgeGateOrder(appPlus, docSrc), ['第 1 位', 'checkBrandNewGate'], 'C3 实装增门');
+
+  // C4 注释侧**删**一门而实装未跟（反向构造：少一门同样是「双侧不一致」，须红而非静默）
+  const docMinus = docSrc.replace('→ checkAcceptanceCoverage → checkSettleHandoffGate）', '→ checkSettleHandoffGate）');
+  assert.notEqual(docMinus, docSrc, 'C4 构造必须真的改到注释，否则对照无效');
+  assert.equal(docGateOrder(docMinus).gates.length, appGateOrder(appSrc).gates.length - 1,
+    'C4 构造后注释侧须恰少一门（否则测的不是「注释删一门」）');
+  expectRed(judgeGateOrder(appSrc, docMinus), ['第 7 位', 'checkAcceptanceCoverage'], 'C4 注释删门');
+
+  // C5 门集**大小**轴单独可证伪：门名序一字不动、只把自报门数 8 改成 9
+  const docCount = docSrc.replace('实装 **8 道有序门**', '实装 **9 道有序门**');
+  assert.notEqual(docCount, docSrc, 'C5 构造必须真的改到自报门数，否则对照无效');
+  assert.equal(docGateOrder(docCount).declared, 9, 'C5 构造后自报门数须为 9（否则测的不是大小轴）');
+  assert.deepEqual(docGateOrder(docCount).gates, appGateOrder(appSrc).gates, 'C5 门名序须保持不变（只动数字）');
+  expectRed(judgeGateOrder(appSrc, docCount), ['门集大小轴', '9', '8'], 'C5 自报门数不符');
+
+  // C6 阴性对照：原文一字不改 ⇒ 必绿（否则前面几组红什么也证明不了）
+  assert.equal(judgeGateOrder(appSrc, docSrc), null, 'C6 阴性对照：原文不改必须绿');
+});
+
+test('N-04 抽取器有牙：两步各自必要（2×2）+ 抽空即红，不得判绿', () => {
+  const { appSrc, docSrc } = gateChainSources();
+  const masked = maskNonCode(appSrc);
+  const seqOf = (text) => [...text.matchAll(GATE_CALL_RE)].map((m) => m[1]);
+  const bodyOf = (text) => {
+    const range = functionBodyRange(text, 'function runMergedGateChain');
+    return range === null ? '' : text.slice(range.bodyOpen, range.end);
+  };
+  const tailOf = (text) => {
+    const at = text.indexOf('function runMergedGateChain');
+    return at === -1 ? '' : text.slice(at);
+  };
+
+  // ① 自足夹具：不依赖真仓里两道诱饵是否还在，单独证明「剥注释」与「界定函数体」**各自必要**
+  const FIXTURE = [
+    'function runMergedGateChain(batch, { lane }) {',
+    '  // 诱饵：gates.checkCommentDecoyGate(p) 是注释，不是门',
+    '  const a = gates.checkAlphaGate(p);',
+    '  const s = "gates.checkStringDecoyGate(p)";',
+    '  return a || s;',
+    '}',
+    'function otherFn(batch) {',
+    '  return gates.checkOutsiderGate(batch);',
+    '}',
+  ].join('\n');
+  assert.deepEqual(appGateOrder(FIXTURE).gates, ['checkAlphaGate'],
+    '两步齐备时只应抽到函数体内的真门（解构参数 `{ lane }` 不得挡住函数体定位）');
+  assert.deepEqual(seqOf(bodyOf(FIXTURE)).sort(),
+    ['checkAlphaGate', 'checkCommentDecoyGate', 'checkStringDecoyGate'],
+    '不剥注释 ⇒ 注释诱饵与字符串内容都会被当成门（两步之①必要）');
+  assert.deepEqual(seqOf(tailOf(maskNonCode(FIXTURE))).sort(),
+    ['checkAlphaGate', 'checkOutsiderGate'],
+    '不界定函数体 ⇒ 会串到后面另一个函数里（两步之②必要）');
+  assert.deepEqual(seqOf(FIXTURE).sort(),
+    ['checkAlphaGate', 'checkCommentDecoyGate', 'checkOutsiderGate', 'checkStringDecoyGate'],
+    '两步都不做 = naive 全文件 grep ⇒ 四者全收（AC-1 对照组的最小可读形态）');
+
+  // ② 真仓 2×2 读数（与 `plan/scope.md` 的 2×2 表同向；**不写死门数与行号**，只判相对关系）
+  assert.equal(masked.length, appSrc.length, '遮罩必须等长（行号可回算、下标与原串 1:1）');
+  const correct = appGateOrder(appSrc).gates;
+  assert.equal(correct.length, EXPECTED_GATE_ORDER.length, '剥注释 + 界定函数体后须恰为声明的门数');
+  assert.ok(seqOf(tailOf(masked)).length > correct.length,
+    '剥注释但不界定函数体 ⇒ 会把 `setPhase` 里的 checkCompleteGate 当门（②必要，真仓读数）');
+  assert.ok(seqOf(bodyOf(appSrc)).length > correct.length,
+    '界定函数体但不剥注释 ⇒ 注释里的同名门会被重复计（①必要，真仓读数）');
+  assert.ok(seqOf(appSrc).length > seqOf(tailOf(masked)).length,
+    'naive 全文件 grep 比「只剥注释」还多（注释诱饵 + 另一函数两道都在，AC-1 对照组）');
+
+  // ③ 空集守卫（本仓历史坑 ④）：两个方向都不得判绿
+  const EMPTY_APP = 'function runMergedGateChain(batch, opts) {\n  return null;\n}';
+  assert.deepEqual(appGateOrder(EMPTY_APP).gates, [], '构造：该实装里确实一道门都没有');
+  const emptyRed = judgeGateOrder(EMPTY_APP, docSrc);
+  assert.equal(typeof emptyRed, 'string', '实装侧抽空时必须红 —— `deepEqual([], [])` 恒绿正是要堵的形态');
+  assert.ok(emptyRed.includes('空集守卫'), '红因须写明空集守卫（抽取失败而非门集为空）；实得：' + emptyRed);
+  const docNoNames = docSrc.replace(/check(?=[A-Z])/g, 'chk');
+  assert.deepEqual(docGateOrder(docNoNames).gates, [], '构造：注释块里已无 `checkXxx` 形态门名');
+  const bothEmpty = judgeGateOrder(EMPTY_APP, docNoNames);
+  assert.ok(typeof bothEmpty === 'string' && bothEmpty.includes('空集守卫'),
+    '两侧都抽空时必须红（`deepEqual([], [])` 恒绿的真实构造）；实得：' + bothEmpty);
+  const noFn = judgeGateOrder('const x = 1;', 'const y = 2;');
+  assert.ok(typeof noFn === 'string' && noFn.includes('抽取失败'),
+    '连函数体与注释锚都定位不到时必须红且写明「抽取失败」（不是判空集相等）；实得：' + noFn);
 });
