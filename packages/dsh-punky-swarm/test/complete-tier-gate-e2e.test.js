@@ -42,14 +42,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { createStore } from '../lib/state/store.js';
 import { createTools } from '../lib/tools/register.js';
 import * as EVT from '../lib/state/event-types.js';
-import { compareBaseline, findRepoRoot, scanTree } from '../scripts/baseline-snapshot-core.mjs';
-// E5-2（批 punky-dep-link-repair · P-7 基线连带面）：旧基线按 Q-B 删除 ⇒ 读口加**显式 RED** 守卫（禁 skip）。
-import { requireBaseline } from './helpers/baseline-guard.mjs';
 import { assessC } from './helpers/gate-fixture.mjs';
 
 const SESS_ID = 'sess-r3';
@@ -210,18 +206,3 @@ test('R3-1-B2 反向锁：同夹具只把 exec 结算到 merged ⇒ complete 放
   assert.deepEqual(blockedEvents(store, batchId), [], '放行路径不得留 complete_blocked 痕');
 });
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// (C) 基线对账（生成物同批纪律：本文件须已登记进 `baselines/test-baseline.json`）
-// ═══════════════════════════════════════════════════════════════════════════════
-test('R3-1-C：基线对账零漂移，且本文件已登记（防「加测试忘更新基线」）', () => {
-  const ROOT = findRepoRoot(path.dirname(fileURLToPath(import.meta.url)));
-  const baseline = requireBaseline(ROOT, 'R3-1-C 基线对账');
-  const cmp = compareBaseline(baseline, scanTree(ROOT));
-  assert.equal(cmp.ok, true, '基线对账须 0 漂移；逐文件变化=' + JSON.stringify(cmp.filesChanged));
-  assert.ok(cmp.asserts.delta >= 0, '断言调用数不得低于基线（禁静默删断言）；delta=' + String(cmp.asserts.delta));
-  assert.ok(cmp.tautologies.delta <= 0, '恒真形态命中数不得上升（禁等价替换）；delta=' + String(cmp.tautologies.delta));
-  const mine = baseline.files?.['test/complete-tier-gate-e2e.test.js'];
-  assert.ok(mine, '本文件须在 baselines/test-baseline.json 中登记（node scripts/baseline-snapshot.mjs --reason "…"）');
-  assert.ok(mine.asserts > 0, '本文件新增断言数 > 0；实测 asserts=' + String(mine.asserts));
-  assert.ok(mine.tests > 0, '本文件新增用例数 > 0；实测 tests=' + String(mine.tests));
-});

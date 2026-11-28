@@ -46,14 +46,16 @@ import {
   countSource,
   diffBaseline,
   findRepoRoot,
-  listTestFiles,
   scanTree,
   serializeBaseline,
   sortKeysDeep,
 } from '../scripts/baseline-snapshot-core.mjs';
 // E5-1/E5-3（批 punky-dep-link-repair）：旧基线按 Q-B 删除 ⇒ 每个 `readBaseline` 承接点前置**显式 RED** 守卫
 //   （缺文件 ⇒ `assert.fail` 且消息点名裁决与修复出口；**禁** `skip`）。文件在场时语义零变更。
-import { baselineMissingMessage, requireBaseline } from './helpers/baseline-guard.mjs';
+// 批 `punky-run-baseline` · Q-1=A：守旧词法基线的 6 条用例（e2-1 / e2-2 / e6-8 / e2-13 / e2-14 / e2-15）
+//   已随旧量纲退场，其意图由 `test/baseline-run-freshness.test.js`（B-2 / B-5 / 自洽等式判据）承接；
+//   本文件**只保留**不依赖落盘基线的比较器用例（e2-3..e2-12 等），承接点剩「更新通道」一处。
+import { requireBaseline } from './helpers/baseline-guard.mjs';
 
 const ROOT = findRepoRoot(path.dirname(fileURLToPath(import.meta.url)));
 const BASELINE_ABS = path.join(ROOT, BASELINE_REL_PATH);
@@ -85,45 +87,6 @@ function notAddedChanges(cmp) {
   return cmp.filesChanged.filter((f) => f.kind !== 'added');
 }
 
-// ── 1. 基线自洽：与真实测试树逐文件一致 ─────────────────────────────────
-test('e2-1 基线自洽：baselines/test-baseline.json 与当前 test/ 树逐文件一致（0 漂移 / 0 告警）', () => {
-  // E5-1：旧基线按用户裁决 Q-B 删除、Q-C 暂不落新基线 ⇒ 本守卫**显式 RED**（消息点名裁决与修复出口），不静默 skip。
-  assert.ok(fs.existsSync(BASELINE_ABS), baselineMissingMessage('e2-1 基线自洽'));
-  const raw = fs.readFileSync(BASELINE_ABS, 'utf8');
-  assert.ok(!raw.startsWith('\uFEFF'), 'UTF-8 无 BOM');
-  assert.ok(!raw.includes('\r\n'), 'LF 行尾');
-  assert.equal(raw, serializeBaseline(JSON.parse(raw)), '键排序稳定（重新序列化后逐字节一致，可 diff）');
-  assert.ok(raw.endsWith('\n'), '末尾保留单个 LF');
-
-  const baseline = requireBaseline(ROOT, 'e2-1 基线自洽');
-  assert.equal(baseline.schema, 1);
-  assert.equal(baseline.kind, 'test-baseline');
-
-  const scan = scanTree(ROOT);
-  const cmp = compareBaseline(baseline, scan);
-  // 判据（H-3）：**仅 added 放行**（lane 合法新增用例文件），changed / removed 仍必红 ——
-  //   「既有用例的指标不得静默变化」的可见性不因放行新增而削弱。
-  const notAdded = notAddedChanges(cmp);
-  assert.deepEqual(notAdded, [], `既有用例的指标不得变化（仅新增文件放行）；实际差异：\n${renderChanges(notAdded)}`);
-  assert.deepEqual(cmp.warnings, [], '无用例数 / test.todo 数下降告警');
-  assert.equal(cmp.ok, true);
-  assert.ok(
-    cmp.asserts.current >= baseline.totals.asserts,
-    `断言总数不得低于基线（允许新增用例抬高）：current=${cmp.asserts.current} baseline=${baseline.totals.asserts}`,
-  );
-  assert.equal(typeof baseline.totals.tautologies, 'number', '基线含恒真形态指标（B5 新增口径，缺则旧基线未重生成）');
-  assert.ok(
-    cmp.tautologies.current <= baseline.totals.tautologies,
-    `恒真形态命中数不得高于基线（与内核 ok 同口径）：current=${cmp.tautologies.current} baseline=${baseline.totals.tautologies}`,
-  );
-  const scannedFileCount = listTestFiles(ROOT).length;
-  assert.ok(
-    baseline.totals.files <= scannedFileCount,
-    `基线文件数不得多于当前扫描文件数（允许新增用例文件）：baseline=${baseline.totals.files} current=${scannedFileCount}`,
-  );
-  const sum = Object.values(scan.files).reduce((a, f) => a + f.asserts, 0);
-  assert.equal(scan.totals.asserts, sum, '逐文件断言数之和 == 扫描总量（自洽性，不跨基线）');
-});
 
 // ── 1b. H-3 判据放宽：仅 added 放行（changed / removed 仍是牙） ────────────
 // 背景：放宽前「逐文件零漂移」逼得每批由 Leader 重冻基线，任何 lane 合法新增一个用例文件都红。
@@ -200,37 +163,6 @@ test('e2-12 判红不变：既有用例文件的断言数增减与文件消失�
   assert.deepEqual(notAddedChanges(cmpDropped).map((c) => c.file), ['test/b.test.js'], 'removed 不得被放行 ⇒ e2-1 仍红（AC-H3-3）');
 });
 
-// ── 2. 判红：断言调用数下降 ⇒ 逐文件 diff 点名 ──────────────────────────
-test('e2-2 判红：断言总数低于基线 ⇒ ok:false，且逐文件 diff 点名到文件与数量', () => {
-  const scan = scanTree(ROOT);
-  const base = requireBaseline(ROOT, 'e2-2 判红（断言总数低于基线）');
-  // 【2026-09-27 漂移免疫】合成基线锚到 **live scan**（`scan.totals.asserts + 1`）而非落盘基线值：
-  //   本用例测的是**比较器**的判红语义（「基线高于实测 ⇒ 必须红」），与「基线文件是否与当前测试树逐字节一致」
-  //   是两件事——后者由 e2-1 单点负责。锚落盘基线会让本用例在**基线尚未重生成的窗口**里假红（断言数只会增），
-  //   命题未变、断言未删，只是把合成输入改成自洽形态。
-  // 合成输入同时锚定 tests/tautologies（与 live scan 一致）⇒ 「只把 asserts 抬高 1」这一**单变量**成立，
-  //   下方 `cmp.tests.delta === 0`（用例数未变不误报）才是在测比较器、而不是在测基线是否新鲜。
-  const lowered = {
-    ...base,
-    totals: { ...base.totals, asserts: scan.totals.asserts + 1, tests: scan.totals.tests, tautologies: scan.totals.tautologies },
-  };
-  const cmp = compareBaseline(lowered, scan);
-  assert.equal(cmp.ok, false, '断言数低于基线必须判红');
-  assert.equal(cmp.asserts.delta, -1, '差值如实为 -1');
-  assert.equal(cmp.tests.delta, 0, '用例数未变时不误报');
-
-  // diff 点名：把基线某文件的断言数调高 3 ⇒ 该文件出现在 filesChanged 且 delta.asserts = -3
-  const victim = Object.keys(scan.files).sort()[0];
-  const raised = {
-    ...base,
-    totals: { ...base.totals, asserts: base.totals.asserts + 3 },
-    files: { ...base.files, [victim]: { ...base.files[victim], asserts: base.files[victim].asserts + 3 } },
-  };
-  const cmp2 = compareBaseline(raised, scan);
-  const hit = cmp2.filesChanged.find((f) => f.file === victim);
-  assert.ok(hit, `diff 必须点名 ${victim}`);
-  assert.equal(hit.delta.asserts, -3, '点名文件给出断言缺口数量');
-});
 
 // ── 3. 误报边界（规格 §2.3）：合法重构不误红 ────────────────────────────
 // 【B-13 修复，2026-11-14】本用例原断言「用例数下降只告警不判红」——该口径使「tests 不得减少」
@@ -499,25 +431,6 @@ test('e6-7 边界：存量恒真形态与命中数下降都不判红（判据是
   assert.equal(compareBaseline(base, lower).tautologies.delta, -2, '下降幅度如实为 -2');
 });
 
-test('e6-8 真实树：基线 tautologies 自洽，且命中明细可点名（文件 + 行 + 形态）', () => {
-  const baseline = requireBaseline(ROOT, 'e6-8 真实树 tautologies 自洽');
-  const scan = scanTree(ROOT);
-  assert.equal(baseline.totals.tautologies, scan.totals.tautologies, '总量与基线一致（0 漂移的一部分）');
-  const sum = Object.values(scan.files).reduce((a, f) => a + f.tautologies, 0);
-  assert.equal(sum, scan.totals.tautologies, '逐文件命中数之和 == 总量');
-  const hitFiles = Object.keys(scan.tautologyHits);
-  assert.equal(
-    hitFiles.length,
-    Object.values(scan.files).filter((f) => f.tautologies > 0).length,
-    '有命中的文件与明细视图一一对应（明细不入基线 JSON，避免换行抖动）',
-  );
-  for (const rel of hitFiles) {
-    assert.equal(scan.tautologyHits[rel].length, scan.files[rel].tautologies, `${rel} 明细条数 == 计数`);
-    for (const h of scan.tautologyHits[rel]) {
-      assert.ok(h.line >= 1 && typeof h.kind === 'string' && h.text.startsWith('assert.'), `${rel}:${h.line} 明细字段齐备`);
-    }
-  }
-});
 
 // ── 8. 更新通道的实际执行（仅在本进程 + 已武装 + 有事由时） ──────────────
 const UPDATE_ARMED = process.env.BASELINE_UPDATE === '1' || process.env.BASELINE_UPDATE === 'true';
@@ -556,63 +469,3 @@ if (UPDATE_ARMED && process.env.NODE_TEST_CONTEXT === undefined) {
   }
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// -06 基线新鲜度门（防御性加固）：把 `scripts/baseline-snapshot.mjs --check` 的等价能力
-//   搬进 `npm test` 链 ＋ 补「基线内部自洽」。**定性：加固，不是修一条已证实的漏**
-//   （p1 实测：`--check` EXIT=0、`diffBaseline` 已含 lines/blankLines ⇒ 上批 audit 的
-//   「静默滞后」叙述未复现）。
-// ═══════════════════════════════════════════════════════════════════════════════
-
-/**
- * 基线新鲜度漂移（-06）：把「基线 files」与「实测 scan files」**逐文件逐字段**比对，
- * 覆盖全部 6 个 metrics（含 `lines`/`blankLines` —— e2-1 只把它当 changed 的副作用，没有独立诊断）。
- * 纯函数：只吃两个对象 ⇒ 负例可完全不碰磁盘与 `baselines/**`。
- */
-function freshnessDrift(baseline, scan) {
-  const METRICS = ['tests', 'todos', 'asserts', 'tautologies', 'lines', 'blankLines'];
-  const drift = [];
-  for (const rel of Object.keys(baseline.files ?? {}).sort()) {
-    const b = baseline.files[rel];
-    const a = scan.files?.[rel];
-    if (!a) { drift.push(`${rel}: 基线条目在场但实测缺失`); continue; }
-    for (const m of METRICS) {
-      if ((b?.[m] ?? 0) !== (a?.[m] ?? 0)) drift.push(`${rel}: ${m} baseline=${b?.[m] ?? 0} scan=${a?.[m] ?? 0}`);
-    }
-  }
-  return drift;
-}
-
-/** 基线**内部**自洽：totals 必须等于 files 逐文件求和（与当前树无关，查的是基线自己）。 */
-function baselineTotalsDrift(baseline) {
-  const METRICS = ['tests', 'todos', 'asserts', 'tautologies', 'lines', 'blankLines'];
-  const drift = [];
-  const files = baseline.files ?? {};
-  if ((baseline.totals?.files ?? 0) !== Object.keys(files).length) {
-    drift.push(`totals.files=${baseline.totals?.files ?? 0} ≠ files 条目数 ${Object.keys(files).length}`);
-  }
-  for (const m of METRICS) {
-    const sum = Object.values(files).reduce((acc, f) => acc + (f?.[m] ?? 0), 0);
-    if ((baseline.totals?.[m] ?? 0) !== sum) drift.push(`totals.${m}=${baseline.totals?.[m] ?? 0} ≠ 逐文件求和 ${sum}`);
-  }
-  return drift;
-}
-
-test('e2-13 基线新鲜度：baseline.files 与实测 scan 逐文件逐字段全等（6 metrics 含 lines/blankLines）', () => {
-  const drift = freshnessDrift(requireBaseline(ROOT, 'e2-13 基线新鲜度'), scanTree(ROOT));
-  assert.deepEqual(drift, [], `基线已滞后于实测 test/ 树（须由 Leader 重跑 scripts/baseline-snapshot.mjs 重冻）：\n${drift.join('\n')}`);
-});
-
-test('e2-14 基线内部自洽：totals 等于 files 逐文件求和（与当前树无关）', () => {
-  const drift = baselineTotalsDrift(requireBaseline(ROOT, 'e2-14 基线内部自洽'));
-  assert.deepEqual(drift, [], `基线自身算错（不依赖当前树）：\n${drift.join('\n')}`);
-});
-
-test('e2-15 有牙：给基线某文件 lines +4 ⇒ freshnessDrift 必须报 1 条（e2-13 的负例对照）', () => {
-  const baseline = JSON.parse(JSON.stringify(requireBaseline(ROOT, 'e2-15 有牙（e2-13 负例对照）')));
-  const anyRel = Object.keys(baseline.files).sort()[0];
-  baseline.files[anyRel].lines += 4;                        // 模拟 audit 描述的「滞后 lines +4」
-  const drift = freshnessDrift(baseline, scanTree(ROOT));
-  process.stdout.write('[e2-15] 内存副本注入 lines+4 ⇒ 新门检出漂移：' + JSON.stringify(drift) + '\n');
-  assert.ok(drift.some((d) => d.includes(anyRel) && d.includes('lines')), `未捕捉 lines 滞后：${JSON.stringify(drift)}`);
-  assert.equal(drift.filter((d) => d.startsWith(anyRel)).length, 1, '同文件只报 1 条（噪声受控）');
-});

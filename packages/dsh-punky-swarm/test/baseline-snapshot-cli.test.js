@@ -40,9 +40,9 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 // 批 `punky-engine-pure-spec` · lane `e2-retire`：宿主依赖解析钩子已随 vendor 链删除；
 //   夹具子进程不再注入任何 `--import`（本文件被测脚本本身不触宿主）。
-// E5-2（批 punky-dep-link-repair · P-7 基线连带面）：cli-8 的 sha tripwire 在旧基线删除后**显式 RED**
-//   —— 只借用统一消息构造器，不引入任何读盘行为（本文件全程不得触碰真基线，见下）。
-import { baselineMissingMessage } from './helpers/baseline-guard.mjs';
+// E5-2（批 punky-dep-link-repair · P-7 基线连带面）：cli-8 的 sha tripwire 已随旧词法基线退场
+//   （批 `punky-run-baseline` · Q-1=A：意图平移到 `test/baseline-run-freshness.test.js` 的 B-6
+//   单写者 tripwire）——本文件不再导入基线守卫的任何符号，也全程不触碰真基线。
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
@@ -52,11 +52,6 @@ const BASELINE_REL = path.join('baselines', 'test-baseline.json');
 
 const sha16 = (buf) => createHash('sha256').update(buf).digest('hex').toUpperCase().slice(0, 16);
 const readBaselineText = (tmp) => fs.readFileSync(path.join(tmp, BASELINE_REL), 'utf8');
-
-/** 仓库真基线的启动快照（护栏基线；本文件全程不得改写它）。 */
-const REAL_BASELINE_SHA = fs.existsSync(path.join(ROOT, BASELINE_REL))
-  ? sha16(fs.readFileSync(path.join(ROOT, BASELINE_REL)))
-  : null;
 
 /**
  * 建夹具：`<tmp>/{package.json, scripts/, test/, baselines/}`。
@@ -207,18 +202,6 @@ test('cli-7 fail-closed：`--reason ""` 空事由 ⇒ 拒绝（空事由等于�
     assert.equal(snapshot(tmp).sha, before.sha, '基线不变');
     assert.equal(JSON.parse(snapshot(tmp).text).reason, 'seed：夹具初版基线', '既有事由未被空值覆盖');
   });
-});
-
-// ── 5. 仓库真基线护栏（tripwire）：本文件全程不得触碰真基线 ──────────────
-test('cli-8 护栏：仓库 `baselines/test-baseline.json` 全程未被本用例改写', () => {
-  // E5-2：旧基线已按 Q-B 删除 ⇒ 本护栏**显式 RED**（缺则不是「跳过」而是「红且可归因」）。
-  assert.notEqual(
-    REAL_BASELINE_SHA,
-    null,
-    baselineMissingMessage('cli-8 仓库真基线 sha 护栏') + '（缺则本护栏失去对象）',
-  );
-  const now = sha16(fs.readFileSync(path.join(ROOT, BASELINE_REL)));
-  assert.equal(now, REAL_BASELINE_SHA, '真基线 sha256 与本用例启动时一致（夹具隔离生效）');
 });
 
 // ── 6. B-13：用例数下降必须置红（退出码面，非仅告警） ────────────────────

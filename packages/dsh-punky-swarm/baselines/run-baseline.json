@@ -1,0 +1,111 @@
+{
+  "coord": {
+    "casesBase": 2521,
+    "engineVersion": "0.6.2",
+    "hostHostVersion": null,
+    "hostKernel": "2.0.24-next",
+    "hostScopeVersion": null,
+    "hostSpecCount": 30,
+    "registrySha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+  },
+  "coordSource": {
+    "casesBase": "track1.cases（同一次采集）",
+    "engineVersion": "package.json#version via engineVersion()（lib/aip/tool-descriptor.js，单一入口）",
+    "hostKernel": "dsh-runtimes/dsh-next-primary-runtime/runtime.json#desktopVersion（desktop-next.json#active=next）",
+    "hostSpecCount": "track2.specCount（suite_selfcheck 返回面）",
+    "registrySha256": "scripts/dev/known-red.json#entries[].id → registrySha256()（排序 → LF 连接 → 末尾 LF → UTF-8 无 BOM → sha256）"
+  },
+  "evidence": {
+    "reverseControl": {
+      "args": {
+        "probeArgs": {
+          "limit": 1.5
+        },
+        "sample": [
+          "batch_status"
+        ]
+      },
+      "call": "suite_selfcheck({sample:[\"batch_status\"], probeArgs:{limit:1.5}})",
+      "expectExitCode": 1,
+      "observedExitCode": 1
+    }
+  },
+  "kind": "run-baseline",
+  "meta": {
+    "capture": {
+      "chainMode": "full",
+      "coordReadable": 5,
+      "coordTotal": 6,
+      "notes": [
+        "登记集为空集且 validateRegistry 已接受（空集合法：任何红都记为新增红）",
+        "track1 量值为**落盘后绿态**：采集时刻有 5 条 B-* 守卫因基线缺席而显式 RED（设计内），落盘后即转绿；按 Leader 裁决 D-2 记绿态，否则基线会自带 5 条不在空登记集里的红名集、使守卫判 NEW_RED 自相矛盾",
+        "track1.exitCode 来源：test-chain 纯函数面（等价 --segments=tests）与全链实测两面交叉核对",
+        "反向对照 observedExitCode 由 Leader 在真宿主内实测填入（suite_selfcheck 带 probeArgs{limit:1.5} ⇒ exitCode=1、schema-compile=fail）"
+      ],
+      "track1Source": "measured-post-landing",
+      "track2Source": "render"
+    },
+    "generatedAt": "2026-11-27T14:25:47.122Z",
+    "generator": "scripts/dev/baseline-capture.mjs",
+    "reason": "A-2 首次重冻：旧词法基线已按 Q-B 全废删除；甲′ 批后引擎零宿主静态 import、真机自检四类全 pass；本基线为双轨（轨一 plain-node 全量 / 轨二宿主自检），绑定解析源与版本坐标，判据按名集不按计数"
+  },
+  "redRegistry": {
+    "count": 0,
+    "ids": []
+  },
+  "schemaVersion": 1,
+  "track1": {
+    "cases": 2521,
+    "exitCode": 0,
+    "fail": 0,
+    "failNames": [],
+    "files": 277,
+    "pass": 2516,
+    "skipped": 1,
+    "todo": 4
+  },
+  "track2": {
+    "checks": [
+      {
+        "id": "binding",
+        "status": "pass"
+      },
+      {
+        "id": "registry",
+        "status": "pass"
+      },
+      {
+        "id": "schema-compile",
+        "status": "pass"
+      },
+      {
+        "id": "wake-path",
+        "status": "pass"
+      }
+    ],
+    "exitCode": 0,
+    "ok": true,
+    "specCount": 30,
+    "summary": "binding=pass registry=pass schema-compile=pass wake-path=pass"
+  },
+  "unmeasurable": [
+    {
+      "field": "hostHostVersion",
+      "level": "advisory",
+      "reason": "引擎侧无宿主包解析面（@deepseek-ai/dsh-tools / cordis 在 plain node 下均 MODULE_NOT_FOUND），渲染文本面亦不含 binding 的 readout.hostVersion ⇒ 唯一合法来源是 --track2=<原始 JSON>。按 Leader 裁决（同 Q-3 法）降为 advisory：不参与坐标比对、不阻断，轨二仍可判 0",
+      "track": "track2"
+    },
+    {
+      "field": "hostScopeVersion",
+      "level": "advisory",
+      "reason": "引擎侧无 @deepseek-ai/dsh-scope 的 package.json 解析面（node_modules 无该包）；按 Leader 裁决 Q-3=A 降为 advisory：不参与坐标比对、不阻断，轨二仍可判 0",
+      "track": "track2"
+    },
+    {
+      "field": "track2.checks[].readout",
+      "level": "advisory",
+      "reason": "渲染文本面只给 id=status 汇总，不含逐项 readout ⇒ readout 面未取到（如需，改用 --track2=<原始 JSON>）",
+      "track": "track2"
+    }
+  ]
+}

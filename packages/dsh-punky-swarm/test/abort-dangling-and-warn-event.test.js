@@ -44,15 +44,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { createStore } from '../lib/state/store.js';
 import { createTools } from '../lib/tools/register.js';
 import * as EVT from '../lib/state/event-types.js';
-import { compareBaseline, findRepoRoot, scanTree } from '../scripts/baseline-snapshot-core.mjs';
-// E5-2（批 punky-dep-link-repair · P-7 基线连带面）：旧基线按 Q-B 删除 ⇒ 读口加**显式 RED** 守卫（禁 skip）。
-import { requireBaseline } from './helpers/baseline-guard.mjs';
-import { SPEC_OK, assessC, seedArtifacts } from './helpers/gate-fixture.mjs';
+import { assessC, seedArtifacts } from './helpers/gate-fixture.mjs';
 // 【2026-09-27 批 3 · T-15/D-6 归因（去退役前置）】原 `import { writeTempTeam } from './helpers/team-fixture.mjs'`
 //   已删：唯一消费点（S9-1 / S9-2 两例的临时团队资产）随**团队资产声明面**整体退役而删除（见下方登记）。
 
@@ -228,16 +224,3 @@ test('S3b-3b 回归锁：running / paused 相位不落 batch.abort_dangling（�
 //   随例删除的死代码：`OUTCOMES_EMPTY_EVT` / `ROLE_INVALID_EVT` / `OUTCOMES_EMPTY_CODE` 三个模块级常量
 //      （其**全部**读取点仅在这两例内，已核对）——一并删除，防「只为已删用例而存在」的残留。
 
-test('S3b-S9-C6：基线对账——断言零下降 / 恒真零新增，且本文件已登记（新增断言数 > 0）', () => {
-  const ROOT = findRepoRoot(path.dirname(fileURLToPath(import.meta.url)));
-  const baseline = requireBaseline(ROOT, 'S3b-S9-C6 基线对账');
-  const scan = scanTree(ROOT);
-  const cmp = compareBaseline(baseline, scan);
-  assert.ok(cmp.asserts.delta >= 0, '断言调用数不得低于基线（禁静默删断言）；delta=' + String(cmp.asserts.delta));
-  assert.ok(cmp.tautologies.delta <= 0, '恒真形态命中数不得上升（禁等价替换）；delta=' + String(cmp.tautologies.delta));
-  assert.equal(cmp.ok, true, '基线对账须 0 漂移；逐文件变化=' + JSON.stringify(cmp.filesChanged));
-  const mine = baseline.files?.['test/abort-dangling-and-warn-event.test.js'];
-  assert.ok(mine, '本文件须在 baselines/test-baseline.json 中登记（由 scripts/baseline-snapshot.mjs 重生成）');
-  assert.ok(mine.asserts > 0, '本文件新增断言数 > 0；实测 asserts=' + String(mine.asserts));
-  assert.ok(mine.tests > 0, '本文件新增用例数 > 0；实测 tests=' + String(mine.tests));
-});

@@ -89,6 +89,7 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const CHAIN_TAG = '[test-chain]';
@@ -378,6 +379,30 @@ export function evaluateTap(tapText, registry) {
 }
 
 // ---------------------------------------------------------------------------
+// 登记名集指纹（**唯一实现点**）
+// ---------------------------------------------------------------------------
+
+/**
+ * 登记名集指纹：`sha256( ids.sort().join('\n') + '\n' )`，UTF-8 无 BOM，小写十六进制。
+ *
+ * 【R-3 的单一实现点】采集器（`e1-capture`）与新运行基线守卫（`e2-guard`）都**必须** import 本函数，
+ *   **禁**各自再写一份算法。理由不是风格：两侧各写一份就会漂出两个「都合法」的 64 位十六进制，
+ *   随即产生第二套量纲（旧基线坑①的复发形态，且比坑①更隐蔽 —— 两边都是合法 sha）。
+ *
+ * 算法细节写死在本条（规格 §二「轨一坐标」表）：
+ *   · `ids` 先 `slice()` 拷贝再 `sort()` —— 排序结果不得回写调用方的数组（纯函数纪律）；
+ *   · 逐项 `String()` 化后再排序，避免 `mixed` 数组的比较语义不确定；
+ *   · 连接符 `\n`、末尾**必补** `\n`（空集也补 ⇒ 空集的 sha = `sha256('\n')`，不是 `sha256('')`）；
+ *   · 不做去重：重复 id 是 `validateRegistry` 的判红面，指纹不该替它吞掉这个信号。
+ * @param {string[]} ids 登记名集（任意顺序）
+ * @returns {string} 64 位小写十六进制
+ */
+export function registrySha256(ids) {
+  const sorted = (Array.isArray(ids) ? ids : []).map((id) => String(id)).sort();
+  return createHash('sha256').update(sorted.join('\n') + '\n', 'utf8').digest('hex');
+}
+
+// ---------------------------------------------------------------------------
 // 登记集可用性（缺一条即不可用 ⇒ exit 2）
 // ---------------------------------------------------------------------------
 
@@ -428,7 +453,17 @@ export function validateRegistry(registry, pkgRoot = PKG_ROOT) {
       reasons.push(at + '.file 在场性不成立（文件级）：' + entry.file);
     }
   });
-  if (registry.entries.length === 0) reasons.push('entries 为空（当前无登记项 ⇒ 任何红都是新增红）');
+  // 【批 `punky-run-baseline` · 待裁决 Q-2 = A】空集**合法**，语义 = 「当前无登记项 ⇒ 任何红都是新增红」。
+  //
+  //   原实现在此处 `reasons.push(...)` ⇒ `ok:false` ⇒ `decideExitCode({registryOk:false})` ⇒ **EXIT_UNMEASURED(2)**。
+  //   后果是把「登记红全部转绿」这件**变好**的事读成「环境坏了 / 未测量」—— 与旧基线坑③「变好没有出口」
+  //   是同一病根的第二个出口（规格 §问题 P-6：清理登记红与处置空集语义必须同批落地，否则本批自造的绿
+  //   会立刻变成 2）。
+  //
+  //   为什么删掉这条 reason 不会退化成「空集 ⇒ 恒绿」：灵敏度不在本函数，而在名集比较 ——
+  //   `classifyFailNames(failNames, [])` 把**每一条**失败名都落进 `newRed` ⇒ `evaluateTap` 判 `EXIT_RED(1)`。
+  //   空集只影响「有没有已登记面」，不影响「新增红判据」本身。
+  //   负例（喂 1 条未知失败名 ⇒ 仍判 1）见 `test/baseline-run-freshness.test.js` 的 P-6-3。
   return { ok: reasons.length === 0, reasons, entries: registry.entries };
 }
 

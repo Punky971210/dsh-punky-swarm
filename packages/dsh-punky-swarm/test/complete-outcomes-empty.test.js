@@ -41,17 +41,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { createGates } from '../lib/state/gates.js';
 import { createStore } from '../lib/state/store.js';
 import { createTools } from '../lib/tools/register.js';
 import { clearFlowCache } from '../lib/assembly/flows.js';
 import * as EVT from '../lib/state/event-types.js';
-import { compareBaseline, findRepoRoot, scanTree } from '../scripts/baseline-snapshot-core.mjs';
-// E5-2（批 punky-dep-link-repair · P-7 基线连带面）：旧基线按 Q-B 删除 ⇒ 读口加**显式 RED** 守卫（禁 skip）。
-import { requireBaseline } from './helpers/baseline-guard.mjs';
-import { SPEC_OK, assessC } from './helpers/gate-fixture.mjs';
+import { assessC } from './helpers/gate-fixture.mjs';
 // 【2026-09-27 批 3 · T-15/D-6 归因】原 `writeTempTeam` 具名导入已删除项（真实骨架已删，T-4/A-9）；
 //   `writeSyntheticTeam` 仍由 `writeTeamFlow` 使用 ⇒ 保留。
 import { writeSyntheticTeam } from './helpers/team-fixture.mjs';
@@ -189,19 +185,3 @@ const warnCodes = (out) => (out.warnings ?? []).map((w) => w.code);
 //   A2 / A3（引擎基线放行面 + 拒面 + `requiredOutcomes`/`narrowedOutcomes` 载荷）原样在册。
 
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// (5) 断言删除数为 0（与 `scripts/baseline-snapshot.mjs --check` 同源对账）
-// ═══════════════════════════════════════════════════════════════════════════════
-test('GAP-S2-C5：基线对账——断言零下降 / 恒真零新增，且本文件已登记（新增断言数 > 0）', () => {
-  const ROOT = findRepoRoot(path.dirname(fileURLToPath(import.meta.url)));
-  const baseline = requireBaseline(ROOT, 'GAP-S2-C5 基线对账');
-  const scan = scanTree(ROOT);
-  const cmp = compareBaseline(baseline, scan);
-  assert.ok(cmp.asserts.delta >= 0, '断言调用数不得低于基线（禁静默删断言）；delta=' + String(cmp.asserts.delta));
-  assert.ok(cmp.tautologies.delta <= 0, '恒真形态命中数不得上升（禁等价替换）；delta=' + String(cmp.tautologies.delta));
-  assert.equal(cmp.ok, true, '基线对账须 0 漂移；逐文件变化=' + JSON.stringify(cmp.filesChanged));
-  const mine = baseline.files?.['test/complete-outcomes-empty.test.js'];
-  assert.ok(mine, '本文件须在 baselines/test-baseline.json 中登记（由 scripts/baseline-snapshot.mjs 重生成）');
-  assert.ok(mine.asserts > 0, '本文件新增断言数 > 0；实测 asserts=' + String(mine.asserts));
-  assert.ok(mine.tests > 0, '本文件新增用例数 > 0；实测 tests=' + String(mine.tests));
-});
