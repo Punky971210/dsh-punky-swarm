@@ -87,6 +87,7 @@
 > **背景**：`punky-fragility-hardening-20261124` 与 `punky-fragility-diagnostics-20261125` 两批修的是 `scripts/audit/fragility.mjs` 自身的诊断质量，由「上一批 audit followup → Leader 提议」自生成，**不在** `punky-iter-arch-20261123` 批准的 9 条施工项里。用户核实后裁决**停该支线、回计划**，剩余三项登记于此。
 > **必要性判定（Leader，2026-11-25）**：**低**。依据：① 存量 45 条登记族名全部合法（`F-path` 37 / `F-count` 5 / `F-list` 2 / `F-line` 1）⇒ 零现实暴露；② 登记骨架的 `family` 直接取 `h.family` 机器值（`--print-registry-candidates`）⇒ 族名**不是人敲的**，拼错只有手改才可能；③ 登记表全历史仅 6 次提交（2026-11-07→11-24），真正新增条目约 3 次；④ 非枚举条目的后果是「不生效 ⇒ 对应命中仍算未登记 ⇒ `--check` 转红」，下一轮重跑候选骨架会再列该命中 ⇒ 症状是**红灯多一轮**，不是假绿。
 > **Leader 自纠**：原判「首要候选」只依据「缺陷形状是假绿方向」，未乘**触发概率**；风险 = 危害 × 概率，只算了一半。
+> **2026-11-28 补（批 `punky-followup-pool-20261128`）**：该批已删 **4 条已腐化登记**（其控制点早前被有意删除、无后继条目），现值 **41 条 = `F-path` 35 / `F-count` 3 / `F-list` 2 / `F-line` 1**（当场实测）。上文记的 `37 / 5 / 2 / 1` 属**该判定时点**的分布，两数不同源、勿混读。腐化检测现由 `test/fragility-registry-exists.test.js` 的 G5 覆盖（**report-only**：只报警点名，不删条目、不进 `--check` 退出码）。
 
 | 编号 | 内容 | 为何不在本波 | 触发条件（满足即重启评估） |
 | --- | --- | --- | --- |
@@ -242,7 +243,7 @@
 
 | 项 | 内容 |
 | --- | --- |
-| 修法落点 | `test/install-selfcheck.test.js`：`realHomeSnapshot()` 透出 `faces:{skills,preset}`（`:81`）；新增纯函数 `faceFloorViolations(faces, files)`（`:98`，每面 `>0` + 总数 `>0`，返**违例名集**）；`I-6(a)` 改逐面判（`:142-143`） |
+| 修法落点 | `test/install-selfcheck.test.js`：`realHomeSnapshot()` 的返回体新增 `faces:{skills,preset}` 字段（函数体内逐面取 `skills.files` / `preset.files`）；新增纯函数 `faceFloorViolations(faces, files)`（每面 `>0` + 总数 `>0`，返**违例名集**）；`I-6(a)` 用例改为逐面判（用例体内先 `realHomeSnapshot()` 再 `faceFloorViolations(before.faces, before.files)`）。**锚点一律按符号/函数名核，不记行号**（行号随任何无关改动漂移） |
 | 期望读数 | 真仓 `faces={"skills":13554,"preset":5}` ⇒ 违例 `[]`（GREEN，`node --test test/install-selfcheck.test.js` 4/4 pass） |
 | 对照组（空面 ⇒ 必红） | 从落地文件**抽取同一实现**跑三类夹具：仅 skills 面在场 ⇒ 旧并集判据 `GREEN` / 新逐面判据 `RED ["FACE_EMPTY:preset"]`；两面皆缺 ⇒ `RED ["FACE_EMPTY:skills","FACE_EMPTY:preset","SCAN_FLOOR:0"]`；两面在场 ⇒ `GREEN` |
 | 口径 | 结构性下限（每面 `>0`），**不写死件数**（`13554` 只作对照读数出现，不作断言阈值） |

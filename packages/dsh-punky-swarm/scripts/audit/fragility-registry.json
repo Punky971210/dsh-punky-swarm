@@ -32,28 +32,6 @@
       ]
     },
     {
-      "id": "test/merge-agent.test.js#f6c3fba4#F-count",
-      "file": "test/merge-agent.test.js",
-      "family": "F-count",
-      "hitSha8": "f6c3fba4",
-      "lineAtRegistration": 275,
-      "reason": "loud-guard",
-      "note": "T2.6 绝对上限 = 拆后实测值、余量 0：同循环内有 assert.equal(n, LIMIT) + build(LIMIT/LIMIT+1) 可达构造 ⇒ 失效响亮红，不属静默脆性（**登记已按 file#family 合并**：原另有第 276 / 277 行同族命中，2026-11-16 起匹配键不再含 sha8 ⇒ 该文件该族全部命中一并豁免）",
-      "addedAt": "2026-11-07",
-      "addedBy": "batch/punky-fragility-scan-20261107",
-      "review": "2026-12-07",
-      "mergedFrom": [
-        {
-          "hitSha8": "98dd9af8",
-          "lineAtRegistration": 276
-        },
-        {
-          "hitSha8": "de0effe7",
-          "lineAtRegistration": 277
-        }
-      ]
-    },
-    {
       "id": "scripts/audit/fragility.mjs#9dace858#F-line",
       "file": "scripts/audit/fragility.mjs",
       "family": "F-line",
@@ -183,18 +161,6 @@
       "lineAtRegistration": 103,
       "reason": "authoritative-source",
       "note": "按字面路径读真源做断言：目标 lib/verify/binding.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。",
-      "addedAt": "2026-11-16",
-      "addedBy": "batch/quality-governance-20261116",
-      "review": "2027-02-16"
-    },
-    {
-      "id": "test/capabilities-contract.test.js#e595833b#F-path",
-      "file": "test/capabilities-contract.test.js",
-      "family": "F-path",
-      "hitSha8": "e595833b",
-      "lineAtRegistration": 49,
-      "reason": "authoritative-source",
-      "note": "按字面路径读真源做断言：目标 lib/capabilities.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。",
       "addedAt": "2026-11-16",
       "addedBy": "batch/quality-governance-20261116",
       "review": "2027-02-16"
@@ -478,18 +444,6 @@
       "review": "2027-02-16"
     },
     {
-      "id": "test/preflight-packet.test.js#e87d37ae#F-path",
-      "file": "test/preflight-packet.test.js",
-      "family": "F-path",
-      "hitSha8": "e87d37ae",
-      "lineAtRegistration": 332,
-      "reason": "authoritative-source",
-      "note": "按字面路径读真源做断言：目标 ../lib/tools/query-tools.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。",
-      "addedAt": "2026-11-16",
-      "addedBy": "batch/quality-governance-20261116",
-      "review": "2027-02-16"
-    },
-    {
       "id": "test/preflight-report.test.js#c74a1624#F-path",
       "file": "test/preflight-report.test.js",
       "family": "F-path",
@@ -551,18 +505,6 @@
       "lineAtRegistration": 40,
       "reason": "authoritative-source",
       "note": "按字面路径读真源做断言：目标 ../lib/engine/replay-verify.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。",
-      "addedAt": "2026-11-16",
-      "addedBy": "batch/quality-governance-20261116",
-      "review": "2027-02-16"
-    },
-    {
-      "id": "test/session-fallback.test.js#e9344576#F-path",
-      "file": "test/session-fallback.test.js",
-      "family": "F-path",
-      "hitSha8": "e9344576",
-      "lineAtRegistration": 108,
-      "reason": "authoritative-source",
-      "note": "按字面路径读真源做断言：目标 ../lib/tools/shared.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。",
       "addedAt": "2026-11-16",
       "addedBy": "batch/quality-governance-20261116",
       "review": "2027-02-16"

@@ -715,6 +715,30 @@ export async function collectTrack1({ pkgRoot = PKG_ROOT, registry, chainMode = 
   return { ok: true, track1, notes, tapExit: tap.exit };
 }
 
+/**
+ * 推「轨一退出码来源」（纯函数，供 `--check` 打印；测试可直接驱动，不靠 flag）。
+ *
+ * 判据只看**最后一条来源 note**：`:676` 无条件写「纯函数面」来源，全链成功时 `:710` 追加
+ *   「全链实测」⇒ 末条与真实来源同源、不会脱钩。故**禁**改成「有全链 note 即 CHAIN」。
+ *
+ * 三态：`CHAIN` = 全链实测取到码；`DEGRADED` = 全链面未取到码、已回落 test-chain 纯函数面；
+ *   `REUSED` = 轨一读数整体复用 `--track1`（本机未实测）。
+ *
+ * @param {{notes?:string[], reused?:boolean}} [input]
+ * @returns {{code:'CHAIN'|'DEGRADED'|'REUSED', detail:string}}
+ */
+export function trackOneSourceOf({ notes = [], reused = false } = {}) {
+  if (reused) return { code: 'REUSED', detail: '取自 --track1 复用读数，本机未实测' };
+  const froms = notes.filter((note) => typeof note === 'string' && note.includes('track1.exitCode 来源：'));
+  const last = froms.length > 0 ? froms[froms.length - 1] : '';
+  if (last.includes('全链实测')) return { code: 'CHAIN', detail: '全链实测' };
+  const miss = notes.find((note) => typeof note === 'string' && note.includes('全链')) || '';
+  return {
+    code: 'DEGRADED',
+    detail: '全链面未取到码，已回落 test-chain 纯函数面' + (miss ? '：' + miss : ''),
+  };
+}
+
 // ---------------------------------------------------------------------------
 // 字段表（30 行）/ 形态校验 / 判定序 —— **都不在本件**
 // ---------------------------------------------------------------------------
@@ -1177,6 +1201,7 @@ async function runCheck(options) {
   }
 
   let track1;
+  let notes = [];
   if (options.track1) {
     try {
       track1 = loadTrack1Reuse(options.track1);
@@ -1191,6 +1216,7 @@ async function runCheck(options) {
     });
     if (!collected.ok) return explain(options, EXIT_UNMEASURED, ['轨一未测量：' + collected.reason]);
     track1 = collected.track1;
+    notes = collected.notes ?? [];
   }
 
   const track2 = loadTrack2(options);
@@ -1228,6 +1254,14 @@ async function runCheck(options) {
       String(track2.exitCode) +
       '\n',
   );
+  // 轨一退出码来源 + 采集明细（F-3）：夹在观察行与判定序行之间 —— 观察行是唯一机器可解析读数行
+  // （逐字不动），判定序行是其下 reasons 块的标题（标题与 reasons 必须相邻）⇒ 说明性输出只落这个缝里。
+  // **只加打印**：判定链（`decideBaselineExitCode` 调用与结论行）与退出码语义零改动。
+  const track1Source = trackOneSourceOf({ notes, reused: Boolean(options.track1) });
+  process.stdout.write(
+    TAG + ' 轨一码来源=' + track1Source.code + (track1Source.detail ? '（' + track1Source.detail + '）' : '') + '\n',
+  );
+  for (const note of notes) process.stdout.write(TAG + ' NOTE ' + note + '\n');
   process.stdout.write(TAG + ' 判定序：坐标 → 未测量 → 等式 → 新增红 → 轨二 → 全等（2 > 1 > 0）\n');
   for (const reason of verdict.reasons) process.stdout.write(TAG + ' ' + reason.code + ' ' + reason.detail + '\n');
   if (verdict.stale.length > 0) {

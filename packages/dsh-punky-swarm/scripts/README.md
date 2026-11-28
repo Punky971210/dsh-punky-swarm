@@ -225,7 +225,7 @@ PR/push 时拦一次足够。本地仍需手跑 `npm run fragility:check` 的场
 
 ### 5.4 registry 的维护口径（重要 · 2026-11-16 已改匹配键）
 
-registry 现 **45 条**（原 76 条按新键去重后；2026-11-23 追加 `test/identity-index.test.js#F-path` 一条）。
+registry 现 **41 条**（原 76 条按新键去重后；2026-11-23 追加 `test/identity-index.test.js#F-path` 一条；2026-11-28 按 `file#family` 零命中核查移除 4 条腐化登记：`test/merge-agent.test.js` 的 F-count、`test/capabilities-contract.test.js` 的 F-path、`test/preflight-packet.test.js` 的 F-path、`test/session-fallback.test.js` 的 F-path）。
 
 **匹配键已从 `file#hitSha8` 改为 `file#family`**（用户 2026-11-16 裁决）。原判据是「按被引用行的内容 sha8 登记」⇒ **那一行注释一改，登记自动失效**，本批实测踩过一次（`test/auditlog-mount.test.js#14067c44` 因内容变化失效，其 P1 重新计入 blocking）。改键后：
 

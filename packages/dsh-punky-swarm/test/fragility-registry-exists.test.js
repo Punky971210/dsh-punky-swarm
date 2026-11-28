@@ -131,6 +131,33 @@ function registryViolationsIn(root) {
   return registryViolationsOf(entries, (rel) => fs.existsSync(absInRoot(root, rel)));
 }
 
+/**
+ * 命中层腐化判定（**纯函数**，命中集可注入 ⇒ 真实台账与对照组走同一实现）。
+ *
+ * 与 G1 是反方向的两件事：G1 查「登记的 `file` 还在不在仓里」，本函数查「登记的
+ * `file#family` 在扫描里还命中不命中」。文件还在、但该族的控制点被删除或迁走 ⇒
+ * 登记成为**死条目**（腐化），同样会长期静默共存 —— 因为 fragility 的 `--check`
+ * 只判「仓内有命中但未登记」，判不了「登记了但已无命中」这个反方向。
+ *
+ * **report-only**：本函数只产报告，**绝不删条目**（registry 是人工白名单，器不代劳）。
+ * 是否删除由人按成因判断（控制点真没了 / 迁到别处 / 仍需保留）。
+ *
+ * @param {Array<{id?: string}>} entries 台账条目数组
+ * @param {Set<string>} hitKeys 当前扫描产出的 `file#family` 命中键集
+ * @returns {{id: string, key: string}[]} 腐化清单（空 = 无腐化）
+ */
+function staleRegistryEntriesOf(entries, hitKeys) {
+  const stale = [];
+  for (const entry of entries) {
+    const id = entry && typeof entry.id === 'string' ? entry.id.trim() : '';
+    const parts = id.split('#');
+    if (parts.length < 3) continue;
+    const key = parts[0] + '#' + parts[2];
+    if (!hitKeys.has(key)) stale.push({ id, key });
+  }
+  return stale;
+}
+
 /** 在临时仓根下写一份台账（夹具，不碰仓内真实台账）。 */
 function writeTempRegistry(root, entries, statics) {
   for (const rel of statics || []) {
@@ -210,4 +237,54 @@ test('G4 登记条目 `file` 字段缺席/非字符串 ⇒ 必红并点名', () 
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+// ══ G5 · 命中层腐化检测（report-only：只报警，绝不删条目、绝不 fail）════════════════════
+//
+// 与 G1 是两个反方向：G1 查「登记的 `file` 还在不在仓里」，本用例查「登记的
+// `file#family` 在扫描里还命中不命中」。文件在、但该族控制点被删/迁走 ⇒ 死条目。
+// 判据只落在**纯函数有牙**（①②），真实台账那半走 **report-only**（③）：
+// 归因为「控制点真没了 / 迁到别处 / 仍需保留」是人的判断，器不代劳，也不许把一个
+// 逐周会漂的报告面塞进 `--check` 的退出码（否则「登记腐化」与「有未登记 P1」混成一码）。
+test('G5 命中层腐化检测：登记的 `file#family` 扫描零命中 ⇒ 报警并点名（report-only，不删不 fail）', async () => {
+  // ① 纯函数有牙：一条在场 + 一条腐化 ⇒ **只**报腐化那条（在场者不连坐）
+  const hitKeys = new Set(['test/present-fixture.test.js#F-count']);
+  const mixed = [
+    { id: 'test/present-fixture.test.js#aabbccdd#F-count' },
+    { id: 'test/vanished-fixture.test.js#11223344#F-path' },
+  ];
+  assert.deepEqual(staleRegistryEntriesOf(mixed, hitKeys).map((x) => x.id),
+    ['test/vanished-fixture.test.js#11223344#F-path'],
+    '腐化检测必须只点名零命中的那条，在场那条不得被连坐');
+  assert.equal(staleRegistryEntriesOf(mixed, hitKeys)[0].key, 'test/vanished-fixture.test.js#F-path',
+    '比较键必须是 `file#family`（不含 sha8 / 不含行号）—— 否则改一行内容就会误判成腐化');
+
+  // ② 干净台账 ⇒ 报空（证明本函数不是恒报，也证明构造不是空集恒真）
+  assert.deepEqual(
+    staleRegistryEntriesOf([{ id: 'test/present-fixture.test.js#aabbccdd#F-count' }], hitKeys), [],
+    '全部命中时必须报空 —— 否则本检测会把健康台账判成腐化');
+
+  // ③ 真实台账：report-only。扫描不可达时只 warn 并跳过（环境问题不冒充腐化）。
+  let realHitKeys;
+  try {
+    const { execFileSync } = await import('node:child_process');
+    const scriptAbs = path.join(PKG, ...['scripts', 'audit', 'fragility.mjs']);
+    const out = execFileSync(process.execPath, [scriptAbs, '--json'],
+      { encoding: 'utf8', cwd: PKG, timeout: 180000, maxBuffer: 64 * 1024 * 1024 });
+    const parsed = JSON.parse(out);
+    const hits = Array.isArray(parsed.hits) ? parsed.hits : [];
+    realHitKeys = new Set(hits.map((h) => h.file + '#' + h.family));
+  } catch (err) {
+    console.warn('[G5] 扫描不可达 ⇒ 本次跳过真实台账腐化检查（report-only，不 fail）：'
+      + (err && err.message ? err.message : String(err)));
+    return;
+  }
+  const rawRegistry = JSON.parse(fs.readFileSync(registryAbsOf(PKG), 'utf8'));
+  const staleReal = staleRegistryEntriesOf(rawRegistry.entries || [], realHitKeys);
+  if (staleReal.length > 0) {
+    console.warn('[G5] 发现 ' + staleReal.length + ' 条腐化登记（登记了但扫描已无命中）。'
+      + '按成因判断是否删除，本守卫不代劳：\n'
+      + staleReal.map((s) => '  · ' + s.id).join('\n'));
+  }
+  // report-only：此处**不 assert**。防恒绿靠 ①② 的纯函数对照，不靠真实台账的当下读数。
 });

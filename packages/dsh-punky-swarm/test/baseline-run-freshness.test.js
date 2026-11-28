@@ -72,6 +72,11 @@ import {
   validateBaselineEvidence,
   validateBaselineShape,
 } from '../scripts/dev/baseline-decide.mjs';
+// 轨一码来源分类器（批 `punky-followup-pool-20261128` · lane `e2-f3` 的 F-3）：
+//   它是 `--check` 打印「轨一码来源=CHAIN/DEGRADED/REUSED」的唯一依据，**必须** import 同一实现点。
+//   `baseline-capture.mjs` 顶层有 `import.meta.url` 守卫（只有作为 CLI 直接执行才跑 `main()`），
+//   故 import 本件不产生副作用。
+import { trackOneSourceOf } from '../scripts/dev/baseline-capture.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
@@ -934,4 +939,40 @@ test('P-6-3 灵敏度不失：空登记集下喂 1 条未知失败名 ⇒ exitCo
   const green = evaluateTap(greenTap, emptyRegistry);
   assert.deepEqual(green.newRed, [], 'P-6-3②：零失败 ⇒ newRed 为空');
   assert.equal(green.exitCode, EXIT_GREEN, 'P-6-3②：空集 ∧ 零失败 ⇒ 必须判 0（变好要有出口）');
+});
+
+// ══ B-9 · 轨一码来源分类器 `trackOneSourceOf`（批 `punky-followup-pool-20261128` · F-3）════
+//
+// 它决定 `--check` 打印 `轨一码来源=CHAIN/DEGRADED/REUSED`。若它判错，读者会把「回落纯函数面」
+// 的读数当成全链实测 —— 上一轮 `track1.exitCode` 1 vs 0 的分辨困难就源于「输出来路不可知」。
+//
+// ⑤ 是本例的核心：**判据必须取「最后一条来源 note」**，不是「有全链 note 即 CHAIN」。
+// 若将来有人把实现改成后者，⑤ 会红。这是防止弱化判据的那一道。
+test('B-9 轨一码来源三态 CHAIN/DEGRADED/REUSED 各可达，且判据取「最后一条来源 note」而非「有无全链 note」', () => {
+  const PURITY = 'track1.exitCode 来源：test-chain 纯函数面（等价 `--segments=tests`）';
+  const CHAIN = 'track1.exitCode 来源：全链实测（`test-chain.mjs --segments=<scripts.test>`）';
+
+  // ① CHAIN：末条来源为全链实测
+  assert.equal(trackOneSourceOf({ notes: [PURITY, CHAIN] }).code, 'CHAIN',
+    '末条是全链实测时必须判 CHAIN');
+  // ② DEGRADED：只有纯函数面来源
+  assert.equal(trackOneSourceOf({ notes: [PURITY] }).code, 'DEGRADED',
+    '只有纯函数面来源时必须判 DEGRADED（这是「全链取不到码」的正常形态）');
+  // ③ 下限：空 notes 不得冒充 CHAIN
+  assert.equal(trackOneSourceOf({ notes: [] }).code, 'DEGRADED',
+    '空 notes 必须判 DEGRADED —— 无证据时不得宣称全链实测');
+  // ④ REUSED 优先于任何 notes（轨一整体复用 `--track1`，本机根本没实测）
+  assert.equal(trackOneSourceOf({ notes: [CHAIN], reused: true }).code, 'REUSED',
+    'reused=true 时必须判 REUSED，哪怕 notes 里有全链实测痕迹');
+  // ⑤ **顺序敏感（本例核心）**：先全链、后纯函数面 ⇒ 末条是纯函数面 ⇒ 必须 DEGRADED
+  assert.equal(trackOneSourceOf({ notes: [CHAIN, PURITY] }).code, 'DEGRADED',
+    '判据必须取最后一条来源 note：若此处为 CHAIN，说明实现退回了「有全链 note 即 CHAIN」的弱判据');
+  // ⑥ detail 三态互不相同（不写死文案，只判可分辨）
+  const details = [
+    trackOneSourceOf({ notes: [CHAIN] }).detail,
+    trackOneSourceOf({ notes: [PURITY] }).detail,
+    trackOneSourceOf({ notes: [CHAIN], reused: true }).detail,
+  ];
+  for (const d of details) assert.ok(typeof d === 'string' && d.trim() !== '', '每态 detail 必须非空');
+  assert.equal(new Set(details).size, 3, '三态 detail 必须互不相同，否则读者无法从输出分辨来源');
 });

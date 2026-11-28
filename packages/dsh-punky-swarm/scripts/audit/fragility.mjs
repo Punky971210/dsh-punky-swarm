@@ -103,7 +103,7 @@ const USAGE = `用法：node scripts/audit/fragility.mjs [选项]
   --check                      门禁语义：存在未登记 P1 ⇒ 退出码 1（P2/P3 不影响）
   --strict-all                 P2/P3 也影响退出码（仅人工排查用）
   --stats                      额外打印「有意不报」面的汇总计数
-  --registry <path>            白名单文件（缺省 scripts/audit/fragility-registry.json；不存在=空表）
+  --registry <path>            白名单文件（缺省 scripts/audit/fragility-registry.json；不存在=空表；存在但不可解析/不可读 ⇒ exit 2）
   --print-registry-candidates  把全部未登记命中打印成 registry 骨架到 stdout（不落盘）
   --top <n>                    人读模式每族最多展开 n 条（缺省 20；-1 = 全部）
   --p2p3                       人读模式也展开 P2/P3 明细（缺省**只展开 P1**，P2/P3 只给计数）
@@ -111,7 +111,7 @@ const USAGE = `用法：node scripts/audit/fragility.mjs [选项]
   --mutate <1..5>              仅与 --selftest 连用：关掉第 k 条去误报规则，断言自测转红
   -h, --help                   本用法（零副作用）
 
-退出码：0 = 无未登记 P1（或 --selftest 全绿）｜1 = 有未登记命中 / 自测红｜2 = 用法错或环境不适用`;
+退出码：0 = 无未登记 P1（或 --selftest 全绿）｜1 = 有未登记命中 / 自测红｜2 = 用法错 / 环境不适用 / registry 存在但不可解析（不可归因）`;
 
 // ── 小工具 ──────────────────────────────────────────────────────────────────
 function fail(msg) {
@@ -876,14 +876,57 @@ function dedupeHits(hits) {
 }
 
 // ── registry（§4.5）────────────────────────────────────────────────────────
+// 【F-7 · 2026-11-28】改前是裸 `catch {}`：**五种失败形态一律静默成空表** ——
+//   ① UTF-8 BOM ② JSON 语法错 ③ EISDIR（给了目录）④ 缺 `entries` ⑤ `entries` 非数组。
+//   危害方向 fail-closed（读空 ⇒ 未登记变多 ⇒ 更容易红），但**红因不可归因**：人会把
+//   「表坏了」读成「有 N 条未登记 P1」，进而去登记一批不该登记的条目 —— 白名单语义被一次性污染。
+//   修法两面（不碰 exit 0/1 的语义与判定顺序）：
+//     · 剥 UTF-8 BOM 后再 parse ⇒ BOM 版台账与无 BOM 版**读数一致**（本仓自己就被 `Out-File -Encoding UTF8` 坑过）；
+//     · 四态 `source`（file/absent/unreadable/unparseable）把「不存在」与「存在但不可用」分开：
+//       前者仍是**合法空表**（AC-9① 语义，行为零变化），后者由 main() 报 `REGISTRY_UNREADABLE` 并 **exit 2**。
+//   `present` 语义保持原样（= 文件存在且解析成功），其余字段只增不改。
+const BOM_CHAR_CODE = 0xfeff;
+
+function stripBom(text) {
+  return text.charCodeAt(0) === BOM_CHAR_CODE ? text.slice(1) : text;
+}
+
 function loadRegistry(file) {
+  let raw;
   try {
-    const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
-    const entries = Array.isArray(parsed.entries) ? parsed.entries : [];
-    return { present: true, schemaVersion: parsed.schemaVersion || null, entries };
-  } catch {
-    return { present: false, schemaVersion: null, entries: [] };
+    raw = fs.readFileSync(file, 'utf8');
+  } catch (error) {
+    const code = error && error.code ? String(error.code) : String(error);
+    // ENOENT = 文件不存在 ⇒ 合法空表（缺省无 `--registry` 且仓内还没建账本属**正常态**，不得因此变色）
+    if (code === 'ENOENT') return { present: false, source: 'absent', schemaVersion: null, entries: [], error: null };
+    // EISDIR / EACCES / EPERM … = 存在但读不了 ⇒ 不可归因（不得冒充空表）
+    return { present: false, source: 'unreadable', schemaVersion: null, entries: [], error: code };
   }
+  let parsed;
+  try {
+    parsed = JSON.parse(stripBom(raw));
+  } catch (error) {
+    return { present: false, source: 'unparseable', schemaVersion: null, entries: [], error: String((error && error.message) || error) };
+  }
+  // 形状残缺（顶层非对象 / 缺 `entries` / `entries` 非数组）：改前同样静默成空表 ⇒ 并入不可解析。
+  //   代价：只想给「空表」的调用方必须显式写 `entries: []`（仓内既有夹具已如此写）。
+  if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.entries)) {
+    const shape = !parsed || typeof parsed !== 'object'
+      ? `顶层不是对象（${parsed === null ? 'null' : typeof parsed}）`
+      : parsed.entries === undefined ? '缺 entries 字段' : 'entries 不是数组';
+    return { present: false, source: 'unparseable', schemaVersion: null, entries: [], error: `registry 形状残缺：${shape}` };
+  }
+  return { present: true, source: 'file', schemaVersion: parsed.schemaVersion || null, entries: parsed.entries };
+}
+
+// 【F-7】坏表告警（走 stderr；stdout **不出现** `未登记 P1 =` 行 —— 坏表下那行必假）。
+//   文案判据：① 稳定 token `REGISTRY_UNREADABLE` ② 被解析的**路径** ③ 成因（JSON.parse 消息 / errno code）
+//   ④ 明写「不是未登记 P1 读数」⑤ 给修复指引（BOM 已剥离，仍错即语法错；或确认是可读文件）。
+function reportRegistryUnreadable(shown, registry) {
+  process.stderr.write(`[fragility] REGISTRY_UNREADABLE ${shown}：${registry.error}\n`);
+  process.stderr.write(`[fragility] registry 存在但不可解析/不可读（source=${registry.source}）⇒ 判不可归因（exit 2）。\n`);
+  process.stderr.write('[fragility] 这不是「未登记 P1 = N」读数：账本一条也读不到时，已登记条目会全部复活为未登记，blocking 数不反映仓的真实状态。\n');
+  process.stderr.write('[fragility] 修复：核对上面这个文件是否为合法 JSON（UTF-8；BOM 已自动剥离，剥离后仍错即为语法错，形状残缺须补 entries 数组），或确认它是可读文件（不是目录 / 无权限路径）。\n');
 }
 
 function registryIdOf(hit) {
@@ -1560,6 +1603,15 @@ function main() {
   }
 
   const families = familyTokens; // JSON 契约 §4.3：families 为 token 列表（path/line/list/…）
+  // 【F-7】registry 读取**提到全量扫描之前**：账本不可用 ⇒ 立刻判「不可归因」，既省掉一次白扫，
+  //   也不让 stdout 出现任何基于空账本算出的 `未登记 P1 = N` 行（那行在坏表下必假）。
+  //   分流只**新增**一类成员（exit 2 = 不可归因）；exit 0/1 的语义与判定顺序逐字未动。
+  const registryPath = opts.registry || path.join(root, 'scripts', 'audit', 'fragility-registry.json');
+  const registry = loadRegistry(registryPath);
+  if (registry.source === 'unreadable' || registry.source === 'unparseable') {
+    reportRegistryUnreadable(registryPath, registry);
+    process.exit(2);
+  }
   const scanOpts = {
     familiesEnabled: new Set(familyTokens),
     loudnessGate: true,
@@ -1568,7 +1620,6 @@ function main() {
     mutate: 0,
   };
   const scan = runScan(index, scanOpts);
-  const registry = loadRegistry(opts.registry || path.join(root, 'scripts', 'audit', 'fragility-registry.json'));
   const registryInfo = attachRegistry(scan.hits, registry);
   const summary = summarize(scan.hits);
   const lineStatus = {};
