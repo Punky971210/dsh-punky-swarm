@@ -230,13 +230,13 @@ test('acv-skipped-no-prims [AC-BJ5-4] prims 缺槽 ⇒ 放行且 skipped=no-chec
 });
 
 // ══ 纯函数面：人工可推翻口（AC-BJ5-5）══════════════════════════════════════════════════════════
-test('acv-waiver [AC-BJ5-5] note 含 acceptance-waiver:<非空理由> ⇒ 放行并回传理由（调用方落 EVT_HUMAN_DECISION）', () => {
+test('acv-waiver [AC-BJ5-5] note 含 acceptance-waiver:<非空理由> ⇒ 放行并回传理由（调用方落 EVT_ACCEPTANCE_WAIVER）', () => {
   const { gates } = mkGatesRoot('b-p9');
   const t = { id: 'e1', layer: 'exec', subtasks: [{ id: 's1', target: 'exec/e1.md', acceptance: '验收项一' }] };
   const v = gates.checkAcceptanceCoverage(SID, 'b-p9', syntheticBatch([t]), 'e1',
     '交付说明\nacceptance-waiver: 现场人工核过（附截图）\n', PRIMS);
   assert.equal(v.ok, true, 'waiver 是人工可推翻口 ⇒ 必须放行');
-  assert.equal(v.waiver, '现场人工核过（附截图）', '理由原文须回传（供 EVT_HUMAN_DECISION 留痕）');
+  assert.equal(v.waiver, '现场人工核过（附截图）', '理由原文须回传（供 EVT_ACCEPTANCE_WAIVER 留痕；finding R-3 起不再是 human.decision）');
   assert.equal(v.code, null);
 });
 
@@ -363,16 +363,23 @@ test('chain-order-acceptance-before-handoff [AC-ORDER-3] 覆盖不足 + 出边�
 });
 
 // ══ 链路面：waiver / 两类豁免（各给一次读数）═══════════════════════════════════════════════════
-test('chain-waiver [AC-BJ5-5 链路面] note 带 waiver ⇒ merged 且落 EVT_HUMAN_DECISION（留痕可核）', async () => {
+test('chain-waiver [AC-BJ5-5 链路面] note 带 waiver ⇒ merged 且落 EVT_ACCEPTANCE_WAIVER（★不再记 human.decision）', async () => {
   const h = await mkHarness({ batchId: 'b-c6', tasks: tasksWithAcceptance() });
   await toReviewWithCheckpoints(h, 'b-c6');
   const note = '交付 exec/e1.md\nacceptance-waiver: 现场人工核过（附截图）\n';
   const r = await h.by.member_settle.execute({ batchId: 'b-c6', lane: 'e1', status: 'merged', note }, EXEC);
   assert.equal(r.status, 'merged', 'waiver 放行 ⇒ 链上 merged');
   assert.equal(ofType(h.store, 'b-c6', EVT_ACV).length, 0, 'waiver 路径不得落拒码');
+  // finding R-3：豁免放行记**独立**事件类型，且 `note` 保留 `acceptance-waiver: ` 前缀 + 另给 `reason`。
+  const wv = ofType(h.store, 'b-c6', 'acceptance.waiver');
+  assert.equal(wv.length > 0, true, 'waiver 放行须落 acceptance.waiver 事件：'
+    + JSON.stringify(ofType(h.store, 'b-c6', 'acceptance.waiver').map((e) => e.note)));
+  assert.equal(wv.every((e) => String(e.note ?? '').startsWith('acceptance-waiver: ')), true,
+    'note 须保留行首标签前缀（与 human: 族同纪律）：' + JSON.stringify(wv.map((e) => e.note)));
+  assert.equal(wv.some((e) => e.reason === '现场人工核过（附截图）'), true, 'reason 须机械可读');
+  // 反向判据（本 finding 的核心）：一行 AI 文本不得冒充真人裁决。
   const hd = ofType(h.store, 'b-c6', 'human.decision');
-  assert.equal(hd.some((e) => String(e.note ?? '').startsWith('acceptance-waiver: ')), true,
-    'waiver 放行须落 EVT_HUMAN_DECISION 并带理由：' + JSON.stringify(hd.map((e) => e.note)));
+  assert.equal(hd.length, 0, '★豁免放行**不得**再记 human.decision（实得 ' + JSON.stringify(hd) + '）');
 });
 
 test('chain-smoke-exempt [AC-BJ5-4 链路面] smoke 批 + 两 subtask 零接住行 ⇒ merged 照常放行', async () => {

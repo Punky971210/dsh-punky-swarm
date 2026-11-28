@@ -283,7 +283,8 @@ export function buildMemberGates(cx) {
   //   是否被断言接住」（拿未留痕的 subtask 去判接住只会产生与本门无关的噪音），最后才暴露交界面。
   //   与 `GATE_CHECKPOINTS_INCOMPLETE` **正交并列、不合并**：合并会让任一不足被报成另一个码。
   //   门体是纯判定（`state/gates/acceptance-coverage.js`），本处负责「落事件 → commitBatch → throw」；
-  //   lane 保持 `review`（本处不写 `batch.lanes[lane]`）。waiver 放行时落 `EVT_HUMAN_DECISION` 留痕。
+  //   lane 保持 `review`（本处不写 `batch.lanes[lane]`）。waiver 放行时落 `EVT_ACCEPTANCE_WAIVER` 留痕
+  //   （**不是** `EVT_HUMAN_DECISION`：豁免文本不等于真人裁决，见 finding R-3）。
   const acv = gates.checkAcceptanceCoverage(sessionId, batchId, batch, lane, note, checkpointPrimitives);
   if (!acv.ok) {
     batch.events.push(newEvent(EVT.EVT_GATE_ACCEPTANCE_UNCOVERED, {
@@ -300,7 +301,18 @@ export function buildMemberGates(cx) {
     throw new Error(acv.code + ': ' + (acv.problems ?? []).join('；'));
   }
   if (typeof acv.waiver === 'string' && acv.waiver.length > 0) {
-    batch.events.push(newEvent(EVT.EVT_HUMAN_DECISION, { lane, note: 'acceptance-waiver: ' + acv.waiver }));
+    // 【finding R-3】验收豁免**不再记 `EVT_HUMAN_DECISION`**：`acceptance-waiver:` 只是 settle note 里
+    //   的一行文本（任何 agent 都能写），而 `human.decision` 在审计面的语义是「**真人**裁决了这条 lane」
+    //   —— 混记会让一行 AI 文本与真人裁决在事件流上不可区分（同仓 `HUMAN_EVIDENCE_RE` 是更严的先例）。
+    //   改记独立类型 `EVT_ACCEPTANCE_WAIVER`，`note` **保留** `acceptance-waiver: ` 前缀（与 `human:` /
+    //   `handoff-exception:` 同族的行首标签纪律），并另给 `reason` 便于机械读。
+    //   连带影响（登记）：面板 / 客户端的「待裁决 lane」推导只认 `human.decision` ⇒ 豁免不再清除
+    //   `lane.needhuman` 的待裁决态 —— 方向正确：**豁免不是裁决**。
+    batch.events.push(newEvent(EVT.EVT_ACCEPTANCE_WAIVER, {
+      lane,
+      note: 'acceptance-waiver: ' + acv.waiver,
+      reason: acv.waiver,
+    }));
   }
   const shg = gates.checkSettleHandoffGate(sessionId, batchId, batch, lane, note);
   if (shg.legacy === true) {

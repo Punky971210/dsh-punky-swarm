@@ -39,6 +39,18 @@ export const EVT_LANE_SKIPPED = 'lane.skipped';
 export const EVT_LANE_NEEDHUMAN = 'lane.needhuman';
 export const EVT_LANE_RECYCLED = 'lane.recycled';
 export const EVT_HUMAN_DECISION = 'human.decision';
+// 【批 `punky-r-closeout-20261127b` · finding `R-3`】**验收豁免放行**的独立事件类型 ——
+//   **不得**再用 `EVT_HUMAN_DECISION` 记它。理由：`acceptance-waiver:<任意非空理由>` 只是
+//   **settle note 里的一行文本**（任何 agent 都能写），而 `human.decision` 在审计面的语义是
+//   「**真人**裁决了这条 lane」——两者混记会让「一行 AI 文本」与「真人裁决」在事件流上不可区分。
+//   发射位：`lib/state/store/member-gates.js#runMergedGateChain`（门返回 `waiver` 非空时落一条）。
+//   载荷：`{ lane, note: 'acceptance-waiver: <理由原文>', reason: '<理由原文>' }`
+//     —— `note` **保留** `acceptance-waiver: ` 前缀（与 `human:` / `handoff-exception:` 同族的
+//     「行首标签」纪律：读方靠前缀分辨归属，不靠事件类型猜）。
+//   读方影响（显式登记）：`lib/panel/panel-model.js` 与 `lib/client.js` 的「待裁决 lane」推导只把
+//     `human.decision` 当「裁决已发生」⇒ 本条豁免**不再**清除 `lane.needhuman` 的待裁决态
+//     —— 这正是本 finding 要的方向（豁免不是裁决）：待裁决 lane 仍须真人裁决。
+export const EVT_ACCEPTANCE_WAIVER = 'acceptance.waiver';
 export const EVT_ASSET_CLAIMED = 'asset.claimed';
 
 export const EVT_LANE_STALLED = 'lane.stalled';

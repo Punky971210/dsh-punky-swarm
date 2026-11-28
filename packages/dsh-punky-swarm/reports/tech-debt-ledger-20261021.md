@@ -174,3 +174,85 @@
 > **评审方法学的一条硬教训（供下一轮复用）**：本轮「加门」的产出质量与**门的骨架**高度正相关（纯函数 / 门序 / 拒态零写入 / 写面唯一 —— 四条都做对的模块零 major），
 > 而与**判据面的正交维度是否被枚举**高度负相关（漏一个维度 = 一条 major）。⇒ 下一轮加门前应先列「判据涉及的全部维度」（层 / 开关 / 归属 / 模式 / 计数 / 文案），
 > 再让每条维度都带一个可证伪用例，最后才写实现。
+
+## 九、A-3 / A-6 失效判据收口（2026-11-28 · 批 `punky-r-closeout-20261127b` · lane `e4-a3a6`）
+
+> **来源**：`A-3` / `A-6①②③` 系上游批 `punky-dep-link-repair` 的 `audit/gap-list.md`（`F-3` / `F-4` / `F-5` + AC-3 条款 4 的
+> `RE_SPAWN` blocking），由本批 plan 层 `plan/a3a6-redefine.md` 重新测绘。本节是**复审/解冻时的最短入口**：
+> 四项里 **3 项判「判据已失效」（关闭）**、**1 项判「仍成立」（已落修）**。
+> **共同病根（一句话）**：判据以**符号名 / 行号**为锚（`RE_SPAWN`、`install-selfcheck:60`），量具更替与无关改动会让锚**静默失效**
+> 而测试仍全绿。⇒ 本节口径一律改为 **锚 = 行为读数 + 可证伪对照**，不锚符号名与行号。
+> **写域**：本批 `e4-a3a6` 只改 `test/**` 两文件与本台账；`lib/**` 行为零改动、`baselines/**` 零写入。
+
+### 9.1 `A-3`（原锚 `RE_SPAWN`：量具用 shell 反查代码）· **已随量具更替解决 —— 关闭**
+
+| 面 | 读数（2026-11-28 当场实跑，仓 HEAD `9421bdb`） |
+| --- | --- |
+| 符号面 | `RE_SPAWN` 全仓 **0 命中**（`lib/**`、`test/**`、`scripts/**`）⇒ 原判据本体已不存在 |
+| 活体量具面 `child_process` 站点 | `scripts/dev/**` 3 个 import 站点 + 3 个调用点（`baseline-capture.mjs:484`、`test-chain.mjs:635`、`probe-clean-import.mjs:132`），**全部** `process.execPath` + argv 形态；`scripts/audit/**` = **0** |
+| 原判据针对的形态 | `shell: true` **0 处实码**（2 处命中均为**禁止性注释**：`baseline-capture.mjs:468`、`test-chain.mjs:75`）；`execSync` **0**；`execFileSync` **0**；shell 动词（`'grep'`/`'rg'`/`findstr`/`Select-String`/`git grep`）**0**；`git` 调用 **0** |
+| 残留形态去向 | 仅存于**退役量具** `scripts/_archive/scripts-cleanup-20261116/`（`gates.mjs:104,123`、`tool-face-count.mjs:81,84` 的 `execFileSync('git', …)`），且 `_archive` **未接入任何活体链路** |
+
+**判定依据（三条合一，缺一不可）**：① 符号消失 ∧ ② 形态在活体面零命中 ∧ ③ 残留形态已离线到 `_archive` 且未接线。
+
+> **⚠ 不留活口（读本节者必看）**：**不要**照历史文本去找 `RE_SPAWN`、也不要「把它修回来」——
+> 该符号与对应量具已被更替，仓内**无此物可改**；照文本施工只会造出第二个无主符号。
+
+**替代覆盖（不锚符号名 ⇒ 量具改名/重排不失效）**：活体量具面禁 `shell: true` / `execSync` / `git` 调用，**三条 0 命中即绿**。
+
+| 项 | 内容 |
+| --- | --- |
+| 可重跑命令 | `Get-ChildItem scripts/dev,scripts/audit -File -Filter *.mjs -Recurse \| Select-String -Pattern 'shell\s*:\s*true\|execSync\|execFileSync'` |
+| 期望读数 | 仅 2 条命中且**均为注释行**（`baseline-capture.mjs:468`、`test-chain.mjs:75`）；实码 **0** |
+| 对照组（证明命令能检出该形态，非空扫） | 同一命令对 `scripts/_archive/scripts-cleanup-20261116/tool-face-count.mjs` ⇒ 命中 `execFileSync('git', …)`（**≥1**） |
+| 机检化状态 | **未落 `test/` 用例**（本批判「已解决 ⇒ 只改措辞、不硬造改动」）：替代覆盖以「0 命中读数 + 对照组」形式登记于本行。要机检化时建议落 `test/tooling-no-shell.test.js`，判据 = 上述三条 + 同款 `_archive` 对照组（禁写死命中数） |
+
+### 9.2 `A-6①`（`tautologies` 是否已去基线依赖）· **已被 `A-2` 覆盖 —— 关闭**
+
+| 项 | 内容（行号 2026-11-28 当场复核，非引台账旧值） |
+| --- | --- |
+| 覆盖用例 | `test/baseline-run-freshness.test.js:872`「B-8 旧量纲禁入」 |
+| 扫描实现 | 同文件 `:877` `FORBIDDEN_OLD_KEYS.filter((key) => raw.includes('"' + key + '"'))`（**带引号**搜索：裸搜 `lines` 会命中值 `"baselines"` 造成假红，`:876` 注释已写明） |
+| 键表 | 同文件 `:125-133`（7 键：`asserts`/`tautologies`/`blankLines`/`lines`/`metricSemantics`/`totals`/`durMs`；`tautologies` 在 `:127`） |
+| 被测文件 | `baselines/run-baseline.json`（旧基线 `baselines/test-baseline.json` 已按 Q-B 删除且**禁复活**） |
+
+**判定**：`tautologies` 既**不在**新基线内，且已被 B-8 作为**禁入键**显式守门 ⇒ 「恒真归零可被旧量纲伪造绿灯」的入口已封死，本条不再单独立判据。
+
+| 项 | 内容 |
+| --- | --- |
+| 可重跑命令 | `node -e "const k=['asserts','tautologies','blankLines','lines','metricSemantics','totals','durMs'];const r=require('fs').readFileSync('baselines/run-baseline.json','utf8');console.log(k.filter(x=>r.includes('"'+x+'"')))"` |
+| 期望读数 | `[]`（真基线零旧量纲键） |
+| 对照组 | 同命令把源串换成 `'{"a":{"tautologies":0}}'` ⇒ `["tautologies"]`（**必红**，证明检测器有牙而非恒绿） |
+
+### 9.3 `A-6②`（`install-selfcheck:60` 恒真断言）· **已不存在 + 残余缺口已修 —— 关闭**
+
+| 面 | 读数（2026-11-28 当场实跑） |
+| --- | --- |
+| 行号漂移事实 | `test/install-selfcheck.test.js:60` 实测 = `for (const e of fs.readdirSync(dir, { withFileTypes: true })) {`，属 `:56-73` 的 `snapshotTree` 只读快照函数，**与恒真断言无关** ⇒ 台账原记的「`:60` 恒真」**按行号已不可核** |
+| 全文规模 | **183 行**，`node:test` 用例 4 条：`I-6(a)`、`I-6(b)`、`I-6(c)`、`I-6(d)` |
+| 恒真形态扫描 | 7 条形态正则（`assert.ok(true)` / `assert.equal(true,true)` / `assert.equal(1,1)` / `deepEqual([],[])` / `.length>=0` / `assert.equal(assert.*)` / `assert.ok(x===x)`）⇒ **0 命中** |
+| 历史佐证 | `:169` 留有「**已删断言**（D 夹具自证）… 原文 `assert.ok(gaps.length > 0, …)`」注释 ⇒ 该文件确曾有过自证型断言，已按 D 夹具自证口径删除 |
+
+**判定：已不存在**（不是「漂移到别处仍在」，是确实无恒真形态；且**不要**按行号去核 —— 行号已漂）。
+
+**残余缺口（本轮新发现并已修，补一句它的形态）**：`I-6(a)` 的守卫面下限原先**只判并集** `files > 0`
+（`realHomeSnapshot` 把 `.agents/skills/**` 与 `.dsh/.agent-presets/punky-preset/**` 合并后只留一个总数）。
+实测两面极不对称 —— **skills 面 13554 件 / preset 面仅 5 件**（并集 13559）⇒ **preset 面整体消失时并集仍 ≫ 0，守卫照样绿**，
+即「单面缺失」在并集下限下静默。这与 A-6③ 是同一病根（下限颗粒度不够 ⇒ 空面被总量掩盖）。
+
+| 项 | 内容 |
+| --- | --- |
+| 修法落点 | `test/install-selfcheck.test.js`：`realHomeSnapshot()` 透出 `faces:{skills,preset}`（`:81`）；新增纯函数 `faceFloorViolations(faces, files)`（`:98`，每面 `>0` + 总数 `>0`，返**违例名集**）；`I-6(a)` 改逐面判（`:142-143`） |
+| 期望读数 | 真仓 `faces={"skills":13554,"preset":5}` ⇒ 违例 `[]`（GREEN，`node --test test/install-selfcheck.test.js` 4/4 pass） |
+| 对照组（空面 ⇒ 必红） | 从落地文件**抽取同一实现**跑三类夹具：仅 skills 面在场 ⇒ 旧并集判据 `GREEN` / 新逐面判据 `RED ["FACE_EMPTY:preset"]`；两面皆缺 ⇒ `RED ["FACE_EMPTY:skills","FACE_EMPTY:preset","SCAN_FLOOR:0"]`；两面在场 ⇒ `GREEN` |
+| 口径 | 结构性下限（每面 `>0`），**不写死件数**（`13554` 只作对照读数出现，不作断言阈值） |
+
+### 9.4 `A-6③`（comfyui 两条守卫的「断言空集」）· 判据**仍成立**，**已落修 —— 关闭**
+
+| 项 | 内容 |
+| --- | --- |
+| 病根 | `A2-2`（零模块引用）与 `A2-3`（`files` 不含 docs）的断言对象都是**空数组** ⇒ 扫描根缺失/为空、`files:[]` 时同样通过：「检查没跑」与「检查通过」不可区分 |
+| 修法落点 | `test/integration-comfyui-glue.test.js`：`unreachableRoots`（根可达性，逐根点名，删掉原 `if (!fs.existsSync(abs)) continue;`）+ `scanForToken` + `scanFloorViolations`（每根 `>0` + 总数 `>0`）+ `filesLowerBoundViolations`（`FILES_EMPTY` / `FILES_VIRTUAL` / `DOCS_IN_FILES:<rel>`）+ 两组检测器正控 |
+| 真仓读数 | `node --test test/integration-comfyui-glue.test.js` ⇒ 2/2 pass（`offenders=[]`）。扫描面：p1 采集时 `perRoot={lib:212,test:311,scripts:63}`、`scanned=586`；本 lane 落盘时 **`scanned=590`（test 315）** —— 差额 = 并行 lane 新增的 4 个 `test/*.test.js`。**判据只用结构性下限，不写死总数，故该漂移不影响判定**（这是刻意设计，勿在后续把它改成固定总数） |
+| 对照组（空扫根 ⇒ 必红） | 同一测试文件 + `package.json` 复制到 `%TEMP%` 空根（三根缺失）⇒ **新判据 RED**（`扫描根必须可达（逐根点名，禁静默跳过）：lib,scripts`）；**同夹具跑 HEAD 版旧文件 ⇒ GREEN（2 pass）** ⇒ 缺陷已复现、修法有牙 |
+| 口径 | 只判**结构性**下限（每根 `>0` + 总数 `>0`），**刻意不设** `scanned>=586` 类固定总数：合法重构会移动文件，固定总数会假红 |

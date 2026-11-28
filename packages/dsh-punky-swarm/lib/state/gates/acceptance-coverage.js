@@ -54,7 +54,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //   · prims 缺 `declaredSubtasksDetailOf` 槽 ⇒ `{ok:true, skipped:'no-checkpoint-primitives'}`
 //   · lane 不在 `wavePlan.tasks` ⇒ `{ok:true, skipped:'lane-not-in-plan'}`
 //   · **人工可推翻**：note 里出现 `acceptance-waiver:<非空理由>` ⇒ 放行并回传 `waiver`（理由原文），
-//     调用方据此落 `EVT_HUMAN_DECISION`。理由为**空**不算推翻（`waiverRejected:'empty-reason'`，
+//     调用方据此落 `EVT_ACCEPTANCE_WAIVER`（**不是** `EVT_HUMAN_DECISION` —— 豁免文本不等于真人裁决，
+//     见 finding R-3）。理由为**空**不算推翻（`waiverRejected:'empty-reason'`，
 //     显式登记，不静默按无 waiver 处理）。
 //
 // ── 判据原料（**参数注入**，禁 import `../resume.js`）──────────────────────────────────────────

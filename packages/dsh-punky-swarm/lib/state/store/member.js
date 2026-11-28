@@ -88,7 +88,18 @@ export function buildMember(cx) {
       if (reason.length === 0) {
         throw new Error('GATE_SETTLE_NOTE_MISSING: review -> ' + to + ' 必须携带非空 note（失败/跳过/冲突的理由，供审计复盘）；'
           + '实测 note=' + JSON.stringify(note ?? null) + ' ⇒ 拒结算（零写入）。'
-          + '注：`merged` 不受本要求约束（其已由 Exit/Targets/Command/needHuman 四门把关）。');
+          // 【R-6】文案须与门面一致：`merged` 只是**不被本门**（GATE_SETTLE_NOTE_MISSING）约束，
+          //   其 note 由空产物门（GATE_SETTLE_EMPTY_OUTPUT 的 note 轴）单独判非空 ⇒ merged 照样必须带结论性 note。
+          //   旧句只枚举了四面（Exit/Targets/Command/needHuman），漏了空产物门，读者会误推断「merged 可空 note」。
+          // 【R-6 精度面】门数禁凭记忆写：`runMergedGateChain` 实装 **8 道有序门**（实测行号：
+          //   exit@185 → targets@195 → command@207 → needHuman@228 → 空产物@246 → checkpoints@265
+          //   → 验收项覆盖反查@287 → handoff@305）；文案列举与之逐项对齐，完整门集仍以源码实装为准。
+          + '注：`merged` **不**受 `GATE_SETTLE_NOTE_MISSING` 约束（本门只管 failed/skipped/conflict），'
+          + '但其 note 由**空产物门**（`GATE_SETTLE_EMPTY_OUTPUT` 的 `note` 轴）**单独判非空** —— '
+          + 'merged 同样必须带结论性 note，空 note 会被该门拒。'
+          + 'merged 链实装 **8 道有序门**：exit / targets / command / needHuman / 空产物 / '
+          + 'checkpoints（`GATE_CHECKPOINTS_INCOMPLETE`）/ 验收项覆盖反查（`GATE_ACCEPTANCE_UNCOVERED`）/ handoff —— '
+          + '完整门集以 `lib/state/store/member-gates.js#runMergedGateChain` 实装为准，勿据本文推断门数。');
       }
     }
     let exemptGrant = null;

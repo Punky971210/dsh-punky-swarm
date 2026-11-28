@@ -29,6 +29,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 // 隔离说明（`test/helpers/isolated-home.preload.mjs`）：测试进程内 `os.homedir()` 已被重定向到隔离根，
 //   而**真实 home 真源** = `os.userInfo().homedir`（系统账户 API，不受 USERPROFILE / HOME 影响）
 //   —— 与 preload `:55-58`、`exec/failsoft-probe.mjs:17` 同源口径。本用例的守卫面按后者取。
+//
+// 【A-6② 残余缺口 · 2026-11-28 · 批 `punky-r-closeout-20261127b` · lane `e4-a3a6`】守卫面下限原先只判**并集**
+//   `files > 0`：两面件数极不对称（本机实测 skills 面 13554 件 / preset 面仅 5 件）⇒ preset 面整体消失时
+//   并集仍 ≫ 0，守卫照样绿（「单面缺失」静默）。已改为**逐面**下限（每面 >0 + 总数 >0），
+//   与本仓 comfyui 集成守卫用例（同批 A-6③「扫描面下限」）同一形态。
+//   ⚠ 此处**不得**写出那条用例的文件名：A2-2 静态扫描把 `test/**` 内出现该 token 的行判为引用，
+//     写进注释同样是命中（本行首版即因此把 A2-2 打红 —— 注释也是代码面）。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -81,7 +88,22 @@ function realHomeSnapshot() {
     files: entries.length,
     digest: sha(Buffer.from(entries.map(([p, h]) => h + '\t' + p).join('\n'), 'utf8')),
     entries,
+    // 逐面件数：并集下限会被单面缺失伪造，故两面件数分别透出（由 `faceFloorViolations` 判）。
+    faces: { skills: skills.files, preset: preset.files },
   };
+}
+
+/**
+ * 守卫面下限（**逐面**）：每面 >0 且总数 >0，返**违例名集**而非布尔（违例可诊断）。
+ * 为什么不能只判并集：两面件数不对称（skills 万级 / preset 个位数），单面整体缺失时并集仍 >0 ⇒ 静默。
+ */
+function faceFloorViolations(faces, files) {
+  const out = [];
+  for (const [face, n] of Object.entries(faces)) {
+    if (!(n > 0)) out.push('FACE_EMPTY:' + face);
+  }
+  if (!(files > 0)) out.push('SCAN_FLOOR:0');
+  return out;
 }
 
 function mkTmp(prefix) {
@@ -119,7 +141,16 @@ test('I-6(a) 入口存在且对真实 home 零写入（前后 sha256 逐文件�
   assert.equal(fs.existsSync(SELFCHECK), true, 'scripts/selfcheck-install.mjs 必须存在（I-6(a)）');
 
   const before = realHomeSnapshot();
-  assert.ok(before.files > 0, '守卫面须可达构造（真实 home 下应有技能/预设文件）；实测 files=' + String(before.files));
+  // 下限**逐面**判（并集 >0 会被单面缺失伪造 —— 见文件头 A-6② 注）
+  const floors = faceFloorViolations(before.faces, before.files);
+  assert.deepEqual(floors, [],
+    '守卫面下限违例（逐面 >0 + 总数 >0）：' + floors.join(',')
+    + '；实测 faces=' + JSON.stringify(before.faces) + ' 并集=' + String(before.files));
+  // 下限函数的正控（自证有牙；对象是**函数对给定输入的名集**，不是本用例自建的缺口数组）：
+  //   preset 面清零时并集仍 = skills 件数 > 0 ⇒ 旧并集判据 GREEN，逐面判据须点名该面。
+  assert.deepEqual(faceFloorViolations({ skills: 13554, preset: 0 }, 13554), ['FACE_EMPTY:preset'],
+    '正控：单面缺失 ⇒ 必红（并集仍 >0 正是旧判据的盲区）');
+  assert.deepEqual(faceFloorViolations({ skills: 1, preset: 1 }, 2), [], '正控：两面在场 ⇒ 绿');
   // 对真实 home 跑一次自检（脚本在真实 home 上必须走**只读**分支，不调同步写路径）
   const r = runSelfcheck(['--json']);
   const after = realHomeSnapshot();

@@ -125,12 +125,13 @@ test('G-7 no-op：空数组 / 非数组 ⇒ 放行（不抢答「assertions 必�
   }
 });
 
-test('G-8 阈值非法 ⇒ TypeError（不静默放行；静默放行 = 判据被配置悄悄关掉）', () => {
+test('G-8 阈值非法 ⇒ GATE_* 码（不静默放行；且不得再是裸 TypeError —— finding R-2 ② 的对外契约）', () => {
   for (const bad of [{}, { perItemBytes: 0, perBlockBytes: 12288 },
     { perItemBytes: 3072, perBlockBytes: Number.POSITIVE_INFINITY },
     { perItemBytes: '3072', perBlockBytes: 12288 }, null]) {
-    assert.throws(() => assertionVerdictOf(['ok'], bad), TypeError,
-      '阈值非法须抛 TypeError（实得 ' + JSON.stringify(bad) + '）');
+    assert.throws(() => assertionVerdictOf(['ok'], bad),
+      (err) => /^GATE_/.test(String(err && err.message)) && !(err instanceof TypeError),
+      '阈值非法须抛 GATE_* 码（修前是裸 TypeError；实得 ' + JSON.stringify(bad) + '）');
   }
 });
 

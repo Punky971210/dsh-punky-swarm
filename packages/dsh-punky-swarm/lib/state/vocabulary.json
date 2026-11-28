@@ -2,8 +2,8 @@
   "$schema": "dsh-punky-swarm/vocabulary@1",
   "meta": {
     "version": 1,
-    "updated": "2026-11-25",
-    "counts": { "gateCodes": 69, "reasonTokens": 0 }
+    "updated": "2026-11-28",
+    "counts": { "gateCodes": 72, "reasonTokens": 0 }
   },
   "sources": [
     {
@@ -65,7 +65,7 @@
     { "id": "gate-plan-no-declaration", "code": "GATE_PLAN_NO_DECLARATION", "label": "plan 契约门：未声明产物", "kind": "gate", "enabled": true, "since": "0.5.3", "deprecatedIn": null, "replacedBy": null, "note": "发射位：lib/state/gates/plan-contract.js#checkPlanContract" },
     { "id": "gate-plan-presence-missing", "code": "GATE_PLAN_PRESENCE_MISSING", "label": "建批期：plan 产物未声明", "kind": "gate", "enabled": true, "since": "0.5.3", "deprecatedIn": null, "replacedBy": null, "note": "发射位：lib/wave-plan.js#checkPlanPresenceContract（throw，拒建批）" },
     { "id": "gate-standalone-unjustified", "code": "GATE_STANDALONE_UNJUSTIFIED", "label": "entry 门：standalone 声明不成立", "kind": "gate", "enabled": true, "since": "0.5.3", "deprecatedIn": null, "replacedBy": null, "note": "发射位：lib/state/gates/entry.js#checkEntryGate / gates/helpers.ts" },
-    { "id": "gate-assembly-invalid", "code": "GATE_ASSEMBLY_INVALID", "label": "装配门：assembly 结构/引用非法", "kind": "gate", "enabled": true, "since": "0.5.3", "deprecatedIn": null, "replacedBy": null, "note": "发射位：lib/wave-plan.js#normalizeAssemblyDecl / #assemblyGate（throw，拒建批）" },
+    { "id": "gate-assembly-invalid", "code": "GATE_ASSEMBLY_INVALID", "label": "装配门：assembly 结构/引用非法", "kind": "gate", "enabled": true, "since": "0.5.3", "deprecatedIn": null, "replacedBy": null, "note": "发射位：lib/wave-plan.js#normalizeAssemblyDecl / #assemblyGate（throw，拒建批）；第二发射位（finding R-2 ②，运行期）：lib/tools/handoff-assert-guard.js#assertThresholdsOf（capabilities.injectBudget 阈值非有限正数 ⇒ 与装配期 injectBudgetValueErrors 同一能力位的第二道校验；修前该处抛裸 TypeError，未带码）" },
     { "id": "gate-role-assembly-missing", "code": "GATE_ROLE_ASSEMBLY_MISSING", "label": "装配门：缺装配声明", "kind": "gate", "enabled": true, "since": "0.5.3", "deprecatedIn": null, "replacedBy": null, "note": "发射位：lib/wave-plan.js#buildWavePlan（装配门，拒建批）" },
     { "id": "gate-role-invalid", "code": "GATE_ROLE_INVALID", "label": "装配门：角色词法非法（告警）", "kind": "gate", "enabled": true, "since": "0.5.3", "deprecatedIn": null, "replacedBy": null, "note": "发射位：lib/wave-plan.js#buildWavePlan（告警，不拒）" },
     { "id": "gate-pairing-cardinality-drift", "code": "GATE_PAIRING_CARDINALITY_DRIFT", "label": "建批期：配对基数漂移", "kind": "gate", "enabled": true, "since": "0.5.3", "deprecatedIn": null, "replacedBy": null, "note": "发射位：lib/wave-plan.js#validateLayerContract" },

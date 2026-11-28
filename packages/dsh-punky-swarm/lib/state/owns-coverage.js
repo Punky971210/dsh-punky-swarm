@@ -118,6 +118,26 @@ function stringListOf(v) {
 /**
  * 「路径 → 认领它的 lane 列表」索引（`owns[]` 归一化后的比对面）。
  *
+ * ── 层维度：**只收 `layer === 'exec'`**（finding R-1；「认领 ≠ 生产」）────────────────────────────
+ *   修前本函数只判 `Array.isArray(t.owns)`、全函数无 `layer` 字样 ⇒ plan / audit 层（只读层，
+ *   不产代码）写一句 `owns: ['backend/x.py']` 就能进索引，exec 派发门把「有人声称写了它」读成
+ *   「有 lane 认领」⇒ `blocking` 清空 ⇒ **门放行**（`gates/owns.js` ⑤ 的 `GATE_OWNS_ORPHAN` 不再触发）。
+ *   可证伪对照（`test/owns-coverage-layer.test.js`）：
+ *   `[{id:'e1',layer:'exec'}, {id:'p1',layer:'plan',owns:['backend/x.py']}]` + 台账
+ *   ⇒ 修前 `blocking:[]`（放行）/ 修后 `blocking:['backend/x.py']`（拒）；
+ *   把同一条 `owns[]` 挪到 exec 层 lane 上 ⇒ 修后重新 `blocking:[]`（证明红来自层、不来自路径或台账）。
+ *
+ *   取舍（**generic 批**：`layer` 缺省。`wave-plan.js` 的 return 白名单恒写 `layer: t.layer ?? null`，
+ *   故「无 layer」在持久化后是 `layer === null`，不是 `undefined`）：**无 layer 的 lane 同样不收**。
+ *     ① 无 layer ⇒ **无法证明**它是 exec 层（该批未声明三层纪律）⇒ fail-closed 下不得把认领当真；
+ *     ② 对门**零回归**：`gates/owns.js` 的 lane 谓词本就要求 `t.layer === 'exec'` 才判本门，
+ *        全 generic 批（无任一 exec lane）结构上根本不会跑本门 ⇒ 收不收它都不改变任何门的结论。
+ *   代价（显式登记，不静默）：全 generic 批若单独跑 `owns_coverage` **报告**，`requiredCreated` 会
+ *   整列显示为 blocking —— 这是**可见的误报**且不触任何门，优于「非 exec 层的认领被当生产」。
+ *   批级量 `enabled`（`ownsDeclaredByAnyTask`）**不随本处收窄**：与门侧 `ownsDeclaredAnywhere`
+ *   同口径（任一任务声明非空 `owns[]` 即算），使 plan 层误写 `owns[]` 落 `GATE_OWNS_UNRECORDED`
+ *   或 `GATE_OWNS_ORPHAN` 而非静默退化成「批级零感知」。
+ *
  * @param {Array<object>} tasks wavePlan 扁平任务数组
  * @returns {Map<string, {path: string, lanes: string[]}>}
  */
@@ -125,6 +145,7 @@ export function ownsOfTasks(tasks) {
     const index = new Map();
     for (const t of Array.isArray(tasks) ? tasks : []) {
         if (!t || typeof t !== 'object') continue;
+        if (t.layer !== 'exec') continue;
         if (!Array.isArray(t.owns)) continue;
         const lane = typeof t.id === 'string' ? t.id : '';
         for (const raw of t.owns) {

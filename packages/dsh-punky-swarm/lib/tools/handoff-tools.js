@@ -258,7 +258,13 @@ export function buildHandoffTools(cx) {
         const laneTask = taskById.get(args.lane) ?? null;
         // subtask 产物展示读数（G4=C ＋ H2=A：只展示、不校验）。未声明 ⇒ `null` ⇒ 返回体**不写该键**。
         const subtaskOutputs = subtaskOutputViewsOf(laneTask, dir);
-        const deps = laneTask && Array.isArray(laneTask.deps) ? laneTask.deps : [];
+        // 本 lane 的上游 lane id 列表。变量名**不得**叫 `deps`：`buildHandoffTools(cx)` 的形参里已有
+        //   `deps`（宿主注入面），`execute` 内再 `const deps = …` 会把它遮蔽到函数结束 ⇒ 下方
+        //   `readLiveConfig(deps)` 实际拿到的是**lane id 数组**（`deps.readConfig` / `deps.config` 全 undefined
+        //   ⇒ 静默退化为「读不到活配置」）⇒ 关掉 `injectBudget` 后两侧读数是两套。见本批 finding `§七 F3`。
+        //   回归用例：`test/handoff-assert-capability.test.js` 的 C-4（同一 runtime 覆盖下，行级读数必须与
+        //   活配置一致，而不是退回装配期冻结值）。
+        const upstreamDeps = laneTask && Array.isArray(laneTask.deps) ? laneTask.deps : [];
         const declared = store.declaredInboundEdgesOf(b, args.lane, laneTask);
         const sourceOf = new Map((declared.sources ?? []).map((s) => [s.from, s.source]));
         const edges = declared.edges.map((from) => {
@@ -305,9 +311,9 @@ export function buildHandoffTools(cx) {
             e.assertions = bud.assertions;
             omissions.push(...bud.omissions);
           }
-          return { batchId: args.batchId, lane: args.lane, legacy, ready, deps, edges, pending, blocking, omissions, ...(subtaskOutputs === null ? {} : { subtaskOutputs }) };
+          return { batchId: args.batchId, lane: args.lane, legacy, ready, deps: upstreamDeps, edges, pending, blocking, omissions, ...(subtaskOutputs === null ? {} : { subtaskOutputs }) };
         }
-        return { batchId: args.batchId, lane: args.lane, legacy, ready, deps, edges, pending, blocking, omissions: [], ...(subtaskOutputs === null ? {} : { subtaskOutputs }) };
+        return { batchId: args.batchId, lane: args.lane, legacy, ready, deps: upstreamDeps, edges, pending, blocking, omissions: [], ...(subtaskOutputs === null ? {} : { subtaskOutputs }) };
       },
     }),
     //   结构性拿不到声明位（它恒落声明序末尾，不可能成为既有下游的 `deps`）⇒ 其产物进不了既有 audit lane

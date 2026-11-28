@@ -32,18 +32,6 @@
       ]
     },
     {
-      "id": "test/auditlog-mount.test.js#14067c44#F-count",
-      "file": "test/auditlog-mount.test.js",
-      "family": "F-count",
-      "hitSha8": "14067c44",
-      "lineAtRegistration": 55,
-      "reason": "behavior-count",
-      "note": "PUNKY_PROBE_MULTIROW 构造出的 row-* 条数，绑定该夹具的构造行为；不随仓结构漂移",
-      "addedAt": "2026-11-07",
-      "addedBy": "batch/punky-fragility-scan-20261107",
-      "review": "2026-12-07"
-    },
-    {
       "id": "test/merge-agent.test.js#f6c3fba4#F-count",
       "file": "test/merge-agent.test.js",
       "family": "F-count",

@@ -21,7 +21,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 // `owns_coverage` 三种模式（写面唯一 = `batch.owns`；其余一律只读）：
 //   ① **落账**（传 `requiredCreated`）⇒ 写 `batch.owns` 台账（含 `source.specPath` + `sha256`）
 //      + 落事件 `owns.recorded`；同批重复落账**以最后一次为准**（覆盖而非合并，`OwnsLedger` 是批级单点）。
-//   ② **只读扫描**（不传 requiredCreated / 不传 clearOwns）⇒ 用既有台账算报告 + 落事件 `owns.scan`。
+//   ② **报告扫描**（不传 requiredCreated / 不传 clearOwns）⇒ 用既有台账算报告 + 落事件 `owns.scan`。
+//      ⚠ 它**不是**零写入通道（要落一条 `owns.scan` 事件并推 `updatedAt`/`rev`）⇒ 与另外两模式一样过属主门；
+//      真正的「零写入只读」= `dryRun:true`（R-4）。
 //   ③ **清除**（`clearOwns: true`）⇒ 删批文件的 `batch.owns` 键 + 落事件 `owns.scan`（reason 记入载荷），
 //      回到 `enabled:false` 零感知态 —— 这是 B-5/R-24 要求的**唯一停用口**。
 //      「不声明 `owns` 即停用」在台账已落盘时**为假**（`enabled` 是 or）：删光 `owns[]` 只会落到
@@ -95,7 +97,7 @@ export function buildOwnsTools(cx) {
     return [
         toolSpec({
             name: 'owns_coverage',
-            description: '题二覆盖守卫的唯一写面与只读扫描口。三模式：① 落账（传 requiredCreated，把规格 impacted_files.created[] 机械抽取结果写进 batch.owns 台账并绑定规格 sha256）；② 只读扫描（都不传，用既有台账算 blocking/reportOnly/waived/deadWaiver/staleSource）；③ 清除（clearOwns:true，删 batch.owns 键回到 enabled:false 零感知态，这是唯一停用口）。dryRun:true ⇒ 零写入只回报告。互斥：clearOwns 与 requiredCreated 不得同传；requiredCreated:[] 必须带 noRequirementReason。判据：blocking = requiredCreated − waivedCreated − ∪lane.owns（必覆盖）；reportOnly = reportOnlyModified − waivedCreated − ∪lane.owns（只报不拦）；deadWaiver = waivedCreated − (requiredCreated ∪ reportOnlyModified)。engine: 前缀 = 引擎包根相对，裸路径 = 宿主仓相对。',
+            description: '题二覆盖守卫的唯一写面与报告扫描口。三模式：① 落账（传 requiredCreated，把规格 impacted_files.created[] 机械抽取结果写进 batch.owns 台账并绑定规格 sha256）；② 报告扫描（都不传，用既有台账算 blocking/reportOnly/waived/deadWaiver/staleSource；会落一条 `owns.scan` 事件，非零写入——要真零写入请加 dryRun:true）；③ 清除（clearOwns:true，删 batch.owns 键回到 enabled:false 零感知态，这是唯一停用口）。三种模式**一律**过属主门（非本批属主且无派发绑定 ⇒ GATE_SESSION_UNAUTHORIZED，零写入）。dryRun:true ⇒ 零写入只回报告。互斥：clearOwns 与 requiredCreated 不得同传；requiredCreated:[] 必须带 noRequirementReason。判据：blocking = requiredCreated − waivedCreated − ∪lane.owns（必覆盖）；reportOnly = reportOnlyModified − waivedCreated − ∪lane.owns（只报不拦）；deadWaiver = waivedCreated − (requiredCreated ∪ reportOnlyModified)。engine: 前缀 = 引擎包根相对，裸路径 = 宿主仓相对。',
             parameters: {
                 // 写族溯源位（`lib/tools/write-provenance-guard.js` 的 `WRITE_FAMILY` 判据）：
                 //   `suite.js` 里本工具 `write:true` ⇒ 参数面**必须**声明 `sourceRunId`（否则
@@ -159,11 +161,16 @@ export function buildOwnsTools(cx) {
                     throw failPlain('`clearOwns` 与 `requiredCreated` 互斥（两种写面不得同时出现：一个是停用、一个是落账）');
                 }
                 const mode = wantsClear ? MODE_CLEAR : (wantsRecord ? MODE_RECORD : MODE_SCAN);
-                if (mode !== MODE_SCAN) {
-                    authorizeBatchWrite({ store, sessionId, batchId, exec, where: 'owns_coverage' });
-                }
+                // 【R-4】属主门**不按模式分叉**：三种模式里 SCAN 也落 `owns.scan` 事件并推
+                //   `updatedAt`/`rev`（`!dryRun` 档），旧写法把 SCAN 排除在门之外 ⇒ 非 owner 会话经显式
+                //   `session` 指向他会话批即可写，与「只读」的对外承诺相反。
+                //   真正的零写入只读通道是 `dryRun:true`（三处 `!dryRun` 守门既有），门与零写入面由此正交。
+                authorizeBatchWrite({ store, sessionId, batchId, exec, where: 'owns_coverage' });
 
                 let wrote = false;
+                // 【R-9】清除前的键在场读数：返回体的 `note` 要按「原本有没有台账」分叉，
+                //   否则无台账的空操作也自称「已删」（幂等重试方会读到与事实相反的陈述）。
+                let clearHadLedger = null;
                 // 【Lead 硬化 · 2026-11-25】提到分支外：返回体的 `note` 要按它判「陈旧判据是否还活着」。
                 let specPathForLedger = null;
                 if (mode === MODE_RECORD) {
@@ -218,6 +225,7 @@ export function buildOwnsTools(cx) {
                     }
                 }
                 else if (mode === MODE_CLEAR) {
+                    clearHadLedger = batch.owns !== undefined;
                     if (batch.owns !== undefined && !dryRun) {
                         delete batch.owns;
                         batch.events.push(newEvent(EVT.EVT_OWNS_SCAN, {
@@ -243,12 +251,29 @@ export function buildOwnsTools(cx) {
 
                 // 报告一律**现算**（按落账/清除之后的批对象），保证「写的」与「报的」同源。
                 const report = reportOf(batch, typeof args.currentSpecSha === 'string' ? args.currentSpecSha : null);
-                const noteOf = {
+                // 【R-9】清除面文案按**实际写读数**分叉（禁静态表：无台账时旧文案仍称「已删」，幂等重试方读到假陈述）。
+                //   三档 = ① 真删（wrote:true）② 无台账空操作（wrote:false，键本来就不在）③ dryRun 预演（零写入）。
+                const CLEAR_UNRECORDED_CAVEAT = '注意：批内若仍有非空 `owns[]`，门会走 `GATE_OWNS_UNRECORDED`（有声明无台账）——两条都不是「停用」。';
+                const clearNoteOf = (() => {
+                    if (mode !== MODE_CLEAR) return null;
+                    if (dryRun) {
+                        return (clearHadLedger
+                            ? '**dryRun 预演**：未删任何键（`batch.owns` 键原样保留，零写入）；去掉 `dryRun` 才会真删。'
+                            : '**dryRun 预演**：台账本不存在（`batch.owns` 键本来就缺席），本次未删任何键；'
+                                + '去掉 `dryRun` 也不会删（幂等空操作）。')
+                            + CLEAR_UNRECORDED_CAVEAT;
+                    }
+                    if (!wrote) {
+                        return '台账本不存在：`batch.owns` 键本来就缺席，本次**未删任何键**（幂等空操作）。'
+                            + CLEAR_UNRECORDED_CAVEAT;
+                    }
+                    return '已删 `batch.owns` 键 ⇒ 回到 `enabled:false` 零感知态（guard 的真正停用口）。' + CLEAR_UNRECORDED_CAVEAT;
+                })();
+                const noteOf = mode === MODE_CLEAR ? clearNoteOf : {
                     [MODE_RECORD]: '台账已落盘（批级单点：重复落账以最后一次为准并留痕 `owns.recorded`）。'
                         + '门（exec 派发）此刻起对该批生效；`reportOnly` 只报不拦，`deadWaiver` 是豁免了未被要求路径的线索。',
-                    [MODE_SCAN]: '只读扫描（批文件未改台账，仅落一条 `owns.scan` 留痕）。blocking 非空即 exec 派发会被拒。',
-                    [MODE_CLEAR]: '已删 `batch.owns` 键 ⇒ 回到 `enabled:false` 零感知态（guard 的真正停用口）。'
-                        + '注意：批内若仍有非空 `owns[]`，门会走 `GATE_OWNS_UNRECORDED`（有声明无台账）——两条都不是「停用」。',
+                    [MODE_SCAN]: '报告扫描：未改 `batch.owns` 台账，但**本次已落一条 `owns.scan` 事件**（`updatedAt`/`rev` 随之推进）——'
+                        + '这是写面，须过属主门；要零写入只读请用 `dryRun:true`。blocking 非空即 exec 派发会被拒。',
                 }[mode];
                 // 【Lead 硬化 · 2026-11-25】台账无 `source.specPath` ⇒ 派发门的「台账陈旧」判据**永久失效**
                 //   （门侧 `currentSpecShaOf` 只能按 `source.specPath` 现算当前 sha，取不到即传 null ⇒「不判陈旧」）。
