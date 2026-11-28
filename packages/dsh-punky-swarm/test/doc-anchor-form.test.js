@@ -121,9 +121,55 @@ function codeSpansOf(line) {
   return out;
 }
 
+/** 一个 span ⇒ 四形态的**原始命中区间**（每条 = 一次正则命中，不是「每形态一次」）。 */
+function rawHitsOfSpan(span) {
+  const hits = [];
+  for (const form of FORMS) {
+    // 四形态本体**不动**（判据源原文）：只在判据层用等价 source 起全局扫描，取每次命中的区间。
+    const re = new RegExp(form.re.source, 'g');
+    re.lastIndex = 0;
+    let m;
+    while ((m = re.exec(span))) {
+      if (m[0].length === 0) { re.lastIndex += 1; continue; }
+      hits.push({ form: form.id, start: m.index, end: m.index + m[0].length });
+    }
+  }
+  return hits;
+}
+
+// ── 时间字面量白名单（判据层 · AG-6）：四形态正则**不动**，只把「完整落在时间字面量内部」的命中豁免 ──
+//
+// 为什么按**命中区间**而不是按整个 span：span `SINCE=2026-11-26T00:00:00.000Z 见 :81` 若按
+// 「含时间 ⇒ 整 span 豁免」，`:81` 会被一起放过（假绿）。按区间覆盖 ⇒ 只有落在字面量内部的
+// 命中被豁免，`:81` 仍出 `name:NN`。`2026-11-26T00:00:00.000Z:999`（时间后紧贴真锚）同理。
+const TIME_LITERAL_RE = /\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?(?:\.\d{1,3})?(?:Z|[+-]\d{2}:?\d{2})?)?/g;
+const TIME_ONLY_SPAN_RE = /^T?\d{1,2}:\d{2}(?::\d{2})?(?:\.\d{1,3})?$/;   // 整 span 就是裸时间
+
+/** 命中 [start,end) 是否被某个时间字面量**逐字符完整覆盖**（白名单单位是命中区间，不是整个 span）。 */
+function coveredByTimeLiteral(text, start, end) {
+  const mask = new Array(text.length).fill(false);
+  TIME_LITERAL_RE.lastIndex = 0;
+  let m;
+  while ((m = TIME_LITERAL_RE.exec(text))) {
+    for (let i = m.index; i < m.index + m[0].length; i += 1) mask[i] = true;
+  }
+  for (let i = start; i < end; i += 1) if (!mask[i]) return false;
+  return true;
+}
+
+/** 该命中是否属白名单（整 span 是裸时间，或其命中区间被时间字面量完整覆盖）。 */
+function isTimeWhitelisted(span, start, end) {
+  return TIME_ONLY_SPAN_RE.test(span.trim()) || coveredByTimeLiteral(span, start, end);
+}
+
+/** 一个 span ⇒ 过白名单后的命中（`{form, start, end}`）。 */
+function hitsOfSpan(span) {
+  return rawHitsOfSpan(span).filter((hit) => !isTimeWhitelisted(span, hit.start, hit.end));
+}
+
 /** 一个 span ⇒ 命中的形态 id 数组（空数组 = 不是锚）。 */
 function formsOfSpan(span) {
-  return FORMS.filter((form) => form.re.test(span)).map((form) => form.id);
+  return hitsOfSpan(span).map((hit) => hit.form);
 }
 
 /** 命名口径：`(行号, 形态, span)` —— 红的时候必须能直接定位到「哪一行哪个东西」。 */
@@ -178,7 +224,8 @@ test('F-AC-1 §9.3：行号锚只许出现在历史从句行（历史从句以�
 // G2 四形态可达性（正样本）：每个形态至少有一个真锚被识别
 // ---------------------------------------------------------------------------
 test('F-AC-1 四形态正样本：真锚必被识别，且四式各有覆盖（防某式退化成死代码）', () => {
-  // 正样本逐字取自摸底实跑（`%TEMP%\anchor-probe.mjs` 的 9 条）。
+  // 正样本逐字取自摸底实跑（`%TEMP%\anchor-probe.mjs` 的 9 条）＋ AG-6 新增 2 条混排样本：
+  // 「时间字面量 + 真锚同 span」必须仍出真锚（白名单只豁免时间那半）。
   const positives = [
     ':81',
     ':60',
@@ -189,6 +236,8 @@ test('F-AC-1 四形态正样本：真锚必被识别，且四式各有覆盖（�
     '214 行',
     '183 行',
     ':227-237',
+    '2026-11-26T00:00:00.000Z:999',      // AG-6 正控：时间后紧贴真锚
+    '2026-11-26T00:00 与 :142-143',       // AG-6 正控：时间 + 真锚混排
   ];
   const missed = positives.filter((span) => formsOfSpan(span).length === 0);
   assert.deepEqual(missed, [], '以下真锚未被任何形态识别（漏检方向，会造成假绿）：' + missed.join(' | '));
@@ -202,8 +251,8 @@ test('F-AC-1 四形态正样本：真锚必被识别，且四式各有覆盖（�
 // ---------------------------------------------------------------------------
 // G3 负样本（不误伤）：日期 / 端口 / 坐标 / 计数 / 伪代码不得被当锚
 // ---------------------------------------------------------------------------
-test('F-AC-1 负样本：日期、端口、坐标、计数、伪代码不得被误判为行号锚', () => {
-  // 逐字取自摸底实跑的 9 条负样本（含 §9.3 现存的真实非锚 span）。
+test('F-AC-1 负样本：日期、端口、坐标、计数、伪代码、时间字面量不得被误判为行号锚', () => {
+  // 前 9 条逐字取自摸底实跑（含 §9.3 现存的真实非锚 span）；后 4 条为 AG-6 时间白名单的负控。
   const negatives = [
     '4 条',
     '7 条形态正则',
@@ -214,12 +263,41 @@ test('F-AC-1 负样本：日期、端口、坐标、计数、伪代码不得被�
     'faces:{skills,preset}',
     'track1.exitCode',
     'assert.ok(true)',
+    // AG-6 负控：整 span 是时间字面量（含只有时分秒的裸时间）⇒ 必须一个都不命中
+    '2026-11-26T00:00:00.000Z',
+    'T00:00:00',
+    '2026-11-26 00:00:00',
+    '00:00:00',
   ];
   const wounded = negatives
     .map((span) => ({ span, forms: formsOfSpan(span) }))
     .filter((row) => row.forms.length > 0)
     .map((row) => row.span + ' ⇒ ' + row.forms.join('/'));
   assert.deepEqual(wounded, [], '以下非锚 span 被误伤（会造成假红，逼人改写正常文本）：' + wounded.join(' | '));
+});
+
+// ---------------------------------------------------------------------------
+// G3b 时间白名单的**区间**语义（AG-6 承重判据）：豁免单位是命中区间，不是整个 span
+// ---------------------------------------------------------------------------
+test('AG-6 时间白名单按命中区间：时间那半被豁免，同一 span 里的真锚仍必红', () => {
+  // ① 负控：整 span 就是时间（含字面量里被四形态命中的那几段）⇒ 零命中
+  assert.deepEqual(formsOfSpan('HANDOFF_ASSERTION_STRICT_SINCE = 2026-11-26T00:00:00.000Z'), [],
+    '时间字面量内部的命中未被豁免 ⇒ 会误伤正常时间戳');
+  assert.deepEqual(formsOfSpan('2026-11-26T00:00:00.000Z'), [], '整 span 是时间 ⇒ 不得出锚');
+  assert.deepEqual(formsOfSpan('T00:00:00'), [], '裸时间 `T00:00:00` ⇒ 不得出锚（四形态会从 `T00` 起步）');
+
+  // ② 正控：时间后紧贴真锚 ⇒ 时间那半豁免、真锚仍被点名（且只点那一条）
+  assert.deepEqual(formsOfSpan('2026-11-26T00:00:00.000Z:999'), ['name:NN'],
+    '时间字面量 + 紧贴真锚：真锚 `:999` 必须仍被 `name:NN` 点名');
+
+  // ③ 区间覆盖的**反证**：同一 span 里时间与真锚混排 ⇒ 只剩真锚那一条命中。
+  //    若白名单错写成「span 含时间字面量 ⇒ 整 span 豁免」，本断言会退化成 []（假绿）。
+  const mixed = 'HANDOFF_ASSERTION_STRICT_SINCE = 2026-11-26T00:00:00.000Z 见 :81';
+  assert.deepEqual(formsOfSpan(mixed), ['name:NN'],
+    '混排 span 里的真锚 `:81` 被时间白名单连坐放过了 ⇒ 白名单单位错成了「整个 span」而不是命中区间');
+  // 把真锚去掉 ⇒ 同一段文字回空（证明上一条的红是 `:81` 带来的，不是常量）
+  assert.deepEqual(formsOfSpan('HANDOFF_ASSERTION_STRICT_SINCE = 2026-11-26T00:00:00.000Z 见 日志'), [],
+    '去掉真锚后仍命中 ⇒ 命中的不是 `:81`，本组对照失去区分力');
 });
 
 // ---------------------------------------------------------------------------

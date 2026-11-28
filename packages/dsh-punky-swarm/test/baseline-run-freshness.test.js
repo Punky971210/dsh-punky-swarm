@@ -976,3 +976,23 @@ test('B-9 轨一码来源三态 CHAIN/DEGRADED/REUSED 各可达，且判据取�
   for (const d of details) assert.ok(typeof d === 'string' && d.trim() !== '', '每态 detail 必须非空');
   assert.equal(new Set(details).size, 3, '三态 detail 必须互不相同，否则读者无法从输出分辨来源');
 });
+
+// ---------------------------------------------------------------------------
+// B-10 早退（AG-3 · followup 2026-11-28）：轨二缺失 ⇒ **不跑全链**
+// ---------------------------------------------------------------------------
+// 背景（本批 p0 实测）：`--check` 裸跑改前 228.2s 才判「轨二未测量」，因为轨二 guard 原本落在
+//   轨一全链采集之后。全链对这条 2 零贡献（无链对照 0.37s 且 reason 逐字相同）。
+// 判据构造：用 `spawnSync.timeout` 做「有没有做全链」的机器判据 —— 超时即 `status=null` ⇒ 必红，
+//   **不写时间阈值断言**（时间断言在慢机/冷启动上会假红）。
+test('B-10 早退：轨二缺失 ⇒ 不跑全链（有界 spawn，改前会跑满全链 ~228s）', () => {
+  const result = spawnSync(process.execPath,
+    [path.join('scripts', 'dev', 'baseline-capture.mjs'), '--check'],
+    { cwd: ROOT, encoding: 'utf8', timeout: 60000 });
+  assert.equal(result.status, EXIT_UNMEASURED,
+    '轨二缺失必须 exit 2；status=null 即 spawnSync 超时 ⇒ 早退未生效（仍在跑全链）：'
+    + String(result.signal) + ' stderr=' + String(result.stderr));
+  assert.ok(String(result.stderr).includes('轨二未测量：轨二未提供'),
+    '必须点名「轨二未测量：轨二未提供」（可归因，不是泛化失败）：' + String(result.stderr));
+  assert.ok(!String(result.stdout).includes('观察：'),
+    '早退后不得出现任何 `观察：` 读数行（那行只在跑完轨一后才打印）');
+});

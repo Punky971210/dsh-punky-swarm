@@ -50,6 +50,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 
 // ── 契约常量 ────────────────────────────────────────────────────────────────
 const SCHEMA_VERSION = 1;
@@ -99,12 +100,12 @@ const USAGE = `用法：node scripts/audit/fragility.mjs [选项]
 
   --root <dir>                 仓根（缺省 process.cwd()；须含 package.json 与 lib/）
   --family <csv>               启用族：path,line,list,count,count-prose（缺省 path,line,list,count）
-  --json                       stdout 输出全量 JSON（不落盘）
+  --json                       stdout 输出全量 JSON（不落盘）；registry 存在但不可解析/不可读 ⇒ exit 2、stdout 为空（不出降级 JSON 体）
   --check                      门禁语义：存在未登记 P1 ⇒ 退出码 1（P2/P3 不影响）
   --strict-all                 P2/P3 也影响退出码（仅人工排查用）
   --stats                      额外打印「有意不报」面的汇总计数
   --registry <path>            白名单文件（缺省 scripts/audit/fragility-registry.json；不存在=空表；存在但不可解析/不可读 ⇒ exit 2）
-  --print-registry-candidates  把全部未登记命中打印成 registry 骨架到 stdout（不落盘）
+  --print-registry-candidates  把全部未登记命中打印成 registry 骨架到 stdout（不落盘）；registry 坏表 ⇒ exit 2、stdout 为空（不出骨架——空账本会把全部登记复活成「未登记」）
   --top <n>                    人读模式每族最多展开 n 条（缺省 20；-1 = 全部）
   --p2p3                       人读模式也展开 P2/P3 明细（缺省**只展开 P1**，P2/P3 只给计数）
   --selftest                   跑判别力自证（不得与 --check 并用）
@@ -934,6 +935,25 @@ function registryIdOf(hit) {
   return { id: `${hit.file}#${sha8}#${hit.family}`, sha8 };
 }
 
+// 【AG-2 · followup 2026-11-28】登记匹配键的**唯一实现**（`file#family`）。
+//   为什么导出：G5（命中层腐化检测）曾在自己那份断言里**照抄**了一遍键算法
+//   （`id.split('#')[0] + '#' + id.split('#')[2]`），而生产侧走的是 `e.file` + `family`
+//   ⇒ 第二份实现的语义不同源：条目有 `file`+`family` 但无 `id` 时，生产照常豁免、
+//   G5 却静默跳过（既没报腐化也没报没事）。把算法收到这里、test 直接 import 本条，
+//   是「判定唯一实现」纪律的最小落法。
+//   `family` 归一化顺序（`family || id 末段` → `String` → `trim`）**不得改**：
+//   【A-1 · 2026-11-25】纯空白 family 必须以「缺 family」收盘（trim 后为空 ⇒ 返回 null）。
+export function registryFamilyOf(entry) {
+  return String((entry && (entry.family || (entry.id ? String(entry.id).split('#').pop() : ''))) || '').trim();
+}
+
+/** 条目 ⇒ `file#family` 匹配键；结构残缺（无 file / 无 family）⇒ `null`（不是键，由 invalid 桶点名）。 */
+export function registryKeyOf(entry) {
+  const family = registryFamilyOf(entry);
+  if (!entry || !entry.file || !family) return null;
+  return String(entry.file) + '#' + family;
+}
+
 // 【2026-11-16 用户裁决：匹配键 sha8 → `file#family`】
 //   原按 `file#hitSha8` 匹配 ⇒ **被引用行的内容一变，登记即失效**（本批实测踩过一次：
 //   `test/auditlog-mount.test.js#14067c44` 只因那行注释改了措辞就复活为 P1，把门打红）。
@@ -952,7 +972,8 @@ function attachRegistry(hits, registry) {
   const invalidEntries = [];
   for (let index = 0; index < registry.entries.length; index += 1) {
     const e = registry.entries[index];
-    const family = String((e && (e.family || (e.id ? String(e.id).split('#').pop() : ''))) || '').trim();
+    // 键与 family 归一化**只**走 export 面（`registryFamilyOf` / `registryKeyOf`）：G5 与本处共用同一实现。
+    const family = registryFamilyOf(e);
     const missing = [];
     if (!e) missing.push('object');
     else {
@@ -964,7 +985,7 @@ function attachRegistry(hits, registry) {
       invalidEntries.push({ index, file: (e && e.file) || '', family, missing });
       continue;
     }
-    const key = `${e.file}#${family}`;
+    const key = registryKeyOf(e);
     if (byKey.has(key)) { conflictKeys.push(key); continue; }
     byKey.set(key, e);
   }
@@ -1669,4 +1690,10 @@ function main() {
   process.exit(opts.check || opts.strictAll ? (blocking > 0 ? 1 : 0) : 0);
 }
 
-main();
+// 【AG-2 · followup 2026-11-28】直调守卫：本件现在有 export 面（`registryFamilyOf` / `registryKeyOf`），
+//   被 `import` 时必须**零副作用**（否则 `main()` 会在 import 时读 argv 并 `process.exit`，把 import 方带走）。
+//   范式与 `scripts/dev/baseline-capture.mjs` 的 `invokedPath/selfPath` 判定同源。
+//   注意 `node -e "import(...)"` ⇒ `process.argv[1]` 缺席 ⇒ 不直调，正是本守卫要放行的那一类。
+const invokedPath = process.argv[1] ? path.resolve(process.argv[1]).toLowerCase() : '';
+const selfPath = fileURLToPath(import.meta.url).toLowerCase();
+if (invokedPath && invokedPath === selfPath) main();

@@ -977,7 +977,13 @@ function loadRegistry(options) {
   try {
     registry = readJsonFile(registryPath);
   } catch (error) {
-    return { ok: false, reason: '登记集不可读：' + registryPath + '（' + String(error?.message ?? error) + '）' };
+    // 【AG-3 · followup 2026-11-28】不可读分支必须同时给**复数** `reasons`：
+    //   两个调用方（`runCapture` / `runCheck`）都按 `registry.reasons.map(...)` 打印明细，
+    //   只给单数 `reason` ⇒ `TypeError: Cannot read properties of undefined (reading 'map')`
+    //   ⇒ 坏表走的是**崩溃**路径，而不是「登记集不可用 ⇒ exit 2」（在 `--check` 上根本不可归因）。
+    //   `reason` 字段保留（既有消费面零改动）。
+    const detail = '登记集不可读：' + registryPath + '（' + String(error?.message ?? error) + '）';
+    return { ok: false, reason: detail, reasons: [detail] };
   }
   const entries = Array.isArray(registry?.entries) ? registry.entries : [];
   const check = validateRegistry(registry, PKG_ROOT);
@@ -1058,6 +1064,12 @@ async function runCapture(options) {
     );
   }
 
+  // 【AG-3 · followup】轨二可用性**前移**：轨二缺失 ⇒ 判定必为 2（未测量），与轨一读数**无关**
+  //   ⇒ 先判再决定是否跑全链（裸跑实测 228.2s，全链对这条 2 零贡献；无链对照 0.37s 且 reason 逐字相同）。
+  //   这不是判定：沿用既有 guard 与同一常量 `EXIT_UNMEASURED`；判定唯一实现仍在 `baseline-decide.mjs`。
+  const track2 = loadTrack2(options);
+  if (!track2.parsedOk) return explain(options, EXIT_UNMEASURED, ['轨二未测量：' + track2.reason]);
+
   const chainMode = options.chain === 'tests' ? 'tests' : 'full';
   let track1;
   if (options.track1) {
@@ -1076,9 +1088,6 @@ async function runCapture(options) {
     track1 = collected.track1;
     notes.push(...collected.notes);
   }
-
-  const track2 = loadTrack2(options);
-  if (!track2.parsedOk) return explain(options, EXIT_UNMEASURED, ['轨二未测量：' + track2.reason]);
 
   const hostKernel = readHostKernel(resolveDshHome(options));
   const hostHostVersion = hostHostVersionOf(track2);
@@ -1200,6 +1209,12 @@ async function runCheck(options) {
     }
   }
 
+  // 【AG-3 · followup】轨二可用性**前移**：轨二缺失 ⇒ 判定必为 2（未测量），与轨一读数**无关**
+  //   ⇒ 先判再决定是否跑全链（裸跑实测 228.2s，全链对这条 2 零贡献）。
+  //   这不是判定：沿用既有 guard 与同一常量 `EXIT_UNMEASURED`；判定唯一实现仍在 `baseline-decide.mjs`。
+  const track2 = loadTrack2(options);
+  if (!track2.parsedOk) return explain(options, EXIT_UNMEASURED, ['轨二未测量：' + track2.reason]);
+
   let track1;
   let notes = [];
   if (options.track1) {
@@ -1218,9 +1233,6 @@ async function runCheck(options) {
     track1 = collected.track1;
     notes = collected.notes ?? [];
   }
-
-  const track2 = loadTrack2(options);
-  if (!track2.parsedOk) return explain(options, EXIT_UNMEASURED, ['轨二未测量：' + track2.reason]);
 
   const hostKernel = readHostKernel(resolveDshHome(options));
   const hostHostVersion = hostHostVersionOf(track2);

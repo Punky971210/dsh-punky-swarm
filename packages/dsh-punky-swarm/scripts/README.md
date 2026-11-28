@@ -233,7 +233,7 @@ registry 现 **41 条**（原 76 条按新键去重后；2026-11-23 追加 `test
 - `hitSha8` **降级为记录位**（仍存，供追溯「当初是哪一行登记的」），并新增 `sha8Drifted` 标记「这行内容变过但登记仍有效」；
 - 同一 `file#family` 出现多条登记 ⇒ 打 `registryConflict` 并取第一条（**不静默、不合并 reason**）。出现该告警须人工处理。
 
-**三口径区分（2026-11-24 · `punky-fragility-hardening-20261124`）**：registry 的异常是三个**语义不同**的桶，
+**四口径区分（2026-11-24 · `punky-fragility-hardening-20261124`；2026-11-28 补第四桶）**：registry 的异常是四个**语义不同**的桶，
 human 面各一条 `WARN:`、json 面各占一个字段。读者据此判断「是我登记错了」还是「我根本没登记」：
 
 | 口径 | human 面 | json 面 | 语义 | 是否影响退出码 |
@@ -241,6 +241,11 @@ human 面各一条 `WARN:`、json 面各占一个字段。读者据此判断「�
 | `invalid`（结构残缺） | `WARN: N 条登记条目无效（结构不全，未生效、未豁免任何命中）：` ＋ 逐条 `entries[i] … 缺 …` | `registry.invalid[]` / `registry.invalidCount` | 条目**没生效**：缺 `file` / 缺 `hitSha8` / 缺 `family`（且无 `id`；**`family` 为纯空白也按缺处理**，2026-11-25 起）/ 条目为 `null`。命中照旧算未登记 | 否（但命中所属 P1 会因「未登记」而红） |
 | `incomplete`（已生效但不合规） | `WARN: N 条登记缺 reason/note（无 note 的登记视为无效）` | 命中对象上的 `registered` 非空 ＋ `registryWarning: incomplete` | 条目**已生效**（命中被豁免），但 `note` 缺失或 `reason` 不在闭集内 | 否 |
 | `conflict`（同键多条） | `WARN: N 条 registryConflict（同 file#family 多条登记，取第一条；被丢弃的须人工合并或删除）：<键>` | `registry.conflicts` / `registry.conflictKeys` | 同 `file#family` 登记了多次，按既定语义取**第一条**，其余被丢弃 | 否 |
+| `unreadable` / `unparseable`（读不到 / 解析不了） | stderr 四行 `REGISTRY_UNREADABLE …` | **stdout 为空**（`--json` 与 `--print-registry-candidates` 均不出体） | 账本一条也读不到 ⇒ **不可归因** | **是（exit 2）** |
+
+> **空 stdout 是刻意的**（2026-11-28 · `punky-assess-followup-20261128` 的 AG-4）：降级体会让 consumer 的
+> `parsed.hits ?? []` 读成「零命中」（静默绿）。坏表下 `--json` / `--print-registry-candidates` 一律
+> exit 2 且 stdout 0 字符；`registry` 文件**不存在**仍是合法空表（exit 0、`registry.present=false`）。
 
 **两类 WARN 不可混读**：`invalid` 的条目**一次也没有**成为豁免（诊断面与豁免面物理分离，无效条目永不进
 按 `file#family` 建的豁免表）；`incomplete` 的条目则是**已经生效**的。实测对照（2026-11-24，夹具走

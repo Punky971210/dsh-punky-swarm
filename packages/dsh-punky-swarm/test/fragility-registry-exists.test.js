@@ -53,9 +53,22 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const PKG = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+/**
+ * 生产侧登记键算法（`file#family` 的**唯一实现**）。
+ *
+ * 【AG-2 · followup 2026-11-28】本文件曾自己照抄一份键算法（把 `id` 拆段后取**第 1 段与第 3 段**拼键），
+ * 与生产 `attachRegistry` 的 `e.file + family` 语义不同源：条目有 `file`+`family` 但无 `id` 时，
+ * 生产照常豁免、本文件却静默跳过 ⇒ G5 绿不构成任何生产保证。现直接取生产 export 面。
+ * 路径按段拼接 + 动态 import：代码面不出现整段仓内路径字面量，也不改造 F-path 站点。
+ */
+const fragilityModule = await import(
+  pathToFileURL(path.join(PKG, ...['scripts', 'audit', 'fragility.mjs'])).href
+);
+const registryKeyOf = fragilityModule.registryKeyOf;
 
 /** 台账位置（拼接形态：避免在代码面写整段仓内路径字面量 ⇒ 不自造 F-path 站点）。 */
 const REGISTRY_SEGMENTS = ['scripts', 'audit', 'fragility-registry.json'];
@@ -139,23 +152,35 @@ function registryViolationsIn(root) {
  * 登记成为**死条目**（腐化），同样会长期静默共存 —— 因为 fragility 的 `--check`
  * 只判「仓内有命中但未登记」，判不了「登记了但已无命中」这个反方向。
  *
- * **report-only**：本函数只产报告，**绝不删条目**（registry 是人工白名单，器不代劳）。
- * 是否删除由人按成因判断（控制点真没了 / 迁到别处 / 仍需保留）。
+ * **只产报告，绝不删条目**（registry 是人工白名单，器不代劳）。是否删除由人按成因判断
+ * （控制点真没了 / 迁到别处 / 仍需保留）。
  *
- * @param {Array<{id?: string}>} entries 台账条目数组
+ * 【AG-2】键算法**不在此实现**：走生产 export 面 `registryKeyOf`（单一实现）。
+ * 旧版对「段数 < 3 或无 `id`」的条目**静默跳过**（`continue`）⇒ 一条结构残缺的登记既不被
+ * 本函数点名、又被生产 `attachRegistry` 当无效条目放行，两头都不说话。现在残缺键条目
+ * 以 `kind: 'key-underivable'` 显式点名。
+ *
+ * @param {Array<{id?: string, file?: string, family?: string}>} entries 台账条目数组
  * @param {Set<string>} hitKeys 当前扫描产出的 `file#family` 命中键集
- * @returns {{id: string, key: string}[]} 腐化清单（空 = 无腐化）
+ * @returns {{id: string, key: string|null, kind: string}[]} 腐化清单（空 = 无腐化）
  */
 function staleRegistryEntriesOf(entries, hitKeys) {
   const stale = [];
   for (const entry of entries) {
-    const id = entry && typeof entry.id === 'string' ? entry.id.trim() : '';
-    const parts = id.split('#');
-    if (parts.length < 3) continue;
-    const key = parts[0] + '#' + parts[2];
-    if (!hitKeys.has(key)) stale.push({ id, key });
+    const key = registryKeyOf(entry);
+    if (key === null) {
+      stale.push({ id: idOfEntry(entry), key: null, kind: 'key-underivable' });
+      continue;
+    }
+    if (!hitKeys.has(key)) stale.push({ id: idOfEntry(entry), key, kind: 'zero-hit' });
   }
   return stale;
+}
+
+/** 条目 ⇒ 点名用的 id（无 `id` 时给显式占位，禁静默）。 */
+function idOfEntry(entry) {
+  const id = entry && typeof entry.id === 'string' ? entry.id.trim() : '';
+  return id === '' ? '(id 缺失)' : id;
 }
 
 /** 在临时仓根下写一份台账（夹具，不碰仓内真实台账）。 */
@@ -239,32 +264,68 @@ test('G4 登记条目 `file` 字段缺席/非字符串 ⇒ 必红并点名', () 
   }
 });
 
-// ══ G5 · 命中层腐化检测（report-only：只报警，绝不删条目、绝不 fail）════════════════════
+// ══ G5 · 命中层腐化检测（断言：腐化必须让本守卫变红；只点名，绝不代劳删）════════════════
 //
 // 与 G1 是两个反方向：G1 查「登记的 `file` 还在不在仓里」，本用例查「登记的
 // `file#family` 在扫描里还命中不命中」。文件在、但该族控制点被删/迁走 ⇒ 死条目。
-// 判据只落在**纯函数有牙**（①②），真实台账那半走 **report-only**（③）：
-// 归因为「控制点真没了 / 迁到别处 / 仍需保留」是人的判断，器不代劳，也不许把一个
-// 逐周会漂的报告面塞进 `--check` 的退出码（否则「登记腐化」与「有未登记 P1」混成一码）。
-test('G5 命中层腐化检测：登记的 `file#family` 扫描零命中 ⇒ 报警并点名（report-only，不删不 fail）', async () => {
-  // ① 纯函数有牙：一条在场 + 一条腐化 ⇒ **只**报腐化那条（在场者不连坐）
+//
+// 【AG-2 · followup 2026-11-28】本用例原为 report-only，三条恒绿路径已逐一堵死：
+//   ① 真实台账面只 `console.warn` 不断言 ⇒ 现 **assert**（`deepEqual(staleReal.map(id), [])`）；
+//   ② 扫描不可达 `catch ⇒ return` ⇒ 现 `assert.fail`（跳过 = 恒绿，环境问题不冒充绿）；
+//   ③ 无 `id` 的条目静默 `continue` ⇒ 现点名 `kind='key-underivable'`。
+// 退出码面**不动**：腐化不进 `fragility --check`（与 gap-list 口径一致：红只在本守卫，
+// 不把「登记腐化」与「有未登记 P1」混成一码）。登记也只能人改：本守卫红时只点名 `id`。
+test('G5 命中层腐化检测：登记的 `file#family` 扫描零命中 ⇒ 必红并点名（真实台账 + 纯函数对照）', async () => {
+  // ① 混合 ⇒ **只**点名零命中那条（在场者不连坐）。夹具带 file+family（键可导出，走生产同一算法）。
+  const PRESENT = { id: 'test/present-fixture.test.js#aabbccdd#F-count', file: 'test/present-fixture.test.js', family: 'F-count' };
+  const VANISHED = { id: 'test/vanished-fixture.test.js#11223344#F-path', file: 'test/vanished-fixture.test.js', family: 'F-path' };
   const hitKeys = new Set(['test/present-fixture.test.js#F-count']);
-  const mixed = [
-    { id: 'test/present-fixture.test.js#aabbccdd#F-count' },
-    { id: 'test/vanished-fixture.test.js#11223344#F-path' },
-  ];
+  const mixed = [PRESENT, VANISHED];
   assert.deepEqual(staleRegistryEntriesOf(mixed, hitKeys).map((x) => x.id),
-    ['test/vanished-fixture.test.js#11223344#F-path'],
+    [VANISHED.id],
     '腐化检测必须只点名零命中的那条，在场那条不得被连坐');
   assert.equal(staleRegistryEntriesOf(mixed, hitKeys)[0].key, 'test/vanished-fixture.test.js#F-path',
     '比较键必须是 `file#family`（不含 sha8 / 不含行号）—— 否则改一行内容就会误判成腐化');
+  assert.equal(staleRegistryEntriesOf(mixed, hitKeys)[0].kind, 'zero-hit',
+    '零命中的类别须为 zero-hit（可与「键不可导出」区分归因）');
 
   // ② 干净台账 ⇒ 报空（证明本函数不是恒报，也证明构造不是空集恒真）
-  assert.deepEqual(
-    staleRegistryEntriesOf([{ id: 'test/present-fixture.test.js#aabbccdd#F-count' }], hitKeys), [],
+  assert.deepEqual(staleRegistryEntriesOf([PRESENT], hitKeys), [],
     '全部命中时必须报空 —— 否则本检测会把健康台账判成腐化');
 
-  // ③ 真实台账：report-only。扫描不可达时只 warn 并跳过（环境问题不冒充腐化）。
+  // ②' 归一化同源：`family` 带首尾空白时，键必须经**生产那一处**归一化（trim）后仍命中。
+  //    本断言的作用是「键算法不是第二份实现」的机器可判据：若 test 自己再抄一份键算法，
+  //    生产侧改归一化时本断言不会跟着红。
+  const PADDED = { id: '', file: 'test/present-fixture.test.js', family: '  F-count  ' };
+  assert.deepEqual(staleRegistryEntriesOf([PADDED], hitKeys), [],
+    '`family` 首尾空白必须与生产同源归一化（trim）后匹配 —— 本断言只在与生产共用键算法时成立');
+
+  // ③ `liveKeys=∅`（扫描一条命中都没抽到）⇒ **全条点名**。
+  //    这道边界是「空集恒真」的另一副面孔：没有任何命中键时，`零命中集合 = ∅` 会**恒真**
+  //    ⇒ 若写成「没数据就没腐化」，扫描器坏掉/没跑也会绿。故此处要求逐条点名。
+  const emptyKeyStale = staleRegistryEntriesOf(mixed, new Set());
+  assert.deepEqual(emptyKeyStale.map((x) => x.id), mixed.map((x) => x.id),
+    '空命中键集时必须点名**全部**条目 —— 否则「扫描没跑 / 没命中」会被读成「没有腐化」（默认值恒绿）');
+  assert.deepEqual(emptyKeyStale.map((x) => x.kind), ['zero-hit', 'zero-hit'],
+    '空键集下每条都应是 zero-hit（键可导出但无命中）');
+
+  // ④ 键不可导出（无 file / 无 family，且无 id 可回落）⇒ 必须点名，禁静默跳过。
+  //    生产 `attachRegistry` 对这类条目走 invalid 桶（未生效、未豁免）；若本函数再静默跳过，
+  //    「登记了但永远不生效」就两头都不出声。
+  const KEYLESS = { id: '', file: 'test/no-family-fixture.test.js' };
+  const keyless = staleRegistryEntriesOf([KEYLESS], hitKeys);
+  assert.deepEqual(keyless.map((x) => x.kind), ['key-underivable'],
+    '键不可导出的条目必须被点名（旧实现的 `continue` 会静默跳过 ⇒ 既不算腐化也不算干净）');
+  assert.deepEqual(keyless.map((x) => x.id), ['(id 缺失)'],
+    '无 id 的条目点名时须给显式占位，不许留空串');
+
+  // ⑤ 补回缺失键 ⇒ 回绿（证明红绿由**输入**驱动，不是常量）
+  const supplemented = new Set([...hitKeys, 'test/vanished-fixture.test.js#F-path']);
+  assert.deepEqual(staleRegistryEntriesOf(mixed, supplemented), [],
+    '补回缺失键后必须回绿 —— 否则本判定是常量');
+
+  // ⑥ 真实台账：**断言**空集（不再是 report-only）。
+  //    空输入 ⇒ 必红：扫描抽不到任何命中 / 台账为空时，「腐化为空」会空集恒真 ⇒ 须先证明两个输入面都非空。
   let realHitKeys;
   try {
     const { execFileSync } = await import('node:child_process');
@@ -272,19 +333,18 @@ test('G5 命中层腐化检测：登记的 `file#family` 扫描零命中 ⇒ 报
     const out = execFileSync(process.execPath, [scriptAbs, '--json'],
       { encoding: 'utf8', cwd: PKG, timeout: 180000, maxBuffer: 64 * 1024 * 1024 });
     const parsed = JSON.parse(out);
-    const hits = Array.isArray(parsed.hits) ? parsed.hits : [];
-    realHitKeys = new Set(hits.map((h) => h.file + '#' + h.family));
+    realHitKeys = new Set((Array.isArray(parsed.hits) ? parsed.hits : []).map((h) => h.file + '#' + h.family));
   } catch (err) {
-    console.warn('[G5] 扫描不可达 ⇒ 本次跳过真实台账腐化检查（report-only，不 fail）：'
+    assert.fail('[G5] 扫描不可达 ⇒ 本守卫**什么也没验**（禁按环境问题跳过；跳过 = 恒绿）：'
       + (err && err.message ? err.message : String(err)));
-    return;
   }
   const rawRegistry = JSON.parse(fs.readFileSync(registryAbsOf(PKG), 'utf8'));
-  const staleReal = staleRegistryEntriesOf(rawRegistry.entries || [], realHitKeys);
-  if (staleReal.length > 0) {
-    console.warn('[G5] 发现 ' + staleReal.length + ' 条腐化登记（登记了但扫描已无命中）。'
-      + '按成因判断是否删除，本守卫不代劳：\n'
-      + staleReal.map((s) => '  · ' + s.id).join('\n'));
-  }
-  // report-only：此处**不 assert**。防恒绿靠 ①② 的纯函数对照，不靠真实台账的当下读数。
+  const realEntries = Array.isArray(rawRegistry.entries) ? rawRegistry.entries : [];
+  assert.ok(realEntries.length > 0, '[G5] 台账零条目 ⇒ 「腐化为空」恒真（空集恒真防线）');
+  assert.ok(realHitKeys.size > 0, '[G5] 扫描零命中键 ⇒ 「腐化为空」恒真（扫描没跑 ≠ 没有腐化）');
+  const staleReal = staleRegistryEntriesOf(realEntries, realHitKeys);
+  assert.deepEqual(staleReal.map((s) => s.id), [],
+    '[G5] 真实台账存在腐化登记（登记了但扫描零命中）：\n'
+    + staleReal.map((s) => '  · [' + s.kind + '] ' + s.id + (s.key ? '（键 ' + s.key + '）' : '')).join('\n')
+    + '\n⇒ 处置：**登记只能人改**，按 `id` 精确删除或改登记；禁按文件名批量删。');
 });
