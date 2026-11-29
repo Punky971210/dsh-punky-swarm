@@ -29,7 +29,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //   · `lib/state/gates/exit.js` › `checkNeedHumanGate`       （audit merged 前人工闸；member 结算路径经它）
 //   · `lib/state/gates/handoff.js` › `checkSettleHandoffGate` 的 `humanException`（有下游但缺交接时的 Leader 例外）
 //   · `lib/state/store/member-gates.js` › `buildMemberGates`  （命令门失败 + 声明 needHuman ⇒ 转人工闸）
-// ⚠ 本批（F09 锚点）：锚点由**行号**改为**符号名**。原 `lib/state/gates/handoff.js:110` 已在唯一口径下**越界**
+// ⚠ 本批（F09 锚点）：锚点由**行号**改为**符号名**。原 `lib/state/gates/handoff.js` 行号 110（原引用） 已在唯一口径下**越界**
 //   （实测该文件仅 86 行）—— 行号锚随实现演进必然腐化，符号名锚不写新行号，改名时由编译器/用例直接暴露。
 //
 // 断言纪律（AC-4）：每条「拒 / 未声明 ⇒ 放行」断言都在同测试内配**同输入阳性对照**
