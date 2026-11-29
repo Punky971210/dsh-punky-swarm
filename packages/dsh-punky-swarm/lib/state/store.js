@@ -31,6 +31,9 @@ import { createArchive } from './archive.js';
 import { createCorruptRegistry } from './corrupt-registry.js';
 import { isBatchTerminal } from '../schema.js';
 import { isAtLeastAsTight } from '../governance/policy.js';
+// 【批 `punky-guard-writeface-20261129` · lane workset-writedomain】声明写域的**生效面投影**（读侧单点）：
+//   冻结判据取「规范化后的 roots 序列」，与 D13 实际放行面**同一口径**（避免第二份归一化）。
+import { writeDomainOfBatch } from './write-domain.js';
 
 import { buildPaths } from './store/paths.js';
 import { buildEvents } from './store/events.js';
@@ -435,6 +438,14 @@ export function createStore(root, { rules, logger, onStateChange, readConfig, re
       if (!isAtLeastAsTight(prev.policy, batch.policy)) {
         deny('D-2 策略非单调（放宽/擦除）被拒：allowed 只减、denied 只增、limits 只降');
       }
+    }
+    // D-3 声明写域（writeDomain）**建批后冻结**（判据源 plan/scope.md §二 + Leader 2026-11-29 裁决）。
+    //   为什么必须在批次真源写入面再挡一次：D13 让成员能在声明根内落盘 —— 若声明本身可被后续
+    //   commit 改写，成员就能借任意一次治理写把 `writeDomain` 换成更宽的值（**自我提权**）。
+    //   判据只比**生效面**（规范化 roots 序列），不比 `declaredAt/declaredBy`：
+    //   把元数据纳入比对会让「重写批次时刷时间戳」被判成提权（假红）。
+    if (writeDomainOfBatch(prev).roots.join('|') !== writeDomainOfBatch(batch).roots.join('|')) {
+      deny('D-3 声明写域（writeDomain）建批后不可变更（变更声明 = 自我提权）');
     }
   }
 

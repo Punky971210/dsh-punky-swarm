@@ -193,6 +193,161 @@ export function commandArgsOf(toolName, args) {
     return present.length > 0 ? present : [undefined];
 }
 
+// ── 【词法收紧 · 批 punky-guard-writeface-20261129 / lane workset-lexical】解释器执行脚本判定 ───
+//   缺陷（批 `plan/scope.md` §P-1 实测）：`node <脚本>.mjs` 本是「护栏声明内放行」的常规执行形态，
+//   实际却是**任意写通道** —— 子进程里的 `fs` 写不进 shell 文本判定面（`GLOBAL_WRITE` 只看文本），
+//   于是写路径护栏的「会话域限制」（成员写仓被拒）被一条 `node x.mjs` 整片绕过。
+//   修法三条都不许动（各有既有结构锁挡着，动了必红）：
+//     · **不入 44 项宽表** `WRITE_HEADS_FILE_BAN`（`test/command-exec.test.js` 把表宽冻结为 44 项）；
+//     · **不新增 behavior 值**（`test/governance-toolban.test.js` F-5 / `test/preset-rules.test.js` P-1b
+//       与 `test/p2-single-point.test.js` 把 behavior 集合与 `node -e` 判定钉死）；
+//     · **不动 `matchToolBan` 的 `entry.tool !== name` 匹配语义**（F-4 结构锁）。
+//   ⇒ 只在段循环里加一处独立判断（`judgeInterpreterScript`），收据仍点回 `L3-W01`（不新增条目 id）。
+//
+//   为什么按「脚本位置」判而不按「脚本内容」判：静态上无法得知某个脚本落地后会不会写仓
+//   （`node x.mjs` 可能只读）。故本面的语义 = 「这一段是 `node <可疑位置的脚本>`，落地后**可能**写盘」，
+//   判据落在四类可静态核的事实上：绝对路径 / 含 `..` / 首段目录不在白名单 / 引号包裹无法定位。
+//   白名单取「仓内工具目录」而不是「仓内任意目录」，理由是本批第一号风险是**误杀断链**：
+//   构建与测试链本身大量跑 `node scripts/…`、`node test/…`，拦掉它们比原本的洞更糟。
+//   逐条枚举（禁否定式兜底）：解释器集 / 内联旗标集 / 语法检查旗标集 / 脚本白名单**四张字面量集合**，
+//   不在表内的形态一律不适用本判定（例如 python 不在本批范围，扩面须另裁）。
+export const INTERPRETER_HEADS = new Set(['node', 'node.exe']);
+// 洞 B 契约（`test/p2-single-point.test.js` ⑤-2 把 `node -e "…writeFileSync…"` 钉为 `hit === false`）：
+// 内联求值形态豁免 —— 本批**不碰**洞 B，只做 `node <脚本文件>` 这一条。
+export const INTERPRETER_EVAL_FLAGS = new Set(['-e', '--eval', '-p', '--print']);
+// 语法检查形态（`node --check` / `node -c`）：只解析不执行，零执行即零写盘 ⇒ 放行。
+// `test/command-exec.test.js` 的分域对照也用它（`node --check lib/a.js` 必须在放行侧）。
+export const INTERPRETER_CHECK_FLAGS = new Set(['-c', '--check']);
+// 脚本白名单 = **仓内工具目录**（构建 / 测试 / 依赖工具的实际布局），逐条留痕；新增一条等于放开该目录下
+// 任意脚本，故每条都要写理由：
+//   · `scripts`：仓自身工具链（`npm test` / `test-chain` / `fragility` / 各守卫段），不可拦；
+//   · `test`：用例文件（`node test/x.test.js` 与 `node --test` 的目标集），不可拦；
+//   · `node_modules`：依赖自带的 bin 脚本，不可拦。
+//   **不得**加入 `lib` / `packages` / `docs` 等仓内容器目录：`packages` 放进来的话本仓整仓都成了
+//   「合法执行」，词法收紧当场失效（与被修的那个洞等价）。
+//   ⚠ 「monorepo 根相对写法」`packages/<pkg>/scripts|x` 不靠加白名单解决，而是由
+//     `normalizeScriptPath` **剥一层** `packages/<单段>/` 前缀后再按本表判（受限归一，不递归、不放开容器目录）：
+//     `packages/<pkg>/scripts/x.mjs` ⇒ 放行；`packages/<pkg>/lib/x.mjs` ⇒ 仍拦；`packages/a/b/x.mjs` ⇒ 仍拦。
+export const SCRIPT_ALLOW_DIRS = new Set(['scripts', 'test', 'node_modules']);
+
+/**
+ * 脚本路径**归一**（单点，白名单判定的唯一前置步骤）。
+ *
+ * 两类写法在这里一并处理，**不各开一套逻辑**（两处规则必然漂移）：
+ *   ① 显式当前目录前缀：剥「可叠加」的 `./` / `.\` —— 让 `node ./scripts/x.mjs`、`node .\scripts\x.mjs`
+ *      与 `node scripts/x.mjs` 同判（Windows 下 `.\` 是最常见的相对写法，不归一会直接误杀）；
+ *   ② monorepo 根相对前缀：**只剥一层** `packages/<单段>/` —— 让从仓根跑的
+ *      `node ./packages/<pkg>/scripts/x.mjs` 与「包内 cwd 相对」的 `node scripts/x.mjs` 同判。
+ *
+ * ⚠ ② 为什么**不是**「把 `packages` 加进白名单」：那会让 `packages/任意/任意/…` 全部放行 = 放开整仓
+ *   （恰是本批要堵的那个洞）。受限归一的**放行集合没变大**，只是把同一个目录的另一种写法认出来 ——
+ *   能过归一的路径，剥完必定落在白名单里；白名单外的路径剥完仍在白名单外：
+ *
+ *   | 脚本 token（归一前）                        | 剥后               | 白名单判定 |
+ *   |---------------------------------------------|--------------------|------------|
+ *   | `packages/dsh-punky-swarm/scripts/x.mjs`    | `scripts/x.mjs`    | 在 `scripts/` 下 ⇒ **放行** |
+ *   | `packages/dsh-punky-swarm/lib/x.mjs`        | `lib/x.mjs`        | 不在白名单 ⇒ **仍拦** |
+ *   | `packages/foo/bar/scripts/x.mjs`            | `bar/scripts/x.mjs`| 不在白名单 ⇒ **仍拦**（只剥一层） |
+ *
+ *   补两条同类边界（同样只剥一层、不递归）：`packages/a/packages/b/scripts/x.mjs` 剥后首段仍是
+ *   `packages` ⇒ 仍拦；`packages/x.mjs`（`packages` 后没有「单段目录 + 分隔符」）不剥 ⇒ 首段
+ *   `packages` ∉ 白名单 ⇒ 仍拦。故本函数只做「写法等价化」，判定权仍 100% 落在 `SCRIPT_ALLOW_DIRS`。
+ * @param {string} target 脚本 token（已 maskQuoted）
+ * @returns {string} 归一后的路径（仍可能是任意值；白名单外由调用方判）
+ */
+function normalizeScriptPath(target) {
+    let out = target;
+    // ① 当前目录前缀可叠加（`././x` 等价 `x`）
+    while (/^\.\//.test(out) || /^\.\\/.test(out))
+        out = out.slice(2);
+    // ② monorepo 根相对前缀：**恰好一层** `packages/<单段>/`（`packages` 后必须再跟一段目录才算前缀；
+    //    `packages/x.mjs`、`packages/a/b/x.mjs` 这种「包段之后不是目录」/「只到 pkg 段」的形态不剥）。
+    out = out.replace(/^packages[\\/][^\\/]+[\\/]/i, '');
+    return out;
+}
+
+/**
+ * 脚本 token 分类：`suspect:true` ⇒ 视为「可能写盘的脚本」（fail-closed）。
+ * 判据三条（逐条可读，禁正则兜底）：
+ *   ① 绝对形态：盘符（`C:`）/ POSIX 根 `/` / UNC 或反斜杠根 `\`；
+ *   ② 含 `..`（父目录回溯，含「白名单目录 + 回溯」这种 `scripts/../../x.mjs`）；
+ *   ③ 归一（`normalizeScriptPath`：`./` / `.\` 前缀 + 一层 `packages/<pkg>/` 前缀）后首段目录
+ *      ∉ `SCRIPT_ALLOW_DIRS`。引号包裹的脚本在 `maskQuoted` 后已成掩码 token（`__Q__`），
+ *      首段目录必不在白名单 ⇒ 命中。**不假装能解析引号内路径**：宁可在引号形态上保守拒。
+ * @param {string} script 脚本 token（已 maskQuoted）
+ * @returns {{suspect: boolean, why: string}}
+ */
+function classifyScriptToken(script) {
+    if (/^[A-Za-z]:/.test(script) || script.startsWith('/') || script.startsWith('\\'))
+        return { suspect: true, why: '绝对路径' };
+    if (script.includes('..'))
+        return { suspect: true, why: '含 ..' };
+    const normalized = normalizeScriptPath(script);
+    const firstDir = (normalized.split(/[\\/]/)[0] ?? '').toLowerCase();
+    if (!SCRIPT_ALLOW_DIRS.has(firstDir))
+        return { suspect: true, why: '首段目录不在 SCRIPT_ALLOW_DIRS' };
+    return { suspect: false, why: '' };
+}
+
+/**
+ * 解释器执行脚本判定（段级纯函数；调用方须先做 `maskQuoted` / 去赋值前缀，与 `judgeFileWriteCommand` 同源）。
+ * 语义 = 「这一段是否是 `node <可疑位置的脚本>`」。判定顺序（与批规格 I-1…I-8 同序）：
+ *   I-1 段首 ∈ `INTERPRETER_HEADS`；I-2 收旗标；I-3 内联旗标豁免（洞 B）；I-4 语法检查豁免；
+ *   I-5 取第一个非旗标 token 作脚本；I-6/I-7 按 `classifyScriptToken` 判；I-8 引号形态保守命中。
+ *
+ * ⚠ 与规格 I-2/I-3 的口径差（**收紧**，不是放宽，故不影响任何阴性对照）：旗标只在**脚本 token 之前**
+ *   收集。原因：脚本之后的 `-` token 是该脚本自己的参数（`node <x>.mjs -e foo` 里 `-e` 不会传给 node），
+ *   若按「段内任意位置的 `-` token 都算旗标」，一条 `node <可疑路径>.mjs -e pwn` 就能靠假旗标自我豁免
+ *   —— 那会凭空造一个新洞。故本实现把「脚本之后」的 token 一律当数据处理。
+ * @param {string} segment 已 trim / 已去赋值前缀的单段命令文本
+ * @returns {{hit: boolean, reason: string, head: string, script: string|null}}
+ */
+export function judgeInterpreterScript(segment) {
+    if (typeof segment !== 'string' || segment.trim().length === 0) {
+        return { hit: false, reason: '段为空或非字符串（无解释器执行可判）', head: '', script: null };
+    }
+    // 与 `headToken` 同源地剥掉 `&` / `(` / `.` 包裹（否则 `& node x.mjs` 会漏判）。
+    const body = segment.trim().replace(/^[&.(]*\s*/, '');
+    const head = headToken(body);
+    if (!INTERPRETER_HEADS.has(head)) {
+        return { hit: false, reason: '段首不在 INTERPRETER_HEADS（本判定不适用）', head, script: null };
+    }
+    const tokens = body.split(/\s+/).filter((token) => token.length > 0);
+    const flags = new Set();
+    let script = null;
+    let positionalOnly = false;
+    for (let i = 1; i < tokens.length; i += 1) {
+        const token = tokens[i];
+        // `--` 之后的 token 一律按位置参数处理（node 的选项终止符）。
+        if (!positionalOnly && token === '--') {
+            positionalOnly = true;
+            continue;
+        }
+        if (!positionalOnly && token.startsWith('-')) {
+            flags.add(token.toLowerCase());
+            continue;
+        }
+        script = token;
+        break;
+    }
+    for (const flag of flags) {
+        if (INTERPRETER_EVAL_FLAGS.has(flag)) {
+            return { hit: false, reason: '解释器内联求值形态（洞 B 已知边界，本判定不覆盖）', head, script };
+        }
+        if (INTERPRETER_CHECK_FLAGS.has(flag)) {
+            return { hit: false, reason: '解释器语法检查形态（只解析不执行，零写盘）', head, script };
+        }
+    }
+    if (script === null) {
+        return { hit: false, reason: '段内无脚本 token（如 `node --test` 全仓发现式，无载荷路径）', head, script: null };
+    }
+    const verdict = classifyScriptToken(script);
+    if (verdict.suspect) {
+        return { hit: true, reason: '段首为解释器执行脚本（可能写盘）: ' + head, head, script };
+    }
+    return { hit: false, reason: '解释器执行仓内工具目录脚本（构建/测试链）: ' + script, head, script };
+}
+
 // 引号掩码 / 段首 token：单点在 `lib/shell-text.js`（⑤-2 去重后两处共用同一实现）
 export function judgeFileWriteCommand(command) {
     if (typeof command !== 'string' || command.trim().length === 0) {
@@ -219,6 +374,12 @@ export function judgeFileWriteCommand(command) {
         const head = headToken(s);
         if (head.length > 0 && WRITE_HEADS.has(head)) {
             return { hit: true, reason: '段首为写文件命令: ' + head, segment: seg.trim() };
+        }
+        // 词法收紧（本批 §一·1.1）：44 项宽表不动，另起一条**段级**判据判「解释器执行脚本」。
+        // 顺序放在段首写命令判定之后：两表不相交（`node` 不在宽表），此序只为不改变既有命中理由文案。
+        const interpreter = judgeInterpreterScript(s);
+        if (interpreter.hit) {
+            return { hit: true, reason: interpreter.reason, segment: seg.trim() };
         }
     }
     return { hit: false, reason: '不含写文件动作（执行 / 构建 / 只读命令，放行）' };

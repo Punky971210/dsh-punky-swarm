@@ -2,8 +2,8 @@
   "$schema": "dsh-punky-swarm/vocabulary@1",
   "meta": {
     "version": 1,
-    "updated": "2026-11-28",
-    "counts": { "gateCodes": 72, "reasonTokens": 0 }
+    "updated": "2026-11-29",
+    "counts": { "gateCodes": 73, "reasonTokens": 0 }
   },
   "sources": [
     {
@@ -91,6 +91,7 @@
     { "id": "gate-acceptance-uncovered", "code": "GATE_ACCEPTANCE_UNCOVERED", "label": "结算门：验收项未被断言接住（覆盖反查）", "kind": "gate", "enabled": true, "since": "0.6.2", "deprecatedIn": null, "replacedBy": null, "note": "发射位（手写 .js，非 .ts 面）：lib/state/gates/acceptance-coverage.js#checkAcceptanceCoverage（code: 行内字面量）；由 runMergedGateChain 在 checkpoints 门之后 / handoff 门之前调用。判据形态 = acceptance-cover: <subtaskId> -> <evidence>（id 精确相等、同 lane evidence 不复用；**非计数比较**）；note 出现 acceptance-waiver:<理由> 可推翻并落 EVT_HUMAN_DECISION" },
     { "id": "gate-owns-orphan", "code": "GATE_OWNS_ORPHAN", "label": "owns 派发门：created[] 有路径无人认领", "kind": "gate", "enabled": true, "since": "0.6.3", "deprecatedIn": null, "replacedBy": null, "note": "发射位（手写 .js，非 .ts 面）：lib/state/gates/owns.js#checkOwnsDispatchGate（code: 行内字面量，判定树⑤）；事件由 lib/state/store/member.js#setMember 的 G2 插点落 gate.owns.blocked 后 throw。**语义方向与 GATE_ORPHAN_PRODUCT 相反**（那是「产了没人消费」，本码是「规格要了、没人产」）⇒ 不得复用/合并；只对 layer==='exec' 的 lane 生效（判定树⓪）" },
     { "id": "gate-owns-unrecorded", "code": "GATE_OWNS_UNRECORDED", "label": "owns 派发门：有 owns[] 无台账 / 空集无由", "kind": "gate", "enabled": true, "since": "0.6.3", "deprecatedIn": null, "replacedBy": null, "note": "发射位（手写 .js，非 .ts 面）：lib/state/gates/owns.js#checkOwnsDispatchGate（code: 行内字面量，判定树②③）；修复动作唯一 = 跑 lib/tools/owns-tools.js#owns_coverage 落账（绑定规格 sha256）。空集（requiredCreated: []）必须带 noRequirementReason，否则本码（空集无由 = 静默关守卫）" },
-    { "id": "gate-owns-stale-source", "code": "GATE_OWNS_STALE_SOURCE", "label": "owns 派发门：台账陈旧（规格改过未重落账）⇒ 旧台账不可再当判据", "kind": "gate", "enabled": true, "since": "0.6.3", "deprecatedIn": null, "replacedBy": null, "note": "发射位（手写 .js，非 .ts 面）：lib/state/gates/owns.js#checkOwnsDispatchGate（判定树④，code: 行内字面量）。判据 = 调用方（lib/state/store/member.js#currentSpecShaOf 读规格算 sha256；门自身不读文件，C-IG-22）传入的 currentSpecSha ≠ 台账 source.sha256。**不得并入 GATE_OWNS_UNRECORDED**（修复动作不同：一个要落账、一个要重落账），该态下也不得混报 GATE_OWNS_ORPHAN" }
+    { "id": "gate-owns-stale-source", "code": "GATE_OWNS_STALE_SOURCE", "label": "owns 派发门：台账陈旧（规格改过未重落账）⇒ 旧台账不可再当判据", "kind": "gate", "enabled": true, "since": "0.6.3", "deprecatedIn": null, "replacedBy": null, "note": "发射位（手写 .js，非 .ts 面）：lib/state/gates/owns.js#checkOwnsDispatchGate（判定树④，code: 行内字面量）。判据 = 调用方（lib/state/store/member.js#currentSpecShaOf 读规格算 sha256；门自身不读文件，C-IG-22）传入的 currentSpecSha ≠ 台账 source.sha256。**不得并入 GATE_OWNS_UNRECORDED**（修复动作不同：一个要落账、一个要重落账），该态下也不得混报 GATE_OWNS_ORPHAN" },
+    { "id": "gate-write-domain-invalid", "code": "GATE_WRITE_DOMAIN_INVALID", "label": "成员声明写域（writeDomain）形态非法 ⇒ 拒建批", "kind": "gate", "enabled": true, "since": "0.6.4", "deprecatedIn": null, "replacedBy": null, "note": "发射位（手写 .js，非 .ts 面）：lib/state/store/batch.js#createBatch（建批期归一化 writeDomain 时 throw）。判据 = lib/state/write-domain.js#normalizeWriteDomainDecl 的 violations 非空（绝对路径 / `..` / `.` 段 / 空串 / 落在 scripts·test·node_modules·baselines·.git 之下，K-5 与脚本白名单互斥）。**不得并入 GATE_ASSEMBLY_INVALID**（修复动作不同：装配声明缺 auditLane vs 写域声明越界/歧义）。建批后改声明不走本码 —— 走 lib/state/store.js#assertBatchWriteAllowed 的 deny-zero-write D-3（声明建批后不可变更 = 防自我提权）" }
   ]
 }

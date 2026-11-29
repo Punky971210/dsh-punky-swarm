@@ -29,6 +29,11 @@ import { isAbsPath } from '../constants.js';
 import * as EVT from '../event-types.js';
 import { resolveWriteTargetIn } from '../batch-paths.js';
 import { pendingHandoffRecordOf } from './handoff.js';
+// 【批 `punky-guard-writeface-20261129` · lane workset-writedomain】成员声明写域（D13）的**建批期写入面**。
+//   权限面裁决：声明字段的**读方**在 `lib/guard/**`（只读，见 `write-domain.js` 头注释）；
+//   **写方**只有本文件的 `createBatch`（建批期一次性落盘），并由 `store.js#assertBatchWriteAllowed`
+//   冻结为「建批后不可变更」⇒ 成员无法借任何一次治理写把自己搬进更宽的可写域。
+import { normalizeWriteDomainDecl, WRITE_DOMAIN_DECL_KEY } from '../write-domain.js';
 
 /** `asset_claim` 的 rev 冲突重试上限（**有界**；仅对 `BATCH_VERSION_CONFLICT` 重试，其它错误立即上抛）。 */
 const REV_RETRY_MAX = 3;
@@ -37,7 +42,7 @@ export function buildBatch(cx) {
   const { batchFile, artifactsDirOf, corruptRegistry, log, commitBatch, newEvent, emitStateChange } = cx;
 
 
-  function createBatch(sessionId, { batchId, wavePlan, concurrency = 5, phase = 'planning', assembly, channel, handoffGate }) {
+  function createBatch(sessionId, { batchId, wavePlan, concurrency = 5, phase = 'planning', assembly, channel, handoffGate, writeDomain }) {
     //   本函数**只落盘**归一化结果，不做任何判定（单点判定 = `lib/wave-plan.ts#normalizeChannelDecl`，
     //   由建批路径 `lib/tools/core.js` 在 `createBatch` 之前调用并 throw）。
     schema.assertBatchPhase(phase);
@@ -48,6 +53,16 @@ export function buildBatch(cx) {
       for (const t of w.tasks) lanes[t.id] = 'pending';
     }
     const team = wavePlan.team;
+    // 【workset-writedomain】声明写域归一化 —— **全仓唯一判定点**（`normalizeWriteDomainDecl` 单点）：
+    //   任一条违规 ⇒ 建批期**响亮拒**（GATE_WRITE_DOMAIN_INVALID），不做「丢坏留好」的静默降级。
+    const writeDomainNorm = normalizeWriteDomainDecl(writeDomain, {
+      declaredAt: new Date().toISOString(),
+      declaredBy: typeof sessionId === 'string' && sessionId.length > 0 ? sessionId : null,
+    });
+    if (writeDomainNorm.violations.length > 0) {
+      throw new Error('GATE_WRITE_DOMAIN_INVALID: ' + writeDomainNorm.violations.join('；'));
+    }
+    const writeDomainDecl = writeDomainNorm.decl;
     const batch = {
       schema: STORE_SCHEMA,
       sessionId,
@@ -62,6 +77,8 @@ export function buildBatch(cx) {
       archived: false,
       ...(assembly !== undefined ? { assembly } : {}),
       ...(channel !== undefined ? { channel } : {}),
+      // 声明写域：**缺省不写键**（存量批零感知，AC-4b）。`declaredAt/declaredBy` 只为审计可查。
+      ...(writeDomainDecl !== null ? { [WRITE_DOMAIN_DECL_KEY]: writeDomainDecl } : {}),
       // 【Leader L-5 · 2026-11-10】N-6 批内真值：建批期把交接门**实际生效值**落到批 JSON，
       //   供事后回答「建批时门开还是关」（`batch_status` 与运行时态并排显示，drift 可见）。
       //   口径约束：① 真值由调用方经 `handoffGateStateOf` 单点解析后**传入**，store 只落盘、

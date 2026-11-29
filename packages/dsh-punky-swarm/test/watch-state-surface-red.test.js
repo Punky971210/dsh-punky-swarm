@@ -40,6 +40,7 @@ import * as mailbox from '../lib/comms/mailbox.js';
 import {
   createLaneHeartbeat,
   // B1：createHeartbeatTools / createLongrunTools 已随两个工具删除
+  isStaleBatch,
   LONGRUN_DEFAULTS,
   LONGRUN_REASON,
   LONGRUN_REASON_EXEMPT_ACTIVE,
@@ -125,18 +126,73 @@ function danglingFixture({ backdateMs = null } = {}) {
 
 // =====================================================================================
 // RS-1 · 状态面扩面（C-2 / D1 / R1 / R2）——非 running 态必须出现在探针输出
-//   ⚠ 2026-11-29 定性：**未覆盖 + 归属**（缺口编号 GAP-B-08），依据是**外部裁定**而非本轮取舍：
-//     ① 被测面已冻结：`lib/watch/**`（含 `heartbeat/state-surface.js#laneStatusOf`）自 2026-11-15 起
-//        进入「已弃用面 · 冻结中」，冻结条文**明文禁扩测试**（`docs/frozen-surfaces.md` §二 2.1：
-//        「禁加功能 · 禁扩测试 · 禁修非阻断级缺陷」）⇒ 在此面上补 RS-1 用例体与裁定直接冲突。
-//     ② 等价覆盖在别处（探针，改前为绿）：非 running 态的**状态面读数**已由同文件既有用例逐态覆盖 ——
-//        RS-2（review 用「待结算时长」、running 用「总时长 + 无进展窗」，两态判据可区分）、
-//        RS-3（pending 计时锚点）、RS-4（paused 独立滞留档）、RS-10（danglingLanes/lanesState）。
-//        复跑：`node --import ./test/helpers/isolated-home.preload.mjs --test test/watch-state-surface-red.test.js`
-//        期望读数：10 pass / 0 fail（与本 lane 改前基线逐字相同）。
-//     ③ 归属：本条**保留声明**并把「谁承担它」写明（上述四条的实跑读数），不删声明、不声称新覆盖。
-//   ⇒ 结论：这里不是「该行为不值得有判据」，而是「该判据所在的面试图关停投资，扩充会在下一轮被整块删掉」。
+//   2026-11-29 **解冻补体**（缺口 GAP-B-08 由本条关闭）：原状 = 段头存活、**无用例体**，理由是
+//   `lib/watch/**` 自 2026-11-15 进入「已弃用面 · 冻结中」，冻结条文**明文禁扩测试**。
+//   用户 2026-11-29 裁定**部分解冻**（只撤「不扩测试」、只覆盖本段头与 RS-9、实现零改动）⇒
+//   登记见 `docs/frozen-surfaces.md` §二 2.1「例外登记」。禁令的本意是「停止对弃用面继续投资」；
+//   而本条断言的是**已在役行为**（探针输出的 state/reason，仍在 `lib/index.js` 装配链路上、且已被
+//   `batch_status` 派生视图消费）—— 对在役面零判据才是真正的风险，故解冻本条 = 关缺口，不是加投资。
+//
+//   断言面（唯一出口）：`createLaneHeartbeat(...).status(laneKey, { batch, nowTs })`
+//     → `lib/watch/heartbeat/state-surface.js#laneStatusOf` → `#deriveStateFields`。
+//   与既有用例的分工：RS-2/RS-3/RS-4 断的是 `longrunStatus`（长跑判定面）；本条断的是**探针输出面**
+//   同一批态字段是否显形 —— 两条链路同源不同出口，缺一条就有一侧的「非 running 态」无人看。
+//   可使其变红的构造（**M1**，见交付件 §最小自检记录）：删掉 `deriveStateFields` 里
+//   review / idle / pending 三档 reason 分支（全部落到 `lane-terminal-not-scanned`）⇒ 下面 (a)(b)
+//   必红，而 `longrunStatus` 走 `heartbeat/longrun.js`、不同源，故其余用例不受牵连。
 // =====================================================================================
+test('RS-1 [C-2/D1/R1/R2] 非 running 态（pending/review/idle）必须出现在探针输出；running 与非在册 lane 不得冒充', () => {
+  const nowTs = Date.now();
+  const at = nowTs - 3 * HOUR; // 三条 lane 的态锚都远越各自窗口 ⇒ reason 取「越窗」档（判别力在态本身）
+  const f = seedBatch({
+    S: 'sess-wsr-1',
+    batchId: 'b-wsr-1',
+    tasks: ['l-pend', 'l-rev', 'l-idle', 'l-run'].map((id) => ({ id, cmd: 'work', outputs: ['exec/' + id + '/out.txt'] })),
+    decide: (b) => {
+      b.phase = 'running';
+      b.lanes = { 'l-pend': 'pending', 'l-rev': 'review', 'l-idle': 'idle', 'l-run': 'running' };
+      b.events = [
+        { ts: iso(at), type: 'batch.phase', from: 'planning', to: 'running' }, // pending 的计时锚（批→running）
+        { ts: iso(at), type: 'member.settled', lane: 'l-rev', from: 'running', to: 'review' },
+        { ts: iso(at), type: 'member.settled', lane: 'l-idle', from: 'running', to: 'idle' },
+        { ts: iso(at), type: 'member.dispatch', lane: 'l-run' },
+      ];
+    },
+  });
+  const batch = f.store.readBatch(f.S, f.batchId);
+  const engine = f.engine();
+  const probe = (lane) => engine.status(f.S + '/' + f.batchId + '/' + lane, { batch, nowTs });
+
+  // (a) 三态显形：**显式期望表**（不用「计数 > 0」这类断言——计数断言在本仓已被证明会假绿）
+  assert.deepEqual(
+    ['l-pend', 'l-rev', 'l-idle'].map((lane) => probe(lane).state),
+    ['pending', 'review', 'idle'],
+    'C-2/D1：非 running 态必须**各自**出现在探针输出；若被短路成单一档（历史形态 = batch-not-running）'
+      + '或 state 为 null，本断言即失败',
+  );
+  assert.deepEqual(
+    ['l-pend', 'l-rev', 'l-idle'].map((lane) => probe(lane).reason),
+    ['pending-undispatched', 'review-awaiting-settle', 'idle-awaiting-resume'],
+    'D1/R1：三态 reason 码须逐态不同源；三态共用一个码 = 判据糊成一把尺',
+  );
+
+  // (b) D2 字段同源：三态各带锚点与滞留时长，且锚点 = 进入本态的迁移 ts
+  for (const lane of ['l-pend', 'l-rev', 'l-idle']) {
+    const v = probe(lane);
+    assert.equal(typeof v.stateAnchorTs, 'string', lane + '：D2 须透出 stateAnchorTs');
+    assert.equal(Date.parse(v.stateAnchorTs), at, lane + '：锚点 = 最近一次进入本态的迁移 ts');
+    assert.equal(v.stateResidentMs, 3 * HOUR, lane + '：stateResidentMs = nowTs − 锚点');
+  }
+
+  // (c) 阴性对照①：running 的 reason 在探针面必须留空 —— 由 longrunStatus 给完整判定，
+  //     探针若也填一个非 running 码，等于三态判据与长跑判据混成一把尺。
+  const run = probe('l-run');
+  assert.equal(run.state, 'running');
+  assert.equal(run.reason, null, '探针在 running 态不得编造非 running 档 reason（长跑判定归 longrunStatus）');
+
+  // (d) 阴性对照②：`batch.lanes` 未登记的 lane ⇒ state 为 null（零编造：缺登记不冒充任一在役态）
+  assert.equal(probe('l-absent').state, null, '零编造：无 lane 登记不得给出 state');
+});
 // =====================================================================================
 // RS-2 · 判据分派（D1 / B2）——review「待结算时长」≠ running「总时长 + 无进展窗」
 //   口径（用户裁决 Q-H，2026-09-14）：dsh 子 Agent 单次即弃置、单步任务 ⇒ **总时长即任务时长**；
@@ -276,7 +332,7 @@ test('RS-4 [Q-B/R4/D1] paused 批次须产独立提示档 paused-awaiting-decisi
     },
   });
   const v = f.engine().longrunStatus(f.S, f.batchId, 'l-run', nowTs);
-  assert.equal(v.state, 'paused', 'D1：paused 须有自身 state 档（当前 lib/watch/lane-heartbeat.js:255 短路为 batch-not-running）');
+  assert.equal(v.state, 'paused', 'D1：paused 须有自身 state 档（历史形态 = 在 lib/watch/lane-heartbeat.js#createLaneHeartbeat 处短路为 batch-not-running）');
   assert.equal(v.reason, 'paused-awaiting-decision', '§2：paused 判据 reason 码须为 paused-awaiting-decision');
   assert.equal(Date.parse(v.stateAnchorTs), pausedAt, '§2：paused 锚点 = 最近 batch.phase→paused 事件 ts');
   assert.equal(isNormalLongrunCandidate(v), false, '§3 统计口径：T3（paused 滞留）**不计入**正常长跑候选（Q-B：不并入长跑判据）');
@@ -447,17 +503,67 @@ test('RS-8 [D4/BR-3/R9] 上游从未就绪 ⇒ 提示档（非候选）；带豁
 
 // =====================================================================================
 // RS-9 · D6 悬挂成员可见（终态批 + 非终态 lane）+ 不受 24h 僵尸过滤（R12 / B7）
-//   ⚠ 2026-11-29 定性：**未覆盖 + 归属**（缺口编号 GAP-B-09），并**登记「D6 探针面未闭环」**：
-//     ① 冻结面禁扩测试：RS-9 的判据位在 `lib/watch/**` 的探针输出（`scan`/`state-surface`），
-//        该目录自 2026-11-15 起冻结且明文「禁扩测试」（`docs/frozen-surfaces.md` §二 2.1）。
-//     ② 等价覆盖（探针，改前为绿）：D6 的**对外派生视图**已由 RS-10 实跑覆盖
-//        （`batch_status` 的 `danglingLanes` / `lanesState`，终态批非终态 lane 恒显，且终态 lane 不得列为悬挂）。
-//        复跑：`node --import ./test/helpers/isolated-home.preload.mjs --test test/watch-state-surface-red.test.js`
-//        期望读数：10 pass / 0 fail。
-//     ③ **缺口不静默降级**：表 A 要求「RS-9 涉及的 D6 若未覆盖须登记『D6 未闭环』」⇒ 此处如实登记：
-//        **D6 未闭环（探针面：24h 僵尸过滤豁免 + 探针输出中的悬挂成员可见性）**；已闭环的只是
-//        `batch_status` 派生视图面（RS-10）。本批不补，理由 = 冻结面裁定，不是「不值得判」。
+//   2026-11-29 **解冻补体**（GAP-B-09 由本条关闭；原登记的「D6 探针面未闭环」到此闭环）：
+//   原状 = 段头存活、**无用例体**，理由同 RS-1（`lib/watch/**` 冻结 + 明文禁扩测试）；部分解冻的
+//   批准人 / 日期 / 范围 / 保留禁令见 `docs/frozen-surfaces.md` §二 2.1「例外登记」。
+//
+//   与 RS-10 的分工（两条都在，才算闭环）：RS-10 断 `batch_status` 的**对外派生视图**；本条断
+//   `lib/watch/**` 的**探针输出本身**（`status()` → `heartbeat/state-surface.js#deriveStateFields`
+//   的 dangling / reason），即「D6 在探针面可见」。
+//   可使其变红的构造（两条，见交付件 §最小自检）：
+//     · M2a：`out.dangling` 恒 false ⇒ (a)(b) 必红；
+//     · M2b：给 `out.dangling` 追加「批末事件越 24h 则不算悬挂」的僵尸门 ⇒ (a) 仍绿、(b) **定向**红
+//       —— 证明 (b) 不是靠「dangling 恒真」蒙过，而是真的钉住了「悬挂不受僵尸过滤」这半条。
 // =====================================================================================
+test('RS-9 [D6/R12/B7] 悬挂成员在探针输出可见且不受 24h 僵尸过滤；终态 lane 与非终态批不得列悬挂', () => {
+  const nowTs = Date.now();
+  const H = HOUR;
+
+  // (a) 正向：终态批（aborted）+ 非终态 lane（idle）⇒ 探针输出可见为悬挂
+  const f = danglingFixture({ backdateMs: null }); // 新鲜：末事件 2h 前
+  const batch = f.store.readBatch(f.S, f.batchId);
+  const probe = (lane) => f.engine().status(f.S + '/' + f.batchId + '/' + lane, { batch, nowTs });
+  const a = probe('a1-audit-verdict');
+  assert.equal(a.dangling, true, 'D6：终态批的非终态 lane 必须在探针输出标为悬挂（dangling）');
+  assert.equal(a.reason, 'dangling-member', '§2：悬挂成员判据 reason 码须为 dangling-member');
+  assert.equal(a.state, 'idle', 'D6：可见性 ≠ 态丢失 —— 原 lanes 状态须同时保留（零破坏）');
+
+  // (b) 正向：同造形但批末事件越 24h 僵尸阈值 ⇒ 仍须可见。
+  //     判别力靠**前件自证**：先断 `isStaleBatch === true`，再断 dangling —— 若实现把悬挂挂到僵尸过滤下，
+  //     前件为真、后件必假；(a) 却仍绿，两条读数一起才有「不受过滤」这个结论。
+  const stale = danglingFixture({ backdateMs: 25 * H });
+  const staleBatch = stale.store.readBatch(stale.S, stale.batchId);
+  assert.equal(
+    isStaleBatch(staleBatch, nowTs, LONGRUN_DEFAULTS.staleBatchMs), true,
+    '（前件）该批末事件已越 staleBatchMs=24h ⇒ isStaleBatch 必须为 true，否则 (b) 无判别力',
+  );
+  const sv = stale.engine().status(stale.S + '/' + stale.batchId + '/a1-audit-verdict', { batch: staleBatch, nowTs });
+  assert.equal(
+    sv.dangling, true,
+    'R12/B7：24h 僵尸过滤**不得**过滤悬挂成员 —— 悬挂是结构事实（终态批 × 非终态 lane），不是活跃度读数',
+  );
+
+  // (c) 阴性对照①：终态批里的**终态 lane**（merged）不得列为悬挂
+  const merged = probe('p1-survey-spec');
+  assert.equal(merged.dangling, false, 'D6 反例：终态 lane（merged）不得列为悬挂');
+  assert.equal(merged.reason, 'batch-terminal-lane-terminal', '§2：终态批 + 终态 lane 的 reason 码');
+
+  // (d) 阴性对照②：**非终态批**（running）+ idle lane ⇒ 不是悬挂（悬挂只对终态批成立）
+  const live = seedBatch({
+    S: 'sess-wsr-9-live',
+    batchId: 'b-wsr-9-live',
+    tasks: [{ id: 'l-live', cmd: 'work', outputs: ['exec/l-live/out.txt'] }],
+    decide: (b) => {
+      b.phase = 'running';
+      b.lanes = { 'l-live': 'idle' };
+      b.events = [{ ts: iso(nowTs - 2 * HOUR), type: 'batch.phase', from: 'planning', to: 'running' }];
+    },
+  });
+  const liveBatch = live.store.readBatch(live.S, live.batchId);
+  const lv = live.engine().status(live.S + '/' + live.batchId + '/l-live', { batch: liveBatch, nowTs });
+  assert.equal(lv.state, 'idle', '（前件）该 lane 确在 idle 态，故本分支才有判别力');
+  assert.equal(lv.dangling, false, 'D6 反例：非终态批不得产悬挂（把在跑的 idle lane 当悬挂 = 误报）');
+});
 // =====================================================================================
 // RS-10 · D6 对外派生视图（batch_status.danglingLanes / lanesState，§6.1 ④·B 栏）
 //   注：§6.1 标注 B 栏「可否缓做 = 是」——若 Leader 裁定缓做，本条按 a1 gap-list 记为
@@ -469,7 +575,7 @@ test('RS-10 [D6/§6.1-④] batch_status 须新增 danglingLanes / lanesState（�
   const bs = Object.fromEntries(tools.map((t) => [t.name, t]))['batch_status'];
   const r = await bs.execute({ batchId: f.batchId }, f.exec);
   assert.equal(r.lanes?.['a1-audit-verdict'], 'idle', '（前件）原始 lanes 映射须保留（零破坏：D6「原 lanes 保留」）');
-  assert.equal(r.lanesState?.['a1-audit-verdict'], 'idle', 'D6：batch_status 须新增 lanesState（lane→state 映射）；当前 lib/tools/core.js:319-329 无该键');
+  assert.equal(r.lanesState?.['a1-audit-verdict'], 'idle', 'D6：batch_status 须新增 lanesState（lane→state 映射）；当前 lib/tools/query-tools.js#batch_status 投影处无该键');
   assert.ok(Array.isArray(r.danglingLanes), 'D6：batch_status 须新增 danglingLanes 数组；当前无该键');
   assert.ok(r.danglingLanes.includes('a1-audit-verdict'), 'D6：悬挂 lane 须列入 danglingLanes（终态批恒显，不受 24h 过滤）');
   assert.equal(r.danglingLanes.includes('p1-survey-spec'), false, 'D6 反例：终态 lane（merged）不得被列为悬挂');
@@ -479,7 +585,7 @@ test('RS-10 [D6/§6.1-④] batch_status 须新增 danglingLanes / lanesState（�
 // RS-11 · D7 豁免继承（R13 / §6.2）——idle 恢复重派不得静默清退
 //   ⚠ 定位（用户裁决 Q-H + 先前澄清）：dsh 对子 Agent 是**单次即弃置**，**大多时候不使用已有成员续跑**；
 //   「唤醒/续跑已空闲成员」属**少数场景**，主场景是**返工续跑**（review→running 叫回原成员）。
-//   ⇒ 本条不主张唤醒为高频主路径，只核**确凿存在的那条缺陷**：恢复重派会清退旧豁免（store.js:461 静默清退）。
+//   ⇒ 本条不主张唤醒为高频主路径，只核**确凿存在的那条缺陷**：恢复重派会清退旧豁免（lib/state/store/member.js#setMember 的 laneExemptClear 清退点）。
 // =====================================================================================
 test('RS-11 [D7/R13/§6.2] idle 恢复重派（不带 exempt）后旧豁免不得被静默清退', () => {
   const f = seedBatch({
@@ -497,7 +603,7 @@ test('RS-11 [D7/R13/§6.2] idle 恢复重派（不带 exempt）后旧豁免不�
   assert.ok(store.readBatch(S, batchId).laneExempt?.['l-task'], '（前件）派发面授予后应有豁免条目');
   store.recoverBatches(); // 模拟宿主重启：running → idle
   assert.equal(store.readBatch(S, batchId).lanes['l-task'], 'idle', '（前件）恢复后 lane 落 idle');
-  assert.ok(store.readBatch(S, batchId).laneExempt?.['l-task'], '（前件）recoverBatches 不动 laneExempt（store.js:698-743）');
+  assert.ok(store.readBatch(S, batchId).laneExempt?.['l-task'], '（前件）recoverBatches 不动 laneExempt（lib/state/store/lifecycle.js#recoverBatches）');
 
   store.setMember(S, batchId, 'l-task', 'running'); // 恢复重派：**不带** exempt
   const after = store.readBatch(S, batchId);
@@ -525,7 +631,7 @@ test('RS-11b [D7 守恒/§6.2] 终态结算仍清退豁免；显式撤销入口�
     },
   });
   const { store, S, batchId } = f;
-  // (a) 结算终态仍清退（design §6.2「终态清退保留」；store.js:452-455）
+  // (a) 结算终态仍清退（design §6.2「终态清退保留」；lib/state/store/member.js#setMember 的终态清退分支）
   store.setMember(S, batchId, 'l-a', 'running', null, { type: 'ai-render' });
   store.setMember(S, batchId, 'l-a', 'failed');
   assert.equal(store.readBatch(S, batchId).laneExempt?.['l-a'], undefined, '§6.2 守恒：结算终态仍清退豁免（免残留到后续批次读端）');

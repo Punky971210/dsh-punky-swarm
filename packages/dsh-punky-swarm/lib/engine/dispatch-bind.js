@@ -20,7 +20,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 // 派发面 · 身份与绑定：lane 标签、owner 会话解析、派发索引命中、车道绑定读面。
 // 位于 role 之上、preflight 之下。
 
-import { firstDispatchOfSession } from '../state/dispatch-events.js';
+import { firstBatchBindingOfSession } from '../state/dispatch-events.js';
 
 const LABEL_PREFIX = 'punky-swarm:';
 
@@ -108,36 +108,11 @@ export function dispatchIndexEntryOf(sessionId, batchId, lane, ownerSessionId) {
 }
 
 export function laneBindingOf(store, sessionId, logger) {
-  if (!sessionId || !store || typeof store.listAllBatches !== 'function') return null;
-  let all = [];
-  try {
-    all = store.listAllBatches() ?? [];
-  } catch (e) {
-    logger?.warn?.('[dsh-punky-swarm] batch-enum-failed: ' + String(e?.message ?? e)
-      + '（laneBindingOf · session=' + sessionId + '）⇒ 返 null；这是**枚举失败**，不是「无批绑定」');
-    return null;
-  }
-  for (const { sessionId: ownerSession, batchId } of all) {
-    let b = null;
-    try {
-      b = store.readBatch(ownerSession, batchId);
-    } catch (e) {
-      logger?.warn?.('[dsh-punky-swarm] batch-read-failed: ' + String(ownerSession) + '/' + String(batchId)
-        + '（' + String(e?.message ?? e) + '）⇒ 跳过该批继续；这是**读失败**，不是「批不存在」');
-      continue;
-    }
-    // 「首个命中」口径（与派发绑定的「最近一次」不同口径，见 state/dispatch-events.js 说明）
-    const hit = firstDispatchOfSession(b, sessionId);
-    if (hit) {
-      const bind = { sessionId: ownerSession, batchId, lane: hit.lane };
-      const owner = ownerSessionIdOf(hit);
-      if (owner) {
-        Object.defineProperty(bind, 'ownerSessionId', {
-          value: owner, enumerable: false, writable: true, configurable: true,
-        });
-      }
-      return bind;
-    }
-  }
-  return null;
+  // 【批 `punky-guard-writeface-20261129` · lane workset-writedomain】枚举循环已**上提**为
+  //   `lib/state/dispatch-events.js#firstBatchBindingOfSession`（同一实现两处共用）：D13 写域判定
+  //   住在 `lib/guard/**` 墙，而 guard 墙不得 import engine 墙 ⇒ 口径必须下沉到 state 才不产生第二份。
+  //   本函数保留为 engine 墙的对外名义入口，返回值 / 失败留痕 / 「首个命中」口径**逐字不变**：
+  //   枚举失败 ⇒ `batch-enum-failed:` warn + 返 null；单批读坏 ⇒ `batch-read-failed:` warn + 跳过；
+  //   正常无命中 ⇒ 零 warn。
+  return firstBatchBindingOfSession(store, sessionId, logger);
 }
