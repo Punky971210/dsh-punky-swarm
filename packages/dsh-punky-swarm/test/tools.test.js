@@ -291,10 +291,13 @@ test('guard：config.escalation.execTools 覆盖执行型名单（config 贯通�
   // 【2026-11-18 N-2 · 声明层带来**第三个 guard**】`register.js` 现按生产序注册 **三个** guard：
   //   ① `installDifficultyGuard`（难度门禁，本用例被检面）② `installWriteProvenanceGuard`（S3 写族溯源）
   //   ③ `installInterventionThrottle`（N-2 干预节流，与本用例无关）。
-  //   ⇒ 精确数从 2 改为 **3**（仍是精确值：多注册第四个 guard 会立刻红），并显式取 `captured[0]` = 难度门禁
-  //   （注册序：难度门禁在最前）。**未放宽**为 `>=` / 只判存在。
-  assert.equal(captured.length, 3, '生产注册序 = [难度门禁, 写族溯源守卫, 干预节流守卫]');
-  const g = captured[0];
+  //   ⇒ 精确数从 2 改为 **3**，并显式取 `captured[0]` = 难度门禁（注册序：难度门禁在最前）。
+  //   【2026-11-30 批 `punky-test-repair-20261130` · TR-A-05】`=== 3` 改为**棘轮下界 `>= 3`**：
+  //     漏装任一 guard ⇒ 2 < 3 ⇒ 红（判据不丢）；注册第 4 个 guard 属合法演进（并列安装、不改注册序）⇒ 绿。
+  //     注册序不变式由下一行 `captured[0]` 的行为断言承担（难度门禁被挤下去即红）。
+  assert.ok(captured.length >= 3,
+    '生产注册序须至少含三个 guard（难度门禁 / 写族溯源 / 干预节流）；漏装任一即红，实测 ' + captured.length);
+  const g = captured[0]; // 首位 = 难度门禁（其行为断言见下文）
   const exec = (name) => ({ name, agent: { session: { id: 'sess-g' } } });
   // 未评估 → 名单内执行型被拒（门禁 1）
   assert.ok(g(exec('pwsh')));

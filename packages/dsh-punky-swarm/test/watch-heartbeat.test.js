@@ -57,6 +57,18 @@ const LANE_KEY = 'sess-hb/b-hb/l1';
 const inboxItems = (root, S, batchId) => mailbox.readUnacked(path.join(root, 'sessions', S, 'mailbox', batchId), { type: 'inbox' });
 const outboxRoot = (root, S, batchId, lane) => path.join(root, 'sessions', S, 'mailbox', batchId, lane, 'outbox');
 
+/** 【TR-A-09 · 2026-11-30】本仓唯一行数口径：`\n` 计数，末尾有换行则不加 1、无换行则 +1；空文件 0 行。
+ *
+ *  为什么不能用 `src.split('\n').length`：`split` 对**带尾换行**的串会多切出一个空串元素，
+ *  即恒 +1（`'a\nb\n'.split('\n')` = `['a','b','']` ⇒ 3，而真行数是 2）⇒ 恰在阈值上的输入会假红。
+ *  文件内局部实现，不引入 `test/helpers` 新文件（口径与 `p2-single-point.test.js` 的 TR-A-08 同源）。
+ */
+function canonLinesOf(src) {
+  if (src.length === 0) return 0;
+  const nl = src.split('\n').length - 1;
+  return src.endsWith('\n') ? nl : nl + 1;
+}
+
 // ---- W4（部分）：退避档位纯函数 ----
 test('buildSchedule：分钟 → ms，档位单调化钳制，缺省 [10,20,30]', () => {
   assert.deepEqual(buildSchedule(), [600_000, 1_200_000, 1_800_000]);
@@ -86,7 +98,15 @@ test('W1/W2：无活动 → 轻量追问（≤5 句含 lane）→ 3 拍 → lane
   assert.equal(items[0].message.lane, lane, '追问含 lane 标识');
   assert.ok(items[0].message.text.includes(lane), '追问模板含 lane');
   assert.ok(items[0].message.text.includes(batchId), '追问模板含 batchId');
-  assert.ok(items[0].message.text.split('\n').length <= 5, '追问模板 ≤5 句');
+  // 【TR-A-09 · 2026-11-30】口径与语义双修：原文案写「句」、实际测的是「行」（`split('\n')`），
+  //   且该写法对带尾换行的模板恒 +1。改为唯一口径 canonLinesOf + 文案统一为「行」。
+  //   有牙面不变：模板变长到 6 行仍红；语义面另加「不得含空行」——空行会让「行数」≠「有效段数」，
+  //   只数行数的旧断言在「插空行但行数仍 ≤5」时抓不到（放开面：文案改写但 ≤5 行且无空行 ⇒ 绿）。
+  const probeText = items[0].message.text;
+  assert.ok(canonLinesOf(probeText) <= 5,
+    '追问模板须 ≤5 行（口径 = \\n 计数 + 末尾无换行 +1）：实测 ' + canonLinesOf(probeText));
+  assert.deepEqual(probeText.split('\n').filter((l) => l.trim() === ''), [],
+    '追问模板不得含空行段落（否则「行数」≠「有效段数」）：' + JSON.stringify(probeText.split('\n')));
 
   // 第 2 拍：pending 追问存在 → 不叠加（W1），拍数推进
   engine.tick();

@@ -209,7 +209,12 @@ test('L1 自建端口生效：initialize / tools/list（常驻 7 件）/ tools/c
     assert.equal(badPathNoRpc, true, '非 /mcp 路径不得返回任何 JSON-RPC 帧（面不许比契约宽）');
 
     const okPath = await postJsonOf(bed.port, rpcFrame('tools/list', {}, 5));
-    assert.equal(okPath.json.result.tools.length, 7, 'POST /mcp ⇒ 正常 JSON-RPC');
+    // 【TR-A-02】判「帧正常 + 工具面非空」，不锁规模：规模轴由本用例 :193（AC2_RESIDENT_7 逐名）/
+    //   :194（生产派生面 RESIDENT_TOOL_NAMES 逐名）两处 deepEqual 承担 ⇒ 本条零判据损失。
+    assert.ok(
+      Array.isArray(okPath.json.result.tools) && okPath.json.result.tools.length >= 1,
+      'POST /mcp ⇒ 正常 JSON-RPC 帧且工具面非空（规模由本用例 :193/:194 的同源逐名对勘负责）'
+    );
 
     const got = await postJsonOf(bed.port, null, { method: 'GET' });
     assert.equal(got.json.error?.message, 'invalid request: POST only', 'GET /mcp ⇒ 既有 POST only 帧；实际=' + got.text);
@@ -358,7 +363,11 @@ test('AC-9 ①先 dispose 再装配 ⇒ 恒单实例；②不 dispose 直接第�
   try {
     assert.equal(second.settled.installed, true, '热重载后必须能重新监听同端口；settled=' + JSON.stringify(second.settled));
     const listed = await postJsonOf(port, rpcFrame('tools/list', {}, 21));
-    assert.equal(listed.json.result.tools.length, 7, '重装后服务可用');
+    // 【TR-A-03】判「热重装后仍应答」，不锁工具面规模（同上 :359 的 installed 判据仍在）。
+    assert.ok(
+      Array.isArray(listed.json.result.tools) && listed.json.result.tools.length >= 1,
+      '热重装后服务仍应答 tools/list（工具面非空；本用例判「服务可用」不判工具面规模）'
+    );
   } finally {
     // ② 不给 dispose 就再装一次 ⇒ 必须**明确**失败（不允许静默双活）
     const dup = await startLoopback({ config: { port }, logger: makeLogger() });
@@ -496,7 +505,11 @@ test('AC-11 ① handler reject ⇒ 进程无 unhandledRejection（外层兜底�
     });
     assert.equal(typeof raw, 'string', '畸形请求只是被断开，不得抛出进程级错误');
     const after = await postJsonOf(good.port, rpcFrame('tools/list', {}, 42));
-    assert.equal(after.json.result.tools.length, 7, '畸形 HTTP 之后服务必须仍然可用（进程未死）');
+    // 【TR-A-04】判「畸形 HTTP 后进程未死、服务仍应答」，不锁工具面规模。
+    assert.ok(
+      Array.isArray(after.json.result.tools) && after.json.result.tools.length >= 1,
+      '畸形 HTTP 之后服务仍应答 tools/list（进程未死；不锁工具面规模）'
+    );
     await new Promise((resolve) => setTimeout(resolve, 40));
     assert.deepEqual(rejections, [], '两段都不得产生 unhandledRejection');
   } finally {

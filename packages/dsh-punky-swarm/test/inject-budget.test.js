@@ -275,6 +275,9 @@ const GOLDEN_COMPOSE = Object.freeze({
   //   `artifacts/punky-gate-fix/e6-suite-refreeze/probe/golden-refreeze.mjs`（只读，可复跑）。
   bytes: 2543,
   sha256: '9a0abb1663ae3799da4381f816e80f8db5fb1f13fe3c5adf3c48cbc6349f578d',
+  // 【TR-A-07 · 2026-11-30】`lines` **保留但不再参与断言**：原先唯一下游（:485 的行数断言）已删除，
+  //   因为「行数已由 sha256 蕴含」（同 sha ⇒ 同字节 ⇒ 同行数）。字段留作采集出处与人工复核读数 ——
+  //   删掉它会连带丢掉「黄金基线共 40 行」这一历史事实（本文件末尾的采集说明也以它为佐证）。
   lines: 40,
 });
 
@@ -482,7 +485,17 @@ test('[AC-14] 消费点零回归：composeWorkerPrompt 未超限输出 === 改�
     '未超限入参下 `composeWorkerPrompt` 输出字节数须与改动前逐字节相同（实测 ' + bytes + ' vs 基线 ' + GOLDEN_COMPOSE.bytes + '）');
   assert.equal(sha, GOLDEN_COMPOSE.sha256,
     'sha256 须等于**改动前**直采基线 ' + GOLDEN_COMPOSE.sha256 + '（实得 ' + sha + '）');
-  assert.equal(out.split('\n').length, GOLDEN_COMPOSE.lines, '行数须与基线相同');
+  // 【TR-A-07 · 2026-11-30】此处原有
+  //   `assert.equal(out.split('\n').length, GOLDEN_COMPOSE.lines, '行数须与基线相同')`，已删除（零判据增量）。
+  //   推导：**行数是字节内容的函数** —— 行数变 ⇒ 字符串变 ⇒ 上方 :483 的 sha256 必变（:481 的字节数亦通常同步变，
+  //   但「同字节数换一个换行」这种等长替换只有 sha 能抓）。而本测试体内断言**按序执行、首个失败即终止**，
+  //   :481 / :483 均在 :485 之前 ⇒ 任何能使行数断言变红的变异，都会**先**让 :481 或 :483 变红，
+  //   故该行数断言在当前位置上**从未能成为判据**（删它不是放松，而是去掉一段不可达代码）。
+  //   实测两侧（`exec/probe-e2-volume/out/TR-A-07.json`）：
+  //     · 等长替换（`'## '` → `'\n# '`，字节数不变、行数 +1）⇒ 原件与 patch 件**同红**，落点均为 :483 的
+  //       `sha256 须等于…` ⇒ 行数断言在原件下同样没机会执行；
+  //     · 追加一个 `'\n'`（字节数 +1）⇒ 两版**同红**，落点均为 :481 的 `实测 2544 vs 基线 2543`。
+  //   旧写法 `split('\n').length` 另有一层口径缺陷：对带尾换行的输出恒 +1（本仓唯一口径见 TR-A-08 的 canonLinesOf）。
   assert.ok(!out.includes('omitted'), '未超限入参不得在任务包内出现省略标记');
 });
 
@@ -615,8 +628,16 @@ test('[AC-9] 标记在场于块级反例：真实重载块的截断文本含标�
   const items = buildHeavyAssertions({ count: REAL_SAMPLE.assertions, blockBytes: REAL_SAMPLE.blockBytes });
   const result = applyBudget(items.join(ASSERTION_SEP), { surface: SURFACE.assertions, kind: KIND.perBlock });
   const marks = [...result.text.matchAll(OMIT_MARK_RE)];
-  // 已删断言（D 夹具自证）：断言对象为**同文件自建数组**、非生产面，本条属夹具自证；本用例其它断言保留 —— 原文 "assert.ok(marks.length >= 1, '块级截断文本须含省略标记');"
+  // 【TR-B-06 · 2026-11-30】补回误删的小结断言。**原删除理由本身是错的**：注释称「断言对象为同文件自建数组、
+  //   非生产面」——但 `marks` 取自 `result.text`，而 `result` 是**生产** `applyBudget(...)` 的返回值，
+  //   `marks` 是否为空由生产的省略标记模板（`lib/comms/inject-budget.js` 的 `OMISSION_MARK_TEMPLATE`）
+  //   与 `OMIT_MARK_RE` 是否相容**唯一决定**，测试侧无法自行伪造成立 ⇒ 这是**接线证明**，不是夹具自证。
+  //   删掉它之后，下方 `for (const m of marks)` 在 `marks` 为空时**零次执行** ⇒ 整条用例对该行为无牙（TR-C-04）。
+  assert.ok(marks.length >= 1, '块级截断文本须含省略标记');
   const frozen = new Set(Object.values(SURFACE));
+  // 【TR-C-04 · 2026-11-30】循环本身**不改**（有前置门后它不再空转）：`marks` 非空由上一条断言保证，
+  //   故循环内断言至少执行一次；空转的真因是缺前置门，而不是循环写坏了。此处保留循环 = 保住
+  //   「标记面名须取自冻结面名集合」这层判据（面名越界仍红），不另加规模/计数断言。
   for (const m of marks) {
     assert.ok(frozen.has(m[2]), '标记面名须取自冻结面名集合，实得 ' + JSON.stringify(m[2])
       + '（集合 = ' + JSON.stringify([...frozen]) + '）');

@@ -1048,7 +1048,16 @@ test('R-34 字段空/未声明全排列扫描 ⇒ 不得新增免检面（J-5 �
   }
   const okCount = rows.filter((r) => r.entryOk && r.exitOk).length;
   obs(null, '全排列扫描结果（9 组合）', rows);
-  assert.equal(rows.length, 9, '扫描面须覆盖 3 字段 × 3 空值 = 9 组合');
+  // 【2026-11-30 · 批 `punky-test-repair-20261130` / lane `e5-toothless` · TR-C-02】原
+  //   `assert.equal(rows.length, 9, …)` 是**夹具自检**冒称覆盖判据：`rows` 只由本用例自己的双循环
+  //   push，`9` 是「测试自己写死的矩阵规模」⇒ 生产门禁怎么坏都不改变 9（e2 F2-B）。
+  //   改为**输入侧派生**（T2 + T3）：期望值由 `fields × empty` 规模决定（扩矩阵不假红），
+  //   并逐个字段点名（漏字段 / 字段被换掉即红，失败时能指出缺哪个）。
+  //   仍属**前置判据**（不冒充行为证据；行为主判据是下一条 `okCount === 0`）。
+  assert.equal(rows.length, fields.length * empty.length,
+    '扫描面须覆盖 fields × empty 全排列（' + fields.length + ' × ' + empty.length + ' = ' + (fields.length * empty.length) + ' 组合）');
+  assert.deepEqual([...new Set(rows.map((r) => r.field))].sort(), [...fields].sort(),
+    '每个字段都须被扫描到（缺字段即红）：' + JSON.stringify([...new Set(rows.map((r) => r.field))].sort()));
   assert.equal(okCount, 0,
     'J-5/R-34：不得出现「字段空 / 未声明 ⇒ 两门皆 ok:true」的免检面；命中=' + JSON.stringify(rows.filter((r) => r.entryOk && r.exitOk)));
 });

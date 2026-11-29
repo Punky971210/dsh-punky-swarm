@@ -443,7 +443,27 @@ test('D1-A15：分词辅助与写告示表单点归属（command-exec / tool-ban
   //    语义域不同（判「是否会写盘」 vs 判「是否破坏性写」），合并即混淆分域 ⇒ 冻结为两份定义。
   assert.notEqual(shellText.WRITE_HEADS_COMMAND_GATE, shellText.WRITE_HEADS_FILE_BAN,
     '两表必须各自独立定义（同一实例 = 已合并，混淆语义域）');
-  assert.equal(shellText.WRITE_HEADS_FILE_BAN.size, 44, '宽表 = 工具面 file-write 禁令 44 项');
+  // ── 宽表值面：**冻结表逐项在场** + 宽 ⊇ 窄（2026-11-30 批 `punky-test-repair-20261130` · TR-A-01）──
+  //    旧断言 `size === 44` 的两个缺陷（e2/e4 实测）：
+  //      ① 合法新增一条写盘禁令 ⇒ 45 ≠ 44 假红；
+  //      ② 对「换项」零判别力 — e4 换项盲实测：删 `rm` 换一条 ⇒ size 仍 44 ⇒ **旧断言仍绿**（它连最危险的改动都抓不到）。
+  //    改后判据（无规模字面量）：既有 44 项必须**逐项在场**（⊆ 关系 ⇒ 合法新增绿；删/换/改名任一项红）
+  //      + 宽表必须覆盖窄表（语义域包含：两表被合并或缩小即红）。
+  const FROZEN_FILE_BAN = [
+    'rm', 'rmdir', 'rd', 'del', 'erase', 'mv', 'move', 'cp', 'copy', 'xcopy', 'robocopy',
+    'mkdir', 'md', 'touch', 'tee', 'truncate', 'chmod', 'chown', 'chgrp', 'ln', 'dd',
+    'attrib', 'icacls', 'cacls', 'takeown', 'ren', 'rename',
+    'set-content', 'add-content', 'clear-content', 'set-item', 'set-itemproperty',
+    'new-item', 'new-itemproperty', 'remove-item', 'remove-itemproperty',
+    'move-item', 'copy-item', 'rename-item', 'set-acl',
+    'out-file', 'tee-object', 'export-csv', 'export-clixml',
+  ];
+  const missingFromWide = FROZEN_FILE_BAN.filter((h) => !shellText.WRITE_HEADS_FILE_BAN.has(h));
+  assert.deepEqual(missingFromWide, [],
+    '宽表不得缺失既有项（删/换/改名任一即红；合法新增不红）：' + JSON.stringify(missingFromWide));
+  const narrowNotInWide = [...shellText.WRITE_HEADS_COMMAND_GATE]
+    .filter((h) => !shellText.WRITE_HEADS_FILE_BAN.has(h));
+  assert.deepEqual(narrowNotInWide, [], '宽表必须覆盖窄表：' + JSON.stringify(narrowNotInWide));
   assert.equal(shellText.WRITE_HEADS_COMMAND_GATE.size, 8, '窄表 = 命令 gate 写判定 8 项');
   assert.equal(shellText.WRITE_HEADS, undefined, '不得导出合并后的 WRITE_HEADS 规范符号');
   // 原「`new Set([` 字面量须恰 2 处」的**源码计数**断言已删：它与上面 `notEqual`（两表非同一实例）

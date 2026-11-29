@@ -228,13 +228,14 @@ test('SIG-6⑥（退役改判）id 入指纹 ⇒ 同批内容相同的不同 lan
   }
   assert.notEqual(flat.find((t) => t.id === 'e1').sig, flat.find((t) => t.id === 'e2').sig,
     '同批同内容双 lane：id 入指纹 ⇒ 两 lane sig 不同（引擎自身建批不会产同 sig）');
-  // 3) 退役边界（防判等面以别的形式装回来）：模块**导出面**只剩内容锚定那一族。
-  //    用「身份集合」判（不判数量）—— 判等面任一符号回归都会让本断言红，且不必写出其名字。
-  assert.deepEqual(
-    Object.keys(sigModule).sort(),
-    ['SIG_HEX_LEN', 'SIG_PATTERN', 'canonicalTaskForSig', 'canonicalizeForSig', 'computeTaskSig', 'sigOf'],
-    'sig-fingerprint 的导出面 = 内容锚定 6 件（哈希 / 规范形态 / 读口径 / 形态契约），无判等面残留',
-  );
+  // 3) 退役边界（防判等面以别的形式装回来）：模块**导出面**必须仍含内容锚定那一族。
+  //    必需名用身份集合判（删/改名 ⇒ 红）；判等面用命名模式兜住「以别的形式装回来」（不必写出确切名字）。
+  const REQUIRED_SIG_EXPORTS = ['SIG_HEX_LEN', 'SIG_PATTERN', 'canonicalTaskForSig', 'canonicalizeForSig', 'computeTaskSig', 'sigOf'];
+  const missingSigExports = REQUIRED_SIG_EXPORTS.filter((n) => !(n in sigModule));
+  assert.deepEqual(missingSigExports, [], 'sig-fingerprint 必须仍导出内容锚定六件：缺 ' + JSON.stringify(missingSigExports));
+  // 判等面禁回流：原全集冻结删掉后，用命名模式兜住「以别的形式装回来」的同类面
+  assert.deepEqual(Object.keys(sigModule).filter((n) => /equal|compare|cmp|same/i.test(n)), [],
+    '不得出现判等面命名（退役面禁回流）');
 });
 
 // ── ⑦ 不含 assemblyRef ──────────────────────────────────────────────────────

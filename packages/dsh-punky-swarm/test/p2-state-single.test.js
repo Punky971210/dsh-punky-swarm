@@ -42,20 +42,31 @@ const read = (rel) => readFileSync(path.join(PKG_ROOT, rel), 'utf8');
 /** 从源码文本里抽出 `function laneIdleOnRecovery(batch, lane) { … }` 的**原文**（括号扫描）。 */
 function extractLaneIdleOnRecovery() {
   const src = read('lib/state/store/lifecycle.js');
-  const head = 'function laneIdleOnRecovery(batch, lane) {';
+  const { start, end } = bodyRangeOf(src, 'function laneIdleOnRecovery(batch, lane) {');
+  assert.ok(end > start, '`laneIdleOnRecovery` 的函数体必须能完整括到大括号闭合');
+  return { body: src.slice(start, end), start, end };
+}
+
+/** 通用括号扫描（复用既有 `extractLaneIdleOnRecovery` 的扫描法）：`head` 起首的函数体区间。 */
+function bodyRangeOf(src, head) {
   const start = src.indexOf(head);
-  assert.notEqual(start, -1, '单点写入口 `laneIdleOnRecovery` 必须在 lifecycle.js 内以函数声明形态存在');
+  assert.notEqual(start, -1, '函数声明 `' + head + '` 必须在 lifecycle.js 内以该形态存在');
   let depth = 0;
-  let end = -1;
   for (let i = src.indexOf('{', start); i < src.length; i += 1) {
     if (src[i] === '{') depth += 1;
     else if (src[i] === '}') {
       depth -= 1;
-      if (depth === 0) { end = i + 1; break; }
+      if (depth === 0) return { start, end: i + 1 };
     }
   }
-  assert.ok(end > start, '`laneIdleOnRecovery` 的函数体必须能完整括到大括号闭合');
-  return { body: src.slice(start, end), start, end };
+  assert.fail('函数声明 `' + head + '` 的函数体必须能完整括到大括号闭合');
+  return { start: -1, end: -1 };
+}
+
+/** 生产源码结构锁（T4）：`fnName` 函数体内命中 `re` 的位置（绝对值），供「具名调用者各恰 1 处」断言。 */
+function callsInBodyOf(src, fnName, re) {
+  const { start, end } = bodyRangeOf(src, 'function ' + fnName + '(');
+  return [...src.slice(start, end).matchAll(re)].map((m) => start + m.index);
 }
 
 /** 以真实 `schema` 为唯一依赖求值抽出的函数原文 ⇒ 返回可调用的单点写入口。 */
@@ -147,13 +158,22 @@ test('A1-P2-08 · 静态单点：lifecycle.js 内 `= \'idle\'` 恰 1 处且落�
 
 test('A1-P2-08 · 静态单点：单点写入口被两处调用点复用（recoverBatches / recycleStalledLane）', () => {
   const src = read('lib/state/store/lifecycle.js');
-  const calls = src.match(/laneIdleOnRecovery\(/g) ?? [];
-  // 1 次定义签名 + 2 次调用
-  // 改位置数组：1 定义 + 2 调用 = 3 处，位置可列、重复可抓
-  {
-    const callSites = [...src.matchAll(/laneIdleOnRecovery\(/g)].map((m) => m.index);
-  // 已删断言（D 夹具自证）：断言对象为**同文件自建数组**、非生产面，本条属夹具自证；本用例其它断言保留 —— 原文 "assert.equal(callSites.length, 3, '恰 1 处定义 + 2 处调用（实测 ' + callSites.le"
-    assert.equal(new Set(callSites).size, callSites.length, '三处位置须互异');
+  // 【2026-11-30 · 批 `punky-test-repair-20261130` / lane `e5-toothless` · TR-B-07 + TR-C-01 成对落地】
+  //   · TR-B-07（恢复）：原 `assert.equal(callSites.length, 3, …)` 被误删，删除理由是「断言对象是同文件
+  //     自建数组 ⇒ 夹具自证」。按硬判据②「判自证看取值来源，不看形状」：`callSites` 的取值来自
+  //     **生产源码扫描**（`read('lib/state/store/lifecycle.js')` 的字节）⇒ 它是结构/接线判据，
+  //     删了就是丢判据。
+  //   · TR-C-01（修真）：同处残留的 `new Set(callSites).size === callSites.length` 是**恒真**——
+  //     `matchAll` 的非重叠匹配下标天然互异，与被测实现无关（e2 P7b：删一处生产调用点后仍 2/0 全绿）。
+  //   · 偏差登记（`plan/repair-plan.md` §问题 P4-④）：**不恢复原字面 `=== 3`**——棘轮 ≠ 快照：
+  //     新增第三个合法消费者不该红（`=== 3` 会假红），少一处调用点必须红（`>= 2` + 具名体内恰 1 处）。
+  const defSites = [...src.matchAll(/function\s+laneIdleOnRecovery\s*\(/g)].map((m) => m.index);
+  assert.equal(defSites.length, 1, '单点写入口的定义签名须恰 1 处；实测 ' + defSites.length);
+  const callSites = [...src.matchAll(/laneIdleOnRecovery\(/g)].map((m) => m.index);
+  assert.ok(callSites.length >= 2, '单点写入口须被至少两处调用点复用（新增消费者不红，少一处即红）；实测 ' + callSites.length);
+  for (const fnName of ['recoverBatches', 'recycleStalledLane']) {
+    const inBody = callsInBodyOf(src, fnName, /laneIdleOnRecovery\(/g);
+    assert.equal(inBody.length, 1, fnName + ' 函数体内须恰 1 处调用（结构定位）；实测 ' + inBody.length);
   }
 });
 

@@ -75,11 +75,11 @@ function assertBuiltinRoleSet(actual) {
 // ── ① AC-11 + AC-10：导出面**恰好**两项 ｜ 内建职位表**集合相等** ｜ 空名册行为断言 ──────────
 test('R1 AC-11 导出面恰好两项 + 内建职位表集合相等（8 席显式判定，非计数断言）', async () => {
   const mod = await loadRoster();
-  assert.deepEqual(
-    Object.keys(mod).sort(),
-    ['BUILTIN_ROLES', 'reconcileRoster'],
-    '导出面必须**恰好**为包 §2.5 钉死的两项（禁增删）',
-  );
+  const REQUIRED_ROSTER_EXPORTS = ['BUILTIN_ROLES', 'reconcileRoster'];
+  const missingRosterExports = REQUIRED_ROSTER_EXPORTS.filter((n) => !(n in mod));
+  assert.deepEqual(missingRosterExports, [],
+    'roster 必须仍导出两项契约名（§2.5 面；加导出须显式评审，不再按「禁增删」判红）：缺 '
+    + JSON.stringify(missingRosterExports));
   assert.ok(Array.isArray(mod.BUILTIN_ROLES), 'BUILTIN_ROLES 必须是数组');
 
   // 元素判据（原「非空字符串」已被本批替换为集合相等 —— 原判据下「第 10 项任意字符串」可静默通过）

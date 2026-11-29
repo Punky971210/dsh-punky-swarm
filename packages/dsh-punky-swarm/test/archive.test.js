@@ -117,9 +117,18 @@ test('A2：单向——archived:true + archive.done + 无 unarchive 入口 + com
   assert.ok(bb.events.some((e) => e.type === 'archive.done' && e.archivedAt));
   // 无反向 API/工具：导出面仅 archiveBatch/readManifest/listArchived（grep 级验证见修改说明）
   assert.equal('unarchiveBatch' in store.archive, false);
-  assert.deepEqual(Object.keys(store.archive).sort(), ['archiveBatch', 'listArchived', 'readManifest']);
+  const REQUIRED_ARCHIVE_FACE = ['archiveBatch', 'listArchived', 'readManifest'];
+  const missingStoreArchive = REQUIRED_ARCHIVE_FACE.filter((n) => !(n in store.archive));
+  assert.deepEqual(missingStoreArchive, [], 'store.archive 必须仍提供三件归档面：缺 ' + JSON.stringify(missingStoreArchive));
   const standalone = createArchive(root);
-  assert.deepEqual(Object.keys(standalone).sort(), ['archiveBatch', 'listArchived', 'readManifest']);
+  const missingStandalone = REQUIRED_ARCHIVE_FACE.filter((n) => !(n in standalone));
+  assert.deepEqual(missingStandalone, [], 'createArchive(...) 实例面必须仍提供三件归档面：缺 ' + JSON.stringify(missingStandalone));
+  // 两实例面须同形（同源门面；e4 GAP-TT-E4-1 的处置：把「两处各核一遍」升级为派生对勘）
+  assert.deepEqual(
+    Object.keys(store.archive).sort(),
+    Object.keys(standalone).sort(),
+    'store.archive 与 createArchive(...) 两实例面必须同形（同源门面不得分叉）'
+  );
   // complete 终态拒写（batch_phase/setMember 既有语义，三重锁定之一）
   assert.throws(() => store.setPhase(SID, 'b-a1', 'paused'));
   assert.throws(() => store.setPhase(SID, 'b-a1', 'complete'));

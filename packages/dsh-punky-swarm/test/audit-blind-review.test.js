@@ -51,7 +51,9 @@ for (const role of ['audit-panelist', 'audit-aggregate', 'audit-critic']) {
 });
 
 test('A3.2 六模板键齐备且含全部契约条款', () => {
-  assert.deepEqual(Object.keys(BLIND_REVIEW_TEMPLATES).sort(), ['aggregate', 'bundle', 'checklist', 'config', 'critic', 'panelist']);
+  assert.deepEqual(Object.keys(BLIND_REVIEW_TEMPLATES).sort(),
+    ['aggregate', 'bundle', 'checklist', 'config', 'critic', 'panelist'],
+    '六模板为规格钉死的面：任一键缺失即红；加模板属规格变更，须同时改本清单并显式评审');
   const b = BLIND_REVIEW_TEMPLATES.bundle;
   assert.ok(b.includes('事实摘录'), 'bundle 事实摘录段');
   assert.ok(b.includes('file:line'), 'bundle 每条标出处');

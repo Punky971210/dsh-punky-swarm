@@ -202,7 +202,13 @@ test('B1【AC-16】四相位对照：complete/aborted 触发；planning/running/
     assert.equal(byPhase[p].evt, 1, p + ' ⇒ 恰一条 memory.stale.recommended');
     assert.equal(byPhase[p].manifest, true, p + ' ⇒ 清单须落盘');
   }
-  assert.equal(rows.length, 5);
+  // 【2026-11-30 · 批 `punky-test-repair-20261130` / lane `e5-toothless` · TR-C-03】原
+  //   `assert.equal(rows.length, 5)` 是**夹具自检**（5 = 本用例自己写了 5 个 push 块），措辞却像
+  //   「覆盖已验」，且失败只说「数量不对」。改为**必需身份集**（T3）：相位集合是 schema 的规范面
+  //   （5 相位钉死，无「合法新增相位」演进）⇒ 缺/重任一相位即红并点名。
+  //   仍属**前提级**判据（行为主判据是上面 `:197-204` 的逐相位 evt/manifest 断言）。
+  assert.deepEqual(rows.map((r) => r.phase).sort(), ['aborted', 'complete', 'paused', 'planning', 'running'],
+    '相位扫描须逐字覆盖 5 相位各恰一行（缺/重即红）：' + JSON.stringify(rows.map((r) => r.phase).sort()));
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════

@@ -47,6 +47,18 @@ import { createTrajectoryBridge } from '../lib/bridge/trajectory.js';
 const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => readFileSync(path.join(PKG_ROOT, rel), 'utf8');
 
+/** 【TR-A-08 · 2026-11-30】本仓唯一行数口径：`\n` 计数，末尾有换行则不加 1、无换行则 +1；空文件 0 行。
+ *
+ *  旧写法 `src.split('\n').length` 对**带尾换行**的文件恒 +1（`'a\nb\n'.split('\n')` = `['a','b','']` ⇒ 3，
+ *  真行数 2）⇒ 恰在 300 行上限且带尾换行的文件会被假报 301（假红）。本函数是该口径的唯一实现，
+ *  文件内局部定义（不引入 `test/helpers` 新文件）。
+ */
+function canonLinesOf(src) {
+  if (src.length === 0) return 0;
+  const nl = src.split('\n').length - 1;
+  return src.endsWith('\n') ? nl : nl + 1;
+}
+
 /** 函数体外壳的区间：`start`（签名起点）/ `bodyOpen`（花括号体起点）/ `end`（尾后一位）三下标。
  *
  *  ⚠ **先配平圆括号、再取花括号**：`f(a, { x, y })` 的首个 `{` 是**解构参数**、不是函数体。
@@ -393,8 +405,8 @@ test('⑨-3 sink 拆分：7 模块俱在、单文件 ≤300 行、无逆层引�
   for (const f of SINK_LAYER) {
     const p = path.join(dir, f);
     assert.ok(existsSync(p), '缺少模块 ' + f);
-    const lines = readFileSync(p, 'utf8').split('\n').length;
-    assert.ok(lines <= 300, f + ' 已达 ' + lines + ' 行 —— 超过 300 行上限（单体回潮）');
+    const lines = canonLinesOf(readFileSync(p, 'utf8'));
+    assert.ok(lines <= 300, f + ' 已达 ' + lines + ' 行 —— 超过 300 行上限（单体回潮；口径 = \\n 计数 + 末尾无换行 +1）');
   }
 
   const idx = new Map(SINK_LAYER.map((f, i) => [f, i]));
@@ -413,7 +425,13 @@ test('⑨-3 sink 拆分：7 模块俱在、单文件 ≤300 行、无逆层引�
 
 test('⑨-3 sink 拆分：对外导出面与拆分前逐名一致（消费者零改动）', async () => {
   const mod = await import('../lib/auditlog/sink.js');
-  assert.deepEqual(Object.keys(mod).sort(), SINK_PUBLIC);
+  // 【TR-A-10 · 2026-11-30】原为全集快照 `assert.deepEqual(Object.keys(mod).sort(), SINK_PUBLIC)`：
+  //   把 12 项导出面**恰好等于**写成判据 ⇒ `sink.js` 内部再分一层、多导出一个内部辅助即假红（合法演进被判回归）。
+  //   改为**必需身份集**（T3）：消费者必需名任一缺失 ⇒ 红并点名；新增导出 ⇒ 绿（不构成回归）。
+  //   有牙面不变：删/改名任一必需导出（如 `flushDiagnostics`）仍红 —— 那才是消费者真会断的面。
+  const missingSinkPublic = SINK_PUBLIC.filter((n) => !(n in mod));
+  assert.deepEqual(missingSinkPublic, [],
+    'sink 门面必须仍导出全部消费者必需名（内部再分层多导出不红）：缺 ' + JSON.stringify(missingSinkPublic));
 });
 
 // ── 【N-04 · 2026-11-28】门集大小与门序的双侧机检（注释宣称 vs 实装）──────────────────────────

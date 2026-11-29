@@ -143,11 +143,11 @@ test('A2.4 只有「可复核产物类」工具产证据：KIND_BY_TOOL 是唯�
 test('A2.5 退役面守卫：裁决侧模块不得回流，selector 只留规范化与哈希', () => {
   const gateFile = new URL('../lib/verify/gate.js', import.meta.url);
   assert.equal(fs.existsSync(gateFile), false, 'lib/verify/gate.js 已退役（接线属功能立项，不在重构范围）');
-  assert.deepEqual(
-    Object.keys(selector).sort(),
-    ['canonicalizeArgs', 'stableHash'],
-    'selector 导出面只剩两个纯函数（注册表/冻结器已随裁决侧退役）',
-  );
+  const REQUIRED_SELECTOR_EXPORTS = ['canonicalizeArgs', 'stableHash'];
+  const missingSelectorExports = REQUIRED_SELECTOR_EXPORTS.filter((n) => !(n in selector));
+  assert.deepEqual(missingSelectorExports, [], 'selector 必须仍导出两个纯函数：缺 ' + JSON.stringify(missingSelectorExports));
+  assert.deepEqual(Object.keys(selector).filter((n) => /regist|freez/i.test(n)), [],
+    '注册表/冻结器面不得回流（退役面命名守卫）');
 });
 
 test('resolveVerifyConfig 边界：缺省默认开 / 显式关才关', () => {

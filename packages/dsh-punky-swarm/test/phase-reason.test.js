@@ -279,7 +279,11 @@ test('PR-8 源码锁：生产文件的 `setPhase(` 调用点全部带 `{ reason`
   //   链停轮写点（`pauseBatch` → `store.setPhase(..., 'paused', { reason: 'chain:…' })`）已随链推进**整体删除**
   //   ⇒ 本锁的文件面由 3 收缩为 2、生产写点数由 **4 收缩为 3**（自动结算停轮 / batch_phase / batch_control）。
   //   链停轮的**能力**不再是「有写点」而是「无写点」——故下方补一条反向自证（零 setPhase 调用点）。
-  assert.equal(calls.length, 3, '生产写点须恰 3 处（自动结算停轮 / batch_phase / batch_control）：' + JSON.stringify(calls.map((c) => c.rel + ':' + c.n)));
+  // 【2026-11-30 批 `punky-test-repair-20261130` · TR-A-06】`=== 3` 改为**棘轮下界 `>= 3`**：删减任一写点 ⇒ 红（判据不丢）；
+  //   新增一处**携带 `{ reason`** 的合法写点 ⇒ 绿（下面 `bare` 空集断言仍抓裸写点，是本条真正的行为判据）。
+  assert.ok(calls.length >= 3,
+    '生产写点不得少于 3 处（自动结算停轮 / batch_phase / batch_control）；新增写点不红，删减即红：'
+    + JSON.stringify(calls.map((c) => c.rel + ':' + c.n)));
   const bare = calls.filter((c) => !c.text.includes('{ reason'));
   assert.deepEqual(bare, [], '不得存在裸 setPhase 调用（实参串必须含 `{ reason`）：' + JSON.stringify(bare));
   // 【2026-09-27 批 3 · T-15/D-6 等值反转（面仍在：`setPhase` 写点纪律）】原件第三处读的是

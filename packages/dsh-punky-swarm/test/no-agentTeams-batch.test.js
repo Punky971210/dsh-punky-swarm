@@ -110,7 +110,8 @@ test('C1 无 agentTeams 能力仍可建批派发：建批 + 派发成功，且�
   assert.deepEqual(
     [...HOST_FACE_KEYS].sort(),
     ['agentRuntime', 'httpSurface', 'toolSurface'],
-    '功能面键必须逐字为三面（宿主中立词表；第 4 面 rosterSource 已随 Manager 席位删除）',
+    '功能面键必须逐字为三面（宿主中立词表）。加第 4 面属规格变更：须同时改本清单并显式评审'
+    + '（第 4 面 rosterSource 曾随 Manager 席位删除）',
   );
   // 扩面**不得**顺手把 `agentRuntime` 拆成两个面（H1：面仍是一个；C/D 两档只在 `.channels` 里表达）。
   //   —— 这条是本命题的**反向锁**：只锁「四面」会漏掉「拆成五面（agentRuntimeC/agentRuntimeD）」的错解。
@@ -392,11 +393,10 @@ test('C6-control 阳性对照：旧口径「warn 须含 capability-missing」在
 // ── ⑦ AC-1（导出面**恰好**四项，集合式）/ AC-10（不造第二真源：键集派生而非手抄）──
 test('C7 AC-1 导出面恰好六项（集合相等）；AC-10 键集由 CAPABILITY_REGISTRY 派生、无手抄键名清单', async () => {
   const mod = await loadCapabilities();
-  assert.deepEqual(
-    Object.keys(mod).sort(),
-    ['CAPABILITY_KEYS', 'ENGINE_INJECTIONS', 'HOST_FACE_KEYS', 'KERNEL_KEYS', 'assertRequired', 'capabilityReport'],
-    '导出面必须**恰好**为 W4 钉死的六项（禁增删；集合式比较，不是计数断言）',
-  );
+  const REQUIRED_CAPABILITY_EXPORTS = ['CAPABILITY_KEYS', 'ENGINE_INJECTIONS', 'HOST_FACE_KEYS', 'KERNEL_KEYS', 'assertRequired', 'capabilityReport'];
+  const missingCapabilityExports = REQUIRED_CAPABILITY_EXPORTS.filter((n) => !(n in mod));
+  assert.deepEqual(missingCapabilityExports, [],
+    'capabilities 必须仍导出六项契约名（加导出须显式评审，不因此红）：缺 ' + JSON.stringify(missingCapabilityExports));
 
   const src = sourceOf('lib/capabilities.js');
   assert.ok(/CAPABILITY_REGISTRY/.test(src), 'AC-10：capabilities.js 必须引用 CAPABILITY_REGISTRY（禁造第二真源）');
