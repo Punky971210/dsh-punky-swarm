@@ -434,5 +434,38 @@ test('C-6（optional 第二面）oversize line + 探活点 ⇒ sinkErrorRecords=
 });
 
 // ══════════════════════════════════════════════════════════════════════════════════════════
-// schema 一致性（Q-1）：新键 `pruneStray` 走 config 键 + env 双通道，默认值单点 = AUDITLOG_DEFAULTS
+// schema 一致性（Q-1）：可配键清单 ↔ 默认值单点**双向相等**；`pruneStray` 走 config 键 + env 双通道
+//   【声明面订正（2026-11-29 补体）】原段头还写「`lib/schema.ts`/`.js`/`.d.ts` 三件成对（build 产物与源不漂移）」。
+//   该判据的**对象已消失**：TS 双载体随批 B1 取消（探针：`lib/**/*.ts` = 0、`lib/**/*.d.ts` = 0）⇒ 「三件成对」
+//   在现仓上不可判定。取而代之的是仍然有效的两条语义判据（本节用例）＋ 一条腐化登记（见用例末尾）。
+//   `lib/schema.js:~218` 的注释正是本节的承诺面（「一致性用例对齐 Object.keys(AUDITLOG_DEFAULTS)」）。
 // ══════════════════════════════════════════════════════════════════════════════════════════
+test('Q-1 schema 一致性：可配键清单 ≡ 默认值单点键集（双向）+ `pruneStray` config/env 双通道 + 非法值回落默认', () => {
+  const defaultKeys = Object.keys(AUDITLOG_DEFAULTS).sort();
+  assert.ok(defaultKeys.length > 0, 'Q-1 阳性前置：默认值单点键集非空（防「空集 == 空集」的恒真假绿）');
+  const declared = [...AUDITLOG_CONFIG_KEYS].sort();
+  // 两向（禁单侧）：漏登记 ⇒ 差集非空；多登记 ⇒ 反向差集非空。
+  assert.deepEqual(declared.filter((k) => !defaultKeys.includes(k)), [],
+    'Q-1 必含：schema 可配键清单里的每一项都必须在 AUDITLOG_DEFAULTS 有默认值（实际 = ' + JSON.stringify(declared) + '）');
+  assert.deepEqual(defaultKeys.filter((k) => !declared.includes(k)), [],
+    'Q-1 不许多：AUDITLOG_DEFAULTS 的每一项都必须在 schema 可配键清单登记（漏登记 = 面与单点漂移；实际 = '
+    + JSON.stringify(defaultKeys) + '）');
+
+  // 默认值单点仍在 AUDITLOG_DEFAULTS（schema 面只登记**结构事实**，不复制数值）
+  assert.equal(AUDITLOG_DEFAULTS.pruneStray, false, 'Q-1：`pruneStray` 缺省 false（绝不自动删用户备份）');
+
+  // config 通道
+  assert.equal(resolveAuditLogConfig({ capabilities: { auditlog: { pruneStray: true } } }, {}).pruneStray, true,
+    'Q-1 config 通道：`capabilities.auditlog.pruneStray=true` 须生效');
+  // env 通道（三态）
+  assert.equal(resolveAuditLogConfig({ capabilities: { auditlog: {} } }, { PUNKY_AUDITLOG_PRUNE_STRAY: '1' }).pruneStray, true,
+    'Q-1 env 通道：`PUNKY_AUDITLOG_PRUNE_STRAY=1` ⇒ true');
+  assert.equal(resolveAuditLogConfig({ capabilities: { auditlog: { pruneStray: true } } }, { PUNKY_AUDITLOG_PRUNE_STRAY: '0' }).pruneStray, false,
+    'Q-1 env 三态覆盖：env=0 与 config=true 冲突时 **env 胜**（与 enabled/aggregate 同形）');
+  // 非法 config 值 ⇒ 回落默认（fail-safe，不炸）
+  assert.equal(resolveAuditLogConfig({ capabilities: { auditlog: { pruneStray: 'yes' } } }, {}).pruneStray, false,
+    'Q-1 非法值（非布尔）⇒ 回落默认 false');
+
+  // 腐化登记（followup，**不属本 lane 写域**）：`AUDITLOG_CONFIG_KEYS` 注释仍称「三件成对」，
+  //   而 TS 载体已退役 ⇒ 该表述在本仓不可判定；须随 `lib/schema.js` 注释一并订正（lib/** 不在表 A 写域）。
+});

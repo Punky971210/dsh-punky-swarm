@@ -15,7 +15,8 @@ License, or (at your option) any later version.
 //   ① **完备性**：`HOST_PROVIDED_TOOLS ∪ CONDITIONAL_REGISTRATION` ≡ `HOST_TOOL_LEDGER` 里
 //      `registeredByEngine:false` 的全部行 —— 新增宿主工具而未登记 ⇒ 差集非空 ⇒ 红；
 //   ② **成对**：真实常量 ⇒ 差集**空**（防「恒红」的锁：只会报红、不会报绿也是坏锁）；
-//   ③ **顺序/分开**：`HOST_PROVIDED_TOOLS` = 7 件**内容**断言，且 `HOST_INTERSECT_EXEMPT` 是**独立常量（2 件）**，
+//   ③ **顺序/分开**：`HOST_PROVIDED_TOOLS` 必须与账本宿主行集**逐名相等**（必含 + 不许多，派生面而非手抄名单），
+//      且 `HOST_INTERSECT_EXEMPT` 是**独立常量（政策子集）**，
 //      **不得**假设两者可合并（合并会让 `subagent` 等未注册件被豁免 = 允许「宣告了却调不到」）。
 //
 // 跑法（必须带 preload）：node --import ./test/helpers/isolated-home.preload.mjs --test test/host-tools-ledger.test.js
@@ -25,10 +26,16 @@ import {
   HOST_PROVIDED_TOOLS, HOST_INTERSECT_EXEMPT, CONDITIONAL_REGISTRATION, HOST_TOOL_LEDGER,
 } from '../lib/governance/host-tools.js';
 
-/** 锚：7 件宿主工具的事实集（测试侧手写对账基准；**与 lib 互校**，任一侧改动都要能被发现）。 */
-const EXPECTED_HOST_PROVIDED = Object.freeze([
-  'interrupt_agent', 'list_agents', 'send_message', 'spawn_teammate', 'subagent', 'subagent_fork', 'wait_agent',
-]);
+/**
+ * 宿主轴**派生面**（本批改造：原手抄 7 件 `Object.freeze` 名单已删）：账本里 `registeredByEngine === false`
+ * 的行集就是「宿主提供」的**声明面**，判据形态从「测试侧再抄一份」改为**必含 + 不许多**（集合相等）。
+ *   · 改名（两侧同时改）⇒ **不假红**：派生面随真源移动，没有第二份手抄要跟；
+ *   · 改宽（账本加行而事实集没加 / 事实集加件而账本无行）⇒ **必红**：集合相等当场点名差集。
+ * 原形态两向皆失：改名一律假红；且「把新工具同步抄进手抄名单」即静默改宽（镜像自证，判据归零）。
+ */
+const hostProvidedRowsOf = (ledger) => ledger
+  .filter((row) => row && row.registeredByEngine === false)
+  .map((row) => row.name);
 
 /**
  * 完备性判定（纯函数，参数化 ⇒ **可对变异输入直接验证红形态**，无需临时文件）。
@@ -70,9 +77,13 @@ test('M1-1 完备性＋成对：真实常量 ⇒ 违规为空；**变异账本�
   assert.equal(v2.some((x) => x.includes('ghost_tool')), true, '多登记（账本无）同样必须报红；实际=' + JSON.stringify(v2));
 });
 
-test('M1-2 `HOST_PROVIDED_TOOLS` = **7 件**（内容断言，非仅计数）', () => {
-  assert.deepEqual([...HOST_PROVIDED_TOOLS].sort(), [...EXPECTED_HOST_PROVIDED].sort(),
-    '宿主提供事实集必须逐名相等（任一侧增删都要在此暴露）；实际=' + JSON.stringify([...HOST_PROVIDED_TOOLS]));
+test('M1-2 宿主事实集 ≡ 账本宿主行集（必含 + 不许多）；派发入口件在册', () => {
+  const hostRows = hostProvidedRowsOf(HOST_TOOL_LEDGER);
+  // 阳性前置：账本必须有宿主提供行，否则「空集 == 空集」的集合等式退化成恒真
+  assert.equal(hostRows.length > 0, true, '账本须至少有一行 registeredByEngine:false（否则集合等式无意义）');
+  assert.deepEqual([...HOST_PROVIDED_TOOLS].sort(), hostRows.slice().sort(),
+    '宿主提供事实集必须与账本宿主行集**逐名相等**（改名不假红 / 改宽必红）；实际='
+    + JSON.stringify([...HOST_PROVIDED_TOOLS]));
   // 历史缺陷的具体形态：漏 `spawn_teammate` ⇒ 下面这条会指名道姓地红
   assert.equal(HOST_PROVIDED_TOOLS.includes('spawn_teammate'), true,
     '`spawn_teammate` 必须在宿主事实集内（它是 D 档派发入口，漏了 ⇒ D 档 member.dispatch 恒 0）');

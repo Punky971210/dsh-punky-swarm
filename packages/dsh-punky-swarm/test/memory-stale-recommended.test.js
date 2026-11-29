@@ -130,13 +130,16 @@ test('A4【AC-17 落点】memoryStaleManifestPathOf 落批次产物根（非工�
   assert.equal(p.endsWith(MANIFEST_FILE), true);
 });
 
-test('A5【AC-21】evaluatePropagationOf 调用签名逐字一致：单对象入参 {batch,rules} + 返回四字段', () => {
-  const src = fs.readFileSync(path.join(PKG, 'lib', 'state', 'store', 'member-gates.js'), 'utf8');
-  // 【批 `punky-guard-audit-20261117` · 裁决一「必含 + 登记」】原为逐字 `fn({ batch, rules })`（键序/空白/字段增删都假红）；
-  //   而「返回四字段」已由下方行为断言锁住 ⇒ 本条只锁**关键项必含**：单对象入参里 batch 与 rules 必须都在。
-  //   登记：允许任意键序与多余字段（新增字段须在此登记）。
-  assert.match(src, /fn\(\s*\{(?=[^}]*\bbatch\b)(?=[^}]*\brules\b)[^}]*\}\s*\)/,
-    '调用单对象入参必含 batch 与 rules（键序/空白不锁；新增字段须在此登记）');
+test('A5【AC-21】evaluatePropagationOf 返回四字段冻结签名（原「调用签名逐字」源码断言已清）', () => {
+  // 【2026-11-29 · 批 `punky-debt-clean-20261129` / lane `workset-d` · TA-F07 结案】
+  //   原本条还读 `lib/state/store/member-gates.js` 的**源码文本**，用
+  //   `assert.match(src, /fn\(\s*\{(?=.*\bbatch\b)(?=.*\brules\b)[^}]*\}\s*\)/)` 锁「单对象入参必含
+  //   batch 与 rules」。按用户 2026-11-16 已裁规则（能写出等价行为断言 ⇒ 属实现绑定，可清）**删除**。
+  //   等价行为面**就在本用例内**且更强：下面直接调 `evaluatePropagationOf(batch, rules)` 并核返回四字段，
+  //   而「入参里 rules 真的被消费」由本文件 B1 四相位对照与 A2 正反逐条承担
+  //   —— 把 rules 传丢会让 propagation 的 detail/affected 变空，B1/A2 先红；源码正则反而对
+  //   「换成模板串 / 别名变量 / 多包一层」一律假红（`shard-8` 已记该形态为依赖调用写法）。
+  //   ⚠ V2b 两侧读数见 `exec/workset-d.md`。
   const out = evaluatePropagationOf({ batchId: 'b', phase: 'running', lanes: {} }, {});
   assert.deepEqual(Object.keys(out).sort(), ['affected', 'changed', 'detail', 'version'].sort(), '返回四字段（冻结签名）');
   assert.equal(Array.isArray(out.affected), true);

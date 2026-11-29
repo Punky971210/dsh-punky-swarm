@@ -564,24 +564,6 @@
       "review": "2027-02-16"
     },
     {
-      "id": "test/ts-gate-face.test.js#b9a6948d#F-path",
-      "file": "test/ts-gate-face.test.js",
-      "family": "F-path",
-      "hitSha8": "b9a6948d",
-      "lineAtRegistration": 128,
-      "reason": "authoritative-source",
-      "note": "按字面路径读真源做断言：目标 scripts/check-vocab-counts.mjs 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。（**登记已按 file#family 合并**：原另有第 129 行同族命中，2026-11-16 起匹配键不再含 sha8 ⇒ 该文件该族全部命中一并豁免）",
-      "addedAt": "2026-11-16",
-      "addedBy": "batch/quality-governance-20261116",
-      "review": "2027-02-16",
-      "mergedFrom": [
-        {
-          "hitSha8": "39129b00",
-          "lineAtRegistration": 129
-        }
-      ]
-    },
-    {
       "id": "test/vocabulary.test.js#e537c10b#F-path",
       "file": "test/vocabulary.test.js",
       "family": "F-path",

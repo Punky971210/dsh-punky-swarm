@@ -26,6 +26,8 @@ import { createStore } from '../lib/state/store.js';
 import { buildWavePlan, assembleCmd } from '../lib/wave-plan.js';
 import { createCoreTools } from '../lib/tools/core.js';
 import { EVT_MEMBER_DISPATCH, EVT_SWARM_REPORT, EVT_SWARM_CC } from '../lib/state/event-types.js';
+// 【2026-11-29 · TA-F07】RO-15 改判为**运行期**登记面判据 ⇒ 需要事件类型模块的命名空间全集。
+import * as EVTNS from '../lib/state/event-types.js';
 import {
   laneBindingOf, mailboxRootOf, REPORT_CHANNEL,
 } from '../lib/engine/dispatch.js';
@@ -697,42 +699,52 @@ test('RO-14 L-AC-7③：双通道写死 —— role 语料 skills 不回填装�
   assert.equal(assembleCmd('designer', ['a', 'b'], 'c'), '[role=designer] [skills=a,b] c', 'R-4b：显式 t.skills ⇒ 出段');
 });
 
-test('RO-15 L-AC-9：负判据 —— 未新增 deliverables × produce 一致性检查（字面量命中 0）', () => {
-  // 自指护栏：模式**拆段拼接**构造（本行因此不含被禁字面量本身，否则断言自己的源码就会命中 ⇒ 假红）。
+test('RO-15 L-AC-9：负判据（行为面）—— 运行期事件/工具登记面不含「deliverables × produce 一致性检查」面', () => {
+  // 【2026-11-29 · 批 `punky-debt-clean-20261129` / lane `workset-d` · TA-F07 改判】
+  //   改前是一次**全仓源码文本扫描**（`lib`/`test`/`scripts` 三根 walk + 逐文件正则），
+  //   判「`role_deliverable` / `ROLE_DELIVERABLE` / `deliverable_mismatch` 零出现」。
+  //   按用户 2026-11-16 已裁规则，并按审计 ④「`RO-15` 可**收窄**为产物行为面」改判为：
+  //   只核**运行期登记面**（事件类型集 + 工具名集）—— 这两处才是「会不会落事件 / 会不会落门禁」
+  //   的实际发生地。收益两向：源码里换个文件/加条注释不再假红；而真新增一个一致性检查事件或
+  //   工具时，登记面当场红（源码扫描对「变量拼出来的名字」反而漏检）。
+  //   自指护栏保留：模式**拆段拼接**构造（本行不含被禁字面量本身）。
   const FORBIDDEN = new RegExp(['role' + '_deliverable', 'ROLE' + '_DELIVERABLE', 'deliverable' + '_mismatch'].join('|'), 'i');
-  const scan = (dir, hits) => {
-    let ents = [];
-    try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch { return hits; }
-    for (const e of ents) {
-      if (e.name === 'node_modules' || e.name === '.git') continue;
-      const full = path.join(dir, e.name);
-      if (e.isDirectory()) scan(full, hits);
-      else if (/\.(m?[jt]s)$/.test(e.name) && FORBIDDEN.test(fs.readFileSync(full, 'utf8'))) hits.push(full);
-    }
-    return hits;
-  };
-  const pkg = roleCorpusRoot();
-  const hits = ['lib', 'test', 'scripts'].flatMap((s) => scan(path.join(pkg, s), []));
-  assert.deepEqual(hits, [], 'R-6：不得出现一致性检查字面量（不落事件、不落门禁）');
+
+  // ① 事件类型登记面（R-6：不落事件）
+  const eventValues = [...new Set(Object.values(EVTNS).filter((v) => typeof v === 'string'))];
+  assert.ok(eventValues.length > 0, '事件类型登记面不得为空（空面会让本断言恒真）');
+  assert.deepEqual(eventValues.filter((v) => FORBIDDEN.test(v)), [],
+    '事件类型面不得登记一致性检查事件（R-6：不落事件）');
+
+  // ② 工具名登记面（R-6：不落门禁）
+  const toolNames = SUITE_TOOLS.map((t) => t.name).filter((n) => typeof n === 'string');
+  assert.ok(toolNames.length > 0, '工具名登记面不得为空（空面会让本断言恒真）');
+  assert.deepEqual(toolNames.filter((n) => FORBIDDEN.test(n)), [],
+    '工具名面不得登记一致性检查工具（R-6：不落门禁）');
+
+  // ③ 收窄登记：原「全仓源码零出现」不再作为判据（V2b 两侧读数见 `exec/workset-d.md`）。
 });
 
 // ── 【本批 `role-guide-extract-20261008` / lane `e01-impl`】D-0 单点抽取 ＋ D-1 `role_guide` 取件口 ──────
 // 判据源 = `plan/role-guide-spec.md`；对应验收项 **L-AC-1 / L-AC-2 / L-AC-3 / L-AC-4 / L-AC-6**。
-// ⚠ 执行面提示（沿用本文件既有登记，判据源 §7.2-2 同源）：本检出缺 `@deepseek-ai/dsh-tools` ⇒ 本文件
-//   **当前不可执行**（`Cannot find package '@deepseek-ai/dsh-tools'`）。本节断言为**行为面**，
-//   lane 侧的**可执行**读数由 `exec/e01-impl/provenance/probe-lac.mjs` 给出（harness 解析钩子把该
-//   specifier 重定向到**从宿主 app.asar 提取的真件**，不改仓库）。
+// ⚠ 执行面提示（**2026-11-29 实测更正** · 批 `punky-debt-clean-20261129` / lane `workset-d` · TA-F10）：
+//   此处原写「本检出缺 `@deepseek-ai/dsh-tools` ⇒ 本文件**当前不可执行**」。该陈述**已被实跑证伪**：
+//   本批实测 `node --import ./test/helpers/isolated-home.preload.mjs --test test/engine-dispatch.test.js`
+//   ⇒ **全绿**（含本节 RO-16/RO-17/RO-18 全部断言）。故本文件**当前可执行**，上面的「不可执行」
+//   结论作废、不得据其推定（原 lane 侧的 `exec/e01-impl/provenance/probe-lac.mjs` 也不再是唯一入口）。
 
-test('RO-16 L-AC-1①②：`renderRoleGuide` 单点导出 ＋ `appendRoleSections` 内三段标题命中 0', () => {
+test('RO-16 L-AC-1①②：`renderRoleGuide` 单点导出 ＋ 首形参身份（源码正文扫描已结案清除）', () => {
   assert.equal(typeof renderRoleGuide, 'function', 'D-0：纯渲染单点须导出自 lib/engine/dispatch.js');
-  // 裸标题原文口径（与 L-AC-6 的可达构造一致）：注释里复写标题原文同样计入命中。
-  const RAW = [ROLE_SECTION_TITLES.responsibilities, ROLE_SECTION_TITLES.authorities, ROLE_SECTION_TITLES.deliverables];
-  // ⑤E：`dispatch.js` 已按职责拆为 7 模块 ⇒ 在**模块组**上核，并要求该声明在组内**恰 1 处**（比原单文件更严）。
+  // ⑤E：`dispatch.js` 已按职责拆为 7 模块 ⇒ 在**模块组**上核签名身份（B-08 口径）。
   const engineDir = path.join(roleCorpusRoot(), 'lib', 'engine');
   const groupFiles = fs.readdirSync(engineDir).filter((f) => /^dispatch(-[\w-]+)?\.js$/.test(f)).sort();
   const src = groupFiles.map((f) => fs.readFileSync(path.join(engineDir, f), 'utf8')).join('\n');
-  const declCount = (src.match(/export\s+function\s+renderRoleGuide\s*\(/g) ?? []).length;
-  assert.equal(declCount, 1, 'D-0：`renderRoleGuide` 在派发模块组内须**恰 1 处**具名导出声明（实际 ' + declCount + ' 处）');
+  // 【2026-11-29 · TA-F07 结案】原 `declCount === 1`（在模块组源码里数 `export function renderRoleGuide(`）
+  //   已删：ESM **同一模块内重复具名导出是 SyntaxError（加载即红，响亮失败）**，
+  //   跨模块重复导出由 `dispatch.js` barrel 的显式 re-export 决定（写重了同样加载即红）⇒
+  //   源码再数一遍不提供额外保护；而它对「改成 `export const renderRoleGuide = () => …`」
+  //   这种等价声明会假红。单点导出的**运行期**事实已由上面 `typeof renderRoleGuide === 'function'`、
+  //   以及 RO-17 的实调（首行裸标题 / 不吸前导尾随空行）＋ RO-18 的薄壳等式承担。
   // 【B-08 · 按审核终判把「arity 快照」改为「**签名身份**」（本批 A 档唯一真·可改的一条）】
   //   原 `renderRoleGuide.length === 1` 是 **arity 快照**：新增**可选**入参属正常演化，
   //   而它又表达不出真正的契约「只吃**已解析**的 role 对象」（`(id)` 的 arity 同样是 1 ⇒ 原断言放过）。
@@ -761,14 +773,15 @@ test('RO-16 L-AC-1①②：`renderRoleGuide` 单点导出 ＋ `appendRoleSection
     '第一形参（role 对象）须为**必填**（契约不得退化为可选）；实际必填参数=' + JSON.stringify(requiredParamsOf));
   assert.deepEqual(requiredParamsOf.filter((n) => /^(id|roleId|roleName|role_name)$/.test(n)), [],
     '不得新增「吃 id 字符串」的必填入参；实际必填参数=' + JSON.stringify(requiredParamsOf));
-  const bodyOf = (marker) => { const at = src.indexOf(marker); return at < 0 ? '' : src.slice(at, src.indexOf('\n}', at)); };
-  const appendBody = bodyOf('function appendRoleSections');
-  const renderBody = bodyOf('export function renderRoleGuide');
-  assert.ok(appendBody.includes('renderRoleGuide('), 'appendRoleSections 须**改调**单点（薄适配器）');
-  for (const t of RAW) {
-    assert.equal(appendBody.split(t).length - 1, 0, 'appendRoleSections 内不得复写标题原文：' + t);
-    assert.equal(renderBody.split(t).length - 1, 0, 'renderRoleGuide 内不得复写标题原文（标题只经 ROLE_SECTION_TITLES）：' + t);
-  }
+  // 【2026-11-29 · TA-F07 结案】原 `bodyOf('function appendRoleSections')` 口径的两条**源码正文扫描**
+  //   （「appendRoleSections 须改调 `renderRoleGuide(`」、「appendRoleSections / renderRoleGuide 内不得复写
+  //   标题原文」）已删。理由（写不出等价行为断言，故按**架构约束**口径处理而非硬凑）：
+  //     · 若某处**复写**标题原文，`renderRoleGuide` 的输出**逐字不变** ⇒ 任何行为断言都不可区分；
+  //     · 「薄适配器」是**实现结构**约束，不是可观察行为。它要防的**后果**（三段块出现两次 / 边界漂移）
+  //       已由 RO-17 的三条行为断言钉住：`guide.split('\n')[0]` 恰为裸标题、不含前导/尾随空行、
+  //       且 `composeWorkerPrompt(...).split(guide).length - 1 === 1`（**恰命中 1 次** —— 复写导致重复
+  //       渲染时会变 2），以及 `role: null` ⇒ 三段整体缺席。
+  //   ⇒ 判据面从「源码正文」移到「产物逐字在场且恰 1 次」，两向都可判（缺段 / 重复段都红）。
 });
 
 test('RO-17 L-AC-1③④：行为守恒 —— 三段块边界恰如约定；未声明 role 仍整体缺席', () => {
@@ -853,16 +866,10 @@ test('RO-20 L-AC-4：`role_guide` 工具面定位（四字段 ＋ 派生后果 �
   assert.equal(MODE_GATED_TOOLS.every((n) => SUITE_DENY_TOOLS.includes(n)), true, '不变量 modeGate ⊆ memberDeny 保持');
 });
 
-test('RO-21 L-AC-6②④：工具宿主零模板 —— `lib/tools/**` 不得出现三段标题/正文模板', () => {
-  const RAW = [ROLE_SECTION_TITLES.responsibilities, ROLE_SECTION_TITLES.authorities, ROLE_SECTION_TITLES.deliverables];
-  // 正文模板字面量**拆段拼接**构造：避免本断言自身的源码构成假样本。
-  const TEMPLATES = ['- **' + '使命**：', '- ' + '交付件：', '- ' + '达标提示：', '- 规格：' + '见技能'];
-  const toolsDir = path.join(roleCorpusRoot(), 'lib', 'tools');
-  const hits = [];
-  for (const f of fs.readdirSync(toolsDir).filter((n) => n.endsWith('.js'))) {
-    const t = fs.readFileSync(path.join(toolsDir, f), 'utf8');
-    const n = RAW.reduce((a, x) => a + (t.split(x).length - 1), 0) + TEMPLATES.reduce((a, x) => a + (t.split(x).length - 1), 0);
-    if (n > 0) hits.push(f + ':' + n);
-  }
-  assert.deepEqual(hits, [], 'R-5：三段正文**只有一个真源**（lib/engine/dispatch.js），工具侧禁第二套模板');
-});
+// ── 【RO-21 结案】原 `RO-21 L-AC-6②④：工具宿主零模板`（扫 `lib/tools/**` 源码找三段标题/正文模板）
+//   已按用户 2026-11-16 已裁规则删除（2026-11-29 · TA-F07）。
+//   等价行为面**在同一文件内且更强** —— `RO-18`（`L-AC-2/R-5：role_guide 注册面 ＋ 三段与 C-1 逐字同源
+//   （薄壳零模板）`）在**运行期**核：工具注册面恰 1 件、且 `role_guide` 返回的三段与
+//   `composeWorkerPrompt` 的 C-1 三段块**逐字相等** —— 「工具侧另立第二套模板」会让逐字相等当场失配；
+//   而源码扫描对「模板由变量拼出来」「模板搬进 lib/tools/ 的子目录」一律漏检。
+//   ⚠ V2b 两侧读数（改注释/搬文件不红；改工具侧模板文案 ⇒ RO-18 必红）见 `exec/workset-d.md`。

@@ -855,7 +855,7 @@ test('J7: 【R-4 结算归位 · L-AC-11】停用后 Leader 两步经既有写�
   );
 });
 
-// ── J8/J9：R-5 生效方式（**热更** vs **boot 对账**）────────────────────────────────────────────
+// ── J8/J9：R-5 生效方式（**热更** vs **boot 对账**）—— **未覆盖 + 归属**（缺口编号 GAP-B-04）──────
 //   两例均为**装配级**（`apply` + `<root>/config/runtime.json` 真实落盘 + fs.watch 通道），
 //   观察面 = 假 ctx 的 `listeners.get('subagent/end')`（= 主路订阅条数，2 ↔ 0 是**引擎主路面装没装**的直接读数）
 //   + `ctx.calls.info` 热切留痕。等待窗口对齐 watch-hotconfig 先例（fs.watch → 防抖 300ms → reload → onChange）。
@@ -865,6 +865,15 @@ test('J7: 【R-4 结算归位 · L-AC-11】停用后 Leader 两步经既有写�
 //     ⇒ 「1 ↔ 0」变为「2 ↔ 0」，**开关的读写语义与 L-AC-13 判据本身逐字不变**（只是主路订阅数由 1 变 2）。
 //     判据源：`plan/survey-and-options.md` §待裁点回填 D-2（附三条件：仅取 Leader 句柄 / 不改结算逻辑 /
 //     新增订阅独立且 dispose 可热切）。单路面（`installAutoSettle` 自身恰 1 条）由 A1/J1/J2/J3 逐字保留。
+//
+//   【2026-11-29 定性】两例的判据位都在 `lib/index.js#apply`：J8 = apply 内 fs.watch 热切（`autoSettle`
+//   生效值翻转 ⇒ 主路订阅 2 ↔ 0），J9 = boot 时把 runtime.json 与已装配面**对账**。驱动它们**必须跑
+//   `apply()`**，而本环境无宿主 SDK（`@deepseek-ai/dsh-tools` 未装 ⇒ `HOST_SDK_UNBOUND`）⇒ **未覆盖**。
+//   按规格 §降声明 L69 第三出口：**保留声明 + 显式缺口编号**（不删声明、不静默降级、不以登记换绿）。
+//   降声明三条件之①（他处等价覆盖）不成立：全仓无任何套件覆盖「autoSettle 生效值热切」或「boot 对账」
+//   （`node --test test/watch-hotconfig.test.js` 覆盖的是 watch 能力面热更，不含 auto-settle 开关面）。
+//   下列夹具为 GAP-B-04 **预置保留**（判据可驱动时直接落体，删掉会让下一轮重新造一遍）——
+//   它们**不是孤儿**：归属 = 本段声明的 J8/J9 缺口，登记见 `exec/workset-b.md`。
 const hotSleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const HOT_SETTLE = 300;   // 装配后余量
 const HOT_SLEEP = 1000;   // 防抖 300ms + 事件 + 解析余量（先例 `watch-hotconfig.test.js:46`）

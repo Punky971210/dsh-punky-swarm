@@ -271,7 +271,7 @@ test('A1-P2-10 · 边界收严：root 为 null/undefined/空串 ⇒ throw（fail
   assert.equal(typeof dispatchMailbox.mailboxRootOf(MB_ROOT, MB_SID, MB_BID), 'string', '正例必须是字符串');
 });
 
-test('A1-P2-10 · 静态单点：`function mailboxRootOf` 全仓恰 1 处；导出面保形（参数个数不变；④ 后 watch 侧名 = `mailboxRootForContext`）', () => {
+test('A1-P2-10 · 静态单点：`function mailboxRootOf` 全仓恰 1 处；导出面改「**签名身份**」判定（第一形参=必填 root；第 2/3 形参可区分）', () => {
   const defs = [];
   for (const rel of ['lib/mailbox-paths.js', 'lib/comms/mailbox-paths.js', 'lib/engine/dispatch.js',
     'lib/bridge/trajectory.js', 'lib/watch/heartbeat/context.js']) {
@@ -279,10 +279,31 @@ test('A1-P2-10 · 静态单点：`function mailboxRootOf` 全仓恰 1 处；导�
     if (n > 0) defs.push(rel + ':' + n);
   }
   assert.deepEqual(defs, ['lib/mailbox-paths.js:1'], '四份派生必须收成一份（其余为再导出或包装）');
-  assert.equal(singlePointMailboxRootOf.length, 3, '单点参数个数 = 3（root, sessionId, batchId）');
-  assert.equal(commsMailbox.mailboxRootOf.length, 3, '① 导出面保形：参数个数不变');
-  assert.equal(dispatchMailbox.mailboxRootOf.length, 3, '② 导出面保形：参数个数不变');
-  assert.equal(heartbeatContext.mailboxRootForContext.length, 3, '④ 导出面保形：参数个数不变');
+  // ── F11 口径统一（2026-11-29）：`fn.length` 快照 → **签名身份** ──────────────────────────
+  //   原判据 = 4 处 `assert.equal(fn.length, 3)`（参数个数快照）。两条缺陷：
+  //     ① 「数量绑实现规模」：换一种同样正确的写法（默认值 / rest 形参）`length` 就变 ⇒ 假红；
+  //     ② **抓不到真缺陷**：实现把第一形参当 id 字符串吃掉、或把第 2/3 形参写成同一语义，
+  //        `length` 照样 = 3 ⇒ 假绿。
+  //   按同仓 `engine-dispatch` RO-16 / B-08 已落地先例改「签名身份」三面：
+  //     ① 第一形参身份 = **必填**的 root（传空 ⇒ fail-closed 抛，禁静默产出无根路径）；
+  //     ② 第 2/3 形参身份**可区分**（换位必换路径：sessionId 位 ≠ batchId 位）；
+  //     ③ 返回值真的由 (root, sessionId, batchId) 三者拼出（禁把 id 当 root 吃掉）。
+  const SIGNATURES = [
+    ['单点 mailboxRootOf', (r, s, b) => singlePointMailboxRootOf(r, s, b)],
+    ['① comms.mailboxRootOf', (r, s, b) => commsMailbox.mailboxRootOf(r, s, b)],
+    ['② dispatch.mailboxRootOf', (r, s, b) => dispatchMailbox.mailboxRootOf(r, s, b)],
+    // ④ 的第一形参是**上下文**（`{ engineRoot }`）——身份位仍是「引擎根」，传空同样须 fail-closed 抛。
+    ['④ mailboxRootForContext', (r, s, b) => heartbeatContext.mailboxRootForContext({ engineRoot: r }, s, b)],
+  ];
+  for (const [label, fn] of SIGNATURES) {
+    assert.throws(() => fn(undefined, MB_SID, MB_BID), /root/i,
+      label + '：第一形参 root 是**必填**身份位，传 undefined 须 fail-closed 抛（禁静默无根路径）');
+    const ab = fn(MB_ROOT, 'sess-a', 'batch-b');
+    const ba = fn(MB_ROOT, 'batch-b', 'sess-a');
+    assert.notEqual(ab, ba, label + '：第 2/3 形参身份不同（sessionId 位 ≠ batchId 位）⇒ 换位必须换路径');
+    assert.ok(ab.includes('sess-a') && ab.includes('batch-b'),
+      label + '：返回值须由 (sessionId, batchId) 真拼出，禁把 id 字符串当 root 吃掉；实际 = ' + String(ab));
+  }
   // ④ 用 const 箭头（使「函数声明形态」定义数恰 1），且体内只做守卫 + 委托
   const ctxSrc = read('lib/watch/heartbeat/context.js');
   assert.ok(/export const mailboxRootForContext = \(cx, sessionId, batchId\) =>/.test(ctxSrc),

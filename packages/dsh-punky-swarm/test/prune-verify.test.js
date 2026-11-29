@@ -25,7 +25,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //       阉成 `return 0` 后相关 4 件 37/37 全绿）⇒ 真覆盖缺口，登记下一批 `punky-auditlog-prune-coverage`。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -73,16 +73,33 @@ function libSources(dir, out = []) {
   return out;
 }
 
-test('批 3 删除核对：被删符号在 lib/** 零引用（导出与残留一并清除）', () => {
+test('批 3 删除核对：被删符号在 lib/** 零引用（导出与残留一并清除，**含所属文件内**）', () => {
   const sources = libSources(join(PKG_ROOT, 'lib'));
+  // 阳性前置（防「空名单 / 空扫描面」把本件退化成恒真）
+  assert.equal(sources.length > 0, true, '扫描面为空 ⇒ 本件恒真（lib 路径变了？）');
+  assert.equal(PRUNED.length > 0, true, '名单为空 ⇒ 本件恒真');
+  assert.deepEqual(
+    PRUNED.filter((e) => !Array.isArray(e) || e.length !== 2 || typeof e[0] !== 'string' || typeof e[1] !== 'string').map(String),
+    [], '每个条目必须是 [文件, 符号] 二元组（结构坏了 ⇒ 该条目不可判）',
+  );
+  // 必含：条目所属文件**在场**者必须落在扫描面内 —— 否则扫描器漏树时该条目恒绿
+  const scannedRel = sources.map((p) => p.replace(/\\/g, '/'));
+  const outOfScan = [...new Set(
+    PRUNED.map(([f]) => f).filter((f) => existsSync(join(PKG_ROOT, f)))
+      .filter((f) => !scannedRel.some((p) => p.endsWith('/' + f))),
+  )];
+  assert.deepEqual(outOfScan, [], '条目所属文件在场却不在扫描面内（扫描器漏树 ⇒ 条目恒绿）：' + JSON.stringify(outOfScan));
+
   const residue = [];
   for (const [file, sym] of PRUNED) {
     for (const f of sources) {
       const t = readFileSync(f, 'utf8');
-      if (t.split(sym).length - 1 > (f.replace(/\\/g, '/').endsWith(file) ? 1 : 0)) {
-        residue.push(sym + ' @ ' + f.replace(/\\/g, '/'));
-      }
+      const hits = t.split(sym).length - 1;
+      // 【本批改造 F08】原式对**条目所属文件**放宽 1 次出现（`? 1 : 0`）⇒ 符号在其原文件被重新导出（回生）仍绿，
+      //   这是本件唯一的「改宽失效」口子。改为**零容忍**（所属文件同样不许出现）：实测 18 项在全 lib
+      //   （含各自文件）本就 0 命中 ⇒ 收紧不改读数、只堵口子。
+      if (hits > 0) residue.push(sym + ' @ ' + f.replace(/\\/g, '/') + ' ×' + hits);
     }
   }
-  assert.deepEqual(residue, [], '被删符号仍有 lib 引用：\n' + residue.join('\n'));
+  assert.deepEqual(residue, [], '被删符号仍有 lib 引用（含所属文件内）：\n' + residue.join('\n'));
 });

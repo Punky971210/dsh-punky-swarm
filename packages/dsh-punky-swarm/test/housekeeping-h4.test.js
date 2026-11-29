@@ -113,15 +113,37 @@ test('AC-H4-1 实仓锁：新名在场、旧名不在场（改名已落盘，不
   assert.deepEqual(discoveryHitsOf(NEW_REL), [], '实仓相对路径同样不命中');
 });
 
-test('AC-H4-2 入口接线：package.json 的 `test` 脚本指向新名，且不含旧名', () => {
+test('AC-H4-2 入口接线（行为面）：`npm test` 段表每一段都解析到仓内真实文件，聚合判据是其中一段', () => {
+  // 【2026-11-29 · 批 `punky-debt-clean-20261129` / lane `workset-d` · TA-F07/G-7 改判】
+  //   改前：`assert.ok(testScript.includes(NEW_REL))` / `assert.equal(testScript.includes(OLD_BASENAME), false)`
+  //   —— 纯**字符串包含**断言，改个空格、换个参数顺序、把入口挪到另一段都会假红，而段表里
+  //   写着一个**不存在的路径**它也照样绿（那才是 npm test 真断链的形态）。
+  //   改后：读 `scripts.test` 的 `--segments=` **配置面**（配置是数据，不是实现源码），逐个把它
+  //   解析成仓内真实文件（`fs.existsSync` 是**运行期事实**）⇒ 死链必红、合法调整段序/参数不假红。
+  //   等价行为面已由本文件 `AC-H4-3`(:154+) 在隔离夹具上实跑新名入口得 GREEN 承担。
+  //   ⚠ V2b 两侧读数见 `exec/workset-d.md`。
   const testScript = PKG.scripts?.test;
   assert.equal(typeof testScript, 'string', 'package.json 必须有 scripts.test');
-  assert.ok(testScript.includes(NEW_REL), `scripts.test 必须经 ${NEW_REL} 入口（当前：${testScript}）`);
-  assert.equal(
-    testScript.includes(OLD_BASENAME),
-    false,
-    `scripts.test 不得残留旧名（残留 = 改名未生效，npm test 直接断链）`,
-  );
+  const declIdx = testScript.indexOf('--segments=');
+  assert.ok(declIdx >= 0, '`npm test` 须经 `--segments=` 声明各段（当前：' + testScript + '）');
+  const segments = testScript.slice(declIdx + '--segments='.length).trim().split(/\s+/)[0]
+    .split(',').map((s) => s.split('@')[0]).filter(Boolean);
+  assert.ok(segments.length > 0, '段表不得为空（空段表 = 什么都没跑）；当前：' + testScript);
+
+  // 段表混着**关键字段**（`tests` = 「跑 node --test 目标集」）与**文件段**（`<path>[@args]`）：
+  //   只对文件段做存在性解析；关键字段由 test-chain 自己解释，不是路径。
+  const fileSegments = segments.filter((rel) => /\.(?:mjs|cjs|js|ts)$/.test(rel));
+  assert.ok(fileSegments.length > 0, '段表须含至少一个文件段；当前段表：' + JSON.stringify(segments));
+
+  // ① 运行期事实：每个文件段都必须是**仓内真实文件**（死链 ⇒ npm test 当场断）
+  const dead = fileSegments.filter((rel) => !fs.existsSync(path.join(ROOT, rel)));
+  assert.deepEqual(dead, [], '段表里每个文件段都必须解析到仓内真实文件（死链清单：' + JSON.stringify(dead) + '）');
+
+  // ② 聚合判据必须是文件段里的一段（不是只被别处引用），且没有被当成测试文件收进去
+  assert.equal(fileSegments.includes(NEW_REL), true,
+    `聚合判据须作为可执行段在场：${NEW_REL}（当前文件段：${JSON.stringify(fileSegments)}）`);
+  assert.deepEqual(fileSegments.filter((rel) => path.basename(rel) === OLD_BASENAME), [],
+    `段表不得残留旧名（残留 = 改名未生效，npm test 直接断链）：${OLD_BASENAME}`);
 });
 
 // ── ② 入口面：新名可执行 + 既有 exit 2 语义不变 ─────────────────────────

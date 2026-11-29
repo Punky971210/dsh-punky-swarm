@@ -17,9 +17,10 @@ License, or (at your option) any later version.
 //   · `title`：显示名优先级 `title → annotations.title → name`。
 //
 // 判据（编号对应方案 docs 之外的本地口径，见 punky 工作区 mcp-spec-audit/plan/optimize-plan.md）：
-//   M-1 7 件全覆盖：`MCP_TOOL_TITLES` / `MCP_TOOL_ANNOTATIONS` 的键集与常驻名单**双向相等**
+//   M-1 常驻名单全覆盖：`MCP_TOOL_TITLES` / `MCP_TOOL_ANNOTATIONS` 的键集与常驻名单**双向相等**
 //       （加工具没配元数据 ⇒ 红；配了不存在的工具 ⇒ 红）
-//   M-2 readonly 语义：5 件只读 ⇒ `readOnlyHint:true`；2 件写 ⇒ `false` 且 `openWorldHint:false`
+//   M-2 readonly 语义：读/写归类**派生自** `lib/engine/suite.js#SUITE_TOOLS` 的 `write` 位
+//       （读件 ⇒ `readOnlyHint:true`；写件 ⇒ `false` 且 `openWorldHint:false`）
 //   M-3 端到端：`tools/list` 每件都**实际带出** title + annotations（不只是表里有）
 //   M-4 `initialize` 带非空 `instructions`，且含「session 必填」「limit:0 取全量」两条关键用法
 //       （后者是 G-1 会话缺口与多批裁剪的文档级补偿，缺了这测试就失去意义）
@@ -34,13 +35,19 @@ import { Readable } from 'node:stream';
 import {
   createMcpHandler, MCP_INSTRUCTIONS, MCP_TOOL_TITLES, MCP_TOOL_ANNOTATIONS,
 } from '../lib/panel/mcp/data-plane-server.js';
-import { RESIDENT_TOOL_NAMES } from '../lib/engine/suite.js';
+import { RESIDENT_TOOL_NAMES, SUITE_TOOLS } from '../lib/engine/suite.js';
 import { buildBatchStatusTools } from '../lib/tools/query-tools.js';
 
-const READ_ONLY_EXPECTED = Object.freeze([
-  'batch_status', 'handoff_view', 'task_pool', 'taskpack_for', 'role_guide',
-]);
-const WRITE_EXPECTED = Object.freeze(['handoff_submit', 'handoff_accept']);
+/**
+ * 读/写归类**派生面**（本批改造：原 `READ_ONLY_EXPECTED`(5 件) / `WRITE_EXPECTED`(2 件) 手抄名单已删）。
+ * 真源 = `lib/engine/suite.js#SUITE_TOOLS` 的 `write` 位（装配面声明）：测试侧不再抄第二份名单。
+ *   · 常驻件改名 / 合法新增 ⇒ **不假红**（派生面随声明面移动）；
+ *   · annotation 与装配面 `write` 位不一致（客户端会误自动批准写操作）⇒ **必红**；
+ *   · 常驻件在装配面无对应行（write 位无处派生）⇒ **必红**（M-2 的阳性前置）。
+ */
+const SUITE_WRITE_BY_NAME = new Map(SUITE_TOOLS.map((t) => [t.name, t.write === true]));
+const READ_ONLY_EXPECTED = Object.freeze(RESIDENT_TOOL_NAMES.filter((n) => SUITE_WRITE_BY_NAME.get(n) === false));
+const WRITE_EXPECTED = Object.freeze(RESIDENT_TOOL_NAMES.filter((n) => SUITE_WRITE_BY_NAME.get(n) === true));
 
 /** 最小 HTTP 桩：走 handler 的真实 readDataPlaneRequestBody / isLoopback / sendJson 路径。 */
 // 【QA-01 · 桩真实性】真实 `IncomingMessage` 恒带 `headers`，HTTP/1.1 恒带 `Host`（RFC 9110 §7.2），
@@ -98,6 +105,12 @@ test('M-1 元数据表与常驻名单**双向**覆盖（加工具漏配元数据
 });
 
 test('M-2 readonly 语义：读件 readOnlyHint:true，写件 false 且 openWorldHint:false', () => {
+  // 阳性前置：归类必须真的能派生（常驻件全在装配面），且两类都非空（否则下面两个循环有一个空转）
+  assert.deepEqual(RESIDENT_TOOL_NAMES.filter((n) => !SUITE_WRITE_BY_NAME.has(n)), [],
+    '每个常驻件必须在 SUITE_TOOLS 内（否则 read/write 归类无处派生）');
+  assert.equal(WRITE_EXPECTED.length > 0 && READ_ONLY_EXPECTED.length > 0, true,
+    '读/写两类都必须非空（否则本用例的一半循环空转）；实际 read=' + JSON.stringify(READ_ONLY_EXPECTED)
+    + ' write=' + JSON.stringify(WRITE_EXPECTED));
   for (const name of READ_ONLY_EXPECTED) {
     const a = MCP_TOOL_ANNOTATIONS[name];
     assert.equal(a.readOnlyHint, true, name + ' 是只读件 ⇒ readOnlyHint 必须 true（客户端据此可自动批准）');

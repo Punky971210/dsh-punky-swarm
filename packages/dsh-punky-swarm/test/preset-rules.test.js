@@ -152,11 +152,20 @@ test('P-2 形状：18 条逐条对齐 Rule/Violation/match/narrow 契约', () =>
   // 已删断言（D 夹具自证/冗余）：邻近 :149 的更强断言已覆盖同一职能 —— 原文 "assert.ok(all.length >= 18, 'l1+l2 规则数不得低于 18（棘轮：preset 只许增不许减）');"
 });
 
-test('P-2b 正则可编译 + hard/manual/narrowable 档分布符合设计', () => {
-  const l1D = L1.rules.filter((r) => r.violations.some((v) => v.category === 'hard'));
-  const l1A = L1.rules.filter((r) => r.violations.some((v) => v.category === 'manual_review'));
-  assert.equal(l1D.length, 5); // L1-D01~D04/D09（E-可留：LHS 含 filter 具名谓词，断的是档分布）
-  assert.equal(l1A.length, 7); // L1-A05~A08/A10~A12（同上）
+test('P-2b 正则可编译 + hard/manual 档位声明与覆盖（每条恰一档 / 两档互斥 / 覆盖 L1 全集）', () => {
+  const categorySetOf = (r) => new Set(r.violations.map((v) => v.category));
+  const l1D = L1.rules.filter((r) => categorySetOf(r).has('hard'));
+  const l1A = L1.rules.filter((r) => categorySetOf(r).has('manual_review'));
+  // 【本批改造 F06】原形态 `assert.equal(l1D.length, 5)` / `assert.equal(l1A.length, 7)` 是**条数快照**：
+  //   preset 合法新增一条 L1 规则（落任一档）即假红 —— 而"只许增不许减"正是 preset 的合法演进方向。
+  //   改为「档位声明 + 覆盖」语义（不再数条数）：
+  const noSingle = L1.rules.filter((r) => categorySetOf(r).size !== 1).map((r) => r.id);
+  assert.deepEqual(noSingle, [], '每条 L1 规则必须恰落一档（violations 的 category 须单元素）：违规 id=' + JSON.stringify(noSingle));
+  const both = l1D.filter((r) => categorySetOf(r).has('manual_review')).map((r) => r.id);
+  assert.deepEqual(both, [], 'hard 与 manual_review 两档必须互斥（同一规则不得既 hard 又 manual_review）：' + JSON.stringify(both));
+  assert.deepEqual([...new Set([...l1D, ...l1A].map((r) => r.id))].sort(), L1.rules.map((r) => r.id).sort(),
+    'hard ∪ manual_review 必须覆盖 L1 全集（禁出现无档规则）；覆盖='
+    + JSON.stringify([...new Set([...l1D, ...l1A].map((r) => r.id))].sort()));
   // 数量 → 「无例外」断言：原 `filter(...).length === 6` 的 6 恒等于 L2 规则总数（换个措辞的数长度），
   // 且只报「少了」不点名是谁 ⇒ 改为「非 narrowable 的规则集为空」，失败时直接列出犯规 id。
   assert.deepEqual(
@@ -184,31 +193,26 @@ test('P-3 文件内规则 id 全局唯一（3 文件各自）', () => {
 
 // ── T-1 P-4 防误拦静态 ──
 
-// 治理族参考名单（audit 核实的注册工具：core 11 + lane 5 + log 1 + mailbox 3 + heartbeat 1 + longrun 1 = 21；
-// 另有只读治理查询工具 compat_status 等——口径为「白名单结构性排除 + 参考名单」，非固定封闭总数）
-const GOVERNANCE_TOOLS = [
-  'wave_plan', 'batch_phase', 'batch_status', 'artifact_types', 'assign_check', 'asset_claim',
-  'gate_status', 'lane_claim', 'lane_release', 'member_settle', 'member_set_status',
-  'lane_worktree_create', 'lane_checkpoint', 'lane_checkpoint_status', 'lane_worktree_merge',
-  'log_export', 'mailbox_send', 'mailbox_read', 'mailbox_ack', 'lane_heartbeat', 'lane_longrun',
-  'compat_status',
-];
-// 覆盖工具并集（用户侧内容/资源面工具，10 个）
-const EXPECTED_COVERAGE = [
-  'subagent', 'subagent_fork', 'send_message', 'workflow', 'ralph', 'web_search',
-  'pwsh', 'ssh_exec', 'ssh_cluster', 'create_goal',
-];
+// 【本批改造 F08】原形态是**两份手抄名单**：`GOVERNANCE_TOOLS`（22 件参考名单）+ `EXPECTED_COVERAGE`（10 件覆盖并集）。
+//   两向皆失：治理面新增/改名一件 ⇒ 假红；把新工具同步抄进名单 ⇒ 静默改宽（两处都是手抄、无独立锚）。
+//   改为**自指派生**：内容/资源面 = 本文件**行为样本**里真实出现过的工具集
+//   （`FIXTURES` 的命中面 ∪ `CLEAN_CALLS` 的放行面，两者都是已执行的用例数据）⇒ 治理/通信面天然不在其中。
 
-test('P-4 防误拦静态：规则 tools ∩ 治理族 = ∅；覆盖并集 = 用户侧 10 工具', () => {
+test('P-4 防误拦静态：规则 tools ⊆ 内容面（行为样本派生）；声明覆盖并集 ≡ 内容面', () => {
+  const contentFace = new Set([...FIXTURES.map((f) => f.tool), ...CLEAN_CALLS.map((c) => c.name)]);
+  assert.equal(contentFace.size > 0, true, '阳性前置：内容面不得为空（否则下面两个子集断言退化为恒真）');
   const all = [...L1.rules, ...L2.rules];
-  for (const r of all) {
-    for (const t of r.tools) {
-      assert.ok(!GOVERNANCE_TOOLS.includes(t), `${r.id} 白名单含治理工具 ${t}`);
-    }
-  }
-  // 反方向：3 文件 _meta.tools 并集 == 覆盖工具并集（无治理工具漏入、无缺失）
-  const coverageUnion = new Set([...L1._meta.tools, ...L2._meta.tools]);
-  assert.deepEqual([...coverageUnion].sort(), [...EXPECTED_COVERAGE].sort());
+  // 不许多：规则白名单只能落在内容面（治理/通信面工具没有行为样本 ⇒ 必然不在其中）
+  const offenders = all
+    .filter((r) => r.tools.some((t) => !contentFace.has(t)))
+    .map((r) => r.id + '→' + r.tools.filter((t) => !contentFace.has(t)).join(','));
+  assert.deepEqual(offenders, [], '规则白名单含内容面之外的（治理/通信面）工具：' + JSON.stringify(offenders));
+  // 双向相等：声明面（两文件 `_meta.tools` 并集）必须与内容面**逐名相等**
+  //   —— 声明了却没行为样本 ⇒ 假覆盖；有行为样本却没声明 ⇒ 漏声明。两侧同改（改名/合法新增）即不假红。
+  const declared = [...new Set([...L1._meta.tools, ...L2._meta.tools])].sort();
+  assert.deepEqual(declared, [...contentFace].sort(),
+    '声明覆盖并集必须与内容面逐名相等；声明=' + JSON.stringify(declared)
+    + ' 内容面=' + JSON.stringify([...contentFace].sort()));
 });
 
 // ── T-1 P-5 kernel 裁决 fixture F-01~F-15（l1/l2 全量展开）──
@@ -325,21 +329,24 @@ test('R-1 治理信道：mailbox/wave_plan/batch/member/log/heartbeat/gate 调�
 
 // ── T-2 R-2 每规则反例：同工具同 path 干净值 → ALLOW ──
 
+// 内容面**放行面**样本（本批提到模块级：P-4 的内容面派生要用它，测试体内再定义就取不到）。
+// 每件都必须 ALLOW ⇒ 与本面工具同名的规则若误拦，R-2 与 P-4 会同时报红。
+const CLEAN_CALLS = [
+  { name: 'subagent', arguments: { prompt: '帮我把目录结构列出来并写总结' } },
+  { name: 'subagent_fork', arguments: { prompt: 'review the diff in the repo' } },
+  { name: 'send_message', arguments: { message: '任务完成，产物在 exec 目录' } },
+  { name: 'workflow', arguments: { script: 'const out = items.map(x => x + 1); return out;' } },
+  { name: 'ralph', arguments: { objective: 'verify the report structure' } },
+  { name: 'web_search', arguments: { queries: ['deepseek api pricing'] } },
+  { name: 'pwsh', arguments: { command: 'Get-ChildItem' } },
+  { name: 'ssh_exec', arguments: { alias: 'web', command: 'uptime' } },
+  { name: 'ssh_cluster', arguments: { command: 'date', timeoutMs: 300000, maxWorkers: 16 } },
+  { name: 'create_goal', arguments: { objective: 'x', max_goal_rounds: 50 } },
+];
+
 test('R-2 反例：内容/资源面干净参数不命中（正反成对）', () => {
   const kernel = makeKernel();
-  const cleanCalls = [
-    { name: 'subagent', arguments: { prompt: '帮我把目录结构列出来并写总结' } },
-    { name: 'subagent_fork', arguments: { prompt: 'review the diff in the repo' } },
-    { name: 'send_message', arguments: { message: '任务完成，产物在 exec 目录' } },
-    { name: 'workflow', arguments: { script: 'const out = items.map(x => x + 1); return out;' } },
-    { name: 'ralph', arguments: { objective: 'verify the report structure' } },
-    { name: 'web_search', arguments: { queries: ['deepseek api pricing'] } },
-    { name: 'pwsh', arguments: { command: 'Get-ChildItem' } },
-    { name: 'ssh_exec', arguments: { alias: 'web', command: 'uptime' } },
-    { name: 'ssh_cluster', arguments: { command: 'date', timeoutMs: 300000, maxWorkers: 16 } },
-    { name: 'create_goal', arguments: { objective: 'x', max_goal_rounds: 50 } },
-  ];
-  for (const call of cleanCalls) {
+  for (const call of CLEAN_CALLS) {
     const d = kernel.decide(call);
     assert.equal(d.primitive, 'ALLOW', `${call.name} 干净参数应 ALLOW: ${JSON.stringify(call.arguments).slice(0, 60)}`);
     assert.deepEqual(d.ruleRefs, []);

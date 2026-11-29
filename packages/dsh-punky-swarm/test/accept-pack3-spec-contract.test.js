@@ -92,13 +92,34 @@ test('AC-pack3-9 引擎面零改动：`lib/` 内 `spec-contract` 命中 = 0', ()
   assert.deepEqual(hits.map((p) => path.relative(PKG_ROOT, p)), [], 'lib/ 内不得出现 spec-contract（能力层不进引擎）');
 });
 
-test('AC-pack3-9b `git status --porcelain lib/` = 0 行（同批他包 build 期间不可判 ⇒ 跳过并留痕）', (t) => {
-  // 失败条件：pack3 自己动了 lib/**。注：pack2 的**唯一 build 窗口**会合法重写全量 lib/**
-  //   ⇒ 并行窗口内该读数不可归属，跳过（skip）而不是判绿。
+test('AC-pack3-9b `git status --porcelain lib/` = 0 行（前提不满足即失败并点名脏件，不 skip）', () => {
+  // 失败条件：pack3 自己动了 lib/**（任一 lib 脏项 ⇒ 红并逐条点名）。
   // 守护对象 = **代码目录 `lib/`**，不是文档目录 ⇒ 不属 2026-11-15「文档守卫清除」范围。
-  const libDirty = gitPorcelain().filter((p) => p === 'packages/dsh-punky-swarm/lib' || p.startsWith('packages/dsh-punky-swarm/lib/'));
-  if (libDirty.length > 0) {
-    return t.skip(`并行窗口内不可判：lib/ 有 ${libDirty.length} 行脏项，归属权在 pack2 的 build 窗口（K-7/R-08）；收口态复跑本件`);
-  }
-  assert.deepEqual(libDirty, [], 'lib/ 须零脏项');
+  //
+  // 【A 类改写 · TA-F04 / SD-01】原形态在 `libDirty` 非空时 `t.skip(...)` 早退，剩下那句
+  //   `assert.deepEqual(libDirty, [], …)` 只在「脏项为空」分支可达 ⇒ 走到断言时左右必然同为 `[]`，**恒真**；
+  //   而「并行窗口内不可判 ⇒ 跳过」又被读成通过（四态纪律「跳过不折算通过」在此失守）。
+  //   现形态两面都不可恒真：
+  //     ① 阳性前置 —— `gitPorcelain()` 自身必须**能看见**脏件：造一个 lib/ 下临时件 ⇒ 必须出现在 porcelain 里，
+  //        删掉后必须消失。否则「零脏项」不可区分于「porcelain 探针失效」；
+  //     ② 无任何早退 —— lib/ 非空即失败并逐条点名（不再用 skip 把「不可判」折成绿）。
+  //   ⚠ 显式登记的语义变化：并行 build 窗口若真把 lib/ 写脏，本条会**红**而不是跳过 —— 这是本处置的意图
+  //   （让「不可判」可见而非静默），收口态复跑即绿。目录前缀由 `REPO_ROOT`/`PKG_ROOT` **派生**（不硬编码布局）。
+  const libRel = path.relative(REPO_ROOT, path.join(PKG_ROOT, 'lib')).split(path.sep).join('/');
+  const underLib = (p) => p === libRel || p.startsWith(libRel + '/');
+  const libDirty = () => gitPorcelain().filter(underLib);
+
+  const probeAbs = path.join(PKG_ROOT, 'lib', '__ac9b-dirty-probe__.tmpdata');
+  const probeRel = path.relative(REPO_ROOT, probeAbs).split(path.sep).join('/');
+  let seenWhileDirty = [];
+  fs.writeFileSync(probeAbs, 'dirty-probe\n', 'utf8');
+  try { seenWhileDirty = libDirty(); } finally { fs.rmSync(probeAbs, { force: true }); }
+  assert.equal(seenWhileDirty.includes(probeRel), true,
+    '阳性前置：`git status --porcelain` 必须能看见刚造的 lib/ 脏件（porcelain 探针失效 ⇒ 本条红）；实际='
+    + JSON.stringify(seenWhileDirty));
+  assert.equal(libDirty().includes(probeRel), false,
+    '阳性前置：探针件删除后须立刻从 porcelain 消失；实际=' + JSON.stringify(libDirty()));
+
+  const dirty = libDirty();
+  assert.deepEqual(dirty, [], 'lib/ 须零脏项（前提不满足不跳过，逐条点名）：' + JSON.stringify(dirty));
 });

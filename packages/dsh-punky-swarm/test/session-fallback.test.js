@@ -60,8 +60,9 @@ async function withFsCounters(fn) {
   }
 }
 
-/** 两层床：两个会话各 1 批（AC-10 的「≥2 个会话各有批」构造）。真实写入口造批，禁裸 JSON。 */
-function makeBed() {
+/** 两层床：两个会话各 `perSession` 批（缺省 1 批 ⇒ 批 id 与改造前逐字相同，既有用例零回归）。
+ *  `perSession` 供 AC-14 的「目录扫不随**批数**放大」派生差值构造使用。真实写入口造批，禁裸 JSON。 */
+function makeBed({ perSession = 1 } = {}) {
   const root = tempRoot('punky-fb-');
   const store = createStore(root);
   const tasks = [
@@ -70,10 +71,13 @@ function makeBed() {
     { id: 'a1', layer: 'audit', consume: ['plan/spec.md', 'exec/e1.md'], produce: ['audit/a1.md'], outputs: ['audit/a1.md'], cmd: 'review', deps: ['e1'] },
   ];
   const made = [];
-  for (const [session, batchId] of [[S1, 'b-a1'], [S2, 'b-b1']]) {
-    const plan = buildWavePlan({ batchId, team: 'software-team', tasks });
-    store.createBatch(session, { batchId, wavePlan: plan, assembly: { auditLane: 'a1' } });
-    made.push({ session, batchId });
+  for (const [session, firstId] of [[S1, 'b-a1'], [S2, 'b-b1']]) {
+    for (let i = 0; i < perSession; i += 1) {
+      const batchId = i === 0 ? firstId : firstId + '-x' + i;
+      const plan = buildWavePlan({ batchId, team: 'software-team', tasks });
+      store.createBatch(session, { batchId, wavePlan: plan, assembly: { auditLane: 'a1' } });
+      made.push({ session, batchId });
+    }
   }
   const ctx = { tools: { register() {}, guard() {} }, logger: { info() {}, warn() {}, error() {}, debug() {} } };
   const { tools } = createTools(ctx, { store, root });
@@ -225,16 +229,27 @@ test('AC-15 契约面：`sessionScope` 已进 output.schema（additionalProperti
 
 // ══ AC-14 ═════════════════════════════════════════════════════════════════════════════
 
-test('AC-14 fallback 全会话视图读盘成本：目录扫 = 1 + 2×N_sessions，批读 = 命中批数', async () => {
+test('AC-14 fallback 全会话视图读盘成本：目录扫不随批数放大、批读 = 命中批数', async () => {
   const bed = makeBed();
   const { counts } = await withFsCounters(() => bed.by.batch_status.execute({}, EXEC_NO_AGENT));
-  const nSessions = 2;
-  // ⚠ 实测口径（**与 plan 预估的 `1 + N` 差 N**，已登记进产物 notice 的「口径变化登记」）：
-  //   · `listSessions()` 内部对**每个** session 调一次 `readdirSync(batchesDirOf(s))`（存在性 + 有 ≥1 json 的判据）；
-  //   · `listAllBatches()` 随后又调 `listBatches(s)` ⇒ **同一个批目录被扫第二次**。
-  //   ⇒ sessions 目录 1 次 + 批目录 2×N 次。量级仍是 O(N)，无批文件读放大。
-  assert.equal(counts.sessionsDirScans, 1, 'sessions/ 目录只扫一次（实测 ' + JSON.stringify(counts) + '）');
-  assert.equal(counts.batchesDirScans, 2 * nSessions, '每个命中会话的 batches/ 被扫 2 次（listSessions 判据 + listBatches）');
-  assert.equal(counts.sessionsDirScans + counts.batchesDirScans, 1 + 2 * nSessions, '目录扫合计 = 1 + 2×N_sessions');
-  assert.equal(counts.batchReads, bed.made.length, '批读 = 命中批数（并集视图的必要成本，不是放大）');
+  // 【本批改造 F06】原形态：`sessionsDirScans === 1` + `batchesDirScans === 2 * nSessions`（`nSessions = 2` 手写）。
+  //   `2` 是「listSessions 判据扫一遍 + listAllBatches 再扫一遍」的**实现步骤数** ⇒ 实现合并这两遍
+  //   （本文件 :232-235 挂着的优化项）就假红。改为**派生差值 + 必含下界**：
+  //   ① 会话数派生自夹具；② 批读 = 命中批数（无放大）；③ 把每会话批数翻倍 ⇒ 目录扫次数必须不变。
+  const nSessions = new Set(bed.made.map((m) => m.session)).size;
+  assert.equal(counts.batchReads, bed.made.length, '批读 = 命中批数（并集视图的必要成本，不是放大）：' + JSON.stringify(counts));
+  // 必含（下界）：根与每个命中会话的批目录都必须真的被扫到（否则"零读盘"这种退化也能过）
+  assert.equal(counts.sessionsDirScans >= 1, true, 'sessions/ 根必须被扫（实测 ' + JSON.stringify(counts) + '）');
+  assert.equal(counts.batchesDirScans >= nSessions, true,
+    '每个命中会话的批目录至少被扫一次（nSessions=' + nSessions + '，实测 ' + JSON.stringify(counts) + '）');
+
+  // 不许多（派生差值）：**只把每会话批数翻倍**、会话数不变 —— 目录扫次数不得变化
+  const doubled = makeBed({ perSession: 2 });
+  const { counts: c2 } = await withFsCounters(() => doubled.by.batch_status.execute({}, EXEC_NO_AGENT));
+  assert.equal(new Set(doubled.made.map((m) => m.session)).size, nSessions, '阳性对照：两床会话数必须相同（唯一差异是批数）');
+  assert.equal(c2.batchesDirScans, counts.batchesDirScans,
+    '批数翻倍不得改变批目录扫次数（目录扫只许随会话数变）：单批床=' + JSON.stringify(counts) + ' 双批床=' + JSON.stringify(c2));
+  assert.equal(c2.sessionsDirScans, counts.sessionsDirScans, '批数翻倍不得改变 sessions 根扫次数');
+  assert.equal(c2.batchReads > counts.batchReads, true,
+    '阳性对照：批读必须随批数增长（否则桩看不见 batchReads，上面两条"不放大"就无从谈起）：' + JSON.stringify([counts, c2]));
 });

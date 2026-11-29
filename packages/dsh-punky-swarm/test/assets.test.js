@@ -20,7 +20,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { syncDir, syncAssets, resolveTarget, MANIFEST_REL } from '../lib/assets.js';
+import { syncDir, syncAssets, resolveTarget, MANIFEST_REL, packageRoot } from '../lib/assets.js';
 
 function makeTree(root, spec) {
   for (const [rel, content] of Object.entries(spec)) {
@@ -52,8 +52,17 @@ const ASSET_WRITING = { rel: 'skills/writing-team', target: { root: 'skill', sub
 //   随 C 项与 `asset-manifest.json` / `lib/assets.js` 的 DEFAULT_ASSETS **同形同序补 1 条**（条目 9 → 10）。
 const ASSET_VIDEO = { rel: 'skills/video-team', target: { root: 'skill', subpath: 'video-team' } };
 
-/** 清单条目集（与包内 `asset-manifest.json` **同序、同长**；现 **6 条**）。 */
+/** 清单条目集（与包内 `asset-manifest.json` **同序、同集**；集由 `manifestRelsOfPackage()` 现算，不写数字）。 */
 const ALL_ASSETS = [ASSET_PRESET, ASSET_SOFTWARE, ASSET_DESIGN, ASSET_RESEARCH, ASSET_WRITING, ASSET_VIDEO];
+
+/**
+ * 清单真源（**包内** `asset-manifest.json`）的 `assets[].rel` 集合。
+ * 本批改造：`ALL_ASSETS` 与清单的「同长」不再用手写数字表达，改由该真源派生（断言见 syncAssets 用例）。
+ */
+function manifestRelsOfPackage() {
+  const parsed = JSON.parse(readFileSync(join(packageRoot(), MANIFEST_REL), 'utf8'));
+  return (parsed.assets ?? []).map((a) => a.rel);
+}
 
 /** 落点冻结表（Q-2 枚举 + design-team / research-team / writing-team / video-team）：根枚举 → home 下相对段 → 该资产源树内的代表性文件。 */
 const ALL_TARGETS = [
@@ -124,7 +133,7 @@ test('syncDir: 目标不一致 -> synced 并覆盖（含多余文件清除）', 
   } finally { rmSync(tmp, { recursive: true, force: true }); }
 });
 
-test('syncAssets: 九资产同步到模拟 home + 二次幂等', () => {
+test('syncAssets: 全部清单条同步到模拟 home + 二次幂等', () => {
   const tmp = mkdtempSync(join(tmpdir(), 'punky-assets-'));
   try {
     const root = join(tmp, 'pkg');
@@ -132,7 +141,19 @@ test('syncAssets: 九资产同步到模拟 home + 二次幂等', () => {
     const home = join(tmp, 'home');
     const { results: r1 } = syncAssets({ home, packageRoot: root });
     assert.deepEqual(r1.map((x) => x.status), Array(ALL_ASSETS.length).fill('synced'));
-    assert.equal(ALL_ASSETS.length, 6, '清单条目数：与 asset-manifest.json 同长');
+    // 【本批改造 F06】原形态 `assert.equal(ALL_ASSETS.length, 6, '清单条目数：与 asset-manifest.json 同长')`
+    //   只钉住一个**规模数字**，且注释自述"与清单同长"却**从不读清单** ⇒ 清单合法增删即假红。
+    //   改为与包内清单的 `assets[].rel` 集合**自指相等**（必含 + 不许多）：
+    //     清单合法增一条（两侧同改）⇒ 不假红；只改一侧（清单加了测试侧没跟 / 反之）⇒ 必红并点名差集。
+    const manifestRels = manifestRelsOfPackage();
+    assert.equal(manifestRels.length > 0, true, '阳性前置：包内清单不得为空（否则集合等式退化为空==空）');
+    assert.deepEqual(ALL_ASSETS.map((a) => a.rel).sort(), [...manifestRels].sort(),
+      '测试侧清单条目集必须与包内 asset-manifest.json 逐条相等；实际='
+      + JSON.stringify(ALL_ASSETS.map((a) => a.rel)) + ' 清单=' + JSON.stringify(manifestRels));
+    // 必含（每个清单条都有落点断言）：落点冻结表与清单同集 ⇒ 清单新增而落点未跟必红
+    assert.deepEqual([...new Set(ALL_TARGETS.map((t) => t.asset.rel))].sort(), [...manifestRels].sort(),
+      '落点冻结表必须与清单同集（禁出现"清单有、落点断言无"的条目）；实际落点集='
+      + JSON.stringify([...new Set(ALL_TARGETS.map((t) => t.asset.rel))]));
     assertAllTargets(home);
     const { results: r2 } = syncAssets({ home, packageRoot: root });
     assert.deepEqual(r2.map((x) => x.status), Array(ALL_ASSETS.length).fill('current'));
@@ -151,7 +172,7 @@ test('syncAssets: 源缺失 -> missing-source 不报错', () => {
 
 // ——新增：清单驱动（T-1 … T-7）——
 
-test('T-1 syncAssets: 清单存在且合法 -> manifest=ok 且全部落点齐备（6 条）', () => {
+test('T-1 syncAssets: 清单存在且合法 -> manifest=ok 且全部落点齐备（条目集与清单同集）', () => {
   const tmp = mkdtempSync(join(tmpdir(), 'punky-assets-'));
   try {
     const root = join(tmp, 'pkg');
@@ -180,7 +201,7 @@ test('T-2 syncAssets: 清单驱动生效 -> 未声明条目不同步', () => {
   } finally { rmSync(tmp, { recursive: true, force: true }); }
 });
 
-test('T-3 syncAssets: 清单缺失 -> 内置默认 6 条 + manifest=missing', () => {
+test('T-3 syncAssets: 清单缺失 -> 内置默认表 + manifest=missing', () => {
   const tmp = mkdtempSync(join(tmpdir(), 'punky-assets-'));
   try {
     const root = join(tmp, 'pkg');

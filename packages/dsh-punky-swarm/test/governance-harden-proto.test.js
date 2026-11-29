@@ -311,6 +311,21 @@ test('C 签名篡改检测：写 3 份锚定收据 verify ok；篡改中链 1 �
 });
 
 // ═══ D. 热更新实测（P3：真装配级 apply + 真 fs.watch + 真 runtime.json）═══
+//   ⚠ 2026-11-29 定性：**保留声明 + 显式标注「本文件未覆盖 + 缺口编号 GAP-B-06」**。
+//     · 为什么不能补体：本段判据的三要素（① `apply()` 装配、② apply 内 `createConfigWatcher` 的
+//       **重挂动作**、③ 热切后 A 段原型链仍生效）全部要求跑 `apply()`；本环境无宿主 SDK
+//       （`@deepseek-ai/dsh-tools` 未装 ⇒ `apply()` 抛 `HOST_SDK_UNBOUND`）⇒ 驱动不能。
+//     · 为什么不能降声明：降声明三条件之①（**他处等价覆盖**，探针须在改前为绿）**不成立** ——
+//       全仓无任何套件驱动过「装配级 governance 热切」：`governance-hotconfig.test.js` 只测纯函数面
+//       （`ALLOWED_TOP_KEYS` / `validateOverlay` / `ratchetHotGuard` / 示例规则内核），
+//       `watch-hotconfig.test.js` 只测 watch 能力面（与 governance 整流无关）。
+//     · 故按规格 §降声明 L69 的第三出口处理：**保留声明 + 标注未覆盖 + 缺口编号**；不删声明、
+//       不静默降级、不以登记换绿。补体所需的最小路径：宿主 SDK 就位后，用 `applyPatchRows` +
+//       `writeRuntime` 直接把 A 段那条 NARROW 用例重跑在热切后的装配面上即可（A 段夹具即为此设计）。
+//     · 死导入登记（**预存死码，只登记不删**）：`apply` / `writeRuntime` / `assemblyCtxHostFull` /
+//       `sleep` 四个符号在本文件**仅出现于导入行**（可复跑：`node exec/probes/shard8-title-without-body.mjs
+//       test/governance-harden-proto.test.js`，读数 `test_blocks_in_D=0` + 四符号各 1 处命中 = 导入行）。
+//       它们的唯一预期消费者就是本段用例体，删除会让下一轮补体重新造一遍 ⇒ 保留并在此归属。
 // ═══ E. 回归（原 P1 六步原型链快照；全量断言在 governance-proto.test.js P1-1..P1-6）═══
 test('E 回归：原 P1 六步原型链保持绿（挂载/拦截/裁决/收据落盘/读回/ask 降级/count+limit）', async () => {
   const root = tempRoot('gov-harden-E-');

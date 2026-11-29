@@ -281,4 +281,13 @@ test('A-7 重归一化：追加违例 lane ⇒ 拒 + 批文件字节级不变；
   assert.equal(store.readBatch(SID, 'b-cdg-r7').planRevision ?? 0, revBefore + 1, '合规追加 ⇒ planRevision +1');
 });
 
-// ── A-10 `ts ↔ js` 双面对齐 ─────────────────────────────────────────────────
+// ── A-10 `ts ↔ js` 双面对齐 —— **对象已消失，声明清理 + 归属**（2026-11-29）───────────────────
+//   原状：本行是文件最后一行，段头下方零用例体（声明 + 零体并存 ⇒ C8 违规形态）。
+//   清理理由（**不是**降声明换绿，而是判据的**对象不存在**）：
+//     探针：`node -e "const fs=require('fs');let n=0;const w=d=>{for(const e of fs.readdirSync(d,{withFileTypes:true})){const q=d+'/'+e.name;e.isDirectory()?w(q):/\.(ts|d\.ts)$/.test(e.name)&&n++;}};w('lib');console.log('ts-files',n)"`
+//     期望读数：`ts-files 0`（批 B1「取消 TS 双载体」后手写源就是 `.js`，仓内已无 `.ts`/`.d.ts`）。
+//   ⇒ 「`ts` 与回拷 `js` 双跑一致」没有第二个面可比，留着只会是一条**永不失败**的假判据。
+//   归属（该风险由谁承担）：载体重合类风险现由 `test/g2-t4-stop-reason-source.test.js` 的
+//     `T4-a AC-9 分项①`（定义位内容锚定，禁双真源）与 `分项②`（位移不变 / 行号不进判据）承接；
+//     本条不再保留独立声明，也**不**声称任何新覆盖。
+//   留痕：`exec/workset-b.md` 登记「清理了什么 / 凭什么清 / 探针读数」。

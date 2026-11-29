@@ -214,18 +214,40 @@ test('T-1 L1 静态写集：rt 字段集恰 20、八写集与冻结集集合相�
     ['hotConfig', 'lastRatchetJson', 'topicAttachUn', 'topicRuntime', 'trajectory', 'verifyMount'].sort(),
     '⓪②③④ 静态写集须 == 6 项（实测 ' + JSON.stringify(hotWrites) + '）');
 
-  // ⑤ 全文 `rt.<field> =` 写点总数（回归锚；`impl-w7f.md §3` 报 34，本件独立复算。35 → 40：批 `punky-boot-httpfix-20261109b` / lane E1 的 HTTP 面延迟绑定净增 5 处，逐项见该 lane 的 `exec/http-deferred-bind/notice.md` AC-5。40 → 38：ACPs 面移除（2026-11-14）摘掉 `rt.acpsEndpoint` 两个写点——装配赋值 1 处 + dispose 置空 1 处）
-  const allWrites = [...INDEX_SRC.matchAll(/\brt\.[A-Za-z_$][\w$]*\s*=/g)].length;
-  assert.equal(allWrites, 38, '全文 rt.* 赋值须恰 38 处（实测 ' + allWrites + '）');
+  // ⑤ 全文写点面：**绑功能**（字段集语义），不再锚固定条数
+  //   【F06 收口 · 2026-11-29】原判据 = `assert.equal(allWrites, 38)` + 逐批手改数字的注释链
+  //   （34 → 35 → 40 → 38）。这是「数量绑实现规模」的教科书形态：
+  //     · 合法增删写点 ⇒ 假红（每次都要人肉改数字，「把锤子换个位置」）；
+  //     · 真缺陷（**写出冻结集外的字段**= 第二个 rt 真源）⇒ 数字仍是 38 ⇒ 假绿。
+  //   ⇒ 改为两条语义判据（不写任何条数）：
+  //     ① 每个写点字段都必须是**已冻结字段**（⊆：出现集合外字段 = 第二个 rt 真源）；
+  //     ② 装配面字段 `capabilities` 必须有写点（⊇ 的代表点：它在 base 之外、只能由装配写）。
+  //     （「死字段」不在此处判：`heartbeatRef` 由 base 字面量一次性建位、无装配写点，属既有形态；
+  //       它由 T-1 ① 的「base 键集 ≡ 冻结 19 项」覆盖，硬塞进本条会变成假红。）
+  const writeFields = [...new Set([...INDEX_SRC.matchAll(/\brt\.([A-Za-z_$][\w$]*)\s*=/g)].map((m) => m[1]))].sort();
+  assert.deepEqual(writeFields.filter((f) => !RT_FIELDS_ASSEMBLED_20.includes(f)), [],
+    '写点字段必须是已冻结字段（出现集合外字段 = 第二个 rt 真源）。实测 = ' + JSON.stringify(writeFields));
+  assert.ok(writeFields.includes('capabilities'),
+    '装配面字段 `capabilities` 必须有写点（它是「装配完成后写到的字段」这一面的代表点）');
 });
 
 // ══════════════════════════════════════════════════════════════════════════════════════
-// T-2 L2 运行期痕迹（AC-5 / AC-6 / AC-7 / P-8 / P-9①）
-//   阳性对照：清账前先断言「装配后 preCount=1 / subagent-end>0 / liveTimers≥1 / 热更 2/2 触发」。
+// T-2 L2 运行期痕迹（AC-5 / AC-6 / AC-7 / P-8 / P-9①）—— **未覆盖**（缺口 GAP-B-07）
+//   阳性对照（原声明）：清账前先断言「装配后 preCount=1 / subagent-end>0 / liveTimers≥1 / 热更 2/2 触发」。
+//   ⚠ 2026-11-29 定性：本条与 T-3 的判据位是**运行期写序列**（`ctx.rtWriteLog` 由引擎 `createRuntimeState`
+//     的写代理灌入），驱动它 **必须跑 `apply()`**；本环境无宿主 SDK（`@deepseek-ai/dsh-tools` 未装 ⇒
+//     `apply()` 抛 `HOST_SDK_UNBOUND`）⇒ **未覆盖**。按规格 §降声明 L69 的第三出口：**保留声明 + 显式标注
+//     缺口编号**（不删声明、不静默降级、不以登记换绿）。降声明三条件之①（他处等价覆盖）不成立：
+//     全仓无任何套件驱动过运行期写序列（`grep -rl 'rtWriteLog' test/` 只命中本文件）。
+//   预置保留（零使用是已知事实，不是遗漏）：`apply` / `assemblyCtxEffect` / `freshRoot` / `waitFor` /
+//     `writeRuntimeJson` / `deepMerge` / `watchRemountLines` / `govRemountLines` / `autoSettleLines` /
+//     `ratchetWarns` / `getConfig` / `takeSeq` / `CONFIG_PATH` / `TRUSTED_HEADERS` —— 一旦宿主 SDK 就位，
+//     T-2/T-3 的用例体可直接落在这套夹具上（夹具形状即真实装配形态）。
 // ══════════════════════════════════════════════════════════════════════════════════════
 // ══════════════════════════════════════════════════════════════════════════════════════
-// T-3 六分支写序列（L3 核心；窗口 = 一次只改一个分支 —— B-1/B-7）
+// T-3 六分支写序列（L3 核心；窗口 = 一次只改一个分支 —— B-1/B-7）—— **未覆盖**（同上 GAP-B-07）
 //   每条「序列相等」的阳性对照 = 同一窗口「序列非空」+ 期望多重集本身非空。
+//   判据自证面（多重集比较器有牙）**已由下方 T-4 覆盖**（该条不依赖装配，可判）。
 // ══════════════════════════════════════════════════════════════════════════════════════
 // ══════════════════════════════════════════════════════════════════════════════════════
 // T-4 可证伪性自证 + D-1 回归（cordis 无 sink 时取值不得抛）

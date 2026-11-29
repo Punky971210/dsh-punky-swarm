@@ -14,12 +14,34 @@ License, or (at your option) any later version.
 //     verdict 的 needHuman 行承担（约束 4：禁重启当前桌面端宿主）；
 //   · AC-2 可达性（非网关假阳性）：路由表里有 `/mcp`，并**直接驱动**该路由的 handler 走
 //     `initialize` → `tools/list` → `tools/call`，判据是**协议回包**（不是 HTTP 状态码）；
-//   · AC-3 headless 不 pending、不报错、三面零挂载；
+//   · AC-3 headless 不 pending、不报错、**零路由挂载**；
 //   · AC-4 服务消失→再出现一个来回：`/mcp` 注册 2 次、无 `duplicate exact route`、第二次装配前第一次的
-//     disposer 已被调用（事件序断言）；
-//   · AC-6 连续两次 `value !== undefined` 只装配一次；
-//   · AC-7 延迟装配后 topic 接线不静默丢线（面板流真收到一次 `swarm.` 前缀事件 + attach 只发生一次）；
-//   · AC-8 能力读数不误导（纯函数单测 + 装配/释放两次刷新的留痕）。
+//     disposer 已被调用（事件序断言）＋**判别力自证**（同一判据对「双挂日志 / 乱序日志」必红）。
+//   【未覆盖 · 已标注缺口（**不进**「已覆盖」口径）】
+//   · AC-6 引擎侧幂等（连续两次 `internal/service` 只装配一次）——判据位在
+//     `lib/index.js#bindHttpSurfaceDeferred` 的 `mounted` 守卫，**驱动它必须跑 `apply()`**；本环境无宿主 SDK
+//     （`@deepseek-ai/dsh-tools` 未装 ⇒ `apply()` 抛 `HOST_SDK_UNBOUND`）⇒ 未覆盖。
+//     缺口编号 **GAP-B-01**。预置保留（零使用是已知事实，不是遗漏）：`apply` 导入、`mkCtx` / `serviceEvent` /
+//     `serviceAppear` / `serviceGone` 三个引擎级投递替身。
+//   · AC-7 topic 接线（延迟装配后 `attachTopic('swarm.')` 补接；判据位 `lib/index.js#syncHttpSurfaceConsumers`）
+//     ——同样需 `apply()` ⇒ 未覆盖。缺口编号 **GAP-B-02**。预置保留：`emitTopic` 导入 + `fakeSseRes` 替身。
+//   · AC-8 能力读数：纯函数面（AC-8a）已覆盖；「装配 / 释放两次刷新的**留痕**」面属 `apply()` 段 ⇒ GAP-B-01。
+//
+// ── 覆盖分档（2026-11-29 补体收口；此前本件 194 行只有 AC-8a 一条纯函数用例）──────────────────
+//   【已补体 · **装配体级**（`lib/panel/surface.js#createPanelSurfaceBuilder`）】
+//   `createPanelSurfaceBuilder(ctx)` 就是 `lib/panel/index.js#apply` 登记进 `panelSurface` 端口的那**同一个**
+//   函数（core 侧只在 `bindHttpSurfaceDeferred#mount` 里 `build(deps)`）⇒ `/mcp` 唯一注册点、聚合释放序、
+//   adopt-or-install 三条判据在此床上如实可判：
+//   · AC-1 装配发生（`/mcp` 注册恰 1 次 + `[mcp] data plane mounted` 锚点恰 1 次、零 warn）；
+//   · AC-1b 单一持有 / 装配体**不是**幂等边界（连续两次 build 不 dispose：`/mcp` 走 adopt 不重注册，
+//     但 `/api` 会顶到 `duplicate exact route`）⇒ 「连续两次只装配一次」必须由 core 的 `mounted` 守卫保证
+//     （= AC-6 / GAP-B-01 的存在理由）；
+//   · AC-2 可达性（非网关假阳性）：路由表里有 `MCP_PATH`，并**直接驱动**该路由 handler 走
+//     `initialize` → `tools/list` → `tools/call`，判据是**协议回包**（不是 HTTP 状态码）；
+//   · AC-3 headless 不 pending、不报错、零路由挂载；
+//   · AC-4 消失→再出现一个来回 + 判别力自证。
+//   端口面按 `lib/core-ports.js` 头注释的明文允许方式显式登记（原文：「单测夹具可显式
+//   `registerCorePort(name, 假实现)`」），不复制任何生产实现。
 //
 // 床的形状（为什么不复用 `test/mcp-data-plane.test.js` 的真 ToolRuntime 床）：
 //   该条测的是**协议面**本身（已由 S4 验收层覆盖）；本件测的是**装配时序与持有权**，
@@ -30,10 +52,14 @@ import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
 // 【L1 拆分后】`apply` 语义升级为「宿主真实装配形态」= engine 行 → panel 行两行齐备（见 helper 头注）：
 //   只 apply engine 行拿不到 `/api` 与 `/mcp`（core 按契约 §S-2.4 步骤 1 fail-loud）。
+//   ⚠ 本环境**不可执行**（宿主 SDK 未装 ⇒ HOST_SDK_UNBOUND）⇒ 为 GAP-B-01/02 预置保留。
 import { applyEngineAndPanel as apply } from './helpers/panel-row.mjs';
 import { MCP_PATH } from '../lib/panel/mcp/data-plane-server.js';
+// 为 AC-7（GAP-B-02）预置保留：延迟装配后的 topic 补接线判据一旦可驱动即用它。
 import { emitTopic } from '../lib/comms/topic.js';
 import { refreshFaceReading } from '../lib/host-face-reading.js';
+import { createPanelSurfaceBuilder } from '../lib/panel/surface.js';
+import { hasCorePort, registerCorePort } from '../lib/core-ports.js';
 import { assemblyCtx, tempRoot } from './helpers/gate-fixture.mjs';
 
 // ── 冻结基准（不派生：本件是判据主体，禁从 `RESIDENT_TOOL_NAMES` 反推期望）────────────────
@@ -162,11 +188,173 @@ function fakeSseRes() {
 const infoText = (ctx) => ctx.calls.info.join('\n');
 const countMatches = (text, re) => (text.match(re) ?? []).length;
 
+// ── 装配体级床（本批新增；本件 4 条 AC 的判据全落在这里）──────────────────────────────────────
+/**
+ * 造装配体级床：显式登记装配体消费的三个 core 端口（登记方式见 `lib/core-ports.js` 头注释的明文允许项），
+ * 返回 `{ calls, rec, appear, build }`。**不跑 `apply()`**（本环境无宿主 SDK，见头注 GAP-B-01）。
+ */
+const PANEL_PORTS = { store: { read: () => null, project: () => null }, presets: { list: () => [] }, config: { read: () => ({}) } };
+function ensurePanelPorts() {
+  for (const [name, impl] of Object.entries(PANEL_PORTS)) {
+    if (!hasCorePort(name)) registerCorePort(name, impl);
+  }
+}
+function panelBedOf() {
+  ensurePanelPorts();
+  const calls = { info: [], warn: [], error: [], debug: [] };
+  const logger = {
+    info: (...a) => calls.info.push(a.join(' ')),
+    warn: (...a) => calls.warn.push(a.join(' ')),
+    error: (...a) => calls.error.push(a.join(' ')),
+    debug: (...a) => calls.debug.push(a.join(' ')),
+  };
+  const invocations = [];
+  const ctx = { logger, calls, tools: toolsStub(invocations) };
+  const deps = {
+    root: tempRoot('punky-deferred-'),
+    catalog: null, agentCatalog: null, agentDescriptors: [], aipFormat: null,
+    getWatchInstalledCfg: () => null,
+    getGovernanceInstalledCfg: () => null,
+  };
+  const build = createPanelSurfaceBuilder(ctx);
+  const rec = webServerRecord();
+  return {
+    ctx, calls, invocations, rec, build: () => build(deps),
+    /** 宿主服务出现：把带「重复注册即抛」语义的计数替身挂到 ctx.webServer。 */
+    appear() { ctx.webServer = rec.make(); return ctx.webServer; },
+  };
+}
+
+// ══ AC-1（装配发生：`/mcp` 注册恰 1 次 + 挂载锚点恰 1 次）════════════════════════════════════
+test('AC-1 装配发生（装配体级）：webServer 在场 ⇒ `/mcp` 注册恰 1 次、`[mcp] data plane mounted` 锚点恰 1 次、零 warn', () => {
+  const bed = panelBedOf();
+  bed.appear();
+  const surface = bed.build();
+  const mcpRegisters = bed.rec.count('register', MCP_PATH);
+  // 两向拆开（禁单侧「恰 1」含糊）：存在性 + 上界，失败时各自点名。
+  assert.ok(mcpRegisters >= 1, 'AC-1 存在性：`/mcp` 必须在装配时被注册一次（实际 ' + mcpRegisters + ' 次）');
+  assert.ok(mcpRegisters <= 1, 'AC-1 上界：`/mcp` 不得重复注册（宿主会抛 duplicate exact route；实际 ' + mcpRegisters + ' 次）');
+  const anchors = countMatches(infoText(bed.ctx), /\[mcp\] data plane mounted at \/mcp/g);
+  assert.ok(anchors >= 1, 'AC-1 存在性：`[mcp] data plane mounted` 装配锚点必须在场（实际 ' + anchors + ' 条）');
+  assert.ok(anchors <= 1, 'AC-1 上界：装配锚点不得重复（重复 = 装了两次；实际 ' + anchors + ' 条）');
+  assert.deepEqual(bed.calls.warn, [], 'AC-1：正常装配面零 warn（任何 warn 都说明本次装配有问题）');
+  surface.dispose();
+});
+
+// ══ AC-1b 单一持有 / 装配体不是幂等边界 ═══════════════════════════════════════════════════════
+test('AC-1b 单一持有：同实例二次装配 `/mcp` 走 adopt 不重注册；`/api` 顶到 duplicate route（幂等边界属 core 的 mounted 守卫）', () => {
+  const bed = panelBedOf();
+  bed.appear();
+  const first = bed.build();
+  assert.ok(bed.rec.count('register', MCP_PATH) <= 1, 'AC-1b：首次装配后 `/mcp` 注册数不得超 1');
+  // 二次 build 不 dispose：`/mcp` 由 adopt 接管（不重注册），`/api` 撞宿主同名路由 ⇒ 抛。
+  // 这条**不是**「要求它抛」，而是把「装配体自身不幂等」钉成事实：AC-6 的幂等必须由 core 保证（GAP-B-01）。
+  assert.throws(() => bed.build(), /duplicate exact route "\/api\//,
+    'AC-1b：装配体不是幂等边界——二次装配（未释放）须在 `/api` 上如实撞宿主 duplicate route，'
+    + '从而暴露「幂等只能由 core 的 mounted 守卫提供」这一契约');
+  assert.ok(bed.rec.count('register', MCP_PATH) <= 1, 'AC-1b：即便二次 build 抛错，`/mcp` 也不得被重注册（adopt 生效）');
+  first.dispose();
+});
+
 // ══ AC-3 headless（无 webServer）════════════════════════════════════════════════════════════
-// ══ AC-1 / AC-2（webServer 后到 ⇒ 装配 + /mcp 协议面可达）═════════════════════════════════
-// ══ AC-4 服务消失→再出现（duplicate route 不复发 + 单一持有）════════════════════════════════
-// ══ AC-6 幂等（连续事件只装配一次）══════════════════════════════════════════════════════════
-// ══ AC-7 topic 接线（延迟装配后不静默丢线；attach 幂等）════════════════════════════════════
+test('AC-3 headless：无 webServer ⇒ 零路由挂载、不抛、`/mcp` 入口 A 未挂载须 warn 指名（不得假装已装）', () => {
+  const bed = panelBedOf(); // 刻意不 appear（= headless 起点）
+  const surface = bed.build();
+  assert.deepEqual(bed.rec.events, [], 'AC-3：无 webServer ⇒ 三面（/api、/mcp、/.well-known/aip）零注册');
+  assert.equal(countMatches(infoText(bed.ctx), /data plane mounted/g), 0,
+    'AC-3：未挂载时**不得**出现 `data plane mounted` 锚点（否则是「假装已装」）');
+  assert.ok(bed.calls.warn.some((m) => /\/mcp 入口 A 未挂载/.test(m)),
+    'AC-3：`/mcp` 未挂载必须留 warn 并指名「入口 A」（禁静默）；实际 warn = ' + JSON.stringify(bed.calls.warn));
+  surface.dispose();
+});
+
+// ══ AC-2 可达性（非网关假阳性）════════════════════════════════════════════════════════════════
+test('AC-2 可达性：直接驱动 `MCP_PATH` 的 handler —— initialize / tools/list / tools/call 判据是**协议回包**', async () => {
+  const bed = panelBedOf();
+  const server = bed.appear();
+  const surface = bed.build();
+  const route = (server.routes ?? []).find((r) => r.path === MCP_PATH);
+  assert.ok(route && typeof route.handler === 'function', 'AC-2 前置：路由表里必须有 `MCP_PATH` 且带 handler（网关假阳性只验路径不验 handler）');
+
+  const init = await rpc(route.handler, {
+    jsonrpc: '2.0', id: 1, method: 'initialize',
+    params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'deferred-bind', version: '0' } },
+  });
+  assert.equal(init.statusCode, 200, 'AC-2：initialize 须 200（实际 ' + init.statusCode + '）');
+  assert.ok(init.json?.result?.protocolVersion, 'AC-2：回包里必须有 protocolVersion（判据是协议面，不是状态码）');
+
+  const list = await rpc(route.handler, { jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} });
+  const declared = (list.json?.result?.tools ?? []).map((t) => t.name);
+  // 名单两向（F08 口径：必含 + 不许多）——期望值来自上方**冻结基准**，不从生产的 RESIDENT_TOOL_NAMES 反推。
+  assert.deepEqual(EXPECTED_RESIDENT.filter((n) => !declared.includes(n)), [],
+    'AC-2 必含：常驻件缺一即红；实际宣告 = ' + JSON.stringify(declared));
+  assert.deepEqual(declared.filter((n) => !EXPECTED_RESIDENT.includes(n)), [],
+    'AC-2 不许多：宣告集不得超出冻结基准（新增须改本文件基准并登记）；实际宣告 = ' + JSON.stringify(declared));
+
+  const called = await rpc(route.handler, {
+    jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'batch_status', arguments: {} },
+  });
+  assert.equal(called.json?.result?.content?.[0]?.text, 'ok:batch_status',
+    'AC-2：tools/call 必须真的打到工具面（回包 text 来自 execute 替身；通路断则取不到）');
+  surface.dispose();
+});
+
+// ══ AC-4 服务消失→再出现（duplicate route 不复发 + 单一持有）═══════════════════════════════════
+test('AC-4 消失→再出现：`/mcp` 注册 2 次、无 duplicate route、第二次装配前第一次的 disposer 已被调用（事件序）', () => {
+  const bed = panelBedOf();
+  bed.appear();
+  const first = bed.build();
+  const registered = bed.rec.events.filter((e) => e.type === 'register').map((e) => e.path);
+  first.dispose(); // = core `release('webServer gone')` 里的聚合释放
+  const disposed = bed.rec.events.filter((e) => e.type === 'dispose').map((e) => e.path);
+  assert.deepEqual(registered.filter((p) => !disposed.includes(p)), [],
+    'AC-4 单一持有：聚合释放必须回收**每一个**已注册路由（漏一个 = 孤儿路由）');
+
+  const second = bed.build(); // 服务再出现 ⇒ 真重装（旧持有者已置空，adopt 不再成立）
+  assert.ok(bed.rec.count('register', MCP_PATH) >= 2,
+    'AC-4：服务再出现后 `/mcp` 必须**真重装**（实际注册数 ' + bed.rec.count('register', MCP_PATH) + '）');
+  const firstDisposeAt = bed.rec.indexOfNth('dispose', MCP_PATH, 1);
+  const secondRegisterAt = bed.rec.indexOfNth('register', MCP_PATH, 2);
+  assert.ok(firstDisposeAt >= 0, 'AC-4 事件序：第一次装配的 `/mcp` disposer 必须被调用过');
+  assert.ok(secondRegisterAt > firstDisposeAt,
+    'AC-4 事件序：必须先摘旧路由再挂新路由（乱序 = 宿主 duplicate exact route；实测 dispose@'
+    + firstDisposeAt + ' register@' + secondRegisterAt + '）');
+  // 全程零异常即「duplicate route 不复发」：替身在同实例重复注册时会直接抛。
+  second.dispose();
+});
+
+// ══ AC-1 / AC-4 判别力自证（否则上面两条不可证伪）════════════════════════════════════════════
+test('AC-1/AC-4 判据自证：同一 ownership 判据对「双挂无释放」「先挂后摘」两份坏日志必红', () => {
+  // 判据单点（与上方两条用例同一语义）：`/mcp` 的注册上界 + 「重注册前已释放」。
+  const ownershipOf = (events) => {
+    const mcp = events.filter((e) => e.path === MCP_PATH);
+    const registers = mcp.filter((e) => e.type === 'register').length;
+    let sawRegister = false;
+    let sawDisposeBefore = false;
+    let disposeBeforeReRegister = true;
+    for (const e of mcp) {
+      if (e.type === 'register') { if (sawRegister) disposeBeforeReRegister = sawDisposeBefore; sawRegister = true; }
+      if (e.type === 'dispose') sawDisposeBefore = true;
+    }
+    return { registers, disposeBeforeReRegister };
+  };
+  const real = [
+    { type: 'register', path: MCP_PATH }, { type: 'dispose', path: MCP_PATH },
+    { type: 'register', path: MCP_PATH }, { type: 'dispose', path: MCP_PATH },
+  ];
+  const doubleMount = [{ type: 'register', path: MCP_PATH }, { type: 'register', path: MCP_PATH }];
+  const reorder = [
+    { type: 'register', path: MCP_PATH }, { type: 'register', path: MCP_PATH }, { type: 'dispose', path: MCP_PATH },
+  ];
+  const okLog = ownershipOf(real);
+  assert.equal(okLog.disposeBeforeReRegister, true, '原文形态必绿：一个来回 = 先摘后挂');
+  assert.equal(ownershipOf(doubleMount).disposeBeforeReRegister, false, '双挂（无释放）⇒ 必红（AC-4 有牙）');
+  assert.equal(ownershipOf(reorder).disposeBeforeReRegister, false, '先挂后摘（乱序）⇒ 必红（AC-4 有牙）');
+  // 上界判据的牙：3 次注册不可能被判「恰 1」
+  const triple = ownershipOf([...real, { type: 'register', path: MCP_PATH }]);
+  assert.ok(triple.registers > 1, '上界判据的输入面可区分（3 次注册读数 > 1）');
+});
+
 // ══ AC-8 能力读数不误导 ═════════════════════════════════════════════════════════════════════
 test('AC-8a 刷新语义（纯函数）：true ⇒ reason=null 且退出 unavailable；false ⇒ 回落到不可用成因并重回集合；同值幂等', () => {
   const report = {

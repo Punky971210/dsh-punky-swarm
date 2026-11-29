@@ -62,7 +62,17 @@ test('HOST-SIG 宿主链路：真实 wave_plan 工具建批 ⇒ 落盘 tasks[].s
       { id: 'a1', layer: 'audit', role: 'supervisor', deps: ['e1'], consume: ['plan/spec.md', 'exec/e1.md'], produce: ['audit/a1.md'], cmd: 'review' },
     ],
   }, exec);
-  assert.equal(out.planned ?? out.ok ?? true, out.planned ?? out.ok ?? true, '工具面返回非抛错（原始回显供取证）');
+  // 【A 类改写 · TA-F04 / G3-01】原断言**左右同为** `out.planned ?? out.ok ?? true` ⇒ 同一个表达式，结构上永不可红
+  //   （`?? true` 还把「三字段全缺」兜成 true，连「字段名写错 / 字段被删」都测不到）。工具真抛错时由 `await` 抛出，
+  //   与本行无关。`out` 的真实形状 = `wave-plan-tools.js` 的 `{ batchId, sessionId, wavePlan, concurrency, lanes, … }`
+  //   ⇒ 断言改绑三处**可观察回显**：「回显错批次 / 丢字段 / lanes 退化为空」任一实现错误都在此变红。
+  //   （两侧可重跑读数见 `exec/workset-a.md`：构造 = 把回显 `lanes: batch.lanes` 改成 `lanes: {}`。）
+  assert.equal(out?.batchId, 'b-sig-host', '工具面须回显已建批的批次 id；实际=' + JSON.stringify(out?.batchId));
+  assert.equal(out?.sessionId, SID, '工具面须回显归属会话；实际=' + JSON.stringify(out?.sessionId));
+  assert.deepEqual(Object.keys(out?.lanes ?? {}).sort(), ['a1', 'e1', 'p1'],
+    '工具面回显的 lanes 表须含本批三条 lane（缺一件或多一件都红）；实际=' + JSON.stringify(out?.lanes));
+  assert.deepEqual([out?.lanes?.p1, out?.lanes?.e1, out?.lanes?.a1], ['pending', 'pending', 'pending'],
+    '新建批的每条 lane 初始成员态须为 pending；实际=' + JSON.stringify(out?.lanes));
 
   // ② 真实 store 落盘读回（引擎读取路径）
   const batch = store.readBatch(SID, 'b-sig-host');

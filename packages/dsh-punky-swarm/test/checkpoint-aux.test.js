@@ -28,15 +28,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //      ③ 任一段非空 ⇒ 出段 + 只出对应子行、无警示。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { composeWorkerPrompt } from '../lib/engine/dispatch.js';
 import { normalizeCheckpoints, normalizePreflight } from '../lib/wave-plan.js';
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
-const PKG_ROOT = path.resolve(HERE, '..');
+// 【已删】`fs` / `path` / `HERE` / `PKG_ROOT` 随 CA-10 的源码扫描一并移除（2026-11-29 · TA-F07）
+//   —— CA-10 已改判为行为面（超预算 checkpoints 仍逐条完整在场），不再需要读源码与包根定位。
 
 const SEC = '## checkpoint 计划';
 /** 四段全空时的**恰一行**建议性警示（含列表缩进；判据源 S5-3 逐字） */
@@ -238,17 +235,30 @@ test('CA-9 [E4-K9] fail-safe：渲染抛错 ⇒ 跳过该段 + 一行 logger.war
 // 预算面与源级守卫（E4-K10）
 // ═════════════════════════════════════════════════════════════════════════════
 
-test('CA-10 [E4-K10] 不加注入预算面：`taskpack.checkpoints` 在整个派发模块组里零出现', () => {
-  // ⑤E：`dispatch.js` 已按职责拆为 7 模块（dispatch.js 门面 + 6 职责件）
-  //   ⇒ 判据面从「单文件」改为「模块组」：语义不变（整个派发面都不许出现该预算面），且覆盖面更严。
-  const dir = path.join(PKG_ROOT, 'lib', 'engine');
-  const group = fs.readdirSync(dir).filter((f) => /^dispatch(-[\w-]+)?\.js$/.test(f)).sort();
-  assert.ok(group.length >= 7, '夹具前提：派发模块组须至少 7 件（否则「全组扫描」会因空集假绿）；实际=' + group.length);
-  const src = group.map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n');
-  assert.equal(/taskpack\.checkpoints/.test(src), false,
-    '本批不给 checkpoint 段加注入预算面（新增面须另案裁决）');
-  // 正向对照：既有四个面仍在（防「删错面」冒充通过）
-  for (const surface of ['taskpack.preflight', 'taskpack.cmd', 'taskpack.leaderPrompt', 'taskpack.total']) {
-    assert.ok(src.includes(surface), '既有预算面须仍在：' + surface);
-  }
+test('CA-10 [E4-K10] 不加注入预算面（行为面）：超预算 checkpoints 段仍逐条完整在场、不被裁剪', () => {
+  // 【2026-11-29 · 批 `punky-debt-clean-20261129` / lane `workset-d` · TA-F07 改判】
+  //   改前读派发模块组**源码文本**（`assert.equal(/taskpack\.checkpoints/.test(src), false)` +
+  //   `src.includes('taskpack.preflight')` 等四条正向对照）。按用户 2026-11-16 已裁规则，
+  //   并按审计 ④「**能** —— 构造超预算输入断言 prompt 不被裁剪」改为**行为面**：
+  //   「没加注入预算面」的可观察后果 = **给一段远超预算的 checkpoints，它照样逐条完整渲染**
+  //   （若真加了预算面，超预算就会被裁剪/截断）。源码里叫不叫 `taskpack.checkpoints` 则无关。
+  //   夹具前提 `group.length >= 7` 也一并去掉：行为面不依赖模块件数（那是实现部署形态，
+  //   拆并模块会让它假红）；空集假绿的风险由下面「超预算段必逐条在场」的前置断言承担。
+  const bulk = Array.from({ length: 14 }, (_, i) => ({
+    id: 'bulk-' + i,
+    target: 'exec/progress/bulk-' + i + '.md',
+    acceptance: '超预算探针：' + 'x'.repeat(800),
+  }));
+  // 前置：该段确实被渲染了（否则下面的「逐条在场」会因段缺席而空集恒真）
+  const prompt = String(composeWorkerPrompt(baseArgs({ checkpoints: bulk })));
+  assert.ok(prompt.length > 0, 'prompt 不得为空');
+  assert.equal(prompt.includes(SEC), true, 'checkpoint 段须真的被渲染（否则本判据退化成空集恒真）');
+  // 判据：超预算输入下**逐条完整在场**（未因注入预算面被裁剪 / 截断）
+  const missing = bulk.filter((cp) => !prompt.includes(cp.target)).map((cp) => cp.target);
+  assert.deepEqual(missing, [],
+    '`taskpack.checkpoints` 不得进注入预算面 ⇒ 超预算时也不得裁剪（缺项=' + JSON.stringify(missing) + '）');
+  // 反向对照（同一构造的两侧）：同一条 checkpoints 在**小预算输入**下也逐条在场
+  //   ⇒ 上条命中的是「超预算也不裁」，不是「本用例的样本本来就短」。
+  const small = String(composeWorkerPrompt(baseArgs({ checkpoints: [bulk[0]] })));
+  assert.equal(small.includes(bulk[0].target), true, '对照组：单条 checkpoint 同样逐条在场');
 });

@@ -271,4 +271,17 @@ test('乙-8 (验收② 净增 0)：导出面 / 事件常量 / `GATE_*` 码净增
   assert.deepEqual(minted, [],
     '装配段不得**铸造**新 `GATE_*` 码（净增 0；改名/删除不触红，新增须在本包其它文件先出现或登记）；'
     + '铸造点=' + JSON.stringify(minted) + ' 现存码表抽样=' + JSON.stringify([...codesElsewhere].sort().slice(0, 12)));
+  // ── F11 口径统一 + 判别力自证（2026-11-29 · 规格 §D2）───────────────────────────────────
+  //   本处（放宽侧）与 `test/swarm-wake-addressing.test.js`（原冻结侧，逐字 `['GATE_ENABLED']`）
+  //   是**同一性质判据一冻一松**的两个站点 ⇒ 已收敛到同一条规则：「净增 0 + 子集演化需显式登记」。
+  //   两侧构造相同、结论相同（同一构造下两文件同判）：
+  //     · 铸造一个本包别处不存在的码 ⇒ 必红；
+  //     · 改名 / 删除 / 复用既有码 ⇒ 不假红；
+  //     · 环境变量名 `GATE_ENABLED` ⇒ 显式放行（不是门禁码）。
+  //   本处把判据写成可复用的纯谓词并**自证有牙**，与另一站点逐字同源（禁跨文件 import 测试件）。
+  const mintedOf = (tokens, elsewhere) => [...tokens].filter((t) => t !== 'GATE_ENABLED' && !elsewhere.has(t)).sort();
+  assert.deepEqual(mintedOf(['GATE_MINTED_PROBE_ONLY_HERE'], codesElsewhere), ['GATE_MINTED_PROBE_ONLY_HERE'],
+    'F11 判据自证：本包别处不存在的 `GATE_*` 必被判为铸造（否则本条不可证伪）');
+  assert.deepEqual(mintedOf([...gateTokens, 'GATE_ENABLED'], codesElsewhere), [], 'F11 判据自证反向：环境变量名显式放行');
+  assert.deepEqual(mintedOf(['GATE_ENABLED'], new Set(['GATE_RENAMED_ANY'])), [], 'F11 判据自证：改名/删除属子集演化，不假红');
 });

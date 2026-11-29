@@ -281,6 +281,28 @@ test('P2-1【源码面锚】快照须经 `laneStateOf` 单点取值（禁第二�
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// AC-8：零新造 GATE_*（集合相等，不按计数）
+// AC-8：零新造 GATE_*（**集合相等**，不按计数）
+//   判据（2026-11-29 补体；此前只有段头、零用例体）：
+//     被断言面 = `lib/state/store.js`（本改造的被测面）出现的 `GATE_*` 码**集合**；
+//     判据 = 与下方**显式登记清单**「必含 + 不许多」两向相等 —— 不是数条数：
+//       · 必含：清单里的码少一个即红（删码 = 判据静默失效）；
+//       · 不许多：出现清单外的码即红（= 新造码，须先在此登记）。
+//   `GATE_EVENT_CONST_MISSING` 是 store.js **自有**的 fail-closed 码（事件常量缺位即抛），属清单内既有项。
 // ═══════════════════════════════════════════════════════════════════════════════
+test('AC-8 零新造 `GATE_*`：`lib/state/store.js` 的码集合 ≡ 显式登记清单（必含 + 不许多，集合式非计数）', () => {
+  const REGISTER = ['GATE_CONTRACT_MISSING', 'GATE_DEGRADE', 'GATE_ESCAPE', 'GATE_EVENT_CONST_MISSING'];
+  const src = fs.readFileSync(path.join(PKG_ROOT, 'lib/state/store.js'), 'utf8');
+  const present = [...new Set(src.match(/GATE_[A-Z0-9_]+/g) ?? [])].sort();
+  assert.ok(present.length > 0, 'AC-8 阳性前置：被测面须至少出现一个 `GATE_*` 码（防「空集 == 空集」的恒真假绿）');
+  // 必含（⊇ 方向）：清单内每一项须在场
+  assert.deepEqual(REGISTER.filter((t) => !present.includes(t)), [],
+    'AC-8 必含：登记清单里的码不得消失（实际在场 = ' + JSON.stringify(present) + '）');
+  // 不许多（⊆ 方向）：在场项不得超出登记清单（新增码须先登记）
+  assert.deepEqual(present.filter((t) => !REGISTER.includes(t)), [],
+    'AC-8 不许多：出现未登记的 `GATE_*` 码即「新造」（新增须改写本清单并留痕）；实际在场 = ' + JSON.stringify(present));
+  // 判别力自证（同一判据对构造输入必红）：把未登记码放进输入 ⇒ 两向中的「不许多」必红。
+  const newcomersOf = (here, register) => here.filter((t) => !register.includes(t));
+  assert.deepEqual(newcomersOf(['GATE_MINTED_PROBE_ONLY_HERE'], REGISTER), ['GATE_MINTED_PROBE_ONLY_HERE'],
+    'AC-8 判据自证：未登记码必被判为「新造」（否则本条不可证伪）');
+});
 

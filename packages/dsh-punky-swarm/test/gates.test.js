@@ -25,6 +25,15 @@ import { buildWavePlan } from '../lib/wave-plan.js';
 import { detectNeedHuman, detectGate, createGates, TARGETS_CLAIMED_RE } from '../lib/state/gates.js';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'punky-gates-'));
+// 【F12 · 临时目录收口（2026-11-29）】本套件在模块级建临时根（上方 `root`），V11 子用例 2 还会派生
+//   `root + '-repo-root'` 兄弟目录（`GATE_REPO_ROOT` 必须真实存在）。原状：进程退出即**残留**
+//   （`os.tmpdir()` 下无限增长，且残留目录会让「目录须真实存在」类前置在同机重跑时行为漂移）。
+//   ⇒ `test.after()` 统一清理两个面，缺一即泄漏。
+test.after(() => {
+  for (const dir of [root, root + '-repo-root']) {
+    try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* 清理失败不影响退出码 */ }
+  }
+});
 const store = createStore(root);
 const SID = 's-gate';
 const specOk = '# Spec\n## 概述\n- x\n## 问题\n- x\n## 方案\n- x\n## 需求\n- x\n## 验收标准\n- done\n## 约束\n- none\n';
@@ -32,6 +41,11 @@ const specOk = '# Spec\n## 概述\n- x\n## 问题\n- x\n## 方案\n- x\n## 需�
 // 套件对齐归档（批次 gate-techdebt · lane e2-gov-repair · 用户裁决 Q1=C）：
 //   失效红条的**原用例体逐字**保存在本对象中（活字符串数据，零执行）；
 //   对应的 test.todo 仅登记待办，正确断言留待独立小批复活（复用时取出文本重组即可）。
+//   ⚠ 【F12 · 死数据标注（2026-11-29）】本对象**只写不读**（全仓零消费者，`grep -c 'ARCHIVED_CASES'` = 2：
+//     本行定义 + 下方 :646 那一处赋值）⇒ 它是**归档载体**，不是判据：
+//     **禁据其存在推定「该场景已被覆盖」**（真实覆盖见 :632 的「命令 gate V9【复活·T-14·裁剪】」用例）。
+//     保留而非删除的理由：逐字保存的是当年失效红条的原断言，删除即丢失可复活的文本；
+//     按「预存死数据只登记不删」纪律处理（本批不删）。
 const ARCHIVED_CASES = {};
 
 

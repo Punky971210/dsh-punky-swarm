@@ -38,6 +38,19 @@ import path from 'node:path';
 
 // P1 交接门开关**必须在加载门禁/工具模块之前**置位（门读 env；缺省关闭 ⇒ 关闭态行为与 P1 之前逐字不变，
 //   见 `lib/wave-plan.js#handoffGateEnabled` 的「迁移安全缝」注释）。本套件专测**开启态**语义。
+//
+// 【F12 · env 泄漏修复（2026-11-29）】本文件在**模块求值期**改进程级 env。原状：永不复原 ⇒ 同一进程内
+//   后跑的套件继承「门永开」（顺序敏感：`node --test` 的并发/顺序一变，别套件的「门缺省关闭」类读数即漂移）。
+//   修复：置位前先保存原值（**区分「原本不存在」**——不存在须 `delete`，不得留下字符串 `'undefined'`），
+//   `test.after()` 复原。判据见 `V7`：单跑与与 `gates.test.js` 同跑的读数必须一致。
+const __GATE_ENV_KEY = 'PSWARM_HANDOFF_GATE';
+const __GATE_ENV_ORIG = Object.prototype.hasOwnProperty.call(process.env, __GATE_ENV_KEY)
+  ? process.env[__GATE_ENV_KEY]
+  : undefined;
+test.after(() => {
+  if (__GATE_ENV_ORIG === undefined) delete process.env[__GATE_ENV_KEY];
+  else process.env[__GATE_ENV_KEY] = __GATE_ENV_ORIG;
+});
 process.env.PSWARM_HANDOFF_GATE = '1';
 
 import { createTools } from '../lib/tools/register.js';

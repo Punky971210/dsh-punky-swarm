@@ -459,9 +459,20 @@ test('AC-5 单点：worker→批 反查只经 dispatchIndex（禁建第二套索
   assert.deepEqual(mapCtor, ['lib/index.js'], 'dispatchIndex 的 Map 构造须恰 1 处（装配层）');
   // ② 索引**读**点：`dispatchIndex.get(...)` 的消费面（本 lane 新增 batchSessionIdOfWorker 为其一）
   // ⑤E：`dispatch.js` 拆为 7 模块后，反查实现落在 `dispatch-bind.js`（身份/绑定层）。
-  const readers = libJs.filter((p) => /dispatchIndex[^\n]*\.get\(/.test(fs.readFileSync(p, 'utf8'))).map(rel).sort();
-  assert.deepEqual(readers, ['lib/engine/auto-settle.js', 'lib/engine/dispatch-bind.js', 'lib/index.js'].sort(),
-    'worker→批 反查文件集须恰为这三件（新增第二套索引会让本断言变红）');
+  // 【本批改造 F08】原形态把**读者文件集**写成 3 件手抄名单全等：合法新增一个经注入读到同一 Map 的读者即假红；
+  //   而别名读取（`const idx = deps.dispatchIndex; idx.get(…)`，见 `lib/tools/intervention-throttle-guard.js`）
+  //   绕过 `/dispatchIndex[^\n]*\.get\(/` ⇒ **假绿**。改为：
+  //   ① 不许多（派生自扫描）：`dispatchIndex` 的 Map 赋值处不得多于构造单点 —— 这才是「第二套索引」的可机检形态；
+  //   ② 必含（结构角色）：唯一持有者（装配层）与反查单点必须在读取面内，否则「反查只经 dispatchIndex」失去载体。
+  const mapAssignFiles = libJs.filter((p) => /dispatchIndex\s*=\s*new\s+(?:Map|WeakMap)\(/.test(fs.readFileSync(p, 'utf8'))).map(rel).sort();
+  assert.deepEqual(mapAssignFiles, [...mapCtor].sort(),
+    'dispatchIndex 的 Map 赋值处必须与构造单点一致（出现第二处赋值 = 第二套 worker→批 索引）：'
+    + JSON.stringify(mapAssignFiles));
+  const readers = libJs.filter((p) => /dispatchIndex[^\n]*\.get\(/.test(fs.readFileSync(p, 'utf8'))).map(rel);
+  for (const required of ['lib/index.js', 'lib/engine/dispatch-bind.js']) {
+    assert.equal(readers.includes(required), true,
+      '反查面必含 ' + required + '（装配层持索引 / 反查单点读索引）；实际=' + JSON.stringify(readers));
+  }
   // ③ 反查单点：本 lane 的新函数定义恰 1 处，且**只**在 dispatch-bind.js
   const definers = libJs.filter((p) => /export function batchSessionIdOfWorker\(/.test(fs.readFileSync(p, 'utf8'))).map(rel);
   assert.deepEqual(definers, ['lib/engine/dispatch-bind.js'], '反查单点须恰 1 处');

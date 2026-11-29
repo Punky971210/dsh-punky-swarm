@@ -52,6 +52,24 @@ function captureRoutes() {
 /** 判据：route 是否被宿主按 prefix 语义注册（= IL-7 的两侧是否都贯通）。 */
 const registeredAsPrefix = (route) => route?.kind === 'prefix';
 
+/**
+ * 回退语义判据（**行为面**，不绑路径字符串、不绑条数）：任意子路径 ⇒ 404 + `{error:'not-found'}`。
+ * 本批改造引入 —— 原 AC-3 用「prefix 路径集 = `['/api/dsh-punky-swarm']`」表达"只有回退是 prefix"，
+ * 那是规模=1 的路径字面量名单：新增一条合法回退即假红，而"路径改错但 kind 仍 prefix"不会红。
+ */
+function isFallback404(route) {
+  if (typeof route?.handler !== 'function') return false;
+  let status = 0;
+  let body = null;
+  const res = { writeHead(s) { status = s; }, end(b) { try { body = JSON.parse(b); } catch { body = b; } } };
+  try {
+    route.handler({ url: route.path + '/definitely-not-a-route' }, res);
+  } catch {
+    return false; // 非回退 handler 在伪 req 上抛出 ⇒ 同样判否（宁可判否，不误放行）
+  }
+  return status === 404 && JSON.stringify(body) === JSON.stringify({ error: 'not-found' });
+}
+
 // ── AC-1：**404 回退路由必须以 `prefix` 到达宿主**（IL-7 的核心）────────────────────────────
 test('AC-1 404 回退路由（/api/dsh-punky-swarm）以 kind=prefix 注册到宿主 —— match 贯通两侧', () => {
   const { ctx, routes } = captureRoutes();
@@ -91,9 +109,18 @@ test('AC-3 除 404 回退外，其余路由必须仍是 exact（禁把全部路�
   const { ctx, routes } = captureRoutes();
   createApi(ctx, { store: createStore(ROOT, { logger: { warn() {}, info() {}, error() {}, debug() {} } }), root: ROOT });
 
-  const prefixRoutes = routes.filter((r) => registeredAsPrefix(r)).map((r) => r.path);
-  assert.deepEqual(prefixRoutes, ['/api/dsh-punky-swarm'],
-    '恰好一条 prefix 路由（404 回退）；实际=' + JSON.stringify(prefixRoutes));
+  const prefixRoutes = routes.filter((r) => registeredAsPrefix(r));
+  // 【本批改造 F06】原形态 `deepEqual(prefixRoutes.map(path), ['/api/dsh-punky-swarm'], '恰好一条 prefix 路由')`
+  //   是**路径字面量 + 条数=1** 的双重规模锚：新增一条合法回退即假红，路径写错但 kind 仍 prefix 也不红。
+  //   改为**必含 + 不许多**，两侧都由行为面派生：
+  //     必含：至少一条 prefix 路由（404 回退是契约要求的唯一 prefix 面）；
+  //     不许多：**每一条** prefix 路由的 handler 都必须是回退语义（任意子路径 ⇒ 404 + {error:not-found}），
+  //             即"功能路由不得偷用 prefix" —— 这才是 AC-3 要守的东西（防"全改成 prefix"）。
+  assert.equal(prefixRoutes.length > 0, true,
+    '必须存在 prefix 路由（404 回退）；实际路由集=' + JSON.stringify(routes.map((r) => [r.path, r.kind])));
+  const notFallbacks = prefixRoutes.filter((r) => !isFallback404(r)).map((r) => r.path);
+  assert.deepEqual(notFallbacks, [],
+    'prefix 面只允许 404 回退语义（禁把功能路由改成 prefix）：非回退 prefix 路由=' + JSON.stringify(notFallbacks));
 
   const nonPrefix = routes.filter((r) => !registeredAsPrefix(r));
   assert.ok(nonPrefix.length >= 1, '夹具前提：必须存在非 prefix 路由（否则本用例无对照面）');

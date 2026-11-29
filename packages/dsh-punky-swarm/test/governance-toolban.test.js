@@ -35,11 +35,24 @@ import { createGovernanceKernel } from '../lib/guard/kernel.js';
 import { resolveGovernanceConfig } from '../lib/governance/config.js';
 import { loadPresetTable } from '../lib/governance/preset-loader.js';
 import { readRefusals } from '../lib/governance/receipt-store.js';
-import { writeRuntime, assemblyCtxHostFull } from './helpers/gate-fixture.mjs';
+// 【A-4 补体（2026-11-29）】子装配床三件：watcher（boot 载入 + 热更通道）、hook 入口（挂载面）、fakeCtx。
+import { createConfigWatcher } from '../lib/hot/config-watch.js';
+import { installGovernanceHook } from '../lib/guard/wiring.js';
+import { writeRuntime, assemblyCtxHostFull, fakeCtx } from './helpers/gate-fixture.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const HOT_SETTLE = 200;
 const HOT_SLEEP = 1500;
+
+/** 有界等待（禁裸 sleep 定结论：谓词满足即返回，超时返回 false 由调用方判红）。 */
+async function waitFor(predicate, { timeoutMs = 1500, intervalMs = 25 } = {}) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    if (predicate()) return true;
+    if (Date.now() >= deadline) return false;
+    await new Promise((r) => setTimeout(r, intervalMs));
+  }
+}
 
 // 最小合法黑名单条目（与 presets/hook-rules/l3-tool-ban.json 的 L3-W01 同构）
 function banEntry(id, over = {}) {
@@ -333,6 +346,67 @@ test('A-3 提示文本常量与文档口径一致：WRITE_CHANNEL_HINT 指向在
 
 // A-4（2026-09-15 B1）：装配级 fail-closed——runtime.json 写坏条目 ⇒ boot 载入即 warn 指名条目、
 //   hook 照常挂载（回退空表 = 零拦截，不因坏配置炸装配），随后热更合法条目照常生效
+//   【2026-11-29 补体（此前只有注释、零用例体）】判据落在**子装配床**上，逐段与生产同源：
+//     boot 载入 = `createConfigWatcher({root}).start()`（装配根用的同一个 watcher，含 `runtime.json` 初始
+//     overlay 的逐键生效 + 坏键点名）；挂载 = `installGovernanceHook`（与 `lib/index.js` 同一入口）；
+//     热更 = 同一 watcher 的 fs.watch → 防抖 → `onChange`（生产动作 = `applyConfigChange` 重挂，
+//     本条断言其**输入面**：新快照里的合法条目已生效并能被内核判为 DENY）。
+//   ⚠ 未覆盖面（缺口 **GAP-B-05**）：`lib/index.js#apply` 里由 onChange 驱动的**重挂动作**本身
+//     （`installGovernanceHook` 的 dispose→re-mount 序列）需 `apply()`，本环境无宿主 SDK ⇒ 不在本条内。
+test('A-4 装配级 fail-closed：坏 runtime.json 条目 ⇒ 载入 warn 指名 + 回退空表不炸 + hook 照挂；合法热更条目随后生效', async () => {
+  const root = freshRoot();
+  const warns = [];
+  const logger = { info: () => {}, debug: () => {}, warn: (m) => warns.push(String(m)) };
+
+  // ① boot 载入：runtime.json 写一条 behavior 未知的黑名单条目
+  writeRuntime(root, {
+    governance: { hook: { enabled: true, toolBan: [banEntry('BAD-1', { behavior: 'not-a-behavior' })] } },
+  });
+  const watcher = createConfigWatcher({ root, config: {}, logger, onChange: () => {} });
+  const started = watcher.start();
+  try {
+    assert.ok(started?.snapshot?.governance?.hook,
+      '前置：`governance` 顶层键须被 runtime.json 通道接受进快照（否则本条测不到坏条目路径）');
+    // 坏条目：解析层 fail-closed ⇒ 回退空表 + warn 指名
+    const resolveWarns = [];
+    const resolvedBad = resolveGovernanceConfig(started.snapshot.governance.hook, { warn: (m) => resolveWarns.push(String(m)) });
+    assert.deepEqual(resolvedBad.toolBan, [], 'A-4：坏条目 ⇒ 回退空表（= 零拦截；不因坏配置炸装配）');
+    assert.ok(resolveWarns.some((m) => /BAD-1|toolBan\[0\]|not-a-behavior/.test(m)),
+      'A-4：载入期 warn 须**指名**坏条目（实际 warn = ' + JSON.stringify(resolveWarns) + '）');
+
+    // ② hook 照常挂载（用回退后的空表）：installed + pre 订阅在 + 写命令零拦截
+    const hook = installGovernanceHook(fakeCtx(), {
+      store: null, root, config: { governance: { hook: { enabled: true, toolBan: resolvedBad.toolBan } } },
+    });
+    try {
+      assert.equal(hook.installed, true, 'A-4：坏配置不得炸装配 —— hook 必须照常 mounted');
+      // ③ 热更：把坏条目换成合法条目，走真实 fs.watch → 防抖 → onChange 通道
+      const seen = [];
+      const watcher2 = createConfigWatcher({ root, config: {}, logger, onChange: (payload) => seen.push(payload) });
+      const boot2 = watcher2.start();
+      try {
+        assert.deepEqual(boot2.snapshot.governance.hook.toolBan.map((b) => b.id), ['BAD-1'],
+          '前置：热更前快照里是坏条目原文（watcher 只做 overlay 合并，不在合并层判行为面）');
+        writeRuntime(root, { governance: { hook: { enabled: true, toolBan: [banEntry('GOOD-1')] } } });
+        const changed = await waitFor(() => seen.some((p) => p.key === 'governance'), { timeoutMs: HOT_SLEEP });
+        assert.equal(changed, true, 'A-4：runtime.json 变更须经受 fs.watch → 防抖 → onChange 送达（超时 ' + HOT_SLEEP + 'ms）');
+        const hotHook = resolveGovernanceConfig(seen.find((p) => p.key === 'governance').value.hook);
+        assert.deepEqual(hotHook.toolBan.map((b) => b.id), ['GOOD-1'], 'A-4：热更后的合法条目须生效（不再是坏条目）');
+        // 生效面：合法条目真的能被判定链命中（不是「登记了就算生效」）
+        const kernel = createGovernanceKernel(hotHook);
+        const d = kernel.decide({ name: 'pwsh', arguments: { command: 'Set-Content -Path a.txt -Value x' } });
+        assert.equal(d.primitive, 'DENY', 'A-4：热更后的合法条目须真的判出 DENY（实际 ' + d.primitive + '）');
+        assert.deepEqual(d.ruleRefs, ['GOOD-1'], 'A-4：裁决须溯源到热更进来的条目 id');
+      } finally {
+        watcher2.dispose();
+      }
+    } finally {
+      hook.dispose();
+    }
+  } finally {
+    watcher.dispose();
+  }
+});
 // ═══════════════════════════════════════════════════════════════════════════════════
 // DT-GAP-1 · T4：分隔符表驱动覆盖 tool-ban 两处 + `.ts` ↔ 回拷 `.js` 双跑一致性
 //   （batch `punky-debt-fix-20261020` / lane `e2-test`；判据源 `plan/scope.md` §2 T4）

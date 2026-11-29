@@ -193,11 +193,26 @@ function buildIndex(root) {
   return { root, indexAbs, scanAbs, baseCount, byBase, lineCache: new Map() };
 }
 
+// 【TA-F16 · 批 `punky-debt-clean-20261129` / lane `workset-d`】行数**唯一口径**：
+//   逐字符数 `\n`，末尾无换行再 +1。等价于 `(Get-Content -Encoding UTF8 f).Count`、等于「逻辑行数」，
+//   也是本仓所有 `path:NNN` 行号探针（V5）现算所用的同一把尺子。
+//   改前 `split(/\r?\n/).length` 的缺陷：文件以换行结尾时最后一段是空串，被数成一行 ⇒ **恒多 1**。
+//   危害不是报错，而是「判定边界右移一格」：`path:NNN` 恰好引用「真实行数 + 1」时本器判 at-risk（P3），
+//   而按唯一口径它应是 stale-out-of-range（P2）⇒ 越界集合被系统性留出 1 行容差。
+//   只影响**以换行结尾**的目标（无尾换行时两种算法读数相同，如实测 3 件：lib/tools/{core,assign-tools,swarm-tools}.js）。
+//   改前后逐条对拍（161 条 F-line 命中，判定翻转 0 条；越界 40 条集合不变；Δ 直方图 {0:8, −1:32}）见 `exec/workset-d.md`。
+function uniqueLineCountOf(text) {
+  let n = 0;
+  for (let i = 0; i < text.length; i += 1) if (text.charCodeAt(i) === 10) n += 1;
+  if (text.length > 0 && text.charCodeAt(text.length - 1) !== 10) n += 1;
+  return n;
+}
+
 function lineCountOf(index, abs) {
   if (index.lineCache.has(abs)) return index.lineCache.get(abs);
   let n = -1;
   try {
-    n = fs.readFileSync(abs, 'utf8').split(/\r?\n/).length;
+    n = uniqueLineCountOf(fs.readFileSync(abs, 'utf8'));
   } catch {
     n = -1;
   }

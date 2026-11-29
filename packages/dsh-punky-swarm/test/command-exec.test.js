@@ -21,14 +21,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { runCommand, truncateOutput, matchesForbidden, DEFAULT_FORBIDDEN_PATTERNS } from '../lib/state/command-exec.js';
 // D1 交叉核对用：L3 工具黑名单的权威判定内核（`gate:` 面与工具面须同判同一批写盘路径）
 import { judgeFileWriteCommand } from '../lib/guard/tool-ban.js';
 // D1-A15/A16 用：写告示表单点真源（并集合并后两侧必须是**同一 Set 实例**，只有 import 才判得出对象同一性）
 import * as shellText from '../lib/shell-text.js';
-// D1-A12 用：基线护栏的**同一份**词法口径（`scripts/` 为 .mjs 共享内核，非 tsc 产物，可直接 import）
-import { countSource } from '../scripts/baseline-snapshot-core.mjs';
+// 【已删】原 D1-A12 用到的 `countSource`（`scripts/baseline-snapshot-core.mjs`）与 `fileURLToPath`
+//   随该用例结案一并移除 —— 净增非空转由 `test/test-baseline.test.js:116` 的基线棘轮承担。
 
 // D1 用例中的重定向字符：**不写字面量**——本文件自身会被 L3 工具面 hook 检查写命令，
 // 且仓库编码铁律要求文件 UTF-8 无 BOM/LF，此处用字符码构造，保证命令行与源码都不出现裸重定向符。
@@ -387,37 +386,69 @@ test('D1-A14：闭引号（正常引号）判定等价——行为变化只落�
 });
 
 test('D1-A15：分词辅助与写告示表单点归属（command-exec / tool-ban 引同一实现，本地零定义）', () => {
-  const readLib = (rel) => fs.readFileSync(fileURLToPath(new URL('../lib/' + rel, import.meta.url)), 'utf8');
-  const shell = readLib('shell-text.js');
-  for (const name of ['QUOTE_MASK', 'maskQuoted', 'headToken']) {
-    assert.ok(new RegExp('export (function|const) ' + name + '\\b').test(shell), 'shell-text.js 必须导出 ' + name);
+  // 【2026-11-29 · 批 `punky-debt-clean-20261129` / lane `workset-d` · TA-F07 改判】
+  //   改前 ①②③ 三组断言读 `lib/shell-text.js` / 两个消费方的**源码文本**（`new RegExp('export (function|const) …')`、
+  //   `new RegExp('function …\\(')`、`/from '\.\.\/shell-text\.js'/`、`shell.match(/new Set\(\[/g)`）。
+  //   按用户 2026-11-16 已裁规则（能写出等价行为断言 ⇒ 属实现绑定，可改）改为：
+  //     ① 导出面按**运行期类型**核（取不到 / 取到错的类型 ⇒ 立刻红）；
+  //     ② 单点归属按**「改一处两消费者同时变」**核 —— 这是「同一实现」唯一可观察的判据：
+  //        两表导出的是**可变 Set**，且两个消费方都是**逐次调用时才查表**（不是加载期快照），
+  //        因此向单点 Set 插一项 ⇒ 该消费方的判定必须当场翻转；本地有第二份副本则**不会跟**。
+  //        （原文本断言的漏洞正在这里：它只证明「源码里没出现 `const WRITE_HEADS =`」，
+  //          换个变量名或 `Object.assign(new Set(), …)` 就既漏检又可能假红。）
+  //   ③ 两表分域/值面大小（宽 44 / 窄 8）**原样保留** —— 那是 E3（数量）面，不属本批 表A 分配，
+  //      本 lane 不借 E2 改名顺手处置它。
+
+  // ── ① 单点导出面：按运行期类型断言（不读源码里的 `export` 字样）──
+  assert.equal(typeof shellText.maskQuoted, 'function', 'shell-text.js 必须导出 maskQuoted（函数）');
+  assert.equal(typeof shellText.headToken, 'function', 'shell-text.js 必须导出 headToken（函数）');
+  // `QUOTE_MASK` 是**掩码占位串**（不是正则）：只要求「非空字符串」这一运行期类型事实。
+  assert.equal(typeof shellText.QUOTE_MASK, 'string', 'shell-text.js 必须导出 QUOTE_MASK（掩码占位串）');
+  assert.ok(shellText.QUOTE_MASK.length > 0, 'QUOTE_MASK 不得为空串（空串会让掩码失效且静默）');
+  assert.ok(shellText.WRITE_HEADS_FILE_BAN instanceof Set, 'shell-text.js 必须定义宽表 WRITE_HEADS_FILE_BAN（Set）');
+  assert.ok(shellText.WRITE_HEADS_COMMAND_GATE instanceof Set, 'shell-text.js 必须定义窄表 WRITE_HEADS_COMMAND_GATE（Set）');
+  assert.ok(shellText.WRITE_CMDLET_RE_FILE_BAN instanceof RegExp, 'shell-text.js 必须定义 WRITE_CMDLET_RE_FILE_BAN（正则）');
+  assert.ok(shellText.WRITE_CMDLET_RE_COMMAND_GATE instanceof RegExp, 'shell-text.js 必须定义 WRITE_CMDLET_RE_COMMAND_GATE（正则）');
+
+  // ── ② 单点归属的行为面：改单点 ⇒ 两个消费方**同时**变（本地副本不会跟）──
+  //   ②-a 命门 gate 面（`state/command-exec.js` 消费窄表）：可逆插入一项，观察判定翻转，再复原。
+  const narrowProbe = 'punky-d1a15-narrow-probe';
+  const narrowCmd = narrowProbe + ' x.txt';
+  assert.equal(shellText.WRITE_HEADS_COMMAND_GATE.has(narrowProbe), false, '前置：探针词不得已在窄表内（否则下面的「插前后」两读数同值）');
+  assert.equal(matchesForbidden(narrowCmd, DEFAULT_FORBIDDEN_PATTERNS), false, '前置：未注册词 gate 面不判写（阳性对照）');
+  shellText.WRITE_HEADS_COMMAND_GATE.add(narrowProbe);
+  try {
+    assert.equal(matchesForbidden(narrowCmd, DEFAULT_FORBIDDEN_PATTERNS), true,
+      '向单点窄表插一项 ⇒ gate 面判定必须同时变（不变 = 它读的是自己的第二份表）');
+  } finally {
+    shellText.WRITE_HEADS_COMMAND_GATE.delete(narrowProbe);
   }
-  // 两张写告示表：宽 44（工具面 file-write 禁令）/ 窄 8（命令 gate 写判定），两套值各一份、都定义在 shell-text.js
-  for (const name of ['WRITE_HEADS_FILE_BAN', 'WRITE_HEADS_COMMAND_GATE', 'WRITE_CMDLET_RE_FILE_BAN', 'WRITE_CMDLET_RE_COMMAND_GATE']) {
-    assert.ok(new RegExp('export const ' + name + '\\b').test(shell), 'shell-text.js 必须定义 ' + name);
+  assert.equal(matchesForbidden(narrowCmd, DEFAULT_FORBIDDEN_PATTERNS), false, '复原后判定回原样（本用例零残留）');
+
+  //   ②-b 工具面（`guard/tool-ban.js` 消费宽表）：同一构造换一侧。
+  const wideProbe = 'punky-d1a15-wide-probe';
+  const wideCmd = wideProbe + ' a.txt';
+  assert.equal(shellText.WRITE_HEADS_FILE_BAN.has(wideProbe), false, '前置：探针词不得已在宽表内');
+  assert.equal(judgeFileWriteCommand(wideCmd).hit, false, '前置：未注册词工具面不判写（阳性对照）');
+  shellText.WRITE_HEADS_FILE_BAN.add(wideProbe);
+  try {
+    assert.equal(judgeFileWriteCommand(wideCmd).hit, true,
+      '向单点宽表插一项 ⇒ 工具面判定必须同时变（不变 = 它读的是自己的第二份表）');
+  } finally {
+    shellText.WRITE_HEADS_FILE_BAN.delete(wideProbe);
   }
-  for (const rel of ['state/command-exec.js', 'guard/tool-ban.js']) {
-    const src = readLib(rel);
-    // ① 本地不得再定义（function 声明 / const 常量两种形态都算）
-    for (const name of ['maskQuoted', 'headToken']) {
-      assert.equal(new RegExp('function ' + name + '\\s*\\(').test(src), false,
-        rel + ' 不得再本地定义 ' + name + '（第二份分词 = 第二真源）');
-    }
-    for (const name of ['QUOTE_MASK', 'WRITE_HEADS', 'WRITE_CMDLET_RE']) {
-      assert.equal(new RegExp('const ' + name + '\\s*=').test(src), false,
-        rel + ' 不得再本地定义 ' + name + '（应 import 自 shell-text.js）');
-    }
-    // ② 必须真的从单点取（不是复制后改引用）
-    assert.ok(/from '\.\.\/shell-text\.js'/.test(src), rel + ' 必须从 shell-text.js 取分词辅助与词表');
-  }
-  // ③ 两套值面**各自独立、禁合并**：宽 44（工具面 file-write 禁令）/ 窄 8（命令 gate 写判定）
+  assert.equal(judgeFileWriteCommand(wideCmd).hit, false, '复原后判定回原样（本用例零残留）');
+
+  // ── ③ 两套值面各自独立、禁合并（E3/值面，原样保留）──
   //    语义域不同（判「是否会写盘」 vs 判「是否破坏性写」），合并即混淆分域 ⇒ 冻结为两份定义。
   assert.notEqual(shellText.WRITE_HEADS_COMMAND_GATE, shellText.WRITE_HEADS_FILE_BAN,
     '两表必须各自独立定义（同一实例 = 已合并，混淆语义域）');
   assert.equal(shellText.WRITE_HEADS_FILE_BAN.size, 44, '宽表 = 工具面 file-write 禁令 44 项');
   assert.equal(shellText.WRITE_HEADS_COMMAND_GATE.size, 8, '窄表 = 命令 gate 写判定 8 项');
   assert.equal(shellText.WRITE_HEADS, undefined, '不得导出合并后的 WRITE_HEADS 规范符号');
-  assert.equal((shell.match(/new Set\(\[/g) ?? []).length, 2, '本文件须有两处 new Set([ 字面量（宽/窄各一定义）');
+  // 原「`new Set([` 字面量须恰 2 处」的**源码计数**断言已删：它与上面 `notEqual`（两表非同一实例）
+  //   表达同一事实，而后者是行为面；源码计数的漏洞是对 `Object.assign(new Set(), …)` 这类
+  //   等价写法漏检、对格式化改动假红。
   // 窄表逐字 8 项（值面冻结，改动须走显式评审）
   for (const h of ['rm', 'mv', 'cp', 'del', 'mkdir', 'touch', 'tee', 'chmod']) {
     assert.ok(shellText.WRITE_HEADS_COMMAND_GATE.has(h), '窄表须逐字含: ' + h);
@@ -460,23 +491,18 @@ test('D1-A16：宽窄两表分域（宽表独有命令工具面拦、gate 面按
   }
 });
 
-test('D1-A12（基线护栏加固）：D1 净增断言非空转——写盘面断言实存且无恒真形态', () => {
-  // 守护目标：D1 的净增断言不得被「等价替换」掏空（如改写为 `assert.ok(true)` 一类恒真形态），
-  //   也不得靠撤下写盘面样本、挪去别处凑数来虚报净增。
-  // 口径刻意**不读 `baselines/test-baseline.json` 的当前值**：该文件按定义随「断言净增」不断重生成
-  //   （本批 e6 正是它的守卫 lane），拿它做「必须大于」比较会在别 lane 正确地重生成基线时把本用例判红
-  //   ——那是自指陷阱（判红原因与被守护对象无关）。故改用**结构证据**：
-  //   ① 写盘面样本断言实存且达到样本量级（首参为 `DEFAULT_FORBIDDEN_PATTERNS` 的断言行）；
-  //   ② 本文件不含恒真形态断言（复用 `countSource` 的同一份词法口径）。
-  const selfSrc = fs.readFileSync(fileURLToPath(import.meta.url), 'utf8');
-  const d1AssertLines = selfSrc.split('\n')
-    .filter((l) => l.includes('assert.') && l.includes('DEFAULT_FORBIDDEN_PATTERNS')).length;
-  const live = countSource(selfSrc);
-
-  assert.ok(d1AssertLines >= 18, 'D1 写盘面断言须实存（预期 ≥18，实测=' + d1AssertLines + '）');
-  assert.equal(live.tautologies, 0, '本文件不得含恒真形态断言（实测命中=' + live.tautologies + '）');
-  assert.ok(live.asserts >= d1AssertLines, '断言总数须不小于写盘面样本数（实测=' + live.asserts + '）');
-});
+// ── 【结案】D1-A12「D1 净增断言非空转」：已按用户 2026-11-16 已裁规则删除（2026-11-29 · TA-F07）──
+//   原用例 `D1-A12（基线护栏加固）：D1 净增断言非空转——写盘面断言实存且无恒真形态` 是一条
+//   **读本文件自身源码文本**的元断言：`readFileSync(import.meta.url)` 后数
+//   「同时含 `assert.` 与 `DEFAULT_FORBIDDEN_PATTERNS` 的行数」并复用 `countSource` 的词法口径
+//   判恒真形态。它的两处「数量下界」正是本仓判定的**反模式**（数量断言承载结论 ⇒ 假绿/假红双向）：
+//     · 「写盘面断言 ≥18 行」只数行，把样本删两行写三行 `assert.ok(true)` 仍可凑满；
+//     · 「断言总数 ≥ 写盘面样本数」在恒真形态下天然成立。
+//   等价（更强）行为面**已在仓内**：`test/test-baseline.test.js:116` 的 `e2-12 判红不变`
+//   —— 既有用例文件的**断言数增减与文件消失都不放行**（changed / removed 是 H-3 的牙），
+//   它守的是「净增」这个真事实，且对「撤样本凑数」与「改写恒真」两向都按**基线差值**判红，
+//   不依赖任何源码文本口径。⇒ 本用例删除，探针读数见 `exec/workset-d.md`。
+//   ⚠ 随之成为孤儿的 `countSource` / `fileURLToPath` 两个导入已一并删除（不留死件）。
 
 // ═══════════════════════════════════════════════════════════════════════════════════
 // DT-GAP-1 · T1：`&` 分隔符反例 + 端到端副作用 + 控制组

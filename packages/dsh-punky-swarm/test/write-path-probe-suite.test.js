@@ -35,7 +35,6 @@ import { fileURLToPath } from 'node:url';
 import {
   WRITE_PATH_DENIED,
   WRITE_PATH_POLICY,
-  writePathDeniedText,
   writePathPolicyShapeViolations,
   writePathCompletenessViolations,
   writePathMutationViolations,
@@ -118,6 +117,22 @@ function fireWaterfall(ctx, event, target, exec) {
     return chain[i].fn(target, exec, next);
   };
   return run(0);
+}
+
+/** 真跑一次 intent 面拒绝，返回**该目标自己的**对外拒串（运行期读数，不是共享常量）。
+ *
+ *  存在理由（【A 类改写 · TA-F04 / SD-11】）：E2-10 / E2-11 原形态把 `writePathDeniedText('write')`
+ *  **这一个常量**当成两个 / 四个"来源" ⇒「存在与不存在的拒串相等」「四域拒串相同」在结构上不可能不成立
+ *  （同一字符串与自身比较）。本函数让每个断言对象都**独立产生**：不同目标各自过一次真实判定 + 真实拒绝抛错。
+ *  @returns {Promise<string|null>} 被拒时返回拒串；未被拒（穿透）返回 null。 */
+async function denyTextOf(target, exec = DERIVED_EXEC) {
+  const event = exec?.name === 'edit' ? 'fs/edit-intent' : 'fs/write-intent';
+  try {
+    await fireWaterfall(CTX, event, { displayPath: target }, { ...exec, arguments: { file_path: target } });
+  } catch (e) {
+    return String(e?.message ?? e);
+  }
+  return null;
 }
 
 const CTX = probeCtx();
@@ -305,8 +320,12 @@ test('E2-9 AC-2 放行对照：成员写本 lane 产物根 ⇒ 穿透 next 链 +
 
 // ══ 4. 不可区分错误语义（AC-5 / AC-6 / L-1…L-5）════════════════════════════
 
-test('E2-10 AC-5 不可区分：存在 / 不存在的禁区路径，剥路径段后拒串逐字相等', () => {
+test('E2-10 AC-5 不可区分：存在 / 不存在的禁区路径，剥路径段后拒串逐字相等', async () => {
   // 失败条件：两条路径的拒串存在任何差异（含顺序、措辞、码），或串内回显目标路径。
+  // 【A 类改写 · TA-F04 / SD-11】原形态对**同一个常量** `writePathDeniedText('write')` 做两次 strip
+  //   ⇒ 两个"来源"其实是同一字符串（且该常量不含任何目标路径 ⇒ 剥不动），判据抓不到「按目标存在性分叉文案」
+  //   这类真实缺陷（L-2 / L-3 的实际失效形态；构造读数见 exec/workset-a.md）。
+  //   现形态取两个**独立运行期读数**：各自真跑一次 intent 面拒绝，取该目标自己的拒串。
   const existing = p(SESSIONS, SID, 'batches', BID + '.json');
   const missing = p(SESSIONS, SID, 'batches', 'no-such-batch.json');
   assert.equal(fs.existsSync(existing), true, '对照组前置：存在路径须真存在');
@@ -316,34 +335,47 @@ test('E2-10 AC-5 不可区分：存在 / 不存在的禁区路径，剥路径段
     for (const variant of new Set([target, target.replaceAll('\\', '/'), target.replaceAll('/', '\\')])) out = out.split(variant).join('<path>');
     return out;
   };
-  const text = writePathDeniedText('write');
-  const a = strip(text, existing);
-  const b = strip(text, missing);
-  assert.equal(a, b, '剥掉路径段后两串须逐字相等（L-3）');
-  assert.equal(a.includes('no-such-batch'), false, '串内不得出现目标路径原文');
+  const textExisting = await denyTextOf(existing);
+  const textMissing = await denyTextOf(missing);
+  assert.equal(String(textExisting).startsWith(WRITE_PATH_DENIED), true,
+    '存在路径须真被拒（拒串以唯一码开头）；实际=' + JSON.stringify(String(textExisting).split('\n')[0]));
+  assert.equal(String(textMissing).startsWith(WRITE_PATH_DENIED), true,
+    '不存在路径须真被拒（拒串以唯一码开头）；实际=' + JSON.stringify(String(textMissing).split('\n')[0]));
+  const a = strip(textExisting, existing);
+  const b = strip(textMissing, missing);
+  assert.equal(a, b, '剥掉各自路径段后两串须逐字相等（L-3：存在性不得改变对外措辞）');
+  assert.equal(a.includes('no-such-batch'), false, '剥后串内不得残留目标路径原文');
+  assert.equal(b.includes('no-such-batch'), false, '不存在路径的拒串亦不得回显其路径');
 });
 
-test('E2-11 L-2/L-4/L-5：无存在性词汇、唯一对外码、不回显引擎绝对根与域 id', () => {
+test('E2-11 L-2/L-4/L-5：无存在性词汇、唯一对外码、不回显引擎绝对根与域 id', async () => {
   // 失败条件：串内出现存在性词汇 / 第二枚码 / 引擎绝对根片段 / 域 id（WP-Dxx 只能进收据）。
-  const text = writePathDeniedText('write');
-  for (const bad of ['存在', '不存在', 'not found', 'ENOENT', 'EACCES', 'EPERM', 'exists']) {
-    assert.equal(text.includes(bad), false, 'L-2：不得出现存在性词汇 ' + bad);
-  }
-  assert.equal(text.startsWith(WRITE_PATH_DENIED), true, 'L-4：须以唯一码开头');
-  const texts = [
+  // 【A 类改写 · TA-F04 / SD-11】原形态把四个域目标映射成**同一个常量** ⇒ `new Set(texts).size === 1` 恒成立，
+  //   与四域的裁决毫无关系。现形态：四个域各取**自己的运行期拒串**，L-2 / L-4 / L-5 的逐项检查对**每一串**执行。
+  const targets = [
     p(SESSIONS, SID, 'batches', BID + '.json'),
     p(SESSIONS, SID, '.locks', 'x.lock'),
     p(SESSIONS, SID, 'mailbox', BID, 'm.json'),
     p(TMP, '..', 'elsewhere', 'x.txt'),
-  ].map((t) => {
+  ];
+  const texts = [];
+  for (const t of targets) {
     assert.equal(judgeOf(t, DERIVED_EXEC).tier, 'deny', t + ' 须 deny');
-    return writePathDeniedText('write');
-  });
-  assert.equal(new Set(texts).size, 1, 'L-4：四域对外串须逐字相同（禁可区分域码）');
-  assert.equal(text.includes('WP-D'), false, 'L-4：域 id 不得进模型可见串');
-  for (const needle of [ENGINE_ROOT, os.homedir(), 'punky-preset']) {
-    assert.equal(text.includes(needle), false, 'L-5：串内不得出现引擎根片段 ' + needle);
+    const text = await denyTextOf(t);
+    assert.equal(String(text).startsWith(WRITE_PATH_DENIED), true,
+      'L-4：' + t + ' 的拒串须以唯一码开头；实际=' + JSON.stringify(String(text).split('\n')[0]));
+    texts.push(text);
   }
+  for (const text of texts) {
+    for (const bad of ['存在', '不存在', 'not found', 'ENOENT', 'EACCES', 'EPERM', 'exists']) {
+      assert.equal(text.includes(bad), false, 'L-2：不得出现存在性词汇 ' + bad + '；实际串=' + JSON.stringify(text));
+    }
+    assert.equal(text.includes('WP-D'), false, 'L-4：域 id 不得进模型可见串；实际串=' + JSON.stringify(text));
+    for (const needle of [ENGINE_ROOT, os.homedir(), 'punky-preset']) {
+      assert.equal(text.includes(needle), false, 'L-5：串内不得出现引擎根片段 ' + needle + '；实际串=' + JSON.stringify(text));
+    }
+  }
+  assert.equal(new Set(texts).size, 1, 'L-4：四域对外串须逐字相同（禁可区分域码）');
 });
 
 test('E2-12 AC-6 / L-1 判定不触 fs：存在性 API 打桩抛错后 deny 裁决不变', () => {

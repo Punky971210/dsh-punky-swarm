@@ -112,20 +112,16 @@ const FORMER_SCC_MEMBERS = Object.freeze([
   'watch/lane-heartbeat.js',
 ]);
 
-// ── A2-G14 强化用的冻结面（批 punky-fix-house-20261023 / h5-tester）──────────────────
-// 三张冻结表共同构成**结构断言**（与「首求值 = 行为冒烟」互补，不可互替）：
-//   `RESIDUAL_SCC_EDGES`   = 环成员**诱导子图**的边（成员之间的依赖形状）
-//   `RESIDUAL_SCC_INBOUND` = 环的**外部入边**（谁是「叶子反向 import 聚合器」的那条边）
-//   `KNOWN_DYNAMIC_EDGES`  = 全 lib 中**动态 import** 形态的已知边（证动态分支不是死码）
+// ── A2-G14 强化用的常量面（批 punky-fix-house-20261023 / h5-tester）──────────────────
+// `KNOWN_DYNAMIC_EDGES` = 全 lib 中**动态 import** 形态的已知边（证动态分支不是死码）。
 // 冻结值来源：本文件落地时对 `9aba643`+本批工作树的实测（边集 24 / 入边 3 / 动态边 1）。
 // 改这些常量 = 显式声明「环的形状变了」，必须在 commit message 写明理由（见规格 R-H）。
-const RESIDUAL_SCC_EDGES = Object.freeze([]); // ⑨-2：环已归零 ⇒ 环内诱导边集为空
-
-/** 环的冻结外部入边（非成员 → 成员；「叶子反向 import 聚合器」即在此面红）。 */
-const RESIDUAL_SCC_INBOUND = Object.freeze([]); // ⑨-2：环已归零 ⇒ 「外部入边」概念随之失效
-// 历史（保留供复核）：本表曾冻结 `index.js -> watch/lane-heartbeat.js` 与（更早已消除的）
-//   `tools/query-tools.js -> watch/lane-heartbeat.js`；S-2 解环波与 B1 各消掉一条，⑨-2 消掉最后一组环。
-
+//
+// 【A 类改写 · TA-F04 / S7-03 · 已删两张冻结空表】原 `RESIDUAL_SCC_EDGES` / `RESIDUAL_SCC_INBOUND` 在
+//   ⑨-2 拆环后翻空，唯一用途是与「由空成员集派生的空边集」比较（空==空恒真，扫描器失效时也绿）。
+//   两张表已删，判据面改由 A2-G14 ① 的**阳性前置**（构造非空边集自证谓词可判 + 真实边集非空）承担；
+//   历史值（边集 24 / 外部入边 3）与两条已消除的入边（`index.js -> watch/lane-heartbeat.js`、
+//   `tools/query-tools.js -> watch/lane-heartbeat.js`）保留在此供复核。
 /** 已知动态 import 边（全 lib 唯一一处：`lib/tools/lane-tools.js` 的 `await import('../watch/lane-heartbeat.js')`）。 */
 const KNOWN_DYNAMIC_EDGES = Object.freeze([]); // B1：全 lib 已无动态 import 边（唯一一处随工具组装段删除）
 
@@ -290,16 +286,29 @@ test('A1-P2-01 / AC-8 · 冷加载冒烟：包入口 import 成功且 inject 声
 });
 
 test('A1-P2-01 / AC-8 · 静态 ESM 环：全仓 SCC 数 = 0（BEFORE = 2 SCC / 13 模块 → 1 SCC / 8 → **0**）', () => {
-  const { names, graph } = buildGraph();
+  // 【A 类改写 · TA-F04 / S7-03】⑨-2 拆环后 `RESIDUAL_SCC` 翻空 ⇒ 原来的
+  //   `assert.deepEqual(members, [...RESIDUAL_SCC].sort())` 在「上一行已断 `sccs.length === 0`」的前提下
+  //   **恒真**（同集合必同规模），更要紧的是它对「判据自身坏掉」全盲：依赖扫描器不再认边 / SCC 检测器
+  //   恒报无环时，两侧仍同为 `[]`，全件 7 例照样全绿（实跑读数见 `exec/workset-a.md`）。
+  //   现判据加**三条阳性前置**，使「结果为空」不再是唯一的可判面：
+  //     ① 检测器有鉴别力 —— 对构造的 2 环必须报出该 SCC（检测器恒报空 ⇒ 红）；
+  //     ② 扫描器有产出 —— 被测边集必须非空（正则失配 / 图恒空 ⇒ 红）；
+  //     ③ 被比集合逐项在场 —— 拆环前的 8 个环成员必须仍在被测静态图中（图缩水 ⇒ 红）。
+  //   图用 `buildGraphWithDynamic()`（与 A2-G14 共享同一构建器；A2-G14 ② 已断「两种口径的 SCC 数一致」）。
+  const { names, graph, edges } = buildGraphWithDynamic();
+  assert.deepEqual(
+    tarjanScc([new Set([1]), new Set([0])]).map((c) => [...c].sort((a, b) => a - b)),
+    [[0, 1]],
+    '阳性前置①：SCC 检测器必须把构造的 2 环报成 1 个 SCC（检测器恒报空 ⇒ 本处红）',
+  );
+  assert.equal(edges.length > 0, true, '阳性前置②：被测静态边集必须非空（依赖扫描器失效 ⇒ 本处红）');
+  const missingFormer = FORMER_SCC_MEMBERS.filter((m) => !names.includes(m));
+  assert.deepEqual(missingFormer, [],
+    '阳性前置③：拆环前的 8 个环成员必须仍在被测静态图中（图缩水 ⇒ 红）：' + JSON.stringify(missingFormer));
   const sccs = tarjanScc(graph);
   assert.equal(sccs.length, RESIDUAL_SCC_COUNT,
-    '⑨-2 之后全仓必须无环（0 个 >1 的 SCC）；环一旦回来，本条与下一行成员集断言都会点名');
-  const members = sccs.flatMap((s) => s.map((i) => names[i])).sort();
-  // 【删计数】原 `members.length === 8` 与下一行 `deepEqual(members, RESIDUAL_SCC.sort())` **完全冗余**
-  //   （同集合必同规模）。更强断言 = 下一行：集合身份相等且能点名差集。
-  //   ⇒ 删计数不削弱鉴别力：成员增/减仍由下一行红（态② 已实跑取证）。
-  assert.deepEqual(members, [...RESIDUAL_SCC].sort(),
-    '无环时成员集为空；新增/消失任何环成员都必须由本 guard 显式升级（触发条件见文件头三条）');
+    '⑨-2 之后全仓必须无环（0 个 >1 的 SCC）；环一旦回来，本条会逐成员点名：'
+    + JSON.stringify(sccs.map((c) => c.map((i) => names[i]))));
 });
 
 test('A1-P2-01 / REVERSE · SCC2 四模块两两不成环（证明 handoffGate* 下沉真的切断了环，而非巧合）', () => {
@@ -337,30 +346,36 @@ test('A1-P2-01 / REVERSE · SCC2 四模块两两不成环（证明 handoffGate* 
 // 既有 4 例守的是「成员集 + 首求值」，本组补的是**结构侧的边集与覆盖面**。三例各自带
 // **可达的失败构造**（$TEMP 整包副本内做，仓库零改动），逐条写在用例注释里 —— 禁止恒真断言。
 
-test('A2-G14 ① · 环边集冻结：诱导子图 0 条 + 外部入边 0 条（⑨-2 归零；新增任何返边必红）', () => {
-  // 反向构造（在 `$TEMP` 的**整包副本**内改，真仓零改动；跑法见本批 exec/test-report-house.md）：
-  //   R1｜`lib/watch/heartbeat/activity.js` 追加 `import './evidence.js';`（成员间新边、成员集不变）
-  //       ⇒ **本条红**；而「成员集断言」（成员仍 8）仍绿 ⇒ 证本条抓的是既有断言看不见的新维度。
-  //   R2｜`lib/watch/heartbeat/scan.js` 追加 `import './lane-heartbeat.js';`（叶子反向 import 聚合器
-  //       = 文件头触发条件 ③）⇒ 外部入边断言红（scan 成为第 4 条入边）。
-  //   R3｜删掉环内任一条静态边（如 `stalled.js` 的 `import './longrun.js';`）⇒ 诱导边集断言红
-  //       （证「没红」不是因为断言恒真）。
+test('A2-G14 ① · 环边集：诱导子图 0 条 + 外部入边 0 条（⑨-2 归零；谓词自证 + 新增任何返边必红）', () => {
+  // 反向构造（在 `$TEMP` 的**整包副本**内改，真仓零改动；可重跑命令见 `exec/workset-a.md`）：
+  //   R-A｜把依赖扫描件（测试件自己的 `EDGE_RE`）换成永不匹配 ⇒ **阳性前置②红**（真实边集为空）；
+  //        ⑨-2 之前的空表形态在同一构造下**全绿** ⇒ 本改写消掉的正是这个假绿面。
+  //   R-B｜把 `tarjanScc` 的 `comp.length > 1` 改成 `> 99999`（检测器恒报无环）⇒ 本条前置与
+  //        AC-8 例的阳性前置①均红（证明「无环」不再不可区分于「检测器坏掉」）。
+  //   R-C（对照组）｜副本 lib 里人造 `batch-paths.js ↔ store/batch.js` 2 环 ⇒ 本条前置红（真缺陷照抓）。
   const { names, graph, edges } = buildGraphWithDynamic();
   const sccs = tarjanScc(graph);
   assert.equal(sccs.length, RESIDUAL_SCC_COUNT, '前置：全仓无环（⑨-2 升级；成员集另由 AC-8 例独立钉住）');
   const members = new Set(sccs.flatMap((s) => s.map((i) => names[i])));
-  const pairs = (pred) => [...new Set(edges.filter(pred).map((e) => e.from + ' -> ' + e.to))].sort();
+  const pairs = (pred, edgeList = edges) => [...new Set(edgeList.filter(pred).map((e) => e.from + ' -> ' + e.to))].sort();
 
-  assert.deepEqual(
-    pairs((e) => members.has(e.from) && members.has(e.to)),
-    [...RESIDUAL_SCC_EDGES].sort(),
-    '环成员诱导子图的边集冻结：新增/消失任何一条环内边都必须由本 guard 显式升级（判据 = 边集，不是成员集）',
-  );
-  assert.deepEqual(
-    pairs((e) => !members.has(e.from) && members.has(e.to)),
-    [...RESIDUAL_SCC_INBOUND].sort(),
-    '环的外部入边冻结：「叶子模块反向 import 聚合器」会在这一面红（文件头触发条件 ③）',
-  );
+  // 【A 类改写 · TA-F04 / S7-03】⑨-2 后 `members` 是空集 ⇒ 下面两个谓词**恒取空集**，与两张冻结空表
+  //   （`RESIDUAL_SCC_EDGES` / `RESIDUAL_SCC_INBOUND`）比较就是空==空；构造证明：把依赖扫描器改成「永不认边」，
+  //   本组仍全绿（两侧读数见 `exec/workset-a.md`）。现判据改为「谓词可判 + 实测为空（点名）」：
+  //   ① 阳性前置（构造**非空**被比集合 + 逐项在场）—— 对 `{a↔b}` 环 + 一条 `c→b` 外部入边，
+  //      两个谓词必须各自报出该报的边（谓词恒返空 ⇒ 红）；
+  //   ② 实测 —— 真实边集必须非空（扫描器失效 ⇒ 红）；环内诱导边集与外部入边集必须为空（非空则点名）。
+  const CYCLE_SAMPLE = [{ from: 'a', to: 'b' }, { from: 'b', to: 'a' }, { from: 'c', to: 'b' }];
+  const MEMBER_SAMPLE = new Set(['a', 'b']);
+  assert.deepEqual(pairs((e) => MEMBER_SAMPLE.has(e.from) && MEMBER_SAMPLE.has(e.to), CYCLE_SAMPLE), ['a -> b', 'b -> a'],
+    '阳性前置①a：成员诱导子图谓词必须在构造环上报出两条边（谓词恒返空 ⇒ 红）');
+  assert.deepEqual(pairs((e) => !MEMBER_SAMPLE.has(e.from) && MEMBER_SAMPLE.has(e.to), CYCLE_SAMPLE), ['c -> b'],
+    '阳性前置①b：外部入边谓词必须在构造样例上报出那条入边 c -> b（谓词恒返空 ⇒ 红）');
+  assert.equal(edges.length > 0, true, '阳性前置②：真实静态+动态边集必须非空（依赖扫描器失效 ⇒ 红）');
+  const inCycle = pairs((e) => members.has(e.from) && members.has(e.to));
+  const inbound = pairs((e) => !members.has(e.from) && members.has(e.to));
+  assert.deepEqual(inCycle, [], '环成员诱导子图的边集必须为空（非空则点名）：' + JSON.stringify(inCycle));
+  assert.deepEqual(inbound, [], '环的外部入边集必须为空（非空则点名）：' + JSON.stringify(inbound));
 });
 
 test('A2-G14 ② · 动态 import 边纳入：静态扫不到的 `import(…)` 边必须在图上（防「改动态即隐身」）', () => {
@@ -411,11 +426,16 @@ test('A2-G14 ③ · 首求值清单覆盖：清单 ⊇ 拆环前成员（⑨-2 �
   assert.deepEqual(uncovered, [],
     '拆环前的 8 个环成员必须继续留在首求值清单内（TDZ 风险集中区；清单缩水在此点名）');
 
-  // 反向自证（保留）：清单里「指向现役环成员」的条目必须恰等于成员集（当前两侧皆空 ⇒ 恒等成立）
-  const covered = FIRST_EVAL_MODULES.filter((p) => p.startsWith('lib/') && RESIDUAL_SCC.includes(p.slice('lib/'.length)));
-  assert.deepEqual(
-    covered.slice().sort(),
-    [...RESIDUAL_SCC].map((m) => 'lib/' + m).sort(),
-    '清单对现役环成员的覆盖必须逐项相等（既不许缺，也不许用清单外成员冒充）',
-  );
+  // 反向自证（【A 类改写 · TA-F04 / S7-03】原形态两侧皆空 ⇒ `deepEqual([], [])` 恒等成立）：
+  //   现役环成员为空 ⇒「清单 ⊇ 现役成员」没有对象，故判据面改成「派生式可判 + 实测为空」：
+  //   ① 阳性前置 —— 同一派生式在**构造的非空成员样例**上必须精确命中（既不许缺，也不许冒充）；
+  //   ② 实测 —— 真实结果必须为空（现役无环 ⇒ 清单里不得有条目冒充现役环成员，非空则点名）。
+  const COVER_SAMPLE = ['watch/heartbeat/activity.js'];
+  const coverOf = (mods) => FIRST_EVAL_MODULES.filter((p) => p.startsWith('lib/') && mods.includes(p.slice('lib/'.length)));
+  assert.deepEqual(coverOf(COVER_SAMPLE).sort(), ['lib/watch/heartbeat/activity.js'],
+    '阳性前置：现役成员覆盖派生式必须在构造的非空成员样例上精确命中（派生式失效 ⇒ 红）：'
+    + JSON.stringify(coverOf(COVER_SAMPLE)));
+  const covered = coverOf(RESIDUAL_SCC);
+  assert.deepEqual(covered, [], '现役环成员为空 ⇒ 清单中不得有条目冒充现役环成员（非空则点名）：'
+    + JSON.stringify(covered));
 });

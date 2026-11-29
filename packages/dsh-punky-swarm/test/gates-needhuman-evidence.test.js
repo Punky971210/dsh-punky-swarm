@@ -26,9 +26,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //   消费点的**直调**判据。本件补的正是「契约面」与「另两处消费点」，不改动任何既有用例。
 //
 // 三处消费点（同一单点函数的三个调用位置，**结构自证**见 WD1-5）：
-//   · `lib/state/gates/exit.js:126`      `checkNeedHumanGate`（audit merged 前人工闸；member 结算路径经它）
-//   · `lib/state/gates/handoff.js:110`   `checkSettleHandoffGate` 的 `humanException`（有下游但缺交接时的 Leader 例外）
-//   · `lib/state/store/member-gates.js:164` 命令门失败 + 声明 needHuman ⇒ 转人工闸
+//   · `lib/state/gates/exit.js` › `checkNeedHumanGate`       （audit merged 前人工闸；member 结算路径经它）
+//   · `lib/state/gates/handoff.js` › `checkSettleHandoffGate` 的 `humanException`（有下游但缺交接时的 Leader 例外）
+//   · `lib/state/store/member-gates.js` › `buildMemberGates`  （命令门失败 + 声明 needHuman ⇒ 转人工闸）
+// ⚠ 本批（F09 锚点）：锚点由**行号**改为**符号名**。原 `lib/state/gates/handoff.js:110` 已在唯一口径下**越界**
+//   （实测该文件仅 86 行）—— 行号锚随实现演进必然腐化，符号名锚不写新行号，改名时由编译器/用例直接暴露。
 //
 // 断言纪律（AC-4）：每条「拒 / 未声明 ⇒ 放行」断言都在同测试内配**同输入阳性对照**
 //   （同一批次、同一产物、只换 note），证明拒的是「证据不足」而不是「本就不该放行」。
@@ -219,6 +221,18 @@ test('WD1-5 handoff 消费点（`checkSettleHandoffGate` 的 humanException）�
   }
 });
 
+/** 递归枚举 `*.js|*.ts`（排除 `*.d.ts` / `node_modules` / `.tsbuild`）—— 供「私建证据正则」的全树扫描面用。 */
+function walkJsFiles(dir, out = []) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) {
+      if (e.name === 'node_modules' || e.name === '.tsbuild') continue;
+      walkJsFiles(p, out);
+    } else if (/\.(js|ts)$/.test(e.name) && !/\.d\.ts$/.test(e.name)) out.push(p);
+  }
+  return out;
+}
+
 test('WD1-6 三处消费点结构自证：`humanEvidenceOf` 的调用点恰落在 exit / handoff / member-gates', () => {
   const PKG = path.join(import.meta.dirname, '..');
   const read = (rel) => fs.readFileSync(path.join(PKG, rel), 'utf8');
@@ -234,10 +248,18 @@ test('WD1-6 三处消费点结构自证：`humanEvidenceOf` 的调用点恰落�
   // 阳性对照：单点定义处存在，且**不是**在本件覆盖的三处之一（证明上面的包含断言有分辨力）
   assert.equal(read('lib/state/constants.js').includes('export function humanEvidenceOf'), true,
     '阳性对照：契约单点定义在 constants.js');
-  // 反向锚：三处消费点之外不得再出现证据正则的私有副本（防第二套口径）
-  const dup = ['lib/state/gates/exit.js', 'lib/state/gates/handoff.js', 'lib/state/store/member-gates.js']
-    .filter((rel) => /HUMAN_EVIDENCE_RE\s*=/.test(read(rel)));
-  assert.deepEqual(dup, [], '消费点不得私建证据正则（须复用 constants.js 单点）: ' + JSON.stringify(dup));
+  // 反向锚（本批改造 F08：原形态把**三件消费点**当扫描面手抄 ⇒ 第 4 个文件私建正则即漏网 = 假绿）。
+  // 改为**扫描面派生自 `lib/**` 全树**（自指派生，不写名单）：
+  //   · 不许多：`HUMAN_EVIDENCE_RE` 的赋值处只允许契约单点 `lib/state/constants.js`；
+  //   · 必含：契约单点的定义处仍有 `export function humanEvidenceOf`（见上方阳性对照）。
+  const libFiles = walkJsFiles(path.join(PKG, 'lib'));
+  assert.equal(libFiles.length > 0, true, '阳性前置：lib 扫描面不得为空（否则下面的空集断言退化为恒真）');
+  const relOf = (p) => path.relative(PKG, p).replace(/\\/g, '/');
+  const dup = libFiles
+    .filter((p) => /HUMAN_EVIDENCE_RE\s*=/.test(fs.readFileSync(p, 'utf8')))
+    .map(relOf)
+    .filter((rel) => rel !== 'lib/state/constants.js');
+  assert.deepEqual(dup, [], '证据正则只许在契约单点（lib/state/constants.js）定义，其余任何文件私建即红: ' + JSON.stringify(dup));
 });
 
 // ══════════════════════════════════════════════════════════════════════════════════════

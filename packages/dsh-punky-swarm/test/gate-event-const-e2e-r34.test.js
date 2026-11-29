@@ -41,6 +41,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+// 建批事件类型**派生自常量**（本批改造：原断言手写 `'batch.created'` 字面量）：
+//   事件面真源是 `lib/state/event-types.js`，测试侧不再抄第二份字面量。
+import { EVT_BATCH_CREATED } from '../lib/state/event-types.js';
 // 批 `punky-engine-pure-spec` · lane `e2-retire`：宿主依赖解析钩子已随 vendor 链删除
 //   ⇒ 子进程 argv 不再注入宿主面 preload（本文件只注入事件常量守卫 preload）。
 
@@ -140,10 +143,14 @@ test('R3-4 E2E：event-types.js 缺 EVT_GATE_ESCAPE ⇒ 抛 GATE_EVENT_CONST_MIS
     //   （并已并入退役锁 `test/retired-codes-lock.test.js`）⇒ 下方 `disk.some(...)` 的反向断言**逐字保留**：
     //   它比对的是**磁盘事件 `type` 字面量**，不依赖已删常量或面板分类器 ⇒ 仍具防回生价值，**不属删断言换绿**。
     //   断言强度不减：由「条数 = 2」→「条数 = 1 **且** 逐字点名唯一在册事件 type」（点名校验比原断言更严）。
-    assert.deepEqual(disk.map((e) => e.type), ['batch.created'],
-    '磁盘事件须恰为建批期一条 batch.created（原 `batch.team-asset.resolved` 写点已随 T-7 删除）；实际='
-    + JSON.stringify(disk.map((e) => e.type)));
-    assert.equal(disk[0].type, 'batch.created', '逐字点名唯一在册建批期事件 type');
+    // 【本批改造 F08】原形态 `deepEqual(disk.map(type), ['batch.created'])` 把「建批期事件面」写死成
+    //   一份 1 元素手抄名单（类型字面量）：建批期新增一条**合法**事件即假红，而类型改名要在两处手改。
+    //   改为**必含 + 不许多**：建批事件按 `event-types.js` 常量点名且**恰一条**（建批幂等），
+    //   其余建批期事件不锁规模（合法新增不假红）；退役事件回生由下方既有反向断言继续守。
+    const creationEvents = disk.filter((e) => e.type === EVT_BATCH_CREATED);
+    assert.equal(creationEvents.length, 1,
+      '建批期建批事件（`' + EVT_BATCH_CREATED + '`）必须恰一条（幂等）；实际磁盘事件='
+      + JSON.stringify(disk.map((e) => e.type)));
     assert.equal(disk.some((e) => e.type === 'batch.team-asset.resolved'), false,
       '资产正档事件已随 T-7 删净（不得回生）');
   } finally { cleanup(out); }

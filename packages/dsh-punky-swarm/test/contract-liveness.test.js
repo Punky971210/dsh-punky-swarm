@@ -2,16 +2,16 @@
 //
 // 计划 T-cmd 经实测不可满足，**本文件按「正确判据」写**（不照字面凑）：
 //   · I-05 `grep -c -e canonicalSha256 -e supersedesContractId -e completionAuthority = 3`
-//     实测 16（`grep -c` 计含任一 token 的**行数**）⇒ 改为「三个名字逐个存在」＋ 三组两态。
+//     实测 16（`grep -c` 计含任一 token 的**行数**）⇒ 改为行为面三组两态。
 //   · I-10 `grep -c MAX_LIVENESS_CONTINUATION = 1` 与「常量被引用」**算术上不可兼得**
-//     ⇒ 改为「唯一定义 = 1」＋「比较处不硬写 2」＋ 三态行为。
+//     ⇒ 只留行为面：常量取值 + 上界两侧（`count === 上界` 放行 / `count > 上界` 拒）＋ 三态。
 //
 // 每条判据都配反向构造（变异 + 两态）：只给「通过」等于没给证据。
+//
+// 【源码文本断言已清零（2026-11-29 · TA-F07）】本文件原有两处读源码文本的断言，均按
+//   用户 2026-11-16 已裁规则删除，各留结案登记（:24 S5 与文件末尾 I-10）；等价行为面在同一文件内。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import {
   canonicalSha256, contractIdOf, registerContract, chainOf, completionAuthorityOf, SUPERSEDES_MISSING,
@@ -20,9 +20,8 @@ import {
   continuationDecision, MAX_LIVENESS_CONTINUATION, CONTINUABLE_REASONS,
 } from '../lib/state/liveness.js';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-// `CONTRACT_SRC` 随 S5 源码包含断言一并删除（2026-11-17）—— 该断言已由行为用例取代，常量不再有消费者。
-const LIVENESS_SRC = join(ROOT, 'lib', 'state', 'liveness.js');
+// `CONTRACT_SRC` / `LIVENESS_SRC` 均随其源码包含断言一并删除（2026-11-17 S5 / 2026-11-29 TA-F07）
+//   —— 断言已由行为用例取代，这两个路径常量不再有消费者（删掉而不是留着当死数据）。
 
 // ─────────────────────────── I-05 ───────────────────────────
 
@@ -141,18 +140,20 @@ test('I-10-3 上界取值与常量绑定：MAX_LIVENESS_CONTINUATION === 2，且
     false, 'count > 上界 ⇒ 拒（比较走常量而非硬写）');
 });
 
-test('I-10 正确判据（替代不可兼得的 grep = 1）：唯一定义 = 1 ＋ 比较处不硬写 2', () => {
-  const src = readFileSync(LIVENESS_SRC, 'utf8');
-  const defs = src.split('\n').filter((l) => /^export const MAX_LIVENESS_CONTINUATION\b/.test(l));
-  assert.equal(defs.length, 1, '常量必须**唯一**定义一次');
-  assert.ok(src.includes('= 2'), '定义行取值必须是 2');
+// 【2026-11-29 · 批 `punky-debt-clean-20261129` / lane `workset-d` · TA-F07（E2 源码文本）结案】
+//   原 `test('I-10 正确判据（替代不可兼得的 grep = 1）：唯一定义 = 1 ＋ 比较处不硬写 2', …)`
+//   是一条**读 `lib/state/liveness.js` 源码文本**的断言（唯一 `export const` 计数 / 源码里 `= 2`
+//   的字符串包含 / 去注释后 `>2`·`>=2`·`===2` 的字面量正则 / `split` 数符号出现次数）。
+//   按**用户 2026-11-16 已裁规则**（能写出等价行为断言 ⇒ 属实现绑定，可清或改）**删除**，依据：
+//     · 「唯一定义」：ESM 下重复 `export const` 是 **SyntaxError（加载即红，响亮失败）**，
+//       源码文本再数一遍不提供额外保护；而它对「改成 `export {}` 尾部列表」这类等价写法**假红**
+//       （本 lane 的 V2b 文本侧构造正是这个形态）。
+//     · 「上界取值 = 2」＋「比较走常量而非硬写」：**已由本文件 I-10-3 行为承担** ——
+//       `assert.equal(MAX_LIVENESS_CONTINUATION, 2)` 直接绑常量，
+//       并以 `continuationCount: MAX_LIVENESS_CONTINUATION` / `MAX_LIVENESS_CONTINUATION + 1`
+//       两侧跑 `continuationDecision` 得 allowed / denied。
+//     · 「常量被引用」：删掉该断言后 `MAX_LIVENESS_CONTINUATION` 若不再被引用，
+//       I-10-3 的 `assert.equal(…, 2)` 就取不到值（**导入即红**），同样响亮。
+//   同向先例：本文件 :24 处 S5 结案（`CONTRACT_SRC` 随源码包含断言一并删除）。
+//   ⚠ V2b 两侧读数（文本侧加块注释 ⇒ 绿；常量改 3 ⇒ I-10-3 必红）见 `exec/workset-d.md`。
 
-  // 「不要硬写 2」：去掉注释后，比较/等值运算里不得再出现字面量 2
-  const code = src.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
-  for (const bad of [/[\w\)\]]\s*>\s*2\b/, /[\w\)\]]\s*>=\s*2\b/, /[\w\)\]]\s*===\s*2\b/]) {
-    assert.equal(bad.test(code), false, '比较不得硬写字面量 2：' + bad);
-  }
-  // 且常量必须被引用（定义之外的第二次出现）
-  const occurrences = code.split('MAX_LIVENESS_CONTINUATION').length - 1;
-  assert.ok(occurrences >= 2, '常量必须被实际引用（定义 + 使用 ≥ 2 次），实测 ' + occurrences);
-});

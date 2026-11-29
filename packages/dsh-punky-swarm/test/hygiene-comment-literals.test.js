@@ -78,10 +78,33 @@ function unescapeSeparators(text) {
 }
 
 test('归一化退役码守卫：lib/** 内退役码（含转义变体）命中数 = 0', () => {
-  const codes = retiredCodesOf(join(PKG_ROOT, LOCK_REL));
-  assert.ok(codes.length >= 30, '码表解析异常（应 ≥30 条）：' + codes.length);
+  const lockPath = join(PKG_ROOT, LOCK_REL);
+  const codes = retiredCodesOf(lockPath);
+  // 【本批改造 F06】原形态 `codes.length >= 30` 是**码表条数快照**：码表合法增删即假红，
+  //   而它真正要防的是「解析失败 ⇒ 静默空表 ⇒ 守卫恒绿」。改为**解析自证**：
+  //   ① 非空（必含）；② 无重复；③ 每条都能在锁文件原文内逐字回找（防解析器把注释/示例当码）。
+  assert.equal(codes.length > 0, true, '码表解析为空 ⇒ 本件恒绿（RETIRED_CODES 结构变了？）');
+  assert.deepEqual(codes.filter((c, i, a) => a.indexOf(c) !== i), [], '码表不得有重复条目（重复会让命中数判据失真）');
+  const lockText = readFileSync(lockPath, 'utf8');
+  assert.deepEqual(codes.filter((c) => !lockText.includes("'" + c + "'")), [],
+    '解析出的每条码必须能在锁文件里以带引号字面量回找（防解析器把注释/示例当码）');
+
   const sources = libSources(join(PKG_ROOT, 'lib'));
-  assert.ok(sources.length > 100, 'lib 源文件扫描面异常（应 >100 件）：' + sources.length);
+  // 【本批改造 F06】原形态 `sources.length > 100` 是**lib 文件数快照**：模块合法拆并即假红，
+  //   而它真正要防的是「某子树被静默跳过 ⇒ 扫描面残缺 ⇒ 假绿」。改为**两次独立遍历互校**：
+  //   手写递归（libSources）vs `readdirSync(recursive:true)`，两侧得出的扫描面必须逐条相同。
+  assert.equal(sources.length > 0, true, '扫描面为空 ⇒ 本件恒绿（lib 路径变了？）');
+  const norm = (p) => String(p).replace(/\\/g, '/');
+  const walked = sources.map(norm).sort();
+  const recursive = readdirSync(join(PKG_ROOT, 'lib'), { recursive: true })
+    .map((p) => norm(join(PKG_ROOT, 'lib', String(p))))
+    .filter((p) => !/(^|\/)(node_modules|\.tsbuild)\//.test(p))
+    .filter((p) => /\.(js|ts)$/.test(p) && !/\.d\.ts$/.test(p))
+    .sort();
+  assert.deepEqual(walked, recursive,
+    '两次独立遍历必须得到同一扫描面（差异 = 有一侧静默跳过了子树）；递归侧独有='
+    + JSON.stringify(recursive.filter((p) => !walked.includes(p))) + ' 手写侧独有='
+    + JSON.stringify(walked.filter((p) => !recursive.includes(p))));
 
   const normalized = sources.map((f) => ({ f, t: unescapeSeparators(readFileSync(f, 'utf8')) }));
   const hits = [];

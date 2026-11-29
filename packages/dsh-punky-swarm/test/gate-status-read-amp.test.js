@@ -47,8 +47,10 @@ function makeBatch(batchId, laneIds) {
 
 const ONE = ['e1'];
 const FIVE = ['e1', 'e2', 'e3', 'e4', 'e5'];
+const EIGHT = ['e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'e7', 'e8'];
 makeBatch('b-one', ONE);
 makeBatch('b-five', FIVE);
+makeBatch('b-eight', EIGHT);
 
 const ctx = { tools: { register: () => {}, guard: () => () => {} }, logger: { warn: () => {}, info: () => {} } };
 const { tools } = createTools(ctx, { store, root });
@@ -76,6 +78,7 @@ function instrumentBatchReads(files) {
 
 const fileOne = store.batchFile(S, 'b-one');
 const fileFive = store.batchFile(S, 'b-five');
+const fileEight = store.batchFile(S, 'b-eight');
 
 test('G5P1-1 桩有效性（阳性对照）：逐 lane 外壳 store.gateStatus 读数 = lane 数', () => {
   const spy = instrumentBatchReads([fileFive]);
@@ -87,22 +90,40 @@ test('G5P1-1 桩有效性（阳性对照）：逐 lane 外壳 store.gateStatus �
   } finally { spy.restore(); }
 });
 
-test('G5P1-2 列举路径：gate_status 读盘次数**不随 lane 数增长**（核心判据）', async () => {
-  const spy = instrumentBatchReads([fileOne, fileFive]);
+test('G5P1-2 列举路径：gate_status 读盘次数**不随 lane 数增长**（核心判据 · 派生上界）', async () => {
+  const spy = instrumentBatchReads([fileOne, fileFive, fileEight]);
   try {
-    spy.reset();
-    await gateStatusTool.execute({ batchId: 'b-one', session: S }, {});
-    const oneLaneReads = spy.hits(fileOne);
+    // lane 数**由批面自身派生**（不是常数）：派生上界要用它表达"批级优于逐 lane"，而不是写死"≤2 次"
+    const laneCountOf = (batchId) => Object.keys(store.readBatch(S, batchId).lanes).length;
+    const measure = async (batchId, file) => {
+      spy.reset();
+      await gateStatusTool.execute({ batchId, session: S }, {});
+      return spy.hits(file);
+    };
+    const oneLaneReads = await measure('b-one', fileOne);
+    const fiveLaneReads = await measure('b-five', fileFive);
+    const eightLaneReads = await measure('b-eight', fileEight);
 
-    spy.reset();
-    await gateStatusTool.execute({ batchId: 'b-five', session: S }, {});
-    const fiveLaneReads = spy.hits(fileFive);
-
-    // 成对断言：两次读数必须相等 —— 相等即「与 lane 数解耦」；不相等说明仍在 O(N) 放大
+    // ① 解耦（跨三个 lane 数）：读数必须相等 —— 相等即「与 lane 数解耦」；不等说明仍在 O(N) 放大
     assert.equal(fiveLaneReads, oneLaneReads,
       '1 lane 与 5 lane 的批文件读盘次数必须相等（解耦）；差异 = 仍在逐 lane 读批');
-    // 绝对上界：不得随 lane 数线性增长（工具自身 1 次 readBatch + 批级单点 1 次 = 2）
-    assert.ok(fiveLaneReads <= 2, '列举路径读盘应 ≤2 次（工具 readBatch + 批级单点），实测 ' + fiveLaneReads);
+    assert.equal(eightLaneReads, oneLaneReads,
+      '1 lane 与 8 lane 的批文件读盘次数必须相等（合法新增 lane 不得假红）；实际='
+      + JSON.stringify({ oneLaneReads, fiveLaneReads, eightLaneReads }));
+
+    // ② 【本批改造 F06】原判据 `assert.ok(fiveLaneReads <= 2, …)` 的 `2` 是**实现内部步骤数**
+    //    （工具自身 readBatch + 批级单点 = 2）：实现合法多加一次批级读（如加缓存校验）即假红，
+    //    而这个数也不表达本用例的主题（"批级优于逐 lane"）。改为**派生上界**：
+    //    批级列举的读盘必须**少于**该批的 lane 数 —— lane 数即改前逐 lane 形态的读盘量
+    //    （G5P1-1 已实测「逐 lane 外壳读数 = lane 数」）。期望值来自另一处已声明的量，不落任何新常数。
+    //    ⚠ 只在 lane 数足以容纳固定成本的两批上判（b-five / b-eight）：1 lane 的批里"批级"本就不比逐 lane 便宜，
+    //      不把它算进上界，避免把"实现多加一次批级读"变成假红（合法演进必须保持绿）。
+    for (const [batchId, reads] of [['b-five', fiveLaneReads], ['b-eight', eightLaneReads]]) {
+      const laneCount = laneCountOf(batchId);
+      assert.equal(reads < laneCount, true,
+        batchId + '：批级列举读盘（' + reads + '）必须少于该批 lane 数（' + laneCount + '）'
+        + '= 逐 lane 形态的读盘量（对照见 G5P1-1）');
+    }
   } finally { spy.restore(); }
 });
 

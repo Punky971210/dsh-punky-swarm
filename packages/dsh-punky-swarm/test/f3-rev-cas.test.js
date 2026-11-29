@@ -317,20 +317,18 @@ test('T-1 归档写面已归一：归档推进 rev 且经 commitBatch（原 D-2 
   // ③ 归档**必须经 commitBatch**（hook 计数增 1）⇒ 参与 CAS 比对
   assert.equal(commitCalls, callsBefore + 1, '归档写必须经过 commitBatch（参与 CAS 比对）');
 
-  // 结构面（反向）：`atomicWrite` 只允许出现在 `writeBatchJson` 单点的**缺省回退**里（恰 1 处），
-  //   且文件内必须引用注入的 `commitBatch`。
-  const archiveSrc = fs.readFileSync(path.join(PKG_ROOT, 'lib', 'state', 'archive.js'), 'utf8');
-  assert.ok(archiveSrc.includes('commitBatch'), '结构面：归档须接线 commitBatch（经注入）');
-  // P4-b 不可改造（Leader 裁定）：期望值来自**源码形态**（"唯一实现/单点定义"契约），匹配结果只有次数、无身份面；
-  //   map 出身份即原文 = 第二真源，matchAll 位置仍是运行时 ⇒ 保留计数。
-  // 【2026-11-17 · S6 结案】原「`writeBatchJson(` 出现 ≥2 次」的源码计数断言**已删除**。依据：
-  //   `archive.js` 的两个写点（`recordFailure` :103 / `archiveBatch` :142）**都已被行为覆盖** ——
-  //   `test/archive.test.js` A4 先造 `artifacts dir missing` 逼出失败写（断言 `archive.failed` 落盘），
-  //   再补齐产物重试走成功写（断言 `archive.done`）。
-  //   且下面「`atomicWrite(` 直写恰 1 处」这条**已足以**拦住「某处改回直写」：一旦绕过 `writeBatchJson`，
-  //   该计数即变 2 ⇒ 本断言红。⇒ S6 与既有断言重复，删。
-  assert.equal((archiveSrc.match(/atomicWrite\(batchFileOf\(/g) ?? []).length, 1,
-    '结构面：atomicWrite 直写只允许 1 处（= writeBatchJson 的未注入回退），不得散落在两个写点');
+  // ── 结构面（源码文本）断言：已按用户 2026-11-16 已裁规则清除（2026-11-29 · TA-F07）──────
+  // 【结案登记】原两处读 `lib/state/archive.js` 源码文本的断言已删除：
+  //   ① `assert.ok(archiveSrc.includes('commitBatch'))`（「归档须接线 commitBatch」）
+  //   ② `assert.equal((archiveSrc.match(/atomicWrite\(batchFileOf\(/g) ?? []).length, 1, …)`
+  //      （「atomicWrite 直写只允许 1 处」）
+  // 等价行为面**就在上面两行**，且是同一批次的同一事实：
+  //   · :316 `afterArchive.__rev === revBefore + 1` —— 归档写**确实推进了 rev**；
+  //   · :318 `commitCalls === callsBefore + 1` —— 归档写**确实经过注入的 commitBatch**。
+  //   `commitBatch` 是**注入面**：只要归档路径绕过它去直写 `atomicWrite`，rev 就不会被 CAS 逻辑
+  //   推进、hook 计数也不会 +1 ⇒ ① ② 两条要防的「某处改回直写」在上两行**必红**，
+  //   源码文本计数因此不提供任何额外保护（且它对「换个变量名/多一层包装」还会假红）。
+  //   ⚠ V2b 两侧读数（改文本不红 / 抽掉 commitBatch 注入 ⇒ 上两行必红）见 `exec/workset-d.md`。
 });
 
 // ── 反证：CAS 退化 / 回写缺失 ⇒ 上述判据必须变红（临时副本，仓库零改动）──────────
