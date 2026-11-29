@@ -179,7 +179,8 @@ cd packages/dsh-punky-swarm && npm run fragility:selftest      # ⇒ exit=1
 
 **对照组**（证明与 2026-11-16 归档动作无关）：在 `HEAD` = `08d23fb` 的干净 worktree 上跑同一命令，得到**完全相同**的读数与 exit=1。
 
-**根因**：`SP-5` 样本的内联文本是（**修复前**原文；样本本身已于 2026-11-16 换成 `lib/engine/dispatch.js:78`，见 §5.3 步 4 与 `scripts/audit/fragility.mjs` 的 `SP-5` 项）：
+**根因**：`SP-5` 样本的内联文本是（**修复前**原文；样本本身已于 2026-11-16 换成 `lib/engine/dispatch.js:78`，见 §5.3 步 4 与 `scripts/audit/fragility.mjs` 的 `SP-5` 项）
+⇒ **下方代码块内那条 `1333-1335` 的 `lib/engine/dispatch.js` 引用是「修复前原状」的历史锚（该文件现 **79** 行、行号已越界），逐字保留以与 `SP-5` 样本同文，不是活引用、勿据此回查**：
 
 ```
 //   **不是**失败也不是成功；上层（`lib/engine/dispatch.js:1333-1335`）据此**不写 member.dispatch**

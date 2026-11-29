@@ -45,7 +45,7 @@
 
 **⇒ 教训**：判「断言是否可证伪」**必须按层分别判断**，不能用「单点那一瞬的读数」代表整条用例。
 
-**⇒ 附带定位（不随回退丢失）**：冻结的变异注入点 C1 **不可达**，根因 = `config-watch.js:216-221` 对同值内容 `changed.length===0` 即 `return` ⇒ `onChange` 不触发 ⇒ `applyConfigChange` 不执行。后续做同类变异须选「能产生 onChange 且不动 watch 生效面」的面。
+**⇒ 附带定位（不随回退丢失）**：冻结的变异注入点 C1 **不可达**，根因 = `lib/hot/config-watch.js:216-221` 对同值内容 `changed.length===0` 即 `return` ⇒ `onChange` 不触发 ⇒ `applyConfigChange`（定义点 `lib/hot/config-watch.js`）不执行。后续做同类变异须选「能产生 onChange 且不动 watch 生效面」的面。
 
 ## 三、已知问题（2 项，不阻断）
 
@@ -96,7 +96,7 @@
 
 | 编号 | 内容 | 为何不在本波 | 触发条件（满足即重启评估） |
 | --- | --- | --- | --- |
-| `REG-1` | `family` 缺枚举校验：`attachRegistry`（`fragility.mjs:910-927`）只判 `if (!family)`，不校验是否属 `FAMILY_NAME`（`:57-63`）那 5 个合法值 ⇒ `family:"F-listt"`（拼错）/`"f-list"`（小写）既不豁免命中、也不进 `invalid[]`/`conflictKeys`，两面静默。另：上一批加的 `.trim()` 使 `" F-list "` 生效（`punky-fragility-diagnostics-20261125` 的 gap-list `G-1`） | 计划外项，必要性判低 | 登记表出现第一条**非枚举**族名（含纯空白/前后空白/大小写变体）；或 `fragility --check` 出现「红了但说不出为什么」的实例 |
+| `REG-1` | `family` 缺枚举校验：`attachRegistry`（`scripts/audit/fragility.mjs:910-927`）只判 `if (!family)`，不校验是否属 `FAMILY_NAME`（同文件 `:57-63`）那 5 个合法值 ⇒ `family:"F-listt"`（拼错）/`"f-list"`（小写）既不豁免命中、也不进 `invalid[]`/`conflictKeys`，两面静默。另：上一批加的 `.trim()` 使 `" F-list "` 生效（`punky-fragility-diagnostics-20261125` 的 gap-list `G-1`） | 计划外项，必要性判低 | 登记表出现第一条**非枚举**族名（含纯空白/前后空白/大小写变体）；或 `fragility --check` 出现「红了但说不出为什么」的实例 |
 | `REG-2` | `loadRegistry`（`:879-887`）的 `catch` 把「文件不存在」与「JSON 解析失败」合并成 `present:false`，而 `registry.present` 仅在 `--json`（`:1102`）输出、`humanReport` 无提示 ⇒ 坏表被当空表，已登记命中全变未登记 | 同上 | 出现一次「登记表解析失败但无人察觉」的实例；或 `--registry` 被外部脚本传错路径引发误判 |
 | `REG-3` | 仓根 `.openviking/`（宿主记忆插件写入的本地配置，含 `peer.id` 与 recall 参数，**无密钥**）未进 `.gitignore`，一次 `git add -A` 会误提交 | 仓务，混进计划批会污染改动面 | 已随 Wave 1（`punky-wave1-declaration-20261125`）作为仓务附加项落地；一行 `.gitignore` |
 
@@ -195,8 +195,8 @@
 | 面 | 读数（2026-11-28 当场实跑，仓 HEAD `9421bdb`） |
 | --- | --- |
 | 符号面 | `RE_SPAWN` 全仓 **0 命中**（`lib/**`、`test/**`、`scripts/**`）⇒ 原判据本体已不存在 |
-| 活体量具面 `child_process` 站点 | `scripts/dev/**` 3 个 import 站点 + 3 个调用点（`baseline-capture.mjs:484`、`test-chain.mjs:635`、`probe-clean-import.mjs:132`），**全部** `process.execPath` + argv 形态；`scripts/audit/**` = **0** |
-| 原判据针对的形态 | `shell: true` **0 处实码**（2 处命中均为**禁止性注释**：`baseline-capture.mjs:468`、`test-chain.mjs:75`）；`execSync` **0**；`execFileSync` **0**；shell 动词（`'grep'`/`'rg'`/`findstr`/`Select-String`/`git grep`）**0**；`git` 调用 **0** |
+| 活体量具面 `child_process` 站点 | `scripts/dev/**` 3 个 import 站点 + 3 个调用点（`scripts/dev/baseline-capture.mjs:484`、`scripts/dev/test-chain.mjs:635`、`scripts/dev/probe-clean-import.mjs:132`），**全部** `process.execPath` + argv 形态；`scripts/audit/**` = **0** |
+| 原判据针对的形态 | `shell: true` **0 处实码**（2 处命中均为**禁止性注释**：`scripts/dev/baseline-capture.mjs:468`、`scripts/dev/test-chain.mjs:75`）；`execSync` **0**；`execFileSync` **0**；shell 动词（`'grep'`/`'rg'`/`findstr`/`Select-String`/`git grep`）**0**；`git` 调用 **0** |
 | 残留形态去向 | 仅存于**退役量具** `scripts/_archive/scripts-cleanup-20261116/`（`gates.mjs:104,123`、`tool-face-count.mjs:81,84` 的 `execFileSync('git', …)`），且 `_archive` **未接入任何活体链路** |
 
 **判定依据（三条合一，缺一不可）**：① 符号消失 ∧ ② 形态在活体面零命中 ∧ ③ 残留形态已离线到 `_archive` 且未接线。
@@ -209,7 +209,7 @@
 | 项 | 内容 |
 | --- | --- |
 | 可重跑命令 | `Get-ChildItem scripts/dev,scripts/audit -File -Filter *.mjs -Recurse \| Select-String -Pattern 'shell\s*:\s*true\|execSync\|execFileSync'` |
-| 期望读数 | 仅 2 条命中且**均为注释行**（`baseline-capture.mjs:468`、`test-chain.mjs:75`）；实码 **0** |
+| 期望读数 | 仅 2 条命中且**均为注释行**（`scripts/dev/baseline-capture.mjs:468`、`scripts/dev/test-chain.mjs:75`）；实码 **0** |
 | 对照组（证明命令能检出该形态，非空扫） | 同一命令对 `scripts/_archive/scripts-cleanup-20261116/tool-face-count.mjs` ⇒ 命中 `execFileSync('git', …)`（**≥1**） |
 | 机检化状态 | **未落 `test/` 用例**（本批判「已解决 ⇒ 只改措辞、不硬造改动」）：替代覆盖以「0 命中读数 + 对照组」形式登记于本行。要机检化时建议落 `test/tooling-no-shell.test.js`，判据 = 上述三条 + 同款 `_archive` 对照组（禁写死命中数） |
 

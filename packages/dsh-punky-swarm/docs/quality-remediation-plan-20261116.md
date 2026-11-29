@@ -48,7 +48,7 @@
 
 > 目标项目：`D:\dsh\Punky-multi-agent-engine`（包 `packages/dsh-punky-swarm`），HEAD `08d23fb`，分支 `refactor/quality-20261108`，v0.6.1。
 > 本文是**施工方案**，不是方向规划。方向见 `punky-maintenance-plan-20261116.md`。
-> 侦查方式：只读。行数一律用 `node -e` 统计（PowerShell `Get-Content` 在本机少算约 20% 行，见 §5.3）。
+> 侦查方式：只读。行数一律按**唯一口径**统计（`\n` 计数 + 末尾无换行时 +1；等价手工 `(Get-Content -Encoding UTF8 <f>).Count`，见 `docs/criteria-ledger.md` §4.4）；**禁用** `text.split('\n').length`（恒 = 唯一口径 + 1）与 `Get-Content <f> | Measure-Object -Line`（= 非空行）。
 
 ---
 

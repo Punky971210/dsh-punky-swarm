@@ -156,7 +156,7 @@
 
 本轮按规范条款重判，**没有发现**以下形态，故不列候选：
 
-- **恒真断言（tautology）**：`baseline` 的 `tautologies` 指标实测为 0（`command-exec.test.js:477` 另有单文件 = 0 断言）。
+- **恒真断言（tautology）**：`baseline` 的 `tautologies` 指标实测为 0（`test/command-exec.test.js:477` 另有单文件 = 0 断言）。
 - **「测试件检验文档内容」**：除 `comfyui-glue` 的显式防漂移设计外，0 例。本仓的文档检查都是防漂移用途，属正当。
 - **脆性数值断言**（浮点 / 时间戳硬编码）：上一轮抽样 12 例已判 0 违规，本轮未发现新增。
 

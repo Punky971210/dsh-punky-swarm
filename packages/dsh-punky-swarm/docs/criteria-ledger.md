@@ -45,7 +45,7 @@
 |---|---|---|---|---|---|---|---|---|
 | A1 | `npm test` 主体 | `test/*.test.js` **283 文件** @`e5beb63`；用例四项**只在本文件 §四 的读数块给出**（唯一出处，勿在此另写快照）。历史：`281 文件 / 2542 用例（pass 2537 · fail 0 · skipped 1 · todo 4）@`1a8b736` + 批 `punky-guard-machine-20261128`。**一律复算取命令现值、勿追写快照**；唯一 skip 是 `L5 AC-T5` 设计内未武装 | `npm test` → CI `Run tests` | **部分**：60/273 文件（22.0%）含对照组或变异可达性构造（词面判定，非逐条核实）——⚠ **该比例与分母按 273 文件时计，此后文件数已多轮增长（现树见 E1 行），比例从未重算**。其余文件为「构造输入→断言输出」的直接断言，**没有自证会变红** | `npm test` 红 / CI 红 | 逐条未核（283 文件不可能逐条读）。**已知的假面来自 J 族**（源码文本断言、数量断言），不来自行为断言主体 | 行为断言（主体） | 保留。**不要**为覆盖率好看而给每个用例补「变异自证」——那会把测试量再翻一倍 |
 | A2 | `evidence-guard` | `scripts/evidence-guard.mjs` 710 行（`(Get-Content -Encoding UTF8 scripts/evidence-guard.mjs).Count`，@`e5beb63`） | `npm test` **末尾钩子** | **有，且是全仓最强的**：`RED-1`~`RED-4` 反伪造构造、`L3-AC-2b 变①` 空目标集必须 RED、`变⑥` 正负同口径、`对照组：无 env 时结论为 RED`（`test/test-evidence-guard.test.js:375`） | `npm test` 红 | **是**：A/B 两侧均**运行期计算**（`A=273` / `B=273` 实测），不写死期望值；`S1/S2` 自校验 | 覆盖完整性判据 | 保留。这是本仓唯一「判据自身有对照组」的范本，其他判据应照此写 |
-| A3 | `baseline 棘轮` | `baselines/run-baseline.json` + `test/test-baseline.test.js` | `npm test` | **有**：`baseline-snapshot-cli.test.js:236` 断言 `RED：用例数低于基线` 这条 stderr，即证明该判据会红；本会话实测过一次真红（删 1 条断言 ⇒ 5 项全红） | `npm test` 红 | **是**：读数由 `baseline-snapshot-core` 现算，非写死 | 数量断言（棘轮，**绑定"禁静默删断言"这一功能**） | 保留。本条是「数量断言**绑定功能**」的合法范例——它绑定的是治理功能本身 |
+| A3 | `baseline 棘轮` | `baselines/run-baseline.json` + `test/test-baseline.test.js` | `npm test` | **有**：`test/baseline-snapshot-cli.test.js` 的 `cli-9 B-13` 用例断言 `RED：用例数低于基线` 这条 stderr（`assert.match(r.stderr, /RED：用例数低于基线/)`），即证明该判据会红；本会话实测过一次真红（删 1 条断言 ⇒ 5 项全红） | `npm test` 红 | **是**：读数由 `baseline-snapshot-core` 现算，非写死 | 数量断言（棘轮，**绑定"禁静默删断言"这一功能**） | 保留。本条是「数量断言**绑定功能**」的合法范例——它绑定的是治理功能本身 |
 | A4 | CI `gen-root-pkg --check` | `scripts/gen-root-pkg.mjs` | CI（**本地不跑**） | **有**：漂移时打印前 20 行差异并 exit 1（`ci.yml` 注释原文）；**是否跑过真红**＝未核 | CI 红 | **是**：比对派生层与真源 | 结构断言 | 保留。注意本地可绕过（V-3 可绕过面） |
 | A5 | CI `fragility --check` | `scripts/audit/fragility.mjs` 1699 行（`(Get-Content -Encoding UTF8 scripts/audit/fragility.mjs).Count`，@`e5beb63`） | CI（**本地不跑**，需手跑 `npm run fragility:check`） | **有**：`--selftest` 正样本 13/13 · 负样本 5/5 · 干扰项 7/7；2026-11-28 实测 `--check` **退出码 0**（未登记 P1 = 0）—— 原先那 4 条存量 `F-line stale-missing` 已由同批**改造夹具**消除（`test/provider-facade-guard.test.js` 的合成夹具路径改运行期拼接，断言面不减少、`fragility-registry.json` 未动）；⚠ **`exit 0` 不是恒真**：未登记 P1 > 0 时仍 `exit 1`（可达构造 = 新增任一未登记 P1；历史读数「4 条存量 ⇒ exit 1」见批 `punky-r-fixup-20261128` 的 `plan/fixup-spec.md`），**且禁以「批量登记清零」代替改造缺陷**（见 §1.2 B1 行）；「改一条已登记行 ⇒ 旧机制必红、新机制仍绿」的对照仍成立 | CI 红（本地红只有人主动跑） | **是**：blocking = 未登记 P1 命中数，实算 | 结构断言 + 登记豁免 | 保留。⚠ 本地可绕过面见 V-3 |
 | A6 | CI 前置（两条，**不是判据**） | `Install dependencies` / `Seed real-home fixture` | CI | — | — | — | 环境前置 | 记录在案，避免被当成「已检查」的条目 |
@@ -67,10 +67,10 @@
 |---|---|---|---|---|---|---|---|
 | C1 | 基线 CLI | `baseline-snapshot.mjs` 243 + `-core.mjs` 470（逐文件 `(Get-Content -Encoding UTF8 <f>).Count`，@`e5beb63`） | 有（见 A3） | `npm test` 红 | 是 | 数量断言 | 保留 |
 | C2 | 规格记账门 | `check-spec-accounting.mjs` 149（同上命令法，@`e5beb63`） | 未核 | `npm test` 红 | 是（核对 plan 派下的规格检查是否在验收里有读数或显式记未执行） | 文档检查 | 保留 |
-| C3 | 词表计数 | `check-vocab-counts.mjs` 266 | 未核 | `npm test` 红（3 个 test） | **是，且是本仓自指判据的范本**：两侧**运行期**核算，本件不写任何期望码数 | 自指判据 | 保留。这条是「不写期望值」的正面样本 |
-| C4 | 读数一致性 | `readings-consistency.mjs` 665 | 未核 | `npm test` 红（2 个 test） | 是（runner 与 guard 的用例数恒等式） | 数量断言 | 保留 |
-| C5 | 事件重放校验 | `replay-verify.mjs` 228 | 未核 | `npm test` 红 | 是（裁决逻辑在纯函数，CLI 是薄壳） | 行为断言 | 保留 |
-| C6 | 安装三面自检 | `selfcheck-install.mjs` 205 | **有**：CI 专门 `Seed real-home fixture` 作前置，注释写明「不预置 ⇒ 守卫空转」 | `npm test` 红 | 是 | 结构断言 | 保留。这条的对照组设计值得抄：**为了让守卫非空转而预置前置**，比「无前置就跳过」强 |
+| C3 | 词表计数 | `scripts/check-vocab-counts.mjs` **266** 行（`(Get-Content -Encoding UTF8 scripts/check-vocab-counts.mjs).Count`，@`766042a`） | 未核 | `npm test` 红（3 个 test） | **是，且是本仓自指判据的范本**：两侧**运行期**核算，本件不写任何期望码数 | 自指判据 | 保留。这条是「不写期望值」的正面样本 |
+| C4 | 读数一致性 | `scripts/readings-consistency.mjs` **665** 行（`(Get-Content -Encoding UTF8 scripts/readings-consistency.mjs).Count`，@`766042a`） | 未核 | `npm test` 红（2 个 test） | 是（runner 与 guard 的用例数恒等式） | 数量断言 | 保留 |
+| C5 | 事件重放校验 | `scripts/replay-verify.mjs` **228** 行（`(Get-Content -Encoding UTF8 scripts/replay-verify.mjs).Count`，@`766042a`） | 未核 | `npm test` 红 | 是（裁决逻辑在纯函数，CLI 是薄壳） | 行为断言 | 保留 |
+| C6 | 安装三面自检 | `scripts/selfcheck-install.mjs` **205** 行（`(Get-Content -Encoding UTF8 scripts/selfcheck-install.mjs).Count`，@`766042a`） | **有**：CI 专门 `Seed real-home fixture` 作前置，注释写明「不预置 ⇒ 守卫空转」 | `npm test` 红 | 是 | 结构断言 | 保留。这条的对照组设计值得抄：**为了让守卫非空转而预置前置**，比「无前置就跳过」强 |
 | C7 | 安装冒烟 | `smoke-install.mjs` 585 | 未核 | `npm test` 红 | 是 | 行为断言 | 保留 |
 | C8 | 夹具重复度 | `audit/dup-similarity.mjs` 231 | 未核 | `npm test` 红（2 个 test） | 是（同函数名顶层定义两两比函数体） | 结构断言 | 保留 |
 
@@ -153,34 +153,32 @@ npm test                                      # ⇒ 见下方「用例四项」
 
 | 项 | 读数 | 取值时点与命令 |
 |---|---|---|
-| `test/*.test.js` 文件数 | **283** | `@e5beb63`；`(Get-ChildItem test -Recurse -File -Filter *.test.js).Count` ⇒ 283（历史：281 @`1a8b736`；282 是批 `punky-guard-machine-20261128` 交付树时点） |
-| `npm test` tests | **2565** | 本批实测（见下「取值口径」）；`npm test` 的 TAP 汇总行 |
-| pass | **2560** | 同上 |
-| fail | **0** | 同上 |
-| skipped | **1** | 同上（唯一 skip = `L5 AC-T5` 设计内未武装） |
-| todo | **4** | 同上 |
+| `test/*.test.js` 文件数 | **284** | `@766042a`；`(Get-ChildItem test -Recurse -File -Filter *.test.js).Count` ⇒ 284（历史：283 @`e5beb63`；281 @`1a8b736`；282 是批 `punky-guard-machine-20261128` 交付树时点） |
+| `npm test` tests | **2573** | `@766042a` 干净树实测（见下「取值口径」）；`npm test` 的 TAP 汇总行 `ℹ tests 2573` |
+| pass | **2568** | 同上（`ℹ pass 2568`） |
+| fail | **0** | 同上（`ℹ fail 0`） |
+| skipped | **1** | 同上（`ℹ skipped 1`；唯一 skip = `L5 AC-T5` 设计内未武装） |
+| todo | **4** | 同上（`ℹ todo 4`）；`2568 + 1 + 4 = 2573` 自洽 |
 
-> **取值口径（必须连这句一起引用）**：`npm test` 读数取自**「`e5beb63` ＋ 同批 `e2-wiring` 未提交改动」的工作树**（本 lane 开工后该 lane 在同一工作树内新增了 `test/governance-assembly-mount.test.js` 与 `lib/guard/assembly-state.js`）。
-> 其 `tests` 段 exit 0、`fail` = 0；**段 2 `evidence-guard` exit 1 归 `e2-wiring` 写域**（新测试文件不在 `scripts/evidence-guard.mjs` 的文件登记面），与本台账无关。
-> 上一版记 `2510 / pass 2502 / fail 0 / skipped 4`（@`f47e843`）——那是**历史读数**，已由本表取代。
+> **取值口径（必须连这句一起引用）**：四项取自 **`@766042a` 的干净树**（`git status --porcelain` = **0 行** ⇒ 读数**就是**该 commit 读数，即 `AC-10′` 的**形态甲**）；命令 `npm test`（六段，`READOUT.exitCode` = 0）。
+> 历史：上一版记 `2565 / pass 2560 / fail 0 / skipped 1 / todo 4`（「`e5beb63` ＋ 同批 `e2-wiring` 未提交改动」的工作树时点，含段 2 `evidence-guard` exit 1）；再上一版记 `2510 / pass 2502 / fail 0 / skipped 4`（@`f47e843`）。两者均为**历史读数**，已由本表取代。
 
-### 4.2 规模与比例（`node scripts/asset-ratio.mjs --json`，@`e5beb63`）
+### 4.2 规模与比例（`node scripts/asset-ratio.mjs --json`，@`766042a`）
 
 | 面 | 文件 | 行数 | 相对 `lib/` |
 |---|---|---|---|
-| `lib/`（生产，`lib/**/*.js`） | **210** | **40899** | 1.000 |
-| `test/`（判据，含 23 个 helper） | **306** | **74963** | 1.833 |
-| `scripts/`（在役，排除 `_archive`/`out`） | **31** | **13130** | 0.321 |
-| 判据合计 | **337** | **88093** | **2.154** |
-| 生产占比 | — | — | **31.7%** |
+| `lib/`（生产，`lib/**/*.js`） | **211** | **41140** | 1.000 |
+| `test/`（判据，含 23 个 helper） | **307** | **75278** | 1.830 |
+| `scripts/`（在役，排除 `_archive`/`out`） | **31** | **13146** | 0.320 |
+| 判据合计 | **338** | **88424** | **2.149** |
+| 生产占比 | — | — | **31.8%** |
 
-⚠ 若在**当前工作树**（含 `e2-wiring` 未提交件）重跑，会得到 `211 / 41140` · `307 / 75278` · `31 / 13146` · `338 / 88424` · `2.149` · `31.8%` ——
-那是**工作树瞬时值，不是基线**，不可作 `@commit` 读数。两者必须显式区分。
-
-> ⚠ **本批自身的改动也会推动现值**（必须提前说清，免得下一批把它当新错误）：本批为消除伪机制断言，在
-> `scripts/asset-ratio.mjs` 与 `scripts/baseline-snapshot-core.mjs` 各加了一段护栏注释 ⇒ **`scripts` 行数会高于 `@e5beb63` 基线的 13130**
-> （落地后实测 **13146**，+16）。同理 `e2-wiring` 新增 `lib/guard/assembly-state.js` ⇒ `lib` 文件数 210→211。
-> ⇒ **本批合并后必须复算一次**（`node scripts/asset-ratio.mjs --json`），届时上表整体刷新；在那之前，上表就是 `@e5beb63` 的真值。
+> **历史（`@e5beb63`，保留为对照、不是现值）**：`210 / 40899` · `306 / 74963` · `31 / 13130` · `337 / 88093` · `2.154` · `31.7%`。
+> **差额逐项归因到 `e5beb63..766042a` 的提交集**（`git diff --numstat e5beb63 766042a -- lib test scripts`）：
+> `lib` **+241** = 新增 `lib/guard/assembly-state.js` 153 ＋ `lib/guard/{index,wiring,write-path-guard}.js` 净 +42 ＋ `lib/panel/{api,surface}.js` 净 +46（文件 210→211）；
+> `test` **+315** = 新增 `test/governance-assembly-mount.test.js`（文件 306→307）；
+> `scripts` **+16** = `scripts/asset-ratio.mjs` 净 +2 ＋ `scripts/baseline-snapshot-core.mjs` 净 +14（文件数不变 31）。
+> ⇒ 上表即 `@766042a` 的真值：上述改动**已全部随该 commit 提交**（`git status --porcelain` = 0 行），不存在「未提交件」这一层读数。
 
 ### 4.3 历史读数（`@f47e843`，**保留为对照，不是现值**）
 
