@@ -167,7 +167,7 @@ export function batchOwnerSessionIdsOf(exec, { parentSessionOf } = {}) {
  * @param {any} ctx 宿主上下文
  * @returns {((sessionId: string) => (object|null))|null}
  */
-function hostSessionHeaderLookupOf(ctx) {
+export function hostSessionHeaderLookupOf(ctx) {
   const services = [];
   for (const name of ['agents', 'sessions']) {
     let svc = null;
@@ -178,7 +178,13 @@ function hostSessionHeaderLookupOf(ctx) {
     if (svc === null) {
       try { svc = typeof ctx?.get === 'function' ? ctx.get(name) : null; } catch { svc = null; }
     }
-    if (svc !== null && typeof svc.get === 'function') services.push(svc);
+    // 【2026-11-29 · 生产事故修复】原为 `svc !== null`：`ctx.get(name)` 在**服务不存在**时返回
+    //   `undefined`（不抛错），而 `undefined !== null` 为 `true` ⇒ 下一句 `typeof svc.get` 对
+    //   undefined 读属性，抛 `Cannot read properties of undefined (reading 'get')`。
+    //   该错误由 `guard/index.js#mount` 的 catch 兜住 ⇒ 整条 governance hook 变成 inert，
+    //   写路径护栏与工具禁令**全部不装配**（日志只留一行 `mount-failed`，无 stack）。
+    //   ⇒ 改用宽松不等（同时滤掉 null 与 undefined）。
+    if (svc != null && typeof svc.get === 'function') services.push(svc);
   }
   if (services.length === 0) return null;
   return (sessionId) => {

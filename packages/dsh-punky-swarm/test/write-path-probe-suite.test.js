@@ -47,6 +47,7 @@ import {
   writePathScopeOf,
   writePathPreDecision,
   installWritePathGuard,
+  hostSessionHeaderLookupOf,
 } from '../lib/guard/write-path-guard.js';
 import { matchToolBan } from '../lib/guard/tool-ban.js';
 import { SUITE_TOOLS } from '../lib/engine/suite.js';
@@ -387,4 +388,53 @@ test('E2-14 mcp__* 前缀行存在且唯一（防「前缀行变成万能挡箭�
   assert.equal(prefixRows.length > 0, true, 'MCP 前缀行须存在');
   assert.equal(new Set(prefixRows.map((r) => r.tool)).size, 1, '前缀行只允许一个形态');
   assert.equal(isClassifiedTool('mcp__any__tool'), true, '任意 mcp__ 工具须被前缀行归类');
+});
+
+// ══ E2-15 · 服务缺席不得让 mount 抛错（2026-11-29 生产事故回归）══════════════════════════
+//
+// ## 事故现象（真机日志原文）
+//
+//   `[governance] inert(warn): mount-failed: Cannot read properties of undefined (reading 'get')`
+//
+// 该错误由 `lib/guard/index.js#mount` 的 catch 兜住 ⇒ **整条 governance hook 变 inert**：
+// 写路径护栏与工具禁令全部不装配，线上「零拦截」。日志只有一行、无 stack，所以存活了约 17 小时
+// （2026-11-28T06:27 起，期间所有治理面静默失效）才被 audit 从「收据 boot 后 0 条」反查出来。
+//
+// ## 根因
+//
+//   `hostSessionHeaderLookupOf` 原写 `if (svc !== null && typeof svc.get === 'function')`：
+//   `ctx.get('agents')` 在**服务不存在**时返回 `undefined`（**不抛错**），而 `undefined !== null`
+//   为 `true` ⇒ 下一句 `typeof svc.get` 对 undefined 读属性 ⇒ 抛错。
+//   注意上一句的 `try/catch` 只包住 `ctx.get(name)` 调用本身，**包不住这次属性读**。
+//
+// ## 判据
+//
+//   四种「服务取不到」的形态都必须**返回 null 且不抛**：`get` 恒返 undefined / 无 `get` /
+//   返 null / 混合。任一抛错即回归。
+test('E2-15 服务缺席（ctx.get 返回 undefined）不得让 header lookup 抛错', () => {
+  const shapes = [
+    ['ctx.get 恒返 undefined', { get: () => undefined }],
+    ['ctx 无 get 方法', {}],
+    ['ctx.get 恒返 null', { get: () => null }],
+    ['agents=null / sessions=undefined', { get: (n) => (n === 'agents' ? null : undefined) }],
+    ['直取为 undefined 且 get 返 undefined', { agents: undefined, sessions: undefined, get: () => undefined }],
+  ];
+  for (const [label, ctx] of shapes) {
+    let threw = null;
+    try {
+      const lookup = hostSessionHeaderLookupOf(ctx);
+      assert.equal(lookup, null, label + '：取不到任何服务时必须返回 null（而不是抛错或交出半个函数）');
+    } catch (e) {
+      threw = String(e?.message ?? e);
+    }
+    assert.equal(threw, null,
+      label + '：**不得抛错** —— 抛错会被 mount 的 catch 吞成 inert，整条治理面静默失效。实际抛：' + threw);
+  }
+
+  // 对照组：服务在位时必须真的能用（证明上面的 null 是「取不到」而非「函数恒返 null」）
+  const fakeSvc = { get: (id) => (id === 's1' ? { header: { id: 's1' } } : undefined) };
+  const lookup = hostSessionHeaderLookupOf({ get: () => fakeSvc });
+  assert.equal(typeof lookup, 'function', '服务在位时必须交出 lookup 函数');
+  assert.deepEqual(lookup('s1'), { id: 's1' }, '服务在位时必须能解析出 header');
+  assert.equal(lookup('nope'), null, '查不到的会话返回 null');
 });
