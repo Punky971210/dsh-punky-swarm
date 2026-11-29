@@ -136,10 +136,16 @@ const EXPLICIT_ROWS = Object.freeze([
     reason: '同上；bash 侧的表内条目历史缺口由 tool-ban 的 shell 工具名族归一补上（非本表职责）',
     evidence: 'lib/guard/tool-ban.js#SHELL_TOOL_FAMILY；p1 §④ G-3（bash 旁路实测）',
   },
+  // 【洞 A 修复 · 批 punky-r1-and-holes-20261129 · lane e1-holes】本行的 `defer` 此前是**空头委托**：
+  //   委托对象在「名字侧」（`SHELL_TOOL_FAMILY` 不含 `terminal_send`）与「取参侧」（只读 `args.command`，
+  //   而本工具载荷键是 `text`）两处都不接 ⇒ 这条写通道实际无人管（p0 P-3 实测 A1/A2 双发 0 违例）。
+  //   已按 A-甲补族 + 逐工具取参键表（`tool-ban.js#SHELL_TOOL_FAMILY` / `#COMMAND_ARG_KEYS`）⇒ 委托已接通。
+  //   残留（**堵不住**，须按其读）：`terminal_send{submit:false}` 分次输入可把一条写命令拆成两次 send，
+  //   任一次都不构成完整命令 ⇒ 单次文本判定天然不覆盖，只能靠 `lane_checkpoint` 的 `git add -A` 事后取证。
   {
     tool: 'terminal_send', face: 'shell-text', pathParams: [], verdict: 'defer',
-    reason: '把命令送进持久终端（间接写通道），委托既有 shell 文本判定面',
-    evidence: 'host:registry（terminal_* 工具组）；p2 §5.1 样本行',
+    reason: '把命令送进持久终端（间接写通道），委托既有 shell 文本判定面；该委托已接通（族归一 + 取参键 text），残留为 submit:false 分次输入',
+    evidence: 'lib/guard/tool-ban.js#SHELL_TOOL_FAMILY（族含 terminal_send）+ #COMMAND_ARG_KEYS（terminal_send → text）；批 punky-r1-and-holes-20261129/lane e1-holes',
   },
   // ③ 进程内拦不住的一条：独立 Node 进程（R-4 / Leader 裁决覆盖 p2 的 defer@root）。
   {

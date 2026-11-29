@@ -86,7 +86,19 @@ export const UNKNOWN_VIOLATION_CODE = 'unknown';
 //   ⇒ 取「入场前展开」这条等价收紧、零结构漂移的落法：收据仍点回原条目 id（L3-W01），
 //     `matchToolBan` 的纯函数行为逐字不变。
 //   逐条枚举而非否定式（R-2）：族成员**显式列出**，不在表内的工具名一律不适用。
-export const SHELL_TOOL_FAMILY = Object.freeze(['pwsh', 'bash', 'ops_bash']);
+//
+// ── 【洞 A · 批 punky-r1-and-holes-20261129 / lane e1-holes】族内补入 `terminal_send` ─────────
+//   缺陷（p0 实测 P-3）：`write-path-policy.js:139-143` 把 `terminal_send` 登为 `verdict:'defer'`
+//   （委托「既有 shell 文本判定面」），而族内没有该名 ⇒ `entry.tool !== name` 一条也匹配不上，
+//   委托对象在**名字侧**就不接 ⇒ 这条写通道今天无人管（探针 A1/A2 双发 0 违例）。
+//   为什么**不**单列 `L3-W02` 条目（p0 的 A-乙）：`test/preset-rules.test.js` P-1b 与
+//   `test/governance-toolban.test.js` R-2 把「l3 恰 1 条、id 集合 = ['L3-W01']」写死，新增条目必红
+//   两处既有结构锁（与前批 bash 旁路的处置同理由）。取 p0 的 A-甲：**改一处常量、零表改动**。
+//   连带行为（如实声明，p0 已列）：族展开对**所有** behavior 面生效 ⇒ L5 的 `wait-sleep` 也一并
+//   展开到 `terminal_send`（终端里段首 sleep / timeout 同样被拒）。这与 L5「等待能力禁用」同向，
+//   属**收紧**而非放宽；只触及等待/休眠面（`npm test` / `Get-ChildItem` / `git status` 等正常终端
+//   调用零影响，见 `test/write-path-hole-a.test.js` 的负控项）。
+export const SHELL_TOOL_FAMILY = Object.freeze(['pwsh', 'bash', 'ops_bash', 'terminal_send']);
 
 /**
  * shell 工具名族归一：把族内某工具名的条目**展开**成同行为面的兄弟条目（入场前准备步骤）。
@@ -95,6 +107,11 @@ export const SHELL_TOOL_FAMILY = Object.freeze(['pwsh', 'bash', 'ops_bash']);
  *   ① 只对 `SHELL_TOOL_FAMILY` 成员生效，其它工具名零变化；
  *   ② 表内**已显式登记**同一 (工具名, 行为面) 时不展开 —— 否则 L5 那种「逐工具登记」的层会被
  *      重复命中成多条拒因（收据 `ruleRefs` 会从 1 条变多条，属悄悄改行为）；
+ *      【洞 A 补充 · 批 punky-r1-and-holes-20261129】「已登记」的口径含**本次已展开出的兄弟条目**。
+ *      为什么必须补：族成员达 4 个、而某行为面的 3 个成员各有一条源条目时，这三条**各自**都会看见
+ *      同一个缺失兄弟 —— 不合并就会把**一条**命令记成 **3 条**拒因（三份 ruleRefs）。
+ *      L3（恰 1 条源条目）不受影响；L5（3 条 wait-sleep 源条目）在族补入新成员后才暴露此点。
+ *      口径仍与 ② 的原意逐字一致：同一 (工具名, 行为面) 在展开结果里**只出现一次**。
  *   ③ 不复制 `id` 之外的任何字段差异：展开条目与源条目除 `tool` 外逐字相同 ⇒ 收据点回**同一条**规则。
  * @param {readonly object[]} entries
  * @returns {object[]} 展开后的新数组（源数组不被修改）
@@ -102,7 +119,13 @@ export const SHELL_TOOL_FAMILY = Object.freeze(['pwsh', 'bash', 'ops_bash']);
 export function expandShellFamilyEntries(entries) {
     if (!Array.isArray(entries) || entries.length === 0)
         return [];
-    const declared = (tool, behavior) => entries.some((e) => e && e.tool === tool && e.behavior === behavior);
+    const pairKey = (tool, behavior) => String(tool) + '\u0000' + String(behavior);
+    // ② 的前置：先按**全表**播种已登记的 (工具名, 行为面)（跨条目比对，与原 `entries.some` 同义）。
+    const present = new Set();
+    for (const entry of entries) {
+        if (entry && typeof entry === 'object')
+            present.add(pairKey(entry.tool, entry.behavior));
+    }
     const out = [];
     for (const entry of entries) {
         out.push(entry);
@@ -113,12 +136,61 @@ export function expandShellFamilyEntries(entries) {
         for (const sibling of SHELL_TOOL_FAMILY) {
             if (sibling === entry.tool)
                 continue;
-            if (declared(sibling, entry.behavior))
+            // ② 的补充：已登记（含本次已展开出）的 (兄弟, 行为面) 不再重复产出。
+            const key = pairKey(sibling, entry.behavior);
+            if (present.has(key))
                 continue;
+            present.add(key);
             out.push(Object.freeze({ ...entry, tool: sibling }));
         }
     }
     return out;
+}
+
+// ── 【洞 A 第二刀 · 同一批同一 lane】逐工具取参键表（`matchToolBan` 取命令文本的唯一入口）──────
+//   为什么必须与族归一成对做（p0 实测 A5/A6 的实证）：族归一解决了「工具名侧不接」，但取参侧原本
+//   只读 `args?.command`；而 `terminal_send` 的载荷键是 `text`（`{sessionId, text, submit}`）⇒
+//   「只补族」的探针 A5 仍 **0 违例**，把参数键改成 `command` 才命中（A6）。
+//   ⇒ 两个缺口缺任一，结果都只是「看起来在拦」的假面。
+//   取值域 = 逐工具**显式列出**（禁否定式兜底）；不在表内的工具名回落 `['command']`，
+//   与改动前的 `args?.command` 逐字同义 ⇒ 其余工具的判定行为**零变化**（K-3 `entry.tool !== name`
+//   逐条匹配语义也未动；本表只回答「这个工具把命令放在哪个键」）。
+//   `terminal_send` 列 `text` 在前、`command` 在后：`text` 是它真实的载荷键；`command` 是别名位
+//   （工具 schema 不认该键 ⇒ 读它只会**更严**，不会放过任何真实写通道）。
+//   语义边界（两条）：
+//   ① 候选逐个判、任一命中即拒（fail-closed）—— 同一调用里出现第二个疑似命令载荷时不猜「哪个会被执行」；
+//   ② 一个候选键都不在场时回落 `[undefined]`，与改动前 `judgeBehavior(behavior, args?.command)` 的
+//      入参逐字同义 ⇒ `tool-disabled` 这类「不看参数」的行为面行为不变（L5-K-9 / L5-K-14 照旧成立）。
+export const COMMAND_ARG_KEYS = Object.freeze({
+    pwsh: Object.freeze(['command']),
+    bash: Object.freeze(['command']),
+    ops_bash: Object.freeze(['command']),
+    terminal_send: Object.freeze(['text', 'command']),
+});
+const DEFAULT_COMMAND_ARG_KEYS = Object.freeze(['command']);
+
+/** 取该工具的候选命令键（原型链上的同名键一律不认 —— 只认表内自有键，防 `constructor` 之类的假命中）。 */
+function commandKeysOf(toolName) {
+    if (typeof toolName === 'string' && Object.hasOwn(COMMAND_ARG_KEYS, toolName)) {
+        return COMMAND_ARG_KEYS[toolName];
+    }
+    return DEFAULT_COMMAND_ARG_KEYS;
+}
+
+/**
+ * 取该工具调用的**候选命令文本**（逐工具键表见上方 `COMMAND_ARG_KEYS`）。
+ * 返回值恒为非空数组：无任何候选键在场时回落 `[undefined]`（语义见上方边界 ②）。
+ * @param {string} toolName
+ * @param {unknown} args
+ * @returns {unknown[]}
+ */
+export function commandArgsOf(toolName, args) {
+    if (args === null || typeof args !== 'object')
+        return [undefined];
+    const present = commandKeysOf(toolName)
+        .map((key) => args[key])
+        .filter((v) => typeof v === 'string');
+    return present.length > 0 ? present : [undefined];
 }
 
 // 引号掩码 / 段首 token：单点在 `lib/shell-text.js`（⑤-2 去重后两处共用同一实现）
@@ -182,8 +254,15 @@ export function matchToolBan(entries, exec) {
         // （`expandShellFamilyEntries`，见上方常量注释；不在此处放宽匹配语义）。
         if (entry.tool !== name)
             continue;
-        const verdict = judgeBehavior(entry.behavior, args?.command);
-        if (!verdict.hit)
+        // 命令文本按**工具面**取（洞 A 第二刀，见上方 `COMMAND_ARG_KEYS`）：候选逐个判、任一命中即拒。
+        // 取参键表外的工具名回落 `['command']` ⇒ 与改动前的 `args?.command` 逐字同义。
+        let verdict = null;
+        for (const command of commandArgsOf(name, args)) {
+            verdict = judgeBehavior(entry.behavior, command);
+            if (verdict.hit)
+                break;
+        }
+        if (verdict === null || !verdict.hit)
             continue;
         ruleRefs.push(entry.id);
         const code = typeof entry.code === 'string' && entry.code.length > 0 ? entry.code : (entry.id || UNKNOWN_VIOLATION_CODE);

@@ -10,7 +10,7 @@
     "intent": "让 Agent 写文件默认走 edit / write / str-replace-editor 等在册工具，不经 shell 自建写路径落盘——Windows 下 `>` 重定向与 Set-Content / Out-File 可能写入 GBK 或带 BOM，破坏文件编码头且不可逆",
     "scope": "只拦「修改或写文件」这一类动作：重定向（> / >>）、写文件 cmdlet（Set-Content / Add-Content / Out-File / New-Item / Remove-Item / Move-Item / Copy-Item / Export-Csv…）、落盘参数（-OutFile / find -exec）、段首写命令名（rm / mv / cp / del / mkdir / touch / tee / chmod…）",
     "not_in_scope": "执行 / 构建 / 测试 / 包管理 / 网络一律放行——npm run build（tsc 落盘）、npm test、node x.mjs、git status、Get-ChildItem 均不命中（构建与测试本身要写盘，拦它们会断裂常规开发闭环）",
-    "boundary": "启发式、非沙箱：别名（sc / ni / ri / mi）、脚本文件（pwsh -File x.ps1）、转义参数、编码方式可绕过；「内联解释器写」（node -e fs.writeFileSync / python -c open(w)）首批不覆盖（followup）",
+    "boundary": "启发式、非沙箱：别名（sc / ni / ri / mi）、脚本文件（pwsh -File x.ps1）、转义参数、编码方式可绕过；**引号内命令**类与**内联解释器写**全族均**不覆盖** —— 前者如 Invoke-Expression \"Set-Content -Path f -Value x\"、& \"Set-Content\" -Path f -Value x、powershell -EncodedCommand <b64>（不需 node/python 即可写盘，属「姐姐洞」），后者如 node -e \"require('fs').writeFileSync('f','x')\"、python -c \"open('f','w').write('x')\"，含动态拼 API 名（f['write'+'FileSync']）与 child_process 二次落盘；实测（批 punky-r1-and-holes-20261129 的 plan/probes/probe-hole-b-inline-write.mjs）：判定面漏判 9/11、实测落盘 10/11、硬缺口 8。根因是 lib/shell-text.js#maskQuoted 把引号内文本整段移出判据 ⇒ 「命令作为字符串/数据」的写法一律逃逸，故本面只能**缩小**不能堵死；本批**未做**任何词法收紧（test/p2-single-point.test.js:336 把「judgeFileWriteCommand 对 node -e 判 false」写成结构锁，词法路线必红既有锁）。真堵交 OS 级沙箱 followup（宿主侧端口，不在本仓能力面）。补偿控制 = 事后取证：lane 写落 worktree 后由 lane_checkpoint 的 git add -A 全量 diff 留痕。另 terminal_send{submit:false} 分次输入可把一条写命令拆成两次送达，单次文本判定天然不覆盖。",
     "behavior": "file-write",
     "tools": [
       "pwsh"
@@ -20,7 +20,7 @@
       "拒绝正文携带纠正文本「文件写请改用 edit / write / str-replace-editor 等在册工具」（判定内核 tool-ban.ts 常量 WRITE_CHANNEL_HINT）。",
       "本 preset 走第三类判定面（toolBan 表），与参数级 rules 面并列（compose 组合项 2026-09-14 已废除——注册表不再含该 id），引用方式 preset: ['l1-sensitive','l2-resource','l3-tool-ban'] 或单独 'l3-tool-ban'。",
       "热加载：等价的 inline 形态可写 <root>/config/runtime.json 的 governance.hook.toolBan（免重启生效）；本 preset 文件为随包资产，需 boot 装载一次（重启宿主一次）方可被 preset 引用键识别。",
-      "扩面（未启用）：bash 同款条目 = 复制本条目并把 tool 改为 bash、id/code 改为 L3-W02；「内联解释器写」需新增 behavior 值（如 interpreter-write）与判定实现，属 followup 而非本批范围。"
+      "扩面（**不走「复制条目」这条路**，2026-11-29 起）：bash / ops_bash / terminal_send 的覆盖由 lib/guard/tool-ban.js#SHELL_TOOL_FAMILY 在入场前**族归一**完成（复制本条目造 L3-W02 会打红 test/preset-rules.test.js P-1b 与 test/governance-toolban.test.js R-2 两处结构锁）；terminal_send 的载荷键是 text 而非 command，由同文件 #COMMAND_ARG_KEYS 逐工具映射 ⇒ 收据 ruleRefs 仍点回 L3-W01，无独立条目 id。「内联解释器写」需新增 behavior 值（如 interpreter-write）与判定实现，且会打红 F-5 / K-5 / p2-single-point 三处锁 ⇒ 属独立批 / followup，不在本批范围。"
     ]
   },
   "toolBan": [

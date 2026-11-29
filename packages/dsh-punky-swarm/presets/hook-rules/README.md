@@ -61,7 +61,7 @@
 |---|---|---|---|---|---|---|---|
 | L3-W01 | l3-tool-ban | `file-write` | hard | DENY（P2 硬性违规） | pwsh | 命令含写文件动作：重定向（`>` / `>>`）、写动词 cmdlet（Set-Content / Add-Content / Out-File / New-Item / Remove-Item / Move-Item / Copy-Item / Export-Csv…）、落盘参数（`-OutFile` / `find -exec`）、段首写命令名（rm / mv / cp / del / mkdir / touch / tee / chmod…）。执行 / 构建 / 测试 / 包管理 / 只读命令**放行** | [preset L3] pwsh 命令含文件写动作（重定向 / 写动词 cmdlet / 写命令名）：文件写请走 edit / write 等在册工具（shell 写盘可能写入 GBK 或带 BOM，破坏文件编码头） |
 
-**判定链与边界（如实标注）**：引号掩码（引号内的 `>` 与 cmdlet 名不参与判定，`Select-String -Pattern "Set-Content"` 不误拦）→ 剥离流合并（`2>&1` / `2>$null` 不算落盘）→ 全串写指示符 → 分段取段首写命令名 → 其余放行；未闭合引号 fail-closed（按写文件处理）。**这是启发式、非沙箱**：别名（`sc` / `ni` / `ri` / `mi`）、脚本文件（`pwsh -File x.ps1`）、转义参数、编码方式可绕过，「内联解释器写」（`node -e "fs.writeFileSync(...)"` / `python -c "open(...,'w')"`）首批不覆盖——本面只收敛「无意识地用 shell 写盘代替 edit/write」这一主路径，**不承诺**等价于 OS 级隔离或编码安全（真正的编码保证来自 edit/write 工具链本身）。
+**判定链与边界（如实标注）**：引号掩码（引号内的 `>` 与 cmdlet 名不参与判定，`Select-String -Pattern "Set-Content"` 不误拦）→ 剥离流合并（`2>&1` / `2>$null` 不算落盘）→ 全串写指示符 → 分段取段首写命令名 → 其余放行；未闭合引号 fail-closed（按写文件处理）。**这是启发式、非沙箱**：别名（`sc` / `ni` / `ri` / `mi`）、脚本文件（`pwsh -File x.ps1`）、转义参数、编码方式可绕过；**引号内命令**类（`Invoke-Expression "Set-Content …"` / `& "Set-Content" …` / `powershell -EncodedCommand <b64>`——不需 node/python 即可写盘，属「姐姐洞」）与「内联解释器写」（`node -e "fs.writeFileSync(...)"` / `python -c "open(...,'w')"`，含动态拼 API 名与 `child_process` 二次落盘）**均不覆盖**（实测：判定面漏判 9/11、硬缺口 8，探针见批 `punky-r1-and-holes-20261129` 的 `plan/probes/probe-hole-b-inline-write.mjs`）——本面只收敛「无意识地用 shell 写盘代替 edit/write」这一主路径，**不承诺**等价于 OS 级隔离或编码安全（真正的编码保证来自 edit/write 工具链本身）。
 
 ### L5 等待能力禁用（l5-wait-ban，4 条 · 第三类判定面）
 
