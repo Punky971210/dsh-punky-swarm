@@ -18,7 +18,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 // test/artifact-types.test.js —— R1「契约三小件」·产物类型注册表增量面（exec-1 lane）
 // ─────────────────────────────────────────────────────────────────────────────
 // 被检面 = `lib/artifact-types.js`（纯增量：可选 `elements?` / `subsections?`）+ 其**唯一回显读端**
-//          `lib/tools/core.js:996`（`artifact_types` 工具）。
+//          `lib/tools/asset-tools.js` 的 `artifact_types` 工具（自 `lib/tools/core.js` 原样搬出）。
 // 判据来源：`docs/r1-blueprint-spec.md` §2.2（含「回归断言」条）+ §3 S-①。
 //
 // 覆盖口径：

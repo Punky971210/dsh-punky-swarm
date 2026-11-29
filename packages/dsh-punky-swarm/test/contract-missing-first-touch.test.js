@@ -235,7 +235,7 @@ test('B2-A4：只读视图（gateStatus / 真实 gate_status 工具面）绝不�
   writeArt(bid, 'audit/a1.md', 'review');
 
   const before = evsOf(bid).length;
-  // gateStatus 会调 checkPlanContract（gates.ts:1040）——「只产载荷、零落盘」的硬边界在此被行使
+  // gateStatus 会调 `checkPlanContract`（`lib/state/gates/plan-contract.js#checkPlanContract`）——「只产载荷、零落盘」的硬边界在此被行使
   for (let i = 0; i < 3; i += 1) {
     const gs = gates.gateStatus(SID, bid, 'p1');
     assert.equal(gs.gates, 'in-plan', 'gateStatus 正常返回');

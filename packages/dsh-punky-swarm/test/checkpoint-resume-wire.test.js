@@ -93,7 +93,7 @@ test('E-CK2 A 通道阴性：`resume !== true`（false / undefined 两形态）�
 });
 
 test('E-CK5 端到端：`checkpoints[]` + `resume: true` 并存 ⇒ 两段皆在且段序为「计划段 → 条款 → 开工前必做」', () => {
-  // `checkpoints` 入参是**归一化后**的 `{ items }`（`wave-plan.ts:555` / `dispatch.js` 读 `laneTask?.checkpoints`）。
+  // `checkpoints` 入参是**归一化后**的 `{ items }`（`lib/wave-plan.js#normalizeCheckpoints` 产 `{ items }`；`lib/engine/dispatch.js` 读 `laneTask?.checkpoints`）。
   const checkpoints = normalizeCheckpoints([{ id: 'cp1', target: 'plan/ckpt-spec.md' }]);
   const text = composeWorkerPrompt({ ...NEUTRAL, checkpoints, resume: true });
   assert.equal(text.includes('## checkpoint 计划'), true, 'B 通道段必须在：\n' + text);

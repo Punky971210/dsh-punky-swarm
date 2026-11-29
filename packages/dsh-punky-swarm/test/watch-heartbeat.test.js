@@ -244,7 +244,7 @@ test('W5：recoverBatches → running→idle 后不得静默丢态；重派 runn
   engine.tick();
   // **本断言由本批新语义替代（旧口径：`engine.status(LANE_KEY).tracked === false`，即
   //   「idle lane 不被扫描 / 心跳条目被 state.delete 清除」）**。C-2 明文要求删除
-  //   lib/watch/lane-heartbeat.js:675 的 `state.delete(laneKey)` 静默丢态路径（§1.2「必须删除的既有短路」
+  //   `lib/watch/lane-heartbeat.js` 的 `createLaneHeartbeat` 内旧 `state.delete(laneKey)` 静默丢态路径（现 `state` 由 `lib/watch/heartbeat/context.js` 的 `createHeartbeatContext` 承载）（§1.2「必须删除的既有短路」
   //   + §W 第 6 行「C-2 删静默丢态（悬挂第二重成因）」）⇒「非 running lane 不可见」不再成立。
   //   改为核**设计已定的观测面**：缺省过滤按状态过滤（§6.1 A 栏②）⇒ 该 idle lane 必须仍能被读出（不得自我抹掉）。
   // 【2026-10-30 G3 B1】原「经 lane_heartbeat 工具只读查询」一段改走**引擎侧**同一观测面：

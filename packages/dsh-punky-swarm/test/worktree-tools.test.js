@@ -207,7 +207,18 @@ test('T4 串行化：merge 队列锁等待 + 与 lane_claim 并存', async () =>
   fs.writeFileSync(path.join(lanePath(root, 'b-wt4', 'l1'), 'f.txt'), 'x');
   await byName.lane_checkpoint.execute({ batchId: 'b-wt4', laneId: 'l1', message: 'x' }, EXEC_SESS);
   const pending = byName.lane_worktree_merge.execute({ batchId: 'b-wt4', laneId: 'l1' }, EXEC_SESS);
-  setTimeout(() => lock.release(lockPath, held.token), 150);
+  // 【TA-F13 · 派生等待】原状 = 「到点（固定毫秒）后释放队列锁」（换机/慢机易 flaky；断言对象本不是耗时）。
+  //   改为**状态驱动释放**，并写明本用例的显式前提：
+  //     · **断言对象 = 串行化结果 `m.ok`（不是耗时）** —— 本用例证明的是「merge 只能排队、释放后完成」；
+  //     · 释放时机不再由固定延迟决定，而由「锁仍被持有期间 merge **不得**完成」这一状态读数驱动：
+  //       让出一次事件循环（`setImmediate`，无毫秒数）⇒ 断 merge 未完成 ⇒ 现场复核队列锁仍被持有 ⇒ 释放。
+  let mergeSettled = false;
+  pending.then(() => { mergeSettled = true; }, () => { mergeSettled = true; });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(mergeSettled, false, '队列锁未被释放前 merge 不得完成（否则等于绕过串行化）');
+  const contender = await lock.acquire(lockPath, { waitMs: 0 });
+  assert.equal(contender.ok, false, '前提：队列锁仍被本用例持有 ⇒ merge 只能等待（断言对象是串行化结果，不是耗时）');
+  lock.release(lockPath, held.token);
   const m = await pending;
   assert.equal(m.ok, true, 'merge 等待队列锁后串行完成: ' + JSON.stringify(m));
   assert.equal(fs.existsSync(path.join(orchPath(root, 'b-wt4'), 'f.txt')), true);

@@ -73,7 +73,7 @@ test('R-5【退役锁】重放不新增事件类型：原 `chain.step` 常量已
   const evt = await import('../lib/state/event-types.js');
   // 【2026-09-27 批 3 · T-15/D-6 等值反转（面仍在：`event-types.js` 导出面）】原断言为
   //   `evt.EVT_CHAIN_STEP === 'chain.step'`（「常量冻结保留」）；Leader 裁决 **D-4 = 删净**
-  //   （`event-types.js:258` 整条删除，A-8）⇒ 真值反转为「该常量**不再导出**」。
+  //   （`lib/state/event-types.js` 导出面整条删除该常量，A-8）⇒ 真值反转为「该常量**不再导出**」。
   //   断言强度不减：仍为**精确等值**（`undefined`）+ 负向锁（不得以同名回生）。
   assert.equal(evt.EVT_CHAIN_STEP, undefined, '[退役锁] 事件常量已随 D-4 删净（原「冻结保留」口径作废）');
   assert.equal(Object.hasOwn(evt, 'EVT_CHAIN_STEP'), false, '[退役锁] 导出面零残留（不得以同名回生）');

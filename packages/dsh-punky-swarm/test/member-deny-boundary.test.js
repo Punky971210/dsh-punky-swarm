@@ -19,7 +19,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //   「成员侧只禁主 Agent 的派发工具」≡「禁止成员嵌套派发」⇒ `subagent`/`subagent_fork` 必须入列；
 //   且口径边界为「**MCP 等普通工具对成员全量开放**」⇒ 列表只收治理/派发套件，不得扩到普通工具。
 //   背景（为何 deny 是唯一落实点）：宿主 `maxDepth` 判据是 `childDepth > maxDepth`
-//   （`dsh-subagent/lib/index.js:432-436`），我们传的 `maxDepth:1` 只约束「创建该子会话」，
+//   （宿主侧：`@deepseek-ai/dsh-subagent` 的安装面，本仓不可核），我们传的 `maxDepth:1` 只约束「创建该子会话」，
 //   不约束子会话再派（它再派时用自己那层的 `tool-subagent` 配置，preset 未设 ⇒ 宿主默认 3）。
 // 【批 5 · G1（2026-09-22 用户裁定「同语义就删」）】原 DB-1（deny 含 subagent*/subagent_fork 成员性）与
 //   DB-3（leaked 普通工具/MCP 零泄漏 + length>=13）已删——均被 suite-consistency SC-1 的**精确全集 deepEqual**

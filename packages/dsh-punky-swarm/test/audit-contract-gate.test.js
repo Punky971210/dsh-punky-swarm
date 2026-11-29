@@ -156,7 +156,7 @@ test('A：complete 门禁白名单（2026-09-27 批 3 反转）：声明面删�
 // ── Q-A4 opt-2（2026-09-18 用户裁决）：夹具锚点**按资产声明自适应** ──────────────────────
 // 根因（GAP-A1，已定案）：夹具缺省 `spec = 'plan/spec.md'`（`helpers/gate-fixture.mjs:41/:58`）与
 //   「收窄式」`criteria_from`（具体路径）不兼容 ⇒ entry 门 `anchors = []` ⇒ `GATE_AUDIT_INPUT_MISSING`
-//   （`gates.js:733-737`）= 上一批 6 条红的单一根因（同码同根因，非外部并发批改写）。
+//   （`lib/state/gates/entry.js` 的 `buildEntry`：`criteria_from` 收窄 ⇒ `anchors=[]` ⇒ `GATE_AUDIT_INPUT_MISSING` 拒点）= 上一批 6 条红的单一根因（同码同根因，非外部并发批改写）。
 // 本组断言两条：①**适配规则本身**三态可判定；②**零行为变化**（无 `opts.asset` ⇒ 缺省逐字不变，
 //   五份现役资产实际取值 = 缺省）。第 4 例为**活证据**：同一具体路径资产下，旧缺省必然失配（控件），
 //   喂 `opts.asset` 后 entry 门放行 —— 事故形态被夹具层封堵，而非靠「把键删掉」掩盖。

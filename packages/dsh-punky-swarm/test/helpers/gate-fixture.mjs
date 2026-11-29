@@ -37,7 +37,7 @@ export const SPEC_OK = '# spec\n## 概述\n- x\n## 问题\n- x\n## 方案\n- x\n
  * 【Q-A4 opt-2 · 2026-09-18 用户裁决】夹具锚点**按团队资产声明自适应**。
  *   根因（GAP-A1）：夹具缺省 `spec = 'plan/spec.md'` 与「收窄式」`criteria_from`（具体路径，
  *   如 `plan/plan-designer-spec.md`）不兼容 ⇒ entry 门 `anchors = []` ⇒ `GATE_AUDIT_INPUT_MISSING`
- *   （上一批 6 条红的单一根因，`lib/state/gates.js:733-737`）。
+ *   （上一批 6 条红的单一根因，`lib/state/gates/entry.js` 的 `buildEntry` 拒点）。
  *   规则（三态，逐条可判定）：
  *     · 未声明 `flows.audit.audit_contract.criteria_from` ⇒ 维持既有缺省（**零行为变化**）；
  *     · 声明为 **glob**（含 `*` / `?` / `[`）⇒ 维持缺省（`plan/**` 与 `plan/*spec.md` 下缺省均命中）；

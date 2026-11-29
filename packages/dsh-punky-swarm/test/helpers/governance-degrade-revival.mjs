@@ -28,7 +28,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 // 而它们的**复活前置条件**在文件注释里早已逐字写死（不是新发明）：
 //   「若将来实施 G-a ⇒ 先登记常量 `EVT_LANE_GOVERNANCE_DEGRADE`，再接线写端，再复活本用例。」
 // 当前状态（实测）：用户 2026-09-14 裁决 **G-a 不实施、维持现状** ⇒
-//   `lib/state/event-types.js` **不新增** `EVT_LANE_GOVERNANCE_DEGRADE`（`event-types.js:272` 留注释说明），
+//   `lib/state/event-types.js` **不新增** `EVT_LANE_GOVERNANCE_DEGRADE`（该文件导出面零该常量），
 //   `lane.governance-degrade` / `batch.governanceDegrade` / `governanceEscalatedAt` **全部无写者**。
 //
 // ⇒ 本谓词把上面那句**人话**变成**可机检**：
@@ -39,7 +39,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //
 // ## 计数口径（**必须剥注释**）
 //
-// 全部走 `codeOnly()`（仓内唯一计数内核）：`event-types.js:272` 那行「**未登记** `lane.governance-degrade`」
+// 全部走 `codeOnly()`（仓内唯一计数内核）：`lib/state/event-types.js` 导出面无 `EVT_LANE_GOVERNANCE_DEGRADE`，仓内提及该事件名的文本
 //   是**注释**，裸 grep 会把「未登记」读成「已登记」（假绿的反向版）。⇒ 只认代码面。
 import fs from 'node:fs';
 import path from 'node:path';

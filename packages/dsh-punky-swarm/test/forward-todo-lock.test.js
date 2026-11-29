@@ -254,7 +254,7 @@ test('L6′ 谓词判别力：只登记常量 / 只在写端出现 / 两者齐�
   const both = governanceDegradeRevivalOf(mkTree(CONST_DECL, WRITER));
   assert.equal(both.revival, true, '两条件齐备 ⇒ revival:true（L6 此时必红 ⇒ 「该转正了」被自动发现）');
 
-  // 反假绿：**注释里**的名字不得被当成登记（`event-types.js:272` 那行注释正是「未登记」的说明）。
+  // 反假绿：**注释里**的名字不得被当成登记（`lib/state/event-types.js` 导出面无 `EVT_LANE_GOVERNANCE_DEGRADE` 常量 ⇒ 任何提及都只可能是注释）。
   const commentOnly = governanceDegradeRevivalOf(mkTree('// 注释里提到 EVT_LANE_GOVERNANCE_DEGRADE 但没登记\n', WRITER));
   assert.equal(commentOnly.detail.eventConstant, false, '注释不是登记（剥注释口径，与仓内计数内核同源）');
 });

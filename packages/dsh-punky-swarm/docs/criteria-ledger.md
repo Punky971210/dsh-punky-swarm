@@ -44,12 +44,17 @@
 | # | 族 | 载体 | 触发 | Q1 有无对照组 | Q2 有没有人在读 | Q3 断言的是不是事实 | 判据类型 | 处置 |
 |---|---|---|---|---|---|---|---|---|
 | A1 | `npm test` 主体 | `test/*.test.js` **284 文件** @`766042a`（历史 283 @`e5beb63`）；用例四项**只在本文件 §四 的读数块给出**（唯一出处，勿在此另写快照）。历史：`281 文件 / 2542 用例（pass 2537 · fail 0 · skipped 1 · todo 4）@`1a8b736` + 批 `punky-guard-machine-20261128`。**一律复算取命令现值、勿追写快照**；唯一 skip 是 `L5 AC-T5` 设计内未武装 | `npm test` → CI `Run tests` | **部分**：60/273 文件（22.0%）含对照组或变异可达性构造（词面判定，非逐条核实）——⚠ **该比例与分母按 273 文件时计，此后文件数已多轮增长（现树见 E1 行），比例从未重算**。其余文件为「构造输入→断言输出」的直接断言，**没有自证会变红** | `npm test` 红 / CI 红 | 逐条未核（284 文件不可能逐条读）。**已知的假面来自 J 族**（源码文本断言、数量断言），不来自行为断言主体 | 行为断言（主体） | 保留。**不要**为覆盖率好看而给每个用例补「变异自证」——那会把测试量再翻一倍 |
-| A2 | `evidence-guard` | `scripts/evidence-guard.mjs` 710 行（`(Get-Content -Encoding UTF8 scripts/evidence-guard.mjs).Count`，@`e5beb63`） | `npm test` **末尾钩子** | **有，且是全仓最强的**：`RED-1`~`RED-4` 反伪造构造、`L3-AC-2b 变①` 空目标集必须 RED、`变⑥` 正负同口径、`对照组：无 env 时结论为 RED`（`test/test-evidence-guard.test.js:375`） | `npm test` 红 | **是**：A/B 两侧均**运行期计算**（`A=273` / `B=273` 实测），不写死期望值；`S1/S2` 自校验 | 覆盖完整性判据 | 保留。这是本仓唯一「判据自身有对照组」的范本，其他判据应照此写 |
+| A2 | `evidence-guard` | `scripts/evidence-guard.mjs` 710 行（`(Get-Content -Encoding UTF8 scripts/evidence-guard.mjs).Count`，@`e5beb63`） | `npm test` **末尾钩子** | **有，且是全仓最强的**：`RED-1`~`RED-4` 反伪造构造、`L3-AC-2b 变①` 空目标集必须 RED、`变⑥` 正负同口径、`对照组：无 env 时结论为 RED`（`test/test-evidence-guard.test.js:375` 的 `runGuard()` 无 env 分支：`plain.ok === false`） | `npm test` 红 | **是**：A/B 两侧均**运行期计算**（`A=273` / `B=273` 实测），不写死期望值；`S1/S2` 自校验 | 覆盖完整性判据 | 保留。这是本仓唯一「判据自身有对照组」的范本，其他判据应照此写 |
 | A3 | `baseline 棘轮` | `baselines/run-baseline.json` + `test/test-baseline.test.js` | `npm test` | **有**：`test/baseline-snapshot-cli.test.js` 的 `cli-9 B-13` 用例断言 `RED：用例数低于基线` 这条 stderr（`assert.match(r.stderr, /RED：用例数低于基线/)`），即证明该判据会红；本会话实测过一次真红（删 1 条断言 ⇒ 5 项全红） | `npm test` 红 | **是**：读数由 `baseline-snapshot-core` 现算，非写死 | 数量断言（棘轮，**绑定"禁静默删断言"这一功能**） | 保留。本条是「数量断言**绑定功能**」的合法范例——它绑定的是治理功能本身 |
 | A4 | CI `gen-root-pkg --check` | `scripts/gen-root-pkg.mjs` | CI（**本地不跑**） | **有**：漂移时打印前 20 行差异并 exit 1（`ci.yml` 注释原文）；**是否跑过真红**＝未核 | CI 红 | **是**：比对派生层与真源 | 结构断言 | 保留。注意本地可绕过（V-3 可绕过面） |
 | A5 | CI `fragility --check` | `scripts/audit/fragility.mjs` 1699 行（`(Get-Content -Encoding UTF8 scripts/audit/fragility.mjs).Count`，@`e5beb63`） | CI（**本地不跑**，需手跑 `npm run fragility:check`） | **有**：`--selftest` 正样本 13/13 · 负样本 5/5 · 干扰项 7/7；2026-11-28 实测 `--check` **退出码 0**（未登记 P1 = 0）—— 原先那 4 条存量 `F-line stale-missing` 已由同批**改造夹具**消除（`test/provider-facade-guard.test.js` 的合成夹具路径改运行期拼接，断言面不减少、`fragility-registry.json` 未动）；⚠ **`exit 0` 不是恒真**：未登记 P1 > 0 时仍 `exit 1`（可达构造 = 新增任一未登记 P1；历史读数「4 条存量 ⇒ exit 1」见批 `punky-r-fixup-20261128` 的 `plan/fixup-spec.md`），**且禁以「批量登记清零」代替改造缺陷**（见 §1.2 B1 行）；「改一条已登记行 ⇒ 旧机制必红、新机制仍绿」的对照仍成立 | CI 红（本地红只有人主动跑） | **是**：blocking = 未登记 P1 命中数，实算 | 结构断言 + 登记豁免 | 保留。⚠ 本地可绕过面见 V-3 |
 | A6 | CI 前置（两条，**不是判据**） | `Install dependencies` / `Seed real-home fixture` | CI | — | — | — | 环境前置 | 记录在案，避免被当成「已检查」的条目 |
 | A7 | **装配面验证** | 预设加载 / 钩子接线 / 热更后装配正确性 | — | — | — | — | **不在本仓维护** | **明确不维护**（2026-11-28 用户裁决）：该面由 **DSH 插件安装方式**承担检验，插件不再维护此项。本仓只负责「工具能注册 / schema 能编译 / 门码自洽 / 用例全绿」。⚠ **读者勿把本仓「全绿」读作「装配正确」**；`reports/decision-20261127-host-dep-decouple.md` 净损族分解中的装配/热更/钩子族属**有意放弃**，**非欠账**。此条存在的意义就是防误判：入册前本会话曾把该缺口反复报为「必须补的判据真空」 |
+
+> **`baselines/**` 写权边界（BG-15 追记，2026-11-29）**：`baselines/run-baseline.json` 是 **Leader 重冻面（批外动作）**，
+> **不在任何 exec lane 写域**。上一版 `AC-11′` 的「改动只落在声明面」允许面**未列该项**（实测 `e5beb63..HEAD` 差集含它）
+> ⇒ 属**判据面漏项**，按「漏项 ≠ 施工者越界」处置；若确有 exec lane 需要改它，须在该件 MANIFEST 标 `owner:Leader`。
+> 本条只登记边界与读数，不改 A3 行「baseline 棘轮」的任何判定。
 
 ### 1.2 有入口·需手动（`package.json` 有 script，但没人自动跑）
 
@@ -161,7 +166,7 @@ npm test                                      # ⇒ 见下方「用例四项」
 | todo | **4** | 同上（`ℹ todo 4`）；`2568 + 1 + 4 = 2573` 自洽 |
 
 > **取值口径（必须连这句一起引用）**：四项取自 **`@766042a` 的干净树**（`git status --porcelain` = **0 行** ⇒ 读数**就是**该 commit 读数，即 `AC-10′` 的**形态甲**）；命令 `npm test`（六段，`READOUT.exitCode` = 0）。
-> 历史：上一版记 `2565 / pass 2560 / fail 0 / skipped 1 / todo 4`（「`e5beb63` ＋ 同批 `e2-wiring` 未提交改动」的工作树时点，含段 2 `evidence-guard` exit 1）；再上一版记 `2510 / pass 2502 / fail 0 / skipped 4`（@`f47e843`）。两者均为**历史读数**，已由本表取代。
+> 历史：上一版记 `2565 / pass 2560 / fail 0 / skipped 1 / todo 4`（「`e5beb63` ＋ 同批 `e2-wiring` 未提交改动」的工作树时点）。**归因订正（BG-05，2026-11-29 现算）**：原记的「含段 2 `evidence-guard` exit 1」**不是真红**，而是**跨 lane 竞态快照** —— 段 1 跑完时并行 lane 的新测试文件尚未创建，段 2 撞上该 lane 的 TDD RED 窗口，`A\B` 因此差一条记录；同一树同批复跑即 `exit 0`。另「需把新文件登记进 `evidence-guard`」属**伪需求**：该脚本的 `files[]` 由 `listTargetFiles(dir)` **运行期枚举**（现算 284 条、含 `test/governance-assembly-mount.test.js`），并不存在人工登记表。再上一版记 `2510 / pass 2502 / fail 0 / skipped 4`（@`f47e843`）。两者均为**历史读数**，已由本表取代。
 
 ### 4.2 规模与比例（`node scripts/asset-ratio.mjs --json`，@`766042a`）
 

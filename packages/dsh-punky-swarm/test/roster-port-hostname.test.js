@@ -152,7 +152,7 @@ test('G4 provider 面承载 roster 功能：provider-dsh 内 roster|sessionOf|no
   assert.ok(hits.some((h) => /notifyLeader/.test(h)), '`AgentRuntime.notifyLeader` 必须真有实现');
 });
 
-// ══ G5 · roster 端口三档语义（契约 ports.ts:215-235）══════════════════════════════════
+// ══ G5 · roster 端口三档语义（契约 `lib/provider-dsh/roster.js#createRosterPort`）════════════════════
 test('G5 createRosterPort：read 归一 + sessionOf 三档（命中 / 不在名册 / 查询失败可辨）', () => {
   const rows = [
     { id: 'sess-a', name: 'manager', role: 'lead', status: 'running' },

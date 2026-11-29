@@ -124,7 +124,7 @@ test('T6 无 checkpoint 历史 + 无活动 + 超时 → 候选（lastCheckpointT
 test('T7 非 running 不产候选：lane 状态窗口内（idle/paused）→ candidate=false + 状态窗口 reason', () => {
   const now = 1_800_000_000_000;
   // 【r2 同步 · watch 状态面】旧口径的「双 running 门」短路（`lane-not-running` / `batch-not-running`）
-  //   已删除（`lane-heartbeat.js:109`）：扫描准入改为「批次非终态 lane 集合」，非 running lane 按
+  //   已删除（扫描准入真源 `lib/state/lane-state.js` 的 `isScannedLaneState`）：扫描准入改为「批次非终态 lane 集合」，非 running lane 按
   //   **状态驻留窗口**给出 reason（idle → `idle-in-window`，超窗 → `idle-awaiting-resume`；
   //   batch.paused → `paused-in-window`，超窗 → paused-dwell）。断言改为该判据下的实测值。
   const idle = judgeLongrun({ batch: { phase: 'running', lanes: { l1: 'idle' }, events: [mkEv(now - MAX_D, EVT_MEMBER_DISPATCH, { lane: 'l1' })] }, lane: 'l1', nowTs: now, maxDurationMs: MAX_D, noProgressWindowMs: WINDOW, lastActivityAtMs: null });
@@ -353,7 +353,7 @@ test('T15 回归锚：longrun 默认开 + 活跃 lane（近窗活动）→ 不�
 
 // ---- T16（watch-panel-wiring e2 窗口生效正例）：阈值经 remount 纳入生效面后，重建引擎以合并快照
 //   nextConfig 构造（lib/index.js remountWatchEngine → createLaneHeartbeat({config: nextConfig}) →
-//   resolveLongrunConfig 捕获新阈值 lrCfg，lane-heartbeat.js:158）。本用例以同形自定义阈值配置 + 注入
+//   resolveLongrunConfig 捕获新阈值 lrCfg（`lib/watch/heartbeat/verdict.js` 的 `resolveLongrunConfig` 定义）。本用例以同形自定义阈值配置 + 注入
 //   时钟验证：新阈值下 judgeLongrun 判定时机正确（分钟级 stint 即可判 / 恰达阈值严格 > 不判），
 //   并对默认阈值引擎同 stint 零候选——判定差异即「阈值随 remount 值传播生效」的行为证据。----
 // 分钟级阈值（H4 热写同值 60000/30000，与 remount 后 nextConfig 同形）

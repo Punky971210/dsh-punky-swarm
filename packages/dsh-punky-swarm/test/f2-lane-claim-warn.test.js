@@ -20,7 +20,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 // 为什么单开一件（不改 f2-lock-takeover.test.js）：
 //   `punky-fix-f2-20261022` 的 AC-8 用「手搓 deps + 假 logger」验收据 ⇒ 单元面绿，**真机零留痕**。
 //   根因：装配面是 `createTools(ctx, deps)` → `const cx = { ctx, deps, store, root, config }`
-//   （`lib/tools/core.js:193`）⇒ **`ctx` 在 `cx` 顶层，`deps` 里没有 `ctx`**。写成 `deps?.ctx?.logger`
+//   （`lib/tools/core.js` 的 `createCoreTools`：`const cx = { ctx, deps, store, root, config }`）⇒ **`ctx` 在 `cx` 顶层，`deps` 里没有 `ctx`**。写成 `deps?.ctx?.logger`
 //   时 `warn` 仍是函数（`lock.js` 会走告警分支），但内部取不到 logger ⇒ 静默无输出、还被 try/catch 吞掉。
 //
 // 判据形态（本件的存在意义）：

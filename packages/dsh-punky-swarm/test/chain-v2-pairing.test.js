@@ -30,7 +30,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //         / accept_lane((audit,supervisor) ⇒ 映射到聚合步)
 //   ⚠ 聚合步与 perLane 步**必须不同 role**（reviewer vs supervisor）：`chainStepForLane` 的
 //     `(layer,role)` 映射在「两个不同步共享同一 (layer,role)」时会判 `ambiguous-mapping` 停轮
-//     （`chain.js:337-341`，既有边界，非本批改动范围）。
+//     （原引用已失效（历史）：`chainStepForLane` / `ambiguous-mapping` 在本仓 `lib/**` 递归零命中、`perLane` 已退役；现配对面见 `lib/wave-plan.js` 的 `pair_with`。既有边界，非本批改动范围）。
 //
 // 事实源纪律：断言一律读 `store.readBatch` 的批次 JSON（唯一事实源），不读模块内部状态。
 

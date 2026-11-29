@@ -21,7 +21,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 // ⚠ **名实锚（AD-03，本批加锚）**：本件 **≠ 清理逻辑校验**。「prune」在此处 = 「从代码里剪掉未接线导出」，
 //   与 `lib/auditlog/sink.js` 的「按天龄/按总量删旧审计分卷」是**同形异义**：
 //     · `pruneByTotal` 的行为覆盖在 `test/auditlog-sinkfid.test.js:164`（直调）＋ `:326-360`（断言）；
-//     · `pruneByAge`（`sink.js:484`，生产调用 `:815`/`:828`/`:961`）**全仓零行为覆盖**（e2 K4 实测：
+//     · `pruneByAge`（`lib/auditlog/sink-retention.js` 的定义；生产调用在 `lib/auditlog/sink-write.js` / `lib/auditlog/sink.js`）**全仓零行为覆盖**（e2 K4 实测：
 //       阉成 `return 0` 后相关 4 件 37/37 全绿）⇒ 真覆盖缺口，登记下一批 `punky-auditlog-prune-coverage`。
 import test from 'node:test';
 import assert from 'node:assert/strict';

@@ -170,7 +170,7 @@ test('Entry Gate：目录型 consume 通过（Bug1：Windows 目录 size 恒 0 �
 //   `test/gate-hardening-red.test.js` T15 的 (c)/(e)/(g) 子例）：
 //   声明**不带** `/` 结尾 ⇒ 文件语义 ⇒ 给目录必须**拒**。
 //   **r2 前为 RED**（当时 `gates.js:154-161` 的 `st.isDirectory() → true` 使目录隐式冒充文件）；
-//   r2 实现「声明形态二分」（`gates.ts:134-136` dir/file 判定 + `:222-232`）后该负例**已 GREEN**，
+//   r2 实现「声明形态二分」（`lib/state/gates/presence.js` 的 `declaredKindOf`：`declared.endsWith('/') ? 'dir' : 'file'` 判定）后该负例**已 GREEN**，
 //   由 `test/gate-hardening-red.test.js` T15 承载（e3 于 gate-techdebt 批实测：T15 (c) 子例
 //   `declared as file` 已判拒、用例整体 pass）。
 //   本文件只承载「与本批新语义**兼容**」的同步断言，保持既有套件负载中性（改前改后皆通过）。
@@ -577,7 +577,7 @@ test('命令 gate G12：未声明 `gate:` 行 ⇒ merged 零感知（命令门�
   assert.equal(offFamily.length, 0, 'F-7/A2：未声明路径不得出现任何其它 gate.* 事件；实测=' + JSON.stringify(g.map((e) => e.type)));
   // C-8（techdebt-close-20260915 / lane e1）**正向基线断言**（净增，不改上文任何既有语义）：
   //   上面这条白名单是「排除式」断言——它只说明「除（gate.passed|gate.contract_missing）外无其它事件」。
-  //   若 `gate.passed` 这个事件**整体消失**（如 `lib/state/store.js:623` 的 EVT_GATE_PASSED 发射点被删），
+  //   若 `gate.passed` 这个事件**整体消失**（如 `lib/state/store/member-gates.js` 的 `runMergedGateChain` 里 `EVT_GATE_PASSED` 发射点被删），
   //   白名单的**排除集退化为空集**，该断言会**空过**（仍是 0 条 ⇒ 绿），静默失效无人发现。
   //   故此处补一条正向基线：`gate.passed` 必须**实际存在**——与上面的排除式成对，白名单不可退化为空集。
   //   实测：本批两条 lane 走到 merged（上游 p1 + 被测 e1）⇒ 期望条数由 merged lane 数推导，不写死字面量
@@ -586,7 +586,7 @@ test('命令 gate G12：未声明 `gate:` 行 ⇒ merged 零感知（命令门�
   const passed = g.filter((e) => e.type === 'gate.passed');
   assert.equal(passed.length, mergedLanes.length, 'C-8：`gate.passed` 必须实际存在（每个 merged lane 各 1 条；排除式白名单不得退化为空集）；merged=' + JSON.stringify(mergedLanes) + '；实测事件族=' + JSON.stringify(g.map((e) => e.type)));
   assert.ok(passed.some((e) => e.lane === 'e1'), 'C-8：被测 lane e1 的 exit 门放行留痕必须在场；实测=' + JSON.stringify(passed));
-  assert.ok(passed.every((e) => e.gate === 'exit'), 'C-8：该留痕须为 exit 门放行语义（`gate: "exit"`，见 store.js:623）；实测=' + JSON.stringify(passed));
+  assert.ok(passed.every((e) => e.gate === 'exit'), 'C-8：该留痕须为 exit 门放行语义（`gate: "exit"`，见 `lib/state/store/member-gates.js` 的 `runMergedGateChain` 发射点）；实测=' + JSON.stringify(passed));
 });
 
 // ---- 补充用例：多行集成 / 集成超时 / 非 exec 零感知 / 事件零泄漏 / cwd 契约 / 逃生阀 ----

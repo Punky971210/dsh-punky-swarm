@@ -90,7 +90,7 @@ function activationHost(capturedRef) {
   };
 }
 
-/** rc.3 **真实契约**宿主（按 `@deepseek-ai/dsh-subagent@0.2.2-rc.3` 的 `lib/index.js:3018-3024` 逐行复刻）。
+/** rc.3 **真实契约**宿主（按宿主侧 `@deepseek-ai/dsh-subagent@0.2.2-rc.3` 的 `startActivation` 逐行复刻；宿主包安装面，本仓不可核）。
  *
  *  宿主 `startActivation(spec)` 是**扁平** spec：`spec.provider` / `spec.parent` / `spec.maxDepth` 全在顶层，
  *  只有 `{provider, delivery, childId, name}` 之外的键才被收进 `request`（同文件 `:1597`）。
@@ -130,7 +130,7 @@ test('S-3a activation 宿主：统一派发入口成功（宿主 activation 入�
   //   要求**收窄见证**：`presetCoverage[presetId].tools` 声明该 preset 实际拿到的工具面。
   //   ⇒ 夹具补 `presetCoverage` 使「见证齐备才放行」成立（今日实现忽略该键 ⇒ 仍绿；修复后见证齐备 ⇒ 仍绿）。
   // 【BG-1 订正 · 批 punky-adapter-split-20261031】原夹具写 `tools: []`（空覆盖）当作「交集为空 ⇒ 收窄成立」。
-  //   与 p0-6 `meter-spec.md:221`（C-5）/`:334`（RL-5）直接互斥：C-5 明令 **空覆盖必须显式拒绝**
+  //   与 p0-6 的 `meter-spec.md`（C-5 / RL-5 段）直接互斥：C-5 明令 **空覆盖必须显式拒绝**
   //   （`coverage.tools === []` ⇒ `reason:'coverage-empty'` ⇒ `false`），因为 `∅ ∩ ∅ = ∅` **恒成立**
   //   ⇒ 量具会退化成恒 true（假绿）。⇒ 改用 p0-6 **RL-4 原文**的正对照片（`:315`）：
   //   **非空**且与 `deny`（治理工具）**不相交**的工具面 ⇒ 交集为空是**算出来的**，不是空集白给的。
@@ -154,7 +154,7 @@ test('S-3a activation 宿主：统一派发入口成功（宿主 activation 入�
 // ── S-3c rc.3 **真实契约**：父代理必须在 spec 顶层 ─────────────────────────────
 //   触发（2026-11-16 实测）：宿主 `dsh-subagent` 升到 `0.2.2-rc.3` 后，`lane_dispatch` 在真实宿主上
 //   直接抛 `TypeError: Cannot read properties of undefined (reading 'id')`，两个批次复现。
-//   根因：宿主 `startActivation(spec)` 读**顶层** `spec.parent.id`（`lib/index.js:3024`），
+//   根因：宿主 `startActivation(spec)` 读**顶层** `spec.parent.id`（宿主侧 `@deepseek-ai/dsh-subagent@0.2.2-rc.3` 的 `startActivation`，本仓不可核），
 //   而适配层仍按 rc.1 的嵌套形态传 `{ provider, label, request, signal, delivery }`
 //   ⇒ `spec.parent` 为 undefined ⇒ 读 `.id` 崩。
 //
@@ -232,7 +232,7 @@ test('S-3b `toolFace` 必须被消费：覆盖与 deny 交集为空 ⇒ 放行�
 // ── RL-6（BG-1 静态反向锁 · **今日绿**）放行侧 fixture 禁用空覆盖 ─────────────────────────────
 //   动机：BG-1 的修法是「把 `tools: []` 换成非空不相交」。**只换不锁 = 把矛盾藏起来** ——
 //   下一个人照样能写回 `tools: []` 而不被任何用例发现。故本节把「空覆盖不得出现在**放行侧**」机检化。
-//   口径来源：a1 `punky-adapter-p0-20261031/audit/a1-pre-gate.md:247`（W0-2 验收条 ①）
+//   口径来源：a1 批 `punky-adapter-p0-20261031` 的 `audit/a1-pre-gate.md`（W0-2 验收条 ①；跨批归档面，本仓不可核）
 //   「`tools: []` 不再出现在**期望放行**侧（`grep -A2 "spawned, true"` 上下文内无 `tools: []`）」。
 //
 //   为什么是「按侧」而不是「全文件禁」：C-5 要求的**反向锁**（空覆盖必须被拒）本身**必须**写出

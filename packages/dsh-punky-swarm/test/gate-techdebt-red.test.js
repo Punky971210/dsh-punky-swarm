@@ -272,7 +272,7 @@ test('R-A0 夹具自检：最小合规批可建、lane 表与 wavePlan 一致、
 // ═══════════════════════════════════════════════════════════════════════════
 // 组 B · V-4 零静默事件面接线（R-01…R-04 / R-32 / R-33）
 //   现状：`event-types.js` 无 gate.escape / gate.degrade / lane.governance-degrade 常量，
-//   全 `lib/**` 无写端，而读端（gates.js:903-904 字节字面量）已存在 ⇒ 返回面有、事件面空。
+//   全 `lib/**` 无写端，而读端（`lib/state/gates/status.js` 的 `buildStatus` 过滤 `EVT.EVT_GATE_ESCAPE` / `EVT.EVT_GATE_DEGRADE`，常量面在 `lib/state/event-types.js`）已存在 ⇒ 返回面有、事件面空。
 // ═══════════════════════════════════════════════════════════════════════════
 
 test('R-01b 【e3 实测发现】建批期归一化必须保留 standaloneReason（否则 standalone 逃生阀全批次不可达）', () => {
@@ -782,7 +782,7 @@ test('R-24 needHuman 声明行只写在 audit 的 outputs 所指产物 ⇒ 必�
 test('R-26【复活·T-9】GATE_ENABLED=false ⇒ 命令门/目标门均放行 ＋ 两门各落一条 escape{kind:"env-gate-disabled"}（端到端驱动）', () => {
   // 【复活要点·2026-09-15 批次 core-debt-parallel-20260915 / lane e2】原形态为何失效：归档体**直调**两门后读事件
   //   ⇒ 只读面恒 0 条。本次改动：两门返回值 `ok` 断言保留（GREEN-as-is）＋ 增补「直调零事件」；事件面改由
-  //   `store.setMember`（e1 running→review→merged）端到端驱动（写端 store.js:563 targets / :577 command）。
+  //   `store.setMember`（e1 running→review→merged）端到端驱动（merged 链写端：`lib/state/store/member.js` 的 `setMember` ⇒ `checkTargetsGate` / `checkCommandGate`）。
   const prev = process.env.GATE_ENABLED;
   process.env.GATE_ENABLED = 'false';
   try {

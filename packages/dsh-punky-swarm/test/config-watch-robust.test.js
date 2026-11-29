@@ -71,7 +71,26 @@ test('R1-h②：watch 抛 EBUSY → 退避重试并最终建立（不再一次�
     w.start();
     assert.equal(calls, 1, '首拍尝试建立 watch');
     assert.ok(warns.some((m) => m.includes('retry 1/5')), '首拍失败 → 退避重试告警（含 retry 1/5）：' + warns.join(' | '));
-    await new Promise((r) => setTimeout(r, 900)); // 覆盖两次退避（200ms + 400ms）
+    // 【TA-F13 · 派生等待】原状 = 一次固定毫秒睡眠，试图「盖住」前两拍退避（退避参数见
+    //   `lib/hot/config-watch.js` 的 `WATCH_RETRY_MS` / `WATCH_RETRY_MAX`，本件不抄它的数值）。
+    //   改为**条件轮询 + 派生兜底**：判据谓词 `calls >= 3` 逐字未动，等待不再依赖固定时长：
+    //     · 成立条件 = `calls >= 3`（退避后重试至成功），命中即返回；
+    //     · 退出条件 = 实现自身落 `config hot reload disabled after` 告警（退化回「一次性锁死」的确定信号）；
+    //     · 兜底上限 = **实测基拍间隔**（第 1→2 拍的真实耗时，即实现自身的退避基数）
+    //       × **已观测重试上限**（warn 文本 `retry N/M` 的 M）× 余量 2 ⇒ 三因子均为运行期读数/纯倍数，
+    //       **不引入新的时间字面量**。
+    const beganAt = Date.now();
+    let baseGapMs = null;
+    for (;;) {
+      if (calls >= 3) break;
+      if (warns.some((m) => m.includes('config hot reload disabled after'))) break;
+      if (baseGapMs !== null) {
+        const retryLimit = Number((/retry \d+\/(\d+)/.exec(warns.find((m) => /retry \d+\/\d+/.test(m))) ?? [])[1]) || 1;
+        if (Date.now() - beganAt > baseGapMs * retryLimit * 2) break;
+      }
+      await new Promise((resolve) => setImmediate(resolve));
+      if (baseGapMs === null && calls >= 2) baseGapMs = Date.now() - beganAt;
+    }
     assert.ok(calls >= 3, '退避后重试至成功（实际调用次数：' + calls + '）');
     assert.equal(warns.some((m) => m.includes('config hot reload disabled after')), false, '未到上限不应出现"永久禁用"告警');
   } finally { rmSync(root, { recursive: true, force: true }); }

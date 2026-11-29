@@ -28,7 +28,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //
 // 隔离说明（`test/helpers/isolated-home.preload.mjs`）：测试进程内 `os.homedir()` 已被重定向到隔离根，
 //   而**真实 home 真源** = `os.userInfo().homedir`（系统账户 API，不受 USERPROFILE / HOME 影响）
-//   —— 与 preload `:55-58`、`exec/failsoft-probe.mjs:17` 同源口径。本用例的守卫面按后者取。
+//   —— 与 `test/helpers/isolated-home.preload.mjs` 的 `os.userInfo().homedir` 真源面、以及批 `onekey-install-20260927` 的 `exec/failsoft-probe.mjs` 同源口径。本用例的守卫面按后者取。
 //
 // 【A-6② 残余缺口 · 2026-11-28 · 批 `punky-r-closeout-20261127b` · lane `e4-a3a6`】守卫面下限原先只判**并集**
 //   `files > 0`：两面件数极不对称（本机实测 skills 面 13554 件 / preset 面仅 5 件）⇒ preset 面整体消失时

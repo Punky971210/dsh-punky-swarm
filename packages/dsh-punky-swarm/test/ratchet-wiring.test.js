@@ -40,7 +40,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //   `<home>/.dsh/.agent-presets`，且会挂 hotConfig watcher ⇒ 探针必须在**子进程 + 隔离
 //   USERPROFILE/HOME/DSH_HOME** 下执行（先例：`test/auditlog-mount.test.js:320-350`）。**真实用户目录零写入**。
 //
-// G1 前置清障（纪律）：`member_set_status.execute` 内先走 `assertMemberActionTierC`（`lib/tools/core.js:599`）
+// G1 前置清障（纪律）：`member_set_status.execute` 内先走 `assertMemberActionTierC`（`lib/tools/tier-gate.js` 的定义，经 `lib/tools/core.js` barrel 转出）
 //   ⇒ 调用方会话必须已评估为 C（否则 `GATE_MEMBER_REQUIRES_C` 会吞掉被检面）。探针用共享种子
 //   `test/helpers/gate-fixture.mjs` 的 `assessC`（与 `assign_check({difficulty:'C'})` 同一落盘函数）。
 import test from 'node:test';

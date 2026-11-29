@@ -162,7 +162,7 @@ test('A-2 R1-b/R1-c/R1-d ③dispatch：本人 lane 出边放行；他人 lane �
   const h = makeHarness();
   try {
     await mkBatch(h, 'a2');
-    // 本批 `member.dispatch` 绑定：worker-x1 ⇒ lane e1（与引擎唯一写路径同字段名，见 store.js:1274）
+    // 本批 `member.dispatch` 绑定：worker-x1 ⇒ lane e1（字段名契约见 `lib/state/dispatch-events.js` 的 `dispatchRecordsOf`：认 `lane` / `workerSessionId`）
     h.store.appendEvent(SESSION, 'a2', 'member.dispatch', { lane: 'e1', workerSessionId: 'worker-x1' });
     seedArtifact(h, 'a2', 'plan/spec.md');
     seedArtifact(h, 'a2', 'exec/e1.md');

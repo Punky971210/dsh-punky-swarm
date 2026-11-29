@@ -503,7 +503,7 @@ test('T21 批次既无 exec 也无 audit ⇒ 不得直接 ok 收口（零执行�
   const r = gates.checkCompleteGate(b);
   obs(t, 'checkCompleteGate(无 exec 无 audit)', r);
   assertRejected(r, ['GATE_COMPLETE_NO_TIER'],
-    'gates.js:463-464 `if (layers.exec.length===0 && layers.audit.length===0) return {ok:true}` = generic 捷径');
+    '`lib/state/gates/complete.js#buildComplete` 内的 `checkCompleteGate`（`GATE_COMPLETE_NO_TIER` 分支；原 generic 捷径已废除）');
 });
 
 test('T34 【r2 新增 / R-35 Q-6】B2 + B3 定稿：无 layer 的 lane **不得整 lane 免检**；无 exec 且无 audit 的批次 **不得 complete**', (t) => {
@@ -773,7 +773,7 @@ test('T25 (G-1) idle lane 不满足严进条件 ⇒ 放行 + escape 留痕；首
   obs(t, '对照：pending（首次派发）同构造', rPending);
 
   assertAccepted(rIdle,
-    'schema.ts:42 的 idle→running 是唯一出边、idle 又非终态（schema.ts:67-69）⇒ entry 一拒即四条出边全堵（僵尸批次）；'
+    '`lib/schema.js#MEMBER_TRANSITIONS` 里 `idle` 的唯一出边到 `running`、且 `TERMINAL_MEMBER_STATES` 显式排除 `idle`（非终态）⇒ entry 一拒即四条出边全堵（僵尸批次）；'
     + 'G-1 方案 A：恢复重派须放行，当前硬拒 = ' + JSON.stringify(rIdle));
   assert.ok(rIdle.escape && rIdle.escape.kind === 'idle-recovery-passthrough',
     '恢复放行必须留痕 escape{kind:"idle-recovery-passthrough"}——实测=' + JSON.stringify(rIdle.escape));
@@ -865,7 +865,7 @@ test('T26 【r2 改写】Q-7：complete **仅** pass/skip 可过；fail 与 conf
   for (const [label, r] of [['fail（failed）', R.failed], ['conflict', R.conflict]]) {
     assert.ok(r.escapeRoute && typeof r.escapeRoute === 'object',
       'D-8 僵局守卫：audit 落 ' + label + ' 时拒因须携带 `escapeRoute`（批次必须有明确出路，'
-      + 'schema.ts:46 conflict 无出边 ⇒ 无出路即永久锁死）——实测=' + JSON.stringify(r));
+      + '`lib/schema.js#MEMBER_TRANSITIONS` 里 `conflict` 无出边 ⇒ 无出路即永久锁死）——实测=' + JSON.stringify(r));
     assert.equal(r.escapeRoute.phase, 'aborted',
       label + ' 的出路须为批次终态 `aborted`（可审计）：' + JSON.stringify(r.escapeRoute));
     assert.ok(typeof r.escapeRoute.reason === 'string' && r.escapeRoute.reason.length > 0,

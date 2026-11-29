@@ -31,7 +31,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //
 // 隔离机制（与 auditlog-mount 同款）：子进程用隔离 USERPROFILE / HOME / DSH_HOME；只在 os.tmpdir()
 //   下建目录；被测模块经绝对 file:// URL 导入（探测体自身落临时目录，不落仓库）。
-// 确定性控制：每条消息用**不同 msg**（aggKey 含 msg，见 sink.js:333-334），另置
+// 确定性控制：每条消息用**不同 msg**（aggKey 含 msg：`lib/auditlog/sink-aggregate.js` 的 `aggregateKey` = `sha256(level ⊕ name ⊕ msg)` 前 16 位），另置
 //   `PUNKY_AUDITLOG_AGGREGATE=off` ⇒ 1 次 exportMessage ≡ 1 次写盘尝试，读数与消息数一一对应。
 // R-5@techdebt2：子进程不继承主测试进程的 `--import` ⇒ 解析钩子显式注入 argv（同 auditlog-mount）。
 

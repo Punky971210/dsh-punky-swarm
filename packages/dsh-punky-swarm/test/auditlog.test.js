@@ -139,7 +139,7 @@ assert.deepEqual(warns2.map((w) => String(w).includes('keepDays')), [true], 'con
   resolveAuditLogConfig({}, env({ PUNKY_AUDITLOG_SINK_DIR: sink }), { warn: (m) => warns3.push(m) });
   resolveAuditLogConfig({ capabilities: { auditlog: {} } }, env({ PUNKY_AUDITLOG_SINK_DIR: sink }), { warn: (m) => warns3.push(m) });
   resolveAuditLogConfig(undefined, env({ PUNKY_AUDITLOG_SINK_DIR: sink }), { warn: (m) => warns3.push(m) });
-  assert.deepEqual(warns3, [], '缺省/空子键/undefined config → 零 warn（实际: ' + JSON.stringify(warns3) + '）');
+  assert.deepEqual(warns3, [], '缺省/空子键/undefined config → 零 warn（实际: ' + JSON.stringify(warns3) + '）');
   // ⑧ 数值口径与冻结
   assert.equal(AUDITLOG_DEFAULTS.maxFileBytes, 67108864, '单卷 64 MiB');
   assert.equal(AUDITLOG_DEFAULTS.maxTotalBytes, 536870912, '总量 512 MiB');
@@ -254,7 +254,7 @@ assert.deepEqual(warns.map((w) => String(w).includes('aggregate')), [true], '非
   const warns2 = [];
   resolveAuditLogConfig({}, env({ PUNKY_AUDITLOG_SINK_DIR: sink }), { warn: (m) => warns2.push(m) });
   resolveAuditLogConfig({ capabilities: { auditlog: {} } }, env({ PUNKY_AUDITLOG_SINK_DIR: sink }), { warn: (m) => warns2.push(m) });
-  assert.deepEqual(warns2, [], '缺省/空子键 → 零 warn（实际: ' + JSON.stringify(warns2) + '）');
+  assert.deepEqual(warns2, [], '缺省/空子键 → 零 warn（实际: ' + JSON.stringify(warns2) + '）');
   // ⑦ 冻结常量未被破坏，且既有 6 键数值不变
   assert.equal(Object.isFrozen(AUDITLOG_DEFAULTS), true, '缺省值常量仍冻结');
   assert.deepEqual(
@@ -272,7 +272,7 @@ test('T-C10 聚合键：sha256(level ⊕ name ⊕ msg) 前 16 位 hex（与独�
   const got = aggregateKey('warn', 'dsh-punky-swarm', 'boom');
   assert.equal(got, expect('warn', 'dsh-punky-swarm', 'boom'), '与独立复算逐字相同（实际: ' + got + ' vs ' + expect('warn', 'dsh-punky-swarm', 'boom') + '）');
   // 长度契约（16）不单独断：下行正则 `/^[0-9a-f]{16}$/` 蕴含 length === 16 且额外锁 charset ⇒ 原 `assert.equal(got.length, 16, …)` 属零断言，已删。
-  assert.match(got, /^[0-9a-f]{16}$/, '全小写 hex 且**恰 16 位**（长度契约由本正则表达；原独立 length 断言已删＝零断言；契约源 lib/auditlog/sink.js:371 `.slice(0, 16)`）');
+  assert.match(got, /^[0-9a-f]{16}$/, '全小写 hex 且**恰 16 位**（长度契约由本正则表达；原独立 length 断言已删＝零断言；契约源 `lib/auditlog/sink-aggregate.js` 的 `aggregateKey` 末段 `.slice(0, 16)`）');
   // 稳定性：同三元组 → 同键（与 ts/sn/pid 无关——函数签名即只吃这三项）
   assert.equal(aggregateKey('warn', 'n', 'm'), aggregateKey('warn', 'n', 'm'), '确定函数：同输入同输出');
   // 敏感性：三字段各自变化都换键
@@ -290,7 +290,7 @@ test('T-C10 聚合键：sha256(level ⊕ name ⊕ msg) 前 16 位 hex（与独�
 // 保留天数清理 pruneByAge（批次 `punky-prune-coverage-20261025` · lane c1-tests）
 //   判据源：plan/prune-coverage-spec.md 的 R-1..R-5 —— 四类行为判据 + 一个 off-by-one 边界。
 //   夹具纪律（规格 P3 的三个「写绿了但没测到」陷阱，逐条免疫）：
-//     T-1 ~~`todayCutoffDay` 不读第 3 参（sink.js:475-477）⇒ cutoff 恒用真实时钟~~
+//     T-1 ~~`todayCutoffDay` 不读第 3 参（`lib/auditlog/sink-retention.js` 的 `todayCutoffDay`）⇒ cutoff 恒用真实时钟~~
 //         【已修 · 批次 `punky-guidance-teams-20261025` · lane c7-cutoff-param】
 //         `todayCutoffDay(keepDays, baseToday)` 改由 `pruneByAge` 把第 3 参传下去 ⇒ **cutoff = baseToday - keepDays**，
 //         可挪到任意历史日期。故：
@@ -298,7 +298,7 @@ test('T-C10 聚合键：sha256(level ⊕ name ⊕ msg) 前 16 位 hex（与独�
 //           · 每处 `pruneByAge` 调用的第 3 参**同时是当日判等基准与 cutoff 基准**，两者不再可分离取值；
 //           · T-C12 的主判据已去掉真实时钟依赖（原「跨零点双读守卫」仅因 cutoff 不可注入才存在）；
 //           · 可达性由 T-C16（任意历史 cutoff 精确生效）与 T-C12b（cutoff 只由入参决定）证明。
-//     T-2 分卷名必须匹配 `parseSegmentName` 真形态 `audit-YYYY-MM-DD[.N].jsonl`（sink.js:469-473）。
+//     T-2 分卷名必须匹配 `parseSegmentName` 真形态 `audit-YYYY-MM-DD[.N].jsonl`（`lib/auditlog/sink-retention.js` 的 `parseSegmentName`）。
 //         简报式 `audit-YYYYMMDD.01.log` 属「不认的文件」桶，用它会让「当日卷不删」因解析失败假绿。
 //     T-3 只传 2 参对「当日卷不删」无鉴别力（今日 day 永不满足 `今日 < 今日-keepDays`）⇒ T-C13
 //         注入第 3 参且 A/B 成对。
@@ -322,7 +322,7 @@ test('T-C11 ① 早于 cutoff 的已收盘卷被删：removed=1 且文件真消�
   const removed = pruneByAge(dir, 1, '2000-01-05');
   assert.equal(removed, 1, '删除计数 = 1（实际: ' + removed + '）');
   assert.equal(fs.existsSync(ancient), false, '远古分卷真的消失（实际 exists=' + fs.existsSync(ancient) + '）');
-  assert.deepEqual(fs.readdirSync(dir), [], '目录已清空（实际剩余: ' + JSON.stringify(fs.readdirSync(dir)) + '）');
+  assert.deepEqual(fs.readdirSync(dir), [], '目录已清空（实际剩余: ' + JSON.stringify(fs.readdirSync(dir)) + '）');
 });
 
 // ── T-C12 ①b off-by-one 边界：`<` 与 `<=` 可分辨（误删一天留痕 = 数据丢失）──
@@ -471,7 +471,7 @@ test('T-C16 ①c 可达构造：注入 today=2000-01-15 + keepDays=10 ⇒ cutoff
 });
 
 // ── T-C17 ①d 向后兼容：**不传**第 3 参（两参形态）＝改造前行为 ──
-//   生产三个调用点（sink.js:826/839/972）全是两参形态，故这条是「不传基准日＝现状」的行为底线。
+//   生产三个调用点（`lib/auditlog/sink-write.js`、`lib/auditlog/sink.js` 的 `pruneByAge(sinkDir, keepDays)`）全是两参形态，故这条是「不传基准日＝现状」的行为底线。
 //   夹具刻意取「真实时钟两侧的极值」：2000-01-01 恒早于任意真实 cutoff（必删）、2099-12-31 恒晚于（必留），
 //   因此**不依赖运行时刻**（无零点窗口、无 flake），等价性论证见 exec/change-cutoff-param.md §向后兼容。
 

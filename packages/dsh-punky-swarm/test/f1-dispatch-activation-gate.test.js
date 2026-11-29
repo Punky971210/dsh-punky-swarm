@@ -249,7 +249,7 @@ test('T-1.5 A1-P1-01 三档降级文案互不相同（runtime-unavailable / no-s
 // ── T-1.6 端口功能面读数（原「引擎探针三态」；探针簇随 provider 拆分删除，读数面不变） ──
 //   【P0-3 门禁解冻 · 批 `punky-adapter-p0-20261031`】原用例断言 `subagentRuntimeProbeOf` 的
 //   `{rt, form, reason}` 三态 —— `form` 是**宿主形态值**、`rt` 是**宿主服务句柄**，两者正是
-//   J6-e / AC-5″ 要清除的对象（provider 拆分中探针簇 `dispatch.js:948-960` 整簇删除）。
+//   J6-e / AC-5″ 要清除的对象（provider 拆分中探针簇 `subagentRuntimeProbeOf` 整簇删除；`lib/engine/dispatch.js` 现为 barrel，等价面在 `lib/engine/dispatch-core.js` 的 `dispatchLaneCore`）。
 //   语义等价改写：同一批输入改由**端口**作答，且只读**功能面读数**（available / narrowVia / depthVia）；
 //   三档语义一一对应：无服务 / 无可用入口 ⇒ 功能面不可用；有入口 ⇒ 可用（入口差异由通道读数表达）。
 test('T-1.6 A1-P1-01 端口对五种宿主面给出功能面读数（available / narrowVia / depthVia），且不抛', () => {

@@ -105,7 +105,7 @@ function tasks3() {
 }
 
 /**
- * 建 harness。`opts.config` 透传 `deps.config`（`lib/tools/core.js:610` 的 `config.assembly` 读端）。
+ * 建 harness。`opts.config` 透传 `deps.config`（`lib/tools/core.js` 的 `createCoreTools` 取 `deps.config`；`config.assembly` 读端在 `lib/tools/wave-plan-tools.js` 的 `resolveAssembly`）。
  *
  * 【task-27 纪律 · 同 p2-settle-handoff】测试**不得依赖 ambient env**：宿主/父进程可能已带
  *   `PSWARM_HANDOFF_GATE=1`（本机实测即如此）⇒ 不中和会让"以为门关"的建批步骤被 entry 门介入。
@@ -139,7 +139,7 @@ const seedArtifact = (root, batchId, rel) => {
 const eventsOf = (store, batchId) => store.readBatch(SESSION, batchId)?.events ?? [];
 
 // ── 真缺口 ①：`GATE_EXEC_INPUT_MISSING`（exec 消费门，E-A 批级 / E-B 逐 lane）──────────────
-// 抛出点：`lib/tools/core.js:739`（E-A）· `:749`（E-B）；二者同址同形于 audit 的 `consumes_required`
+// 抛出点：原引 `lib/tools/core.js` 的 E-A·E-B 行号锚已失效（`GATE_EXEC_INPUT_MISSING` 在现 `lib/**` 零命中 —— 该码随 `flows.exec.consumes_required` 声明位删除而不可达）；二者原同址同形于 audit 的 `consumes_required`
 //   （`:715`，该码 `GATE_AUDIT_INPUT_MISSING` 已有 `test/audit-contract-gate.test.js:127-137` 覆盖）。
 // 缺口成因：既有套件里 `consumes_required` 全部指**audit 契约面**；exec 面只以「资产已声明且满足」
 //   的**通过态**被顺带走到，**拒态从未被断言**。
@@ -161,7 +161,7 @@ const eventsOf = (store, batchId) => store.readBatch(SESSION, batchId)?.events ?
 //   `assembly.layers[*].skills[*]`（`assembly = resolveAssembly(teamName, config.assembly, …)`）——
 //   两源并入**同一 Set**（同名消重），走同一 `GATE_SKILL_MISSING` 码与同一事件通道。
 // 【retire（2026-09-25）】原注释命题「资产面已由构造期硬门 `TEAM_ASSET_SKILLS_MISMATCH` 把关
-//   （`lib/tools/core.js:460-477`）⇒ 无覆盖时本告警恒不触发」**已失效**：该构造期硬门已按用户裁决
+//   （原构造期硬门，码 `TEAM_ASSET_SKILLS_MISMATCH`，已在 `test/retired-codes-lock.test.js` 的退役码锁在册）⇒ 无覆盖时本告警恒不触发」**已失效**：该构造期硬门已按用户裁决
 //   （「技能、工具进任务包是 recommend 式，不是装配式」）撤销 ⇒ 资产面同样只留痕、不拒建批。
 //   相应新增资产面用例（下一条）——原「覆盖层 ×2」扩为「×3」。
 // 缺口成因（历史）：既有套件从未注入 `config.assembly`（全仓 grep `config.assembly` 在 `test/` 零命中）。
@@ -281,7 +281,7 @@ test('R3-2【围栏·非 E2E】GATE_EVENT_CONST_MISSING：fail-closed 抛点唯�
   }
 
   // ④ 时序：V-4 写盘点**先解析常量、后原子写** ⇒ 缺常量时"抛出即停手、零落盘"
-  //    （`store.js:817-830` 解析 → `:855` `atomicWrite(batchFile(...), batch)`）
+  //    （`lib/state/store.js` 的 `commitBatch`：先 `resolveGateEventTypes()` 解析 → 后 `atomicWrite(batchFile(...), batch)`）
   const resolveAt = src.indexOf('const evtTypes = resolveGateEventTypes();');
   const writeAt = src.lastIndexOf('atomicWrite(batchFile(sessionId, batchId), batch)');
   assert.notEqual(resolveAt, -1, 'V-4 写盘点须显式解析常量（缺位即抛）');

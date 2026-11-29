@@ -23,16 +23,16 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 // 现场核查结论（**推翻了上游条目的两处前提**）：
 //
 //   ① 上游称「判据两处 / 同为 `includes('## 验收标准')`「⇒ 存在重复实现、可抽取」。**不成立**：
-//      `gates.ts:903`（entry 判据来源门，拒 `GATE_AUDIT_CRITERIA_MISSING`）判的是
+//      `lib/state/gates/entry.js#buildEntry`（entry 判据来源门，拒 `GATE_AUDIT_CRITERIA_MISSING`）判的是
 //        「锚点产物**任一**含验收标准」；
-//      `gates.ts:994`（plan 契约门引擎基线 spec.md 分支，拒 `GATE_PLAN_CONTRACT`）判的是
+//      `lib/state/gates/plan-contract.js#checkPlanContract`（plan 契约门引擎基线 `*spec.md` 分支，拒 `GATE_PLAN_CONTRACT`）判的是
 //        「每份 `*spec.md` **两章都要**（验收标准 + 约束）」。
 //      二者**共用同一字符串字面量，但不是同一判据** ⇒ 无抽取对象。用例 1 把这条差异钉成可执行证据。
 //
 //   ② 两处**确实共享一个真缺陷**：判据形态用 `content.includes(...)`（**子串**匹配），
-//      而代码注释（`gates.ts:876-877` / `:993`）与外部纪律文档（`presets/punky-preset/references/
+//      而代码注释（`lib/state/gates/entry.js#buildEntry` / `lib/state/gates/plan-contract.js#checkPlanContract` 两处）与外部纪律文档（`presets/punky-preset/references/
 //      discipline.md:228`）**逐字宣称**的是「**裸标题行** `## 验收标准`（与 `GATE_PLAN_CONTRACT` 同判据）」。
-//      同文件内的 `sectionLineHit`（`gates.ts:399`）/ `elementLineHit`（`:411`）用的正是行首锚定 + 整行匹配，
+//      同源的 `sectionLineHit` / `elementLineHit`（均定义在 `lib/state/gates/presence.js`）用的正是行首锚定 + 整行匹配，
 //      且其注释明写「不用 `content.includes(id)` … `includes` 会把任意词命中 ⇒ 判据不可靠（假绿风险）」。
 //      ⇒ 本处**实现落后于契约**，方向 **fail-open**（比宣称更宽），且违反同文件已确立的判据同源纪律。
 //

@@ -35,7 +35,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //     ① 运行期组合树（隔离 home 上 `dsh --profile web --dump-config`）：
 //        `- id: webserver / name: '@deepseek-ai/dsh-host-webserver' / config: { host: !!js ctx.webStartup.host
 //         ?? '127.0.0.1', port: !!js ctx.webStartup.port ?? 3080, … }`
-//     ② 旗标定义（`@deepseek-ai/dsh-web-app/lib/startup.js:22`，CLI 层实装）：
+//     ② 旗标定义（`@deepseek-ai/dsh-web-app/lib/startup.js` 的 `--port <port>` 选项；**仓外/宿主侧**：
+//        `@deepseek-ai/*` 安装面，本仓不可核）：
 //        `.option("--port <port>", "listen port; pass 0 to let the OS pick a free one")`
 //        ⇒ `web-startup` 条目解析后 `ctx.provide('webStartup', { … port: Number(options.port) })`（`:42-47`）。
 //   ⇒ **端口属被引导 app 的 args**（`dsh --help`：「arguments for the booted profile's app」）⇒ 隔离入口 =
@@ -60,7 +61,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //      —— 该声明是「旧线候选可被解析」的**唯一**来源；加回来即重建非确定性 ⇒ 守卫当场变红。
 //   ③ **安装后确定性校验 + 上限重试**：`dsh plugin add` 非 0（**形态 B**）⇒ 有上限重试
 //      （`INSTALL_RETRY_LIMIT`，理由见该常量）；仍失败 ⇒ **响亮**：回显 status 并采集
-//      `@deepseek-ai/dsh/lib/plugin-Dr5KNRuz.js:78` 所指 `logPath` 的诊断全文（**禁静默放过**）。
+//      `@deepseek-ai/dsh/lib/plugin-*.js` 所指 `logPath`（**仓外/宿主侧**：`@deepseek-ai/*` 安装面，本仓不可核）的诊断全文（**禁静默放过**）。
 //   ④ 形态 B 属**环境 / 包管理器侧**（resolver / 共享 store / registry 往返），本批**不承诺修复**（D-8）：
 //      只要求它**响亮**并可核（status + logPath 诊断），**不得**用它解释形态 A（静默混合）。
 //
@@ -381,7 +382,7 @@ async function main() {
   note('安装命令：dsh plugin --profile web add ' + installSpecs.map((s) => (s === tarball ? '<tarball>' : s)).join(' '));
   report.installSpecs = installSpecs.map((s) => (s === tarball ? '<tarball>' : s));
   // 形态 B（安装整体失败）⇒ **有上限重试**（每次落读数）；用尽上限仍失败 ⇒ **响亮** + 采集 logPath 诊断。
-  //   logPath 来源：`@deepseek-ai/dsh/lib/plugin-Dr5KNRuz.js:78` 失败时写
+  //   logPath 来源：`@deepseek-ai/dsh/lib/plugin-*.js`（**仓外/宿主侧**：`@deepseek-ai/*` 安装面，本仓不可核）失败时写
   //   `dsh: plugin command failed; diagnostics: <logPath>` ⇒ 从 stderr/stdout 抓该路径后读其内容（禁静默）。
   const installAttempts = [];
   let install = { status: null, signal: null, error: '', stdout: '', stderr: '' };
@@ -412,7 +413,7 @@ async function main() {
   report.installDiagnostics = { path: installDiagnostics.path, bytes: installDiagnostics.bytes, error: installDiagnostics.error };
   if (install.status !== 0) {
     process.stdout.write('[smoke] --- install stdout (tail) ---\n' + String(install.stdout ?? '').slice(-4000) + '\n--- install stderr (tail) ---\n' + String(install.stderr ?? '').slice(-4000) + '\n');
-    process.stdout.write('[smoke] --- 形态 B 诊断（plugin-Dr5KNRuz.js:78 的 logPath）---\n'
+    process.stdout.write('[smoke] --- 形态 B 诊断（仓外 plugin 的 logPath；宿主侧，本仓不可核）---\n'
       + 'path=' + (installDiagnostics.path || '(未在输出中找到 diagnostics: 路径)') + '\n'
       + (installDiagnostics.error ? 'read-error=' + installDiagnostics.error + '\n' : '')
       + 'bytes=' + String(installDiagnostics.bytes) + '\n' + installDiagnostics.tail + '\n');

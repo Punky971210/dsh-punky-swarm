@@ -22,9 +22,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 // 本文件补的是**规则表结构之外的判定内核**（此前仅覆盖 registry/装载/面板/README 标识集）：
 //   ① `judgeWaitSleepCommand`（`wait-sleep` 行为面）：段首判定 —— 命中 / 放行 / 分段 / 赋值前缀 / 引号掩码 / fail-closed
 //   ② `matchToolBan`（**公开入口**，`kernel.js:143` 的消费面）：工具名过滤 + 三分支分派 + 未知 behavior fail-closed
-//   ③ `TOOL_BAN_BEHAVIORS`（`config.ts:135`）：枚举 ↔ 规则表 ↔ 实现三方一致
+//   ③ `TOOL_BAN_BEHAVIORS`（`lib/guard/tool-ban.js#TOOL_BAN_BEHAVIORS`，配置读端 `lib/governance/config.js`）：枚举 ↔ 规则表 ↔ 实现三方一致
 // 纪律：直引 ../lib/governance/*.js 编译产物（npm run build 回拷 .js）；断言按实现行为
-//   （源实现：tool-ban.ts:98-133 judgeWaitSleepCommand / :156-178 judgeBehavior / :181-209 matchToolBan）。
+//   （源实现：`lib/guard/tool-ban.js` 的 `judgeWaitSleepCommand` / `judgeBehavior` / `matchToolBan`）。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { judgeWaitSleepCommand, matchToolBan } from '../lib/guard/tool-ban.js';
@@ -72,7 +72,7 @@ test('L5-K-4 wait-sleep 判定：分段后任一段命中即拒（; / && / || / 
 
 // ── ④ 赋值前缀：剥掉【变量名=】前缀后仍按段首判 ──
 test('L5-K-5 wait-sleep 判定：只剥「变量名=」前缀（不剥整段赋值 —— 如实记录实现行为）', () => {
-  // 实现口径（tool-ban.ts:124 `s.replace(ASSIGN_RE, '')`）：ASSIGN_RE 只消「变量名=」这一前缀，
+  // 实现口径（`lib/guard/tool-ban.js` 的 `judgeWaitSleepCommand` 内 `s.replace(ASSIGN_RE, '')`）：ASSIGN_RE 只消「变量名=」这一前缀，
   //   因此 `A=1 sleep 2` 剥后段首为 `1`（仍不是 sleep）⇒ **不命中**；等待命令须**自成一段**才命中。
   assert.equal(judgeWaitSleepCommand('A=1 sleep 2').hit, false, '只剥变量名 ⇒ 段首为 `1` ⇒ 不命中（实现如此，非缺陷）');
   assert.equal(judgeWaitSleepCommand('A=1; sleep 2').hit, true, '★分号断开 ⇒ 等待自成一段 ⇒ 命中');
@@ -147,7 +147,7 @@ test('L5-K-13 matchToolBan 边界：空表 / 非数组 / 非法条目 ⇒ 零命
 
 // ── ⑩ 枚举 ↔ 规则表 ↔ 实现 三方一致 ──
 test('L5-K-14 枚举面：TOOL_BAN_BEHAVIORS 恰三值，且每值都有**已实现**分支（无「在册却无实现」）', () => {
-  assert.deepEqual([...TOOL_BAN_BEHAVIORS], ['file-write', 'tool-disabled', 'wait-sleep'], '枚举三值（与 types.ts:115 / config.ts:135 同源）');
+  assert.deepEqual([...TOOL_BAN_BEHAVIORS], ['file-write', 'tool-disabled', 'wait-sleep'], '枚举三值（与 `lib/guard/tool-ban.js#TOOL_BAN_BEHAVIORS` 及 `lib/governance/config.js` 的读端同源）');
   // 每个 behavior 喂**它自己负责的触发样本** ⇒ 必须落在已实现分支（而非「未知 ⇒ fail-closed」兜底）
   const sampleOf = {
     'file-write': 'echo x > f.txt',
