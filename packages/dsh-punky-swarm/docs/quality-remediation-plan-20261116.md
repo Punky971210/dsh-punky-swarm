@@ -21,9 +21,13 @@
 **批 4 效果**：blocking **80 → 0**；`stale-missing` 命中 **17 → 0**；selftest 正样本 **12/13 → 13/13**；registry **19 → 76** 条（每条带 note）。
 **批 5 落点**：`.github/workflows/ci.yml` 的 `Check comment debt (fragility --check)`，位于 `Run tests` 之前。不挂 `npm test`（本地不为注释债多等），与 `arch-check` 不进 CI 的处理**有意不同**——后者因架构未定型，前者查注释时效性、不随架构定型而失效。
 
-**读数变化**（**订正于 2026-11-16 · `f47e843`**）：`scripts/` 37 文件 11140 行 → **26 文件 8908 行**；判据/生产 **2.443 → 2.348**；生产占比 29.0% → **29.9%**。
+**读数变化**（**订正于 2026-11-16 · `f47e843`**，**历史值**）：`scripts/` 37 文件 11140 行 → **26 文件 8908 行**；判据/生产 **2.443 → 2.348**；生产占比 29.0% → **29.9%**。
 （原记「26 文件 8873 行 / 2.372 / 29.7%」，差异来源：本批之后 `fragility.mjs` 又改了两轮，1544 → **1567** 行，`+24`；`asset-ratio.mjs` 86 → 111 行，`+11`。）
-口径声明：规模读数唯一真源 = `node scripts/asset-ratio.mjs`（生产面只算 `lib/**/*.js`；行数按 `\n` 计数；排除 `node_modules`/`.git`/`_archive`/`out`；`lib/panel/` 计入生产面）。
+口径声明：规模读数唯一真源 = `node scripts/asset-ratio.mjs`（生产面只算 `lib/**/*.js`；行数按 `\n` 计数 **+ 末尾无换行时 +1**；排除 `node_modules`/`.git`/`_archive`/`out`；`lib/panel/` 计入生产面）。
+
+> **读数时效（2026-11-29 批 `punky-fix-ag-20261129` 加）**：本文件是 **2026-11-16 时点**的整改计划，上文所有规模读数锚 `@f47e843`。
+> **现值 @`e5beb63`**：`scripts` **31 文件 / 13130 行**；`lib` **210 / 40899**；`test` **306 / 74963**；判据合计 **337 / 88093**；判据/生产 = **2.154**；生产占比 **31.7%**。
+> 唯一真源 = `docs/criteria-ledger.md` §四 / `scripts/README.md` §四（同值）。**本文件的数字不随现值更新**——它是历史整改记录，请按锚取用。
 
 ### 与原方案的两处偏离
 
@@ -306,7 +310,14 @@ CRG 侧读数（`mcp__code-review-graph__get_community_tool`）：
 §1.8 第 1 条：先前判断「两个大 JSON 进了仓库」经 `.gitignore:25` 核对后**推翻**。
 
 ### 5.3 测量工具本身的缺陷
-**PowerShell `(Get-Content f).Count` 在本机少算行数**：`lib/index.js` 得 1283，`read` 工具得 1664（少 380 行）。凡本仓历史统计若用 PowerShell 数行，读数可能系统性偏低。**行数统计一律用 `node`。**
+~~**PowerShell `(Get-Content f).Count` 在本机少算行数**：`lib/index.js` 得 1283，`read` 工具得 1664（少 380 行）。凡本仓历史统计若用 PowerShell 数行，读数可能系统性偏低。**行数统计一律用 `node`。**~~
+
+> **本段已作废（2026-11-29 批 `punky-fix-ag-20261129` · AG-07 证伪；原文保留以便回溯）**：
+> ① `(Get-Content -Encoding UTF8 f).Count` 与唯一口径（`\n` 计数 + 末尾无换行时 +1）在 **11/11 文件上逐值相同**，**不是「少算」而是等价**；
+> ② `1283` / `1664` 这两个数在**任何口径、任何历史提交**下都不存在（`@e5beb63` 的 `lib/index.js` = 1652 raw / 1614 非空 / 1653 `split.len`）；
+> ③ 「少 380 行」无从复现 ⇒ 属**伪机制断言**，不得再作为「历史统计系统性偏低」的解释。
+> **正确的口径纪律**：行数 = `\n` 计数 +（末尾无换行时 +1）；**禁用** `text.split('\n').length`（恒 +1）与 `Get-Content f | Measure-Object -Line`（= 非空行）。
+> 复算真源：`node scripts/asset-ratio.mjs --json`。
 
 ---
 

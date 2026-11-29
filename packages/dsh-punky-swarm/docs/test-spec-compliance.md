@@ -215,3 +215,19 @@ node scripts/audit/fragility.mjs --check    # exit 0
 node scripts/audit/fragility.mjs --selftest # 正 13/13 · 负 5/5 · 干扰 7/7
 node scripts/asset-ratio.mjs                # 判据/生产 2.134 · 生产占比 31.9%（@ `7e9d494` 干净树 `git archive` 实测 87068 行；本批新增测试件会推动该数，复算取命令现值）
 ```
+
+### 4.1 规模读数现值与口径（2026-11-29 批 `punky-fix-ag-20261129` 加 · AG-01/AG-12）
+
+上文 L216 那条注释里的 `2.134 / 31.9% / 87068 行` 是 **`@7e9d494` 时点**的读数。**现值 `@e5beb63`**（`node scripts/asset-ratio.mjs --json`，exit 0）：
+
+| 面 | 文件 | 行数 | 相对 `lib/` |
+|---|---|---|---|
+| `lib/`（生产） | 210 | 40899 | 1.000 |
+| `test/`（判据） | 306 | 74963 | 1.833 |
+| `scripts/`（在役） | 31 | 13130 | 0.321 |
+| 判据合计 | 337 | 88093 | **2.154** |
+| 生产占比 | — | — | **31.7%** |
+
+**行数口径（唯一，禁改宽）**：`\n` 计数 +（末尾无换行时 +1）；等价手工复核 `(Get-Content -Encoding UTF8 <f>).Count`（11/11 文件逐值相同）；
+**禁用** `text.split('\n').length`（恒 +1）与 `Get-Content <f> | Measure-Object -Line`（= 非空行）。
+本文件所有「N 行」读数一律按此口径复算，**且不再使用任何「PowerShell 少算 N%」类断言**（该类断言已被证伪，见 `docs/quality-remediation-plan-20261116.md` §5.3 的作废说明）。

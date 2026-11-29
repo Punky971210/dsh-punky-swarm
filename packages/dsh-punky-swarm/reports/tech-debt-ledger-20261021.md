@@ -4,13 +4,18 @@
 > 本件把跨批未闭合项收成**一份仓库内可版本化的总账**，避免台账散落与丢失。
 > **本件只登记状态与证据指针，不复制正文**（正文在对应产物 / `discipline.md` 里）。
 
+> **时效声明（2026-11-29 批 `punky-fix-ag-20261129` 加 · AG-01/AG-09）**：本件是 **2026-10-21 时点**的跨批台账，表内所有
+> `文件:行` 锚点**一律以各自标注的 `@commit` 为准**；未标 commit 的行内锚属「当时取数」。**行号漂移时以符号名为准**（本批把
+> 两处 `discipline.md:NNN` 改成符号锚：`§0k「等价复算（R4′）」表行` / `§0k「合跑须隔离 HOME」表行`，行号降为附注）。
+> 复核口径：`Get-Content -Encoding UTF8 presets/punky-preset/references/discipline.md` 全文检索该**表行标题字面量**，不按行号定位。
+
 ## 一、已闭合（10 项）
 
 | 编号 | 原缺口 | 处置落点 | 证据 |
 | --- | --- | --- | --- |
 | `SWEEP-FU-SEG-2` | `segmentCommands` 非字符串分支无直接单测 | `test/shell-text.test.js`（5 例，含「恒返回 [] 必红」阳性对照） | commit `9c0bf45`；baseline 170→171 |
-| `R4-prime-rollout` | R4′（连续块 ∧ 逐字全命中）未落地为口径 | `references/discipline.md` §0k「等价复算（R4′）」表 | commit `9c0bf45`；`discipline.md:212` |
-| `isolated-home-standard` | 合跑必须带 `isolated-home.preload` 未标准化 | `references/discipline.md` §0k「合跑须隔离 HOME」表 | commit `9c0bf45`；`discipline.md:213` |
+| `R4-prime-rollout` | R4′（连续块 ∧ 逐字全命中）未落地为口径 | `references/discipline.md` §0k「等价复算（R4′）」**表行**（符号锚；原行号 @`9c0bf45` = 212，@`e5beb63` 漂移至 217） | commit `9c0bf45`；`discipline.md` §0k「等价复算（R4′）」表行 |
+| `isolated-home-standard` | 合跑必须带 `isolated-home.preload` 未标准化 | `references/discipline.md` §0k「合跑须隔离 HOME」**表行**（符号锚；原行号 @`9c0bf45` = 213，@`e5beb63` 漂移至 218） | commit `9c0bf45`；`discipline.md` §0k「合跑须隔离 HOME」表行 |
 | `Q3-correction` | `impl-w7f.md` §9 O-2 写点 42 为笔误 | 该件 O-2 已订正为 **41**（34 直接 + 7 解构，`.current` 不计） | `punky-w7f-20261020/exec/impl-w7f.md:203` |
 | `W7F-DOC-N2` | d1 §4.5 判据分工方向写反（L1 能抓「写点存在但运行时没走到」） | 该件追加「## 后期订正」节，**原文未改** | `punky-w7f-20261020/plan/rt-write-observability.md:305` |
 | `M-1` | `scope.md` §6 T-1④「`ctx.effect` 注册数 ≥2」缺前提（默认 `sweepIntervalMs=0`） | 追加「## 后期订正」节，给出正确前提 | `punky-w7e-20261020/plan/scope.md:211` |

@@ -45,6 +45,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 import { corePort, hasCorePort, registerCorePort, unregisterCorePort } from '../core-ports.js';
 import { installGovernanceHook } from './wiring.js';
+import { createAssemblyReadFace, recordGovernanceAssembly, configSourceOf } from './assembly-state.js'; // AG-02/§2.3 装配态登记 + 只读读数面（唯一登记者）
 
 export const name = 'dsh-punky-guard';
 /** 空声明：本行对宿主零硬依赖（依赖全部经端口层，见文件头）；引擎行的端口**晚于**本行登记也不违约（见 ②）。 */
@@ -91,10 +92,16 @@ export const apply = (ctx) => {
         return installGovernanceHook(ctx, { ...params, logger: log });
       } catch (e) {
         const reason = 'mount-failed: ' + String(e?.message ?? e);
-        log?.warn?.('[governance] inert(warn): ' + reason);
-        return { installed: false, inert: true, reason, level: 'warn', refusals: { count: () => 0 }, dispose() {} };
+        // 【规格 §2.2 / C-9】判据面/诊断面分离：`reason` 供机械比对 ⇒ 不夹带 stack；stack 走新增字段。
+        const stack = String(e?.stack ?? '(no stack)');
+        log?.warn?.('[governance] inert(warn): ' + reason + '\n' + stack);
+        const handle = { installed: false, inert: true, reason, level: 'warn', stack, refusals: { count: () => 0 }, dispose() {} };
+        return recordGovernanceAssembly(handle, { configSource: configSourceOf(params?.config) });
       }
     },
+    /** 只读装配态读数（规格 §2.3）：四键体 `hook`/`writePath`/`phase`/`configSource`；`null` = 未装配过。
+     *  面板 `GET /api/dsh-punky-swarm/governance/assembly` 的唯一数据源（**禁**用 `runtime.json` 冒充，C-7）。 */
+    ...createAssemblyReadFace(),
   };
   // ① 先摘后登（同 `panelSurface` / `store` / `presets` 口径）
   unregisterCorePort('guard');

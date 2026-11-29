@@ -114,6 +114,16 @@ export function createPanelSurfaceBuilder(ctx) {
     const apiDispose = createApi(ctx, {
       store: corePort('store').read, root, catalog, agentCatalog, aipFormat, discovery, panelStream,
       project: corePort('store').project,
+      // 只读装配态读面（批 punky-fix-ag-20261129 / AG-02 · 规格 §2.3 / AC-7）：
+      //   唯一数据源 = guard 端口的 `assemblyReport()`（= `mount()` 的真实返回）。
+      //   `guard` 端口缺席 / 端口无该面 ⇒ 返回 `null` ⇒ 路由如实报「无装配快照」（不读 runtime.json 冒充，C-7）。
+      //   ⚠ 这是**跨行只读取件**，与 `store` / `presets` 同款走端口登记表，不直连 `lib/guard/**` 内部模块
+      //   （墙内禁跨墙直取：装配体只认端口面，规格 §S-4.1）。
+      governanceAssembly: () => {
+        if (!hasCorePort('guard')) return null;
+        const guard = corePort('guard');
+        return typeof guard.assemblyReport === 'function' ? guard.assemblyReport() : null;
+      },
       configEndpoints: {
         runtimeConfig: createRuntimeConfigService({ root, logger: ctx?.logger }),
         trustedHosts: Array.isArray(config?.trustedHosts) ? config.trustedHosts : [],

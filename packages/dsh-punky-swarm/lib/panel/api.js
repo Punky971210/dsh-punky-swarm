@@ -38,6 +38,18 @@ function q(url) {
   return Object.fromEntries(new URL(url, 'http://localhost').searchParams.entries());
 }
 
+/**
+ * 无装配快照时的读音（`deps.governanceAssembly()` 返回 `null`：guard 行缺席 / 本进程尚未装配治理面）。
+ * 语义 = 「治理面未生效」⇒ `phase: 'inert'`。**为什么不伪报 ok**：出口本身若在无数据时给绿，
+ * 就变成了它要消灭的那种静默降级（AC-7）。四键与正常返回体同形，消费方可统一切换。
+ */
+const UNASSEMBLED_REPORT = Object.freeze({
+  hook: { installed: false, inert: true, reason: 'no-assembly-snapshot' },
+  writePath: { installed: false, missing: [] },
+  phase: 'inert',
+  configSource: 'default',
+});
+
 export function createApi(ctx, deps) {
   const { store, root, catalog, agentCatalog, aipFormat, discovery } = deps;
   // 判据三纯函数（`danglingLanesOf` / `smokeOf` / `poolViewOf`）的**唯一来源**：
@@ -323,6 +335,30 @@ export function createApi(ctx, deps) {
           }).catch((e) => sendJson(res, 400, { ok: false, error: 'invalid-json: ' + String(e?.message ?? e) }));
         }
         return sendJson(res, 405, { ok: false, error: 'method-not-allowed' });
+      },
+    });
+  }
+
+  // 只读装配态出口（批 punky-fix-ag-20261129 / AG-02 · 规格 §2.3 / AC-7）：
+  //   GET /api/dsh-punky-swarm/governance/assembly —— 「治理面装到哪一步」的对外读数。
+  //   · 数据源 = **装配态**（`corePort('guard').assemblyReport()`，即 mount 的真实返回）；
+  //     **禁**读 `runtime.json` 的 `governance` 段充当装配态（那是配置态，C-7；partial 档正是「配置在、装配缺」）。
+  //   · 为什么走既有 HTTP 面不新增工具：`test/tools.test.js` 持 39 件工具冻结名单，新增工具会打红与 AG-02
+  //     无关的用例（规格 C-5）。
+  //   · 条件注册仿 configEndpoints：`deps.governanceAssembly` 未注入 ⇒ 不注册（既有路由集零回归）。
+  if (typeof deps.governanceAssembly === 'function') {
+    register({
+      match: 'exact',
+      // 显式声明 `GET`（本文件其余路由靠宿主「未声明即任意方法」的宽松面，本端点**只读**，
+      //   把只读性做成结构事实而不是注释承诺 —— 写方法由宿主按未匹配处理）。
+      method: 'GET',
+      path: '/api/dsh-punky-swarm/governance/assembly',
+      handler(req, res) {
+        try {
+          const report = deps.governanceAssembly();
+          // 无装配快照（guard 行缺席 / 本进程尚未装配）⇒ 如实报「未装配」，**不得**伪报 ok
+          sendJson(res, 200, report ?? UNASSEMBLED_REPORT);
+        } catch (e) { sendJson(res, 500, { error: String(e?.message ?? e) }); }
       },
     });
   }

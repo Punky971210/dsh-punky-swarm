@@ -21,13 +21,18 @@
 
 跳过中间任何一层去删，都会撞在 21 个引用模块上。
 
-**冻结的目的不是「留着以后再说」，是停止继续投资。** 在此之前它们的实际状态是「无人认领但持续吸走注意力」——改 `lib/` 里任何与心跳相关的逻辑，都得先读懂这 1874 行；每次跑测试，12 个测试文件在维护一个已裁定弃用的能力；而没有任何标记说明「这里不要再投入了」。冻结把这个状态**显式化**。
+**冻结的目的不是「留着以后再说」，是停止继续投资。** 在此之前它们的实际状态是「无人认领但持续吸走注意力」——改 `lib/` 里任何与心跳相关的逻辑，都得先读懂这 1,941 行；每次跑测试，12 个测试文件在维护一个已裁定弃用的能力；而没有任何标记说明「这里不要再投入了」。冻结把这个状态**显式化**。
 
 ---
 
 ## 二、三个冻结面
 
-### 2.1 watch / heartbeat（14 文件 / 1874 行）
+> **规模读数口径与锚点（2026-11-29 批 `punky-fix-ag-20261129` 重算 · AG-01）**：本节所有「N 行」均为 `@e5beb63` 的**唯一口径**读数
+> （`行数 = '\n' 计数 +（末尾无换行时 +1）`；等价手工复核 `(Get-Content -Encoding UTF8 <f>).Count`）。
+> 复算（逐文件求和）：`Get-ChildItem <dir> -Recurse -File -Filter *.js | ForEach-Object { (Get-Content -Encoding UTF8 $_.FullName).Count } | Measure-Object -Sum`。
+> 上一版的 `1874 / 230 / 186` 等值是更早时点的读数，已订正为现值（差额来自代码在役演进，不是口径差）。
+
+### 2.1 watch / heartbeat（14 文件 / **1,941 行** @`e5beb63`）
 
 | 项 | 内容 |
 |---|---|
@@ -56,24 +61,27 @@
 
 这 9 个文件**不在冻结范围**（它们是活代码，只是含心跳相关字段/调用）。删 `lib/watch/` 时必须逐个处理它们，否则装配断链。
 
-### 2.2 mailbox（3 文件 / 230 行）
+### 2.2 mailbox（3 文件 / **268 行** @`e5beb63`）
 
 | 项 | 内容 |
 |---|---|
-| 文件 | `lib/comms/mailbox.js`(177) · `lib/comms/mailbox-paths.js`(14) · `lib/mailbox-paths.js`(39) |
+| 文件 | `lib/comms/mailbox.js`(202) · `lib/comms/mailbox-paths.js`(23) · `lib/mailbox-paths.js`(43) |
 | 裁定 | 同 2026-11-15 |
-| 装配现状 | **被 21 个 `lib/` 模块引用**——这是 watch 删除的**硬前置**，顺序不可颠倒 |
+| 装配现状 | **被 22 个 `lib/` 模块引用**（@`e5beb63` 实测；上一版记 21）——这是 watch 删除的**硬前置**，顺序不可颠倒 |
 | 测试覆盖 | ~24 个测试文件 |
 | 禁令 | 同上 |
-| 删除前置 | ① 新监控架构就绪 ② **mailbox 替代方案落地** ③ 21 个引用模块迁移完成 |
+| 删除前置 | ① 新监控架构就绪 ② **mailbox 替代方案落地** ③ 22 个引用模块迁移完成 |
 
-引用方全清单（21 个，不含自身 3 个）：`lib/client.js` · `lib/index.js` · `lib/assembly/schema.js` · `lib/bridge/trajectory.js` · `lib/engine/dispatch.js` · `lib/engine/dispatch-taskpack.js` · `lib/hot/config-watch.js` · `lib/panel/api.js` · `lib/panel/batch-detail.js` · `lib/panel/locales.js` · `lib/panel/main.js` · `lib/panel/stream.js` · `lib/state/event-types.js` · `lib/tools/register.js` · `lib/tools/swarm-comms.js` · `lib/watch/lane-heartbeat.js` · `lib/watch/heartbeat/activity.js` · `lib/watch/heartbeat/context.js` · `lib/watch/heartbeat/longrun.js` · `lib/watch/heartbeat/stalled.js`
+引用方全清单（**22 个**，不含自身 3 个；口径 = `lib/**/*.js` 全文含 `mailbox` 子串的文件，命令见本节末）：`lib/client.js` · `lib/index.js` · `lib/assembly/schema.js` · `lib/bridge/trajectory.js` · `lib/engine/dispatch.js` · `lib/engine/dispatch-taskpack.js` · `lib/comms/topic.js` · `lib/guard/write-path-guard.js` · `lib/hot/config-watch.js` · `lib/panel/api.js` · `lib/panel/batch-detail.js` · `lib/panel/locales.js` · `lib/panel/main.js` · `lib/panel/stream.js` · `lib/state/event-types.js` · `lib/tools/register.js` · `lib/tools/swarm-comms.js` · `lib/watch/lane-heartbeat.js` · `lib/watch/heartbeat/activity.js` · `lib/watch/heartbeat/context.js` · `lib/watch/heartbeat/longrun.js` · `lib/watch/heartbeat/stalled.js`
 
-### 2.3 aip（2 文件 / 186 行）
+> 复算：`Get-ChildItem lib -Recurse -File -Filter *.js | Where-Object { (Get-Content -Encoding UTF8 $_.FullName -Raw) -match 'mailbox' }` ⇒ **25 个文件**；减去自身 3 件 ⇒ **22 个引用方**。
+> （本批新增了 `lib/comms/topic.js` 与 `lib/guard/write-path-guard.js` 两条——上一版清单漏列。）
+
+### 2.3 aip（2 文件 / **199 行** @`e5beb63`）
 
 | 项 | 内容 |
 |---|---|
-| 文件 | `lib/aip/agent-descriptor.js`(83) · `lib/aip/tool-descriptor.js`(67) |
+| 文件 | `lib/aip/agent-descriptor.js`(112) · `lib/aip/tool-descriptor.js`(87) |
 | 裁定 | 2026-11-16 Q-2=A（加冻结头）；删留本身沿用 2026-11-14「先搁置，等 ACPs 重新规划时再议」 |
 | 历史 | ACPs 面已于 `411b99a`（2026-11-14）**整面删除**（净删 4503 行），本面是它剩下的尾巴 |
 | 装配现状 | `lib/index.js` + `lib/tools/register.js` 引用 |
@@ -91,16 +99,16 @@
 
 `lib/comms/` 6 个文件里只有 2 个属冻结面：
 
-| 文件 | 行 | 状态 |
+| 文件 | 行（@`e5beb63`） | 状态 |
 |---|---|---|
-| `mailbox.js` | 177 | ❄ **冻结** |
-| `mailbox-paths.js` | 14 | ❄ **冻结** |
-| `aip-format.js` | 100 | ✅ 在役（AIP 消息格式） |
-| `inject-budget.js` | 107 | ✅ 在役（注入预算） |
-| `topic-runtime.js` | 50 | ✅ 在役 |
-| `topic.js` | 87 | ✅ 在役 |
+| `mailbox.js` | 202 | ❄ **冻结** |
+| `mailbox-paths.js` | 23 | ❄ **冻结** |
+| `aip-format.js` | 111 | ✅ 在役（AIP 消息格式） |
+| `inject-budget.js` | 127 | ✅ 在役（注入预算） |
+| `topic-runtime.js` | 61 | ✅ 在役 |
+| `topic.js` | 98 | ✅ 在役 |
 
-`lib/mailbox-paths.js`（39 行，lib 根）属冻结面——它是 mailbox 落盘根的单一派生点。
+`lib/mailbox-paths.js`（**43 行** @`e5beb63`，lib 根）属冻结面——它是 mailbox 落盘根的单一派生点。
 
 ---
 

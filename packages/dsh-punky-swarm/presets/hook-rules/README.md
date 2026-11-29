@@ -11,7 +11,13 @@
 | `l3-tool-ban.json` | `l3-tool-ban` | L3 | 1 | **第三类判定面（工具黑名单，工具 × 行为）**：首批禁用 `pwsh` 的 `file-write`（写通道路由——文件写走 `edit` / `write` 等在册工具，不经 shell 自建写路径落盘，避免编码头/BOM 被破坏）。条目走独立 `toolBan` 表 |
 | `l5-wait-ban.json` | `l5-wait-ban` | L5 | 4 | **第三类判定面（工具黑名单）·等待能力禁用**（2026-09-26 用户裁决）：① `wait_agent` **整体禁用**（`tool-disabled`）；② **禁用 sleep 栏**（`wait-sleep`）：`pwsh` / `bash` / `ops_bash` 的段首等待命令（`Start-Sleep` / `sleep` / `Wait-Event` / `wait` / `timeout`）⇒ 等待应由**成员回报**驱动（`swarm_report` / `send_message` 到达即唤醒），不要轮询阻塞。条目走独立 `toolBan` 表 |
 
-> **`compose` 组合项已废除、`preset` 单值写法亦已废除**（2026-09-14 用户裁决）：原 `compose.json`（L1+L2 全量合并 18 条）已从仓库与注册表删除；`preset` 的**单值字符串形态（单选遗产）一并清除**——`preset: "compose"` 与 `preset: "l1-sensitive"` 都**不再是合法引用**（写通道拒；引擎判形态 / 未知 id → 装载失败回退空表 + warn）。**唯一合法形态 = 数组（多选）**：`preset: ["l1-sensitive","l2-resource"]`（18 条参数规则），或再加 `"l3-tool-ban"`（含工具黑名单条目）。
+> **`compose` 组合项已废除、`preset` 单值写法亦已废除**（2026-09-14 用户裁决）：原 `compose.json`（L1+L2 全量合并 18 条）已从**注册表**删除；`preset` 的**单值字符串形态（单选遗产）一并清除**——`preset: "compose"` 与 `preset: "l1-sensitive"` 都**不再是合法引用**（写通道拒；引擎判形态 / 未知 id → 装载失败回退空表 + warn）。**唯一合法形态 = 数组（多选）**：`preset: ["l1-sensitive","l2-resource"]`（18 条参数规则），或再加 `"l3-tool-ban"`（含工具黑名单条目）。
+>
+> **文件残留订正（2026-11-29 批 `punky-fix-ag-20261129` 实核）**：上一版写「已从**仓库**与注册表删除」——**「仓库」不实**。
+> 实测 `presets/hook-rules/compose.json` **仍在盘且仍在 git**（`rules` 18 条，`presetId:"compose"`），只是**不在注册 id 枚举内**
+> （`lib/governance/preset-loader.js` 的 `PRESET_IDS = ['l1-sensitive','l2-resource','l3-tool-ban','l5-wait-ban']`）⇒ 引用键取不到它。
+> 复算：`git ls-files presets/hook-rules` ⇒ 含 `compose.json`；`(Get-Content -Encoding UTF8 presets/hook-rules/compose.json | ConvertFrom-Json).rules.Count` ⇒ **18**。
+> 该文件是**已废除机制的文件残留**（不是活配置）：删除属独立动作（本批只订正描述、不擅删），如需清理请单开一项裁决。
 
 动作档语义：
 
@@ -76,7 +82,12 @@
 
 **判定链与边界（如实标注）**：与 L3 同构（引号掩码 → 剥流合并 → 分段取段首 token → 其余放行；未闭合引号 fail-closed）。**这是启发式、非沙箱**：别名、脚本文件（`pwsh -File x.ps1`）、**内联解释器**（`node -e "setTimeout(...)"` / `python -c "time.sleep(5)"`）**不在列**——本面只收敛「直调 `wait_agent`」与「shell 里直接 sleep / 等待」**两条主路径**，不承诺阻断所有等待形态。**不受影响的通道**：成员回报（`swarm_report` / `send_message`）与状态查询（`batch_status` / `log_export` / `handoff_view`）。
 
-**行为面枚举（2026-09-26 扩面）**：`file-write`（L3）｜`tool-disabled`（L5-W01）｜`wait-sleep`（L5-W02/W03/W04）。三个值同步登记于 `lib/governance/config.ts` 的 `TOOL_BAN_BEHAVIORS`，判定实现见 `lib/governance/tool-ban.ts` 的 `judgeBehavior`。
+**行为面枚举（2026-09-26 扩面）**：`file-write`（L3）｜`tool-disabled`（L5-W01）｜`wait-sleep`（L5-W02/W03/W04）。三个值同步登记于 `lib/governance/config.js` 的 `TOOL_BAN_BEHAVIORS`，判定实现见 `lib/guard/tool-ban.js` 的 `judgeBehavior`。
+
+> **路径锚订正（2026-11-29 批 `punky-fix-ag-20261129`）**：本行原写 `lib/governance/config.ts` 与 `lib/governance/tool-ban.ts` —— **两个 `.ts` 文件都不存在**
+> （TS 双载体已随批 B1「取消 TS 双载体」整体删除）。现存落点：`TOOL_BAN_BEHAVIORS` @`lib/governance/config.js`（411 行）、
+> `judgeBehavior` @`lib/guard/tool-ban.js`（注意目录由 `governance/` 迁到 `guard/`）。
+> 实核：`Select-String -Path lib/governance/config.js -Pattern 'TOOL_BAN_BEHAVIORS'`；`Select-String -Path lib/guard/tool-ban.js -Pattern 'function judgeBehavior'`。
 
 ## 启用方式
 
@@ -128,6 +139,6 @@ L2 数值上限为声明式规则值：调整即改对应规则的 `match.value`
 ## 边界
 
 - 覆盖范围 = 参数级**内容值**（L1 敏感数据）与**资源数值上限**（L2）+ 第三类**工具 × 行为**判定（L3 写通道路由：shell 命令是否在改/写文件；L5 等待能力禁用：`wait_agent` 直调 + shell（`pwsh` / `bash` / `ops_bash`）里的 sleep/等待）。本地文件写读工具（`write` / `edit` / `read`）与路径面归宿主沙箱管理，本预设不设规则——**L3 恰恰是把写操作引导回这些在册工具**；**L5 恰恰是把「等」引导回成员回报通道**。
-- **L3 / L5 与执行引擎无关**：其判定实现在护栏内（`lib/governance/tool-ban.ts`），**不 import / 不修改** `lib/tools/readonly.js`（后者是任务难度门禁「只读侦察面」在执行侧使用的共享判定，服务于「评估前能否跑侦察命令」这一另一个问题）；两处判定各自独立、互不影响。
+- **L3 / L5 与执行引擎无关**：其判定实现在护栏内（`lib/guard/tool-ban.js` 的 `judgeBehavior`），**不 import / 不修改** `lib/tools/readonly.js`（后者是任务难度门禁「只读侦察面」在执行侧使用的共享判定，服务于「评估前能否跑侦察命令」这一另一个问题）；两处判定各自独立、互不影响。（路径锚订正见上文「行为面枚举」段下方注。）
 - 只拒绝不改写：宿主参数输入只读，命中即拒绝 + 收据 reason 给模型纠正文本，不做内容消毒替换。
 - escalation（违规计数升级）出厂关闭；开启后 DENY/NARROW 在默认计入子集内，阈值/窗口由部署方自定。

@@ -460,12 +460,19 @@ export function writePathPreDecision(exec, { root, log } = {}) {
  * 工具体在 `ctx.fs.writeText` **之前**中断（`dsh-tool-fs/lib/index.js:609` 的 `await` 在 try 之外，
  * 错误原样上抛，模型看到的就是 `write-path-denied:` 模板）。
  *
+ * 【装配完整性上报 · 批 punky-fix-ag-20261129 / AG-02 / 规格 §2.1】`installed` 的**唯一语义**是
+ *   「三个 intent 事件**全**挂上」；挂失败的事件名逐条进 `missing`（`string[]`，恒在场）。
+ *   为什么必须收紧：原实现 `installed: disposers.length > 0` 让「挂上任意一个」算装好 ⇒ 三个全挂失败时
+ *   返回 `false`、挂上一个时返回 `true`，而调用方（`wiring.js`）只看布尔 ⇒ **半装配对上游不可见**。
+ *   配套纪律：`missing` 是**事件名集**，不是计数（调用方按名可诊断，按计数只能知道「有几个」）。
+ *
  * @param {{ctx: any, root?: string|null, log?: any}} input
- * @returns {{installed: boolean, dispose: () => void}}
+ * @returns {{installed: boolean, missing: string[], dispose: () => void}}
  */
 export function installWritePathGuard({ ctx, root, log } = /** @type {any} */ ({})) {
   if (typeof ctx?.on !== 'function') {
-    return { installed: false, dispose() {} };
+    // 缺席面：一个都没试过 ≠ 「试了但没挂上」，故 missing 取**全集**（明细不得因未尝试而丢失）。
+    return { installed: false, missing: [...INTENT_EVENTS], dispose() {} };
   }
   const disposers = [];
   // 宿主会话登记面（父链解析器）：depth≥2 的候选集回溯依赖它（见 `batchOwnerSessionIdsOf`）。
@@ -494,17 +501,21 @@ export function installWritePathGuard({ ctx, root, log } = /** @type {any} */ ({
     if (reason !== null) throw new Error(reason);
     return next();
   };
+  const missing = [];
   for (const event of INTENT_EVENTS) {
     try {
       const dispose = ctx.on(event, listener, { prepend: true });
       disposers.push(typeof dispose === 'function' ? dispose : () => {});
     } catch (e) {
+      missing.push(event);
       log?.warn?.('[dsh-punky-swarm] write-path listener 挂载失败（' + event + '）: ' + String(e?.message ?? e));
     }
   }
   let disposed = false;
   return {
-    installed: disposers.length > 0,
+    // 「三个全挂上」才算装好（规格 §2.1 第 1 点）；半装配由 missing 点名，不再被布尔掩盖。
+    installed: disposers.length === INTENT_EVENTS.length && missing.length === 0,
+    missing,
     dispose() {
       if (disposed) return;
       disposed = true;

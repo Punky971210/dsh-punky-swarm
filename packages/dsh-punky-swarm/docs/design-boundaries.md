@@ -64,30 +64,49 @@
 - **可接受性**：耗尽概率随并发度上升但**有上界**（重试非无限）；且后果是「多一份未被登记的产物」，
   不产生静默的行为改变 —— 与「事件已落盘但产物缺失」（会误导下游取件）相比是**更安全的一侧**。
 
-### 残余 4 · 残余 8 模块 SCC1 环（`lib/watch/**`）
+### 残余 4 · ~~残余 8 模块 SCC1 环~~ → **环已于「⑨-2」归零，残余转为「TDZ 集中区覆盖义务」**（`lib/watch/**`）
 
-- **窗口大小**：这不是时间窗口，而是**代码形态窗口** —— 该环当前能安全求值，**仅因**环内边全部指向
-  聚合器 `lib/watch/lane-heartbeat.js` 的**函数声明**（ESM 实例化期即初始化，首求值不读其值）。
-  范围：8 个成员（`watch/heartbeat/{activity,context,evidence,longrun,primitives,stalled,state-surface}.js`
-  + `watch/lane-heartbeat.js`）、24 条环内边 + 3 条外部入边。
+> **读数订正（2026-11-29 批 `punky-fix-ag-20261129` · AG-04/AG-07）**：本节原写「8 个成员 / 24 条环内边 + 3 条外部入边」，
+> 其实现状是**三张冻结表全部为空数组** —— 环已被消除，残余被重新表达为「首求值清单不得缩减」。
+> 复算命令与读数（全部可重跑）：
+>
+> ```powershell
+> cd packages/dsh-punky-swarm
+> Select-String -Path test/esm-first-eval.test.js -Pattern 'RESIDUAL_SCC|RESIDUAL_SCC_EDGES|RESIDUAL_SCC_INBOUND|KNOWN_DYNAMIC_EDGES|FORMER_SCC_MEMBERS|FIRST_EVAL_BASELINE'
+> # => RESIDUAL_SCC = Object.freeze([])          （环已归零）
+> #    RESIDUAL_SCC_EDGES = Object.freeze([])    （「环内诱导边集为空」）
+> #    RESIDUAL_SCC_INBOUND = Object.freeze([])  （「外部入边」概念随之失效）
+> #    KNOWN_DYNAMIC_EDGES = Object.freeze([])   （全 lib 已无动态 import 边）
+> #    FORMER_SCC_MEMBERS = [...]                （原 8 个成员另存为「TDZ 风险集中区」）
+> node --test test/esm-first-eval.test.js      # => tests 7 / pass 7 / fail 0
+> ```
+>
+> **本节的措辞纪律不变**（不写「问题已不存在」）：正确表述是「**环已归零，但 TDZ 风险集中区仍需被首求值清单覆盖**」——
+> 环没了，**8 个原成员仍在**，它们之间的求值顺序风险仍由用例守着。
+
+- **窗口大小**：**代码形态窗口**（非时间窗口）。原环的范围 = 8 个成员（`watch/heartbeat/{activity,context,evidence,longrun,primitives,stalled,state-surface}.js` + `watch/lane-heartbeat.js`）、24 条环内边 + 3 条外部入边。
+  **现读数**：环内边 **0** / 外部入边 **0**（`⑨-2` 归零后冻结表为空集）；8 个原成员另存为 `FORMER_SCC_MEMBERS`，**仍要求被首求值清单覆盖**。
 - **触发条件**（任一即回到 TDZ 崩溃面）：① 环内模块在**模块顶层**读另一环内模块的 `const` / `let`；
-  ② 环内导出改成 **`const` 箭头函数**（不再是函数声明）；③ 新增「叶子模块反向 import 聚合器」的边。
+  ② 环内导出改成 **`const` 箭头函数**（不再是函数声明）；③ 新增「叶子模块反向 import 聚合器」的边（**一旦新增返边，边集冻结断言必红**）。
   历史样本：`8d7815b` 形态下对 `heartbeat/primitives.js` 做首求值会抛
   `ReferenceError: Cannot access 'REASON_BLIND_RUN_UPSTREAM_NEVER_READY' before initialization`。
 - **为何不修（平台限制）**：真拆环需要重构 `lane-heartbeat` ↔ `heartbeat/*` 的**聚合关系**
   （聚合器反向持有各叶子模块的注册表，这是设计选择而非缺陷）⇒ 属架构改造，超出本轮收口范围；
   且 ESM 的 TDZ 语义是**语言级**约束，没有「忽略循环导入」的运行时开关可用。
 - **当前缓解**：`test/esm-first-eval.test.js` 是一道**长期防线**（不是一次性验收）：冻结
-  `RESIDUAL_SCC_EDGES`（24 条环内边）/ `RESIDUAL_SCC_INBOUND`（3 条外部入边）/ `KNOWN_DYNAMIC_EDGES`，
-  外加 **14 个模块的首求值清单**（独立进程 `import()`，任一 TDZ 即红）。清单**不得缩减** ——
-  缩一个就少一个可触发入口的护栏；改环必须**显式声明**冻结表变更（不允许为迁就实现而改表）。
+  `RESIDUAL_SCC_EDGES`（现 **0** 条环内边）/ `RESIDUAL_SCC_INBOUND`（现 **0** 条外部入边）/ `KNOWN_DYNAMIC_EDGES`（现 **0** 条），
+  外加 **14 个模块的首求值清单**（独立进程 `import()`，任一 TDZ 即红；清单规模走**单调棘轮** —— `FIRST_EVAL_MODULES.length >= FIRST_EVAL_BASELINE.length`，
+  当前 14 项）。清单**不得缩减** —— 缩一个就少一个可触发入口的护栏；改环必须**显式声明**冻结表变更（不允许为迁就实现而改表）。
 
 ## 二、未验清单（证据级别为静态，`verified=false`）
 
 ### 未验 5 ·（已关闭）`capabilities.verify.mode = 'enforce'` 的未接线窗口
 
-- **关闭方式**：裁决「退役」——`capabilities.verify.mode` 键已删、`lib/verify/gate.js` 与 `selector` 注册表已删、
+- **关闭方式**：裁决「退役」——`capabilities.verify.mode` 键已删、`lib/verify/gate.js` 与**其内置的 selector 注册表**已删、
   `mountVerify` 不再有 enforce 告警分支。窗口随"开关本身不存在"而消失，不再存在"配了 enforce 却按 advisory 生效"的语义落差。
+  ⚠ **精度订正（2026-11-29 批 `punky-fix-ag-20261129`）**：`lib/verify/selector.js` **文件仍在盘**（37 行，只导出 `canonicalizeArgs` / `stableHash` 两个纯函数，
+  被 `lib/sig-fingerprint.js` 与 `test/verify-mount.test.js` 引用，属冻结实现）——它**不是**「被删的 selector 注册表」，勿据文件名判未删。
+  实核：`Test-Path lib/verify/gate.js` ⇒ **False**（已删）；`Test-Path lib/verify/selector.js` ⇒ **True**（仍在，纯函数）。
 - **重开条件**：若要恢复 AC 三态裁决，属**功能立项**（须动门禁链并新增配置键），不是内务。
 
 ### 未验 6 · `inject` 缺服务时的真实失败形态（整块 pending）
@@ -130,6 +149,6 @@
 | 1 | 写面 fencing | 读 `lib/state/store.js` 的 `diskRevOf` / `commitBatch` / `atomicWrite` 三处 docblock（残余窗口与允许措辞写在那里）；行为面：并发提交下 CAS 抛冲突而非静默覆盖（`test/**` 的 CAS 用例） |
 | 2 | TOCTOU（`writeTo`） | 读 `lib/tools/log-tools.js` 的 `writeTo` 分支注释（窗口描述 + 威胁模型）；根内/根外行为面：`resolveWriteTargetIn` 的双档判据用例 |
 | 3 | `claimAsset` 孤儿 | 读 `lib/state/store/batch.js` 的 `claimAsset`（`copy` 在循环外 + 重试语义）；可判性：产物在场 vs 事件流的比对 |
-| 4 | 残余 SCC1 | `node --test test/esm-first-eval.test.js` ⇒ **7/7 pass**（该文件当前 7 条用例；「4/4」是只冻结 SCC 成员、尚未加冻三张边表之前的旧读数 —— 2026-10-23 实测更正）；冻结表数值（24 边 / 3 入边 / 14 模块）以该文件为准 |
-| 5 | `verify.enforce`（已关闭） | `grep -c 'is NOT wired' lib/verify/mount.js` ⇒ **0**；`test -f lib/verify/gate.js` ⇒ 不存在（退役后无 enforce 面可复核） |
+| 4 | 残余 SCC1 | `node --test test/esm-first-eval.test.js` ⇒ **7/7 pass**（2026-11-29 @`e5beb63` 复跑确认；「4/4」是只冻结 SCC 成员、尚未加冻三张边表之前的旧读数 —— 2026-10-23 实测更正）；冻结表现值（环内边 **0** / 外部入边 **0** / 动态 import 边 **0** / 首求值清单 **14** 模块）以该文件为准 |
+| 5 | `verify.enforce`（已关闭） | `grep -c 'is NOT wired' lib/verify/mount.js` ⇒ **0**；`test -f lib/verify/gate.js` ⇒ 不存在（退役后无 enforce 面可复核）。⚠ `lib/verify/selector.js` **仍在盘**（`canonicalizeArgs` / `stableHash` 两纯函数），与「gate.js 已删」无关 |
 | 6 | `inject` pending | 读 `lib/index.js` 的 `inject` 声明上方注释（硬依赖理由 + 降级路径 + 证据级别）；四态冒烟在 `test/**` |

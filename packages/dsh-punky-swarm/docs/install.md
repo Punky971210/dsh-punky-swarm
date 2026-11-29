@@ -93,8 +93,8 @@ dsh --profile my-swarm "跑一下测试"
 
 | 字段 | 缺了会怎样 |
 |---|---|
-| **`provider`** | 走 `dispatch.js:1237` 降级分支（`mode:'degraded'`，仅发句柄）|
-| **`agentPreset`** | `dispatch.js:1171` 返回 `mode:'rejected'`（收窄不可核）|
+| **`provider`** | 走 `lib/engine/dispatch-core.js` 的 `mode:'degraded'` 分支（`spawned:false`，仅发句柄）|
+| **`agentPreset`** | `lib/engine/dispatch-core.js` 的 `rejectedOf(...)` 返回 `mode:'rejected'`（收窄不可核）|
 | **`presetCoverage[<id>].tools`** | `presetFor` 返回**裸字符串** ⇒ 无见证 ⇒ 拒派 |
 
 **⚠ 语义（2026-11-10 裁决固化）：`presetCoverage[<presetId>].tools` 是「收窄见证」。**

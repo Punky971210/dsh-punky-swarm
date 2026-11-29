@@ -35,6 +35,10 @@ import { readSessionState, setDeferred, setPaused } from './state-store.js';
 import { installWritePathGuard, writePathPreDecision } from './write-path-guard.js';
 import { expandShellFamilyEntries } from './tool-ban.js';
 import { corePort, hasCorePort } from '../core-ports.js';
+// 【批 punky-fix-ag-20261129 / AG-02 · 规格 §2.3】装配态读数**唯一**登记点：本工厂的每个返回路径都登记
+//   「装配实际返回了什么」，面板只读出口（`lib/panel/api.js`）经 `corePort('guard').assemblyReport()` 读它。
+//   纪律：登记的是**句柄本体**，不是另推一份状态（禁第二真源）；本模块不读任何配置文件（配置态 ≠ 装配态）。
+import { recordGovernanceAssembly, configSourceOf } from './assembly-state.js';
 
 // 【P0 端口化 · X-3】订阅唯一入口 = `corePort('hooks')`（冻结节序 verify=10 / dispatch=20 / governance=30，
 //   契约与 `waterfall` 语义见 `lib/index.js#createHooksPort`）。
@@ -133,13 +137,17 @@ export function installGovernanceHook(ctx, { store, root, config, logger, onRefu
   //   工具生效 —— 沿用原实现「只治理执行型工具」的边界，不扩大到治理工具面。
   const allowlistCfg = Array.isArray(config?.tools?.allowlist) ? config.tools.allowlist : null;
   const allowScope = Array.isArray(allowlistScope) && allowlistScope.length > 0 ? allowlistScope : null;
+  // 装配来源（对外读数体的 `configSource` 键）：只标「治理配置来自哪一层」，与装配成败无关（规格 §2.3）。
+  const configSource = configSourceOf(config);
   const inert = (reason, level = 'warn') => {
     try {
       const line = '[governance] inert(' + level + '): ' + reason;
       if (level === 'info') { if (typeof log?.info === 'function') log.info(line); else log?.warn?.(line + ' [info-unavailable]'); }
       else log?.warn?.(line);
     } catch {  }
-    return { installed: false, inert: true, reason, level, refusals: { count: () => 0 }, dispose() {} };
+    const handle = { installed: false, inert: true, reason, level, refusals: { count: () => 0 }, dispose() {} };
+    recordGovernanceAssembly(handle, { configSource });   // 装配态登记（唯一读出口的数据源）
+    return handle;
   };
   if (cfg.enabled !== true) return inert('disabled', 'info');
   if (!root || typeof ctx?.on !== 'function') return inert('ctx.on unavailable');
@@ -163,6 +171,13 @@ export function installGovernanceHook(ctx, { store, root, config, logger, onRefu
   //     不 prepend 就永远轮不到本监听者。放行时照常 `next()`，不打断既有链路。
   //   · 生命周期跟 hook 句柄：`dispose()` 一并摘除。
   const writePathHandle = installWritePathGuard({ ctx, root, log });
+  // 【装配完整性上报 · 规格 §2.1 第 2 点】半装配**不得静默**：写路径护栏没装全 ⇒ 路径面判定不可用
+  //   （越界写不会被拦），这一点必须在此刻留一行可诊断 warn，且下方 `installed` 如实转 false。
+  if (writePathHandle.installed !== true) {
+    log?.warn?.('[governance] write path guard 半装配（fs/{write,edit,delete}-intent 未全挂上 ⇒ 路径面判定不可用）: '
+      + 'missing=' + JSON.stringify(writePathHandle.missing ?? [])
+      + ' —— 治理 hook 不得自报 installed:true；排查看 lib/guard/write-path-guard.js 的挂载失败 warn');
+  }
 
   const ALLOWLIST_RULE_REF = 'tools.allowlist';
 
@@ -368,8 +383,16 @@ export function installGovernanceHook(ctx, { store, root, config, logger, onRefu
   const disposePre = registerHook(ctx, 'pre', 'governance', pre, 30);
   const disposePost = registerHook(ctx, 'post', 'governance', post, 30);
   let disposed = false;
-  return {
-    installed: true,
+  // 【`installed` 语义收紧 · 规格 §2.1 第 3 点】`installed` 自本批起 = **治理面整体装配完整**
+  //   （`pre`/`post` 挂上 **且** 写路径护栏三事件全挂上）。修前它是**无条件 `true`** ⇒ 半装配对上游不可见
+  //   （AG-02 的缺陷本体：写路径护栏完全没挂上，hook 仍自报 installed:true 达 17 小时）。
+  //   语义变更已登记：影响面 = 8 个直调 `installGovernanceHook` 的测试文件（规格 C-4，已逐个实核其 ctx
+  //   均具备 intent 挂载能力，无需改夹具）。`writePath` 子对象把明细一并交出去，避免调用方二次推断。
+  const writePathInstalled = writePathHandle.installed === true;
+  const handle = {
+    installed: writePathInstalled,
+    writePath: { installed: writePathInstalled, missing: [...(writePathHandle.missing ?? [])] },
+    inert: false,
     refusals: { count: () => refusalCount },
     dispose() {
       if (disposed) return;
@@ -381,4 +404,5 @@ export function installGovernanceHook(ctx, { store, root, config, logger, onRefu
       if (typeof disposePost === 'function') disposePost();
     },
   };
+  return recordGovernanceAssembly(handle, { configSource });   // 装配态登记，交回同一句柄
 }

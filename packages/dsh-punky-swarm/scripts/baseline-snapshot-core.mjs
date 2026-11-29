@@ -36,7 +36,21 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import fs from 'node:fs';
 import path from 'node:path';
 
-/** 基线文件名（仓根相对路径）。 */
+/**
+ * **旧词法基线**的文件名（仓根相对路径）。
+ *
+ * ⚠ **不得重指向 `baselines/run-baseline.json`**（2026-11-29 批 `punky-fix-ag-20261129` 实测后加的护栏注释）。
+ *   理由（两条，任一条都足以否决）：
+ *   ① `baselines/test-baseline.json` 已按用户裁决 Q-B（旧基线全废）删除，且 Q-C 裁决「新基线暂不落地」；
+ *      `test/helpers/baseline-guard.mjs` 的整层红守卫 + `test/baseline-run-freshness.test.js` 的
+ *      「旧基线 **不复活**（规格 C-6）」都建立在这个「路径指向一个**不存在**的文件」事实上。
+ *   ② 本常量是**写通道的默认落点**：`scripts/baseline-snapshot.mjs` 的非 `--check` 分支会
+ *      `writeBaseline(ROOT, doc)`（默认 `relPath = BASELINE_REL_PATH`），`test/test-baseline.test.js` 的
+ *      `BASELINE_UPDATE=1` 受准通道会 `fs.writeFileSync(BASELINE_ABS, …)` —— 一旦指向 `run-baseline.json`，
+ *      这两条通道都会把 `kind:'test-baseline'` 的**旧量纲文档**覆盖到**新运行基线**上（数据损坏）。
+ *   新运行基线（`run-baseline.json`）的路径常量**另有单点**：`scripts/dev/baseline-capture.mjs` 的 `BASELINE_REL`。
+ *   「文档要指向真基线」与「本常量必须留在旧路径」是两件事，不可混改。
+ */
 export const BASELINE_REL_PATH = 'baselines/test-baseline.json';
 
 /** 扫描根（仓根相对路径）。 */

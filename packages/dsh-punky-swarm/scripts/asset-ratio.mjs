@@ -24,8 +24,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //   刻意不做的事：不做回归断言。一旦它变成门，就会诱导「为了让读数好看而删测试」。
 //
 // 【口径（唯一，取用时不得改宽）】
-//   · 行数 = `\n` 计数 +（文件末尾无换行时 +1）。**禁用 `Get-Content` 数行**：
-//     本机 PowerShell 对 `lib/index.js` 报 1283、真值 1664（少 380 行），会系统性低估。
+//   · 行数 = `\n` 计数 +（文件末尾无换行时 +1）。
+//     **禁用 `text.split('\n').length`**：末尾空串计入 ⇒ 对「以换行结尾」的文件恒比本口径多 1。
+//     **禁用 `Get-Content f | Measure-Object -Line`**：那是非空行数（`lib/index.js` 1614 vs 1652）。
+//     `(Get-Content -Encoding UTF8 f).Count` 与本口径**等价**，可作手工复核（实测 11/11 文件逐值相同）。
 //   · 生产面 = `lib/**/*.js`；判据面 = `test/**` + `scripts/**` 的 `.js`/`.mjs`。
 //   · 排除目录：`node_modules` / `.git` / `_archive`（归档不算在役）/ `out`（生成物）。
 //
