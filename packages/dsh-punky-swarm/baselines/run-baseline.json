@@ -1,6 +1,6 @@
 {
   "coord": {
-    "casesBase": 2558,
+    "casesBase": 2573,
     "engineVersion": "0.6.2",
     "hostHostVersion": null,
     "hostKernel": "2.0.24-next",
@@ -27,7 +27,8 @@
       },
       "call": "suite_selfcheck({sample:[\"batch_status\"], probeArgs:{limit:1.5}})",
       "expectExitCode": 1,
-      "observedExitCode": 1
+      "observedExitCode": 1,
+      "observedSummary": "binding=pass registry=pass schema-compile=fail wake-path=pass"
     }
   },
   "kind": "run-baseline",
@@ -42,11 +43,11 @@
         "track1.exitCode 来源：全链实测（`test-chain.mjs --segments=<scripts.test>`）"
       ],
       "track1Source": "measured",
-      "track2Source": "raw"
+      "track2Source": "render"
     },
-    "generatedAt": "2026-11-28T16:19:05.134Z",
+    "generatedAt": "2026-11-29T06:01:48.962Z",
     "generator": "scripts/dev/baseline-capture.mjs",
-    "reason": "待 Leader 填写重冻事由（采集器不代填：baselines/** 单写者 = Leader，C-1）"
+    "reason": "重冻于 4e657ff：AG-01 台账锚点订正 + AG-02 装配完整性上报落地后刷新坐标；tests 2565→2573（新增 governance-assembly-mount 8 例）、files 283→284，反控 observedExitCode 保持 1"
   },
   "redRegistry": {
     "count": 0,
@@ -54,12 +55,12 @@
   },
   "schemaVersion": 1,
   "track1": {
-    "cases": 2558,
+    "cases": 2573,
     "exitCode": 0,
     "fail": 0,
     "failNames": [],
-    "files": 282,
-    "pass": 2553,
+    "files": 284,
+    "pass": 2568,
     "skipped": 1,
     "todo": 4
   },
@@ -98,6 +99,12 @@
       "field": "hostScopeVersion",
       "level": "advisory",
       "reason": "引擎侧无 `@deepseek-ai/dsh-scope` 的 package.json 解析面（node_modules 无该包）；按 Leader 裁决 Q-3=A 降为 advisory：不参与坐标比对、不阻断，轨二仍可判 0",
+      "track": "track2"
+    },
+    {
+      "field": "track2.checks[].readout",
+      "level": "advisory",
+      "reason": "渲染文本面只给 `id=status` 汇总，不含逐项 readout ⇒ readout 面未取到（如需，改用 --track2=<原始 JSON>）",
       "track": "track2"
     }
   ]
