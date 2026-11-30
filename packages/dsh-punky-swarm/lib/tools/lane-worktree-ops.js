@@ -23,6 +23,13 @@ import { runGit } from './git-utils.js';
 const RESERVED_LANE = new Set(['_repo', 'orch']);
 export const ORCH_BRANCH = 'punky/orch';
 const MERGE_WAIT_MS = 60_000;
+// ── P-base（批 punky-writedomain-retire-20261130 · lane e2-worktree-base）──────────────────────────
+//   缺陷：`_repo` 由 `git init` 造的**空壳独立仓**（空种子提交）⇒ lane worktree 里零仓文件、
+//   `countBaseFiles` 恒 0 ⇒ `isolated` 恒 false，而工具仍返 `ok:true`（静默失真：调用方以为隔离生效）。
+//   修法（plan §2.3 方案 A）：`_repo` = **主仓基线的共享对象克隆**（`git clone --shared`），
+//   lane worktree 从 `_repo` 的 HEAD 切出 ⇒ 真拿到主仓受控文件；主仓写入面保持为零。
+export const BASELINE_KIND = Object.freeze({ CLONE_SHARED: 'clone-shared', NONE: 'none' });
+const LEGACY_SEED_BRANCH = 'punky/main'; // 旧形态 `git init -b punky/main` 的初始分支（空种子，可弃）
 
 function batchWtRoot(root, sessionId, batchId) { return path.join(root, 'sessions', sessionId, 'worktrees', batchId); }
 function mainRepoDir(root, sessionId, batchId) { return path.join(batchWtRoot(root, sessionId, batchId), '_repo'); }
@@ -51,19 +58,178 @@ function ensureGitIdentity(repo) {
   if (!email.ok || !email.stdout) runGit(repo, ['config', 'user.email', 'punky@localhost']);
 }
 
-export function ensureRepo(root, sessionId, batchId) {
-  const repo = mainRepoDir(root, sessionId, batchId);
-  if (!fs.existsSync(path.join(repo, 'HEAD'))) {
-    fs.mkdirSync(repo, { recursive: true });
-    const init = runGit(repo, ['init', '-b', 'punky/main']);
-    if (!init.ok) throw new Error('git init failed: ' + init.stderr);
+// ── 基线源解析与 `_repo` 三分支（P-base · plan §2.3）────────────────────────────────
+
+/**
+ * 基线源解析（两段式；plan §2.3 第 1 点）。
+ *
+ * `exec.agent.session.header.cwd` → `rev-parse --show-toplevel` 得 top → `rev-parse --git-common-dir` 得 common：
+ *   · 普通仓：common = '<top>/.git'（相对）⇒ 源 = top；
+ *   · linked worktree：common 为**绝对** '<主仓>/.git' ⇒ 源 = dirname(common)（主仓）。
+ *
+ * 为什么两段：`lane_worktree_create` 成员**也能调**（`suite.js` 里 memberDeny:false）。成员若在某个 lane
+ *   worktree 里调用，单用 `--show-toplevel` 会把「那个 lane 的分支 HEAD」错当基线。
+ * 为什么禁 `process.cwd()`：与 D11 同口径 —— 会话仓根只能来自 `header.cwd`，缺则整档退化（不猜）。
+ * @param {any} exec 工具执行上下文（宿主写入的 `exec.agent.session.header`）
+ * @returns {string|null} 源仓根（已 realpath 归一）或 null（无可用基线源）
+ */
+export function resolveBaselineSourceOf(exec) {
+  const rawCwd = exec?.agent?.session?.header?.cwd;
+  if (typeof rawCwd !== 'string' || rawCwd.length === 0 || !path.isAbsolute(rawCwd)) return null;
+  const top = runGit(rawCwd, ['rev-parse', '--show-toplevel']);
+  if (!top.ok || top.stdout.length === 0) return null;
+  const topDir = normPath(top.stdout);
+  const common = runGit(topDir, ['rev-parse', '--git-common-dir']);
+  if (!common.ok || common.stdout.length === 0) return topDir;
+  const commonDir = normPath(path.resolve(topDir, common.stdout));
+  return path.basename(commonDir) === '.git' ? normPath(path.dirname(commonDir)) : topDir;
+}
+
+/** alternates 条目（原样未解析）；非 clone-shared 形态 ⇒ 空数组。 */
+export function alternatesOf(repo) {
+  try {
+    return fs.readFileSync(path.join(repo, '.git', 'objects', 'info', 'alternates'), 'utf8')
+      .split('\n').map((s) => s.trim()).filter(Boolean);
+  } catch { return []; }
+}
+
+function alternatesHealthyOf(repo, entries) {
+  const base = path.join(repo, '.git', 'objects');
+  return entries.every((e) => {
+    try { return fs.existsSync(path.isAbsolute(e) ? e : path.resolve(base, e)); } catch { return false; }
+  });
+}
+
+/**
+ * `_repo` 在场判据 —— 用 git 自己认不认它。
+ * 旧写法 `fs.existsSync(path.join(repo, 'HEAD'))` 只对**裸仓**成立：`git init` 造的是普通仓
+ * （HEAD 在 '<repo>/.git/HEAD'）⇒ 该判据恒 false ⇒ 每次调用都 re-init；而 `init -b` 会把 HEAD
+ * 重指到 punky/main，对 clone 形态是破坏性动作。
+ */
+const repoPresentOf = (repo) => fs.existsSync(repo) && runGit(repo, ['rev-parse', '--git-dir']).ok;
+
+/**
+ * `_repo` 健康判读（**对象面**是唯一判据）。
+ * p0 实测（plan 附录 B · P-6/P-7）：源 objects 被挪走后 `rev-parse HEAD` 与 `ls-files` **仍为真**
+ * （refs/index 不碰对象），只有 `cat-file -e HEAD^{tree}` 与 `fsck --connectivity-only` 变假。
+ * ⇒ 拿 `ls-files` 当健康检查是**假绿**（AC-WR-10 的反向陷阱）。
+ */
+function repoHealthOf(repo) {
+  const alternates = alternatesOf(repo);
+  const objectsOk = runGit(repo, ['cat-file', '-e', 'HEAD^{tree}']).ok;
+  const alternatesOk = alternates.length === 0 ? true : alternatesHealthyOf(repo, alternates);
+  return { alternates, objectsOk, alternatesOk, healthy: objectsOk && alternatesOk };
+}
+
+// 旧空种子分支是否可弃（`commit --allow-empty` 的空种子 = 零文件）
+function legacySeedOnly(repo) {
+  if (!runGit(repo, ['show-ref', '--verify', '--quiet', 'refs/heads/' + LEGACY_SEED_BRANCH]).ok) return true;
+  const tree = runGit(repo, ['ls-tree', '-r', '--name-only', LEGACY_SEED_BRANCH]);
+  return tree.ok && tree.stdout.length === 0;
+}
+
+/**
+ * 会**丢提交**的分支清单（重建的唯一门槛，K-7）：`refs/heads/punky/*` 去掉 orch 与「空种子」分支。
+ * 重建只在清单为空时进行；非空 ⇒ fail-closed（静默删数据比报错更坏）。
+ */
+export function blockingBranchesOf(repo) {
+  const r = runGit(repo, ['for-each-ref', '--format=%(refname:short)', 'refs/heads/punky/']);
+  if (!r.ok) return [];
+  return r.stdout.split('\n').map((s) => s.trim()).filter(Boolean)
+    .filter((b) => b !== ORCH_BRANCH && !(b === LEGACY_SEED_BRANCH && legacySeedOnly(repo)));
+}
+
+/**
+ * 造基线仓：有源 ⇒ `git clone --shared`（共享源对象库，不复制对象库）；无源 ⇒ 现状空仓 + 空种子。
+ * 三条 flag 各有理由（逐条可核）：
+ *   · `--shared`：`_repo` 通过 'objects/info/alternates' 指向源对象库（p0 实测 `_repo/.git` ≈ 0.12 MB）；
+ *   · `--no-hardlinks`：不建硬链接（落盘形态可读、可整目录拷走）；
+ *   · `--no-checkout`：`_repo` 自己的工作树从不被用（只有 orch / lane worktree 被用）⇒ 不检出，
+ *     省掉一份与单 lane 同量级的检出（本机实测 766 文件 / 10.34 MB）。
+ */
+function createBaselineRepo(repo, source) {
+  if (source !== null) {
+    const clone = runGit(path.dirname(repo), ['clone', '--shared', '--no-hardlinks', '--no-checkout', source, repo]);
+    if (!clone.ok) throw new Error('git clone --shared failed: ' + clone.stderr);
+    pruneInheritedPunkyRefs(repo);
+    return BASELINE_KIND.CLONE_SHARED;
   }
+  fs.mkdirSync(repo, { recursive: true });
+  const init = runGit(repo, ['init', '-b', 'punky/main']);
+  if (!init.ok) throw new Error('git init failed: ' + init.stderr);
   ensureGitIdentity(repo);
-  if (!runGit(repo, ['rev-parse', '--verify', 'HEAD']).ok) {
-    const seed = runGit(repo, ['commit', '--allow-empty', '-m', 'punky orch seed']);
-    if (!seed.ok) throw new Error('seed commit failed: ' + seed.stderr);
+  const seed = runGit(repo, ['commit', '--allow-empty', '-m', 'punky orch seed']);
+  if (!seed.ok) throw new Error('seed commit failed: ' + seed.stderr);
+  return BASELINE_KIND.NONE;
+}
+
+/**
+ * 删掉 clone 继承来的 `punky/*` 分支（源仓自己的分支属于源，不属于本批）。
+ * 为什么必须删：`ensureOrch` 见 `punky/orch` 在场就**挂载既有分支**（崩溃保全语义）⇒ 源里的陈旧
+ * `punky/orch` 会让 lane 基线变成那条旧分支，而不是源 HEAD（「基线 = clone 的 HEAD」就落空）。
+ */
+function pruneInheritedPunkyRefs(repo) {
+  const r = runGit(repo, ['for-each-ref', '--format=%(refname)', 'refs/heads/punky/']);
+  if (!r.ok) return;
+  const head = runGit(repo, ['symbolic-ref', '--quiet', 'HEAD']);
+  const headRef = head.ok ? head.stdout : '';
+  for (const ref of r.stdout.split('\n').map((s) => s.trim()).filter(Boolean)) {
+    if (ref === headRef) continue; // 源 HEAD 恰落在 punky/* 的极端形态：检出分支不可删
+    runGit(repo, ['update-ref', '-d', ref]);
   }
-  return repo;
+}
+
+/**
+ * `_repo` 的基线元数据（输出面 / 事件面 `baseline` 的单一来源；只存元数据，不存文件列表）。
+ * `files` 由工具层按 lane worktree 的受控文件数补齐。
+ */
+export function baselineOfRepo(repo) {
+  const head = runGit(repo, ['rev-parse', 'HEAD']);
+  const alternates = alternatesOf(repo);
+  if (alternates.length === 0) return { kind: BASELINE_KIND.NONE, head: head.ok ? head.stdout : null };
+  const objectsDir = path.resolve(path.join(repo, '.git', 'objects'), alternates[0]);
+  const source = path.basename(path.dirname(objectsDir)) === '.git'
+    ? path.dirname(path.dirname(objectsDir))
+    : path.dirname(objectsDir);
+  return { kind: BASELINE_KIND.CLONE_SHARED, source: normPath(source), head: head.ok ? head.stdout : null };
+}
+
+/**
+ * `_repo` 保证（三分支幂等；plan §2.3 第 2 点）。
+ *   ① 不在场 ⇒ 有基线源克隆（clone-shared）；无源退化 init + 空种子（与今日同形，但输出面标 none）；
+ *   ② 在场且对象面健康、且无需升级 ⇒ 复用，零动作；
+ *   ③ 在场但对象面坏 / 旧空壳（无 alternates）/ 有源而未基线 ⇒ **仅当无阻塞分支**（K-7）删掉重建；
+ *      有阻塞分支 ⇒ fail-closed 抛清晰错误（绝不静默删带 lane 提交的仓）。
+ * 「有源但无 alternates 就必须升级」不能省：旧空壳的对象面是**健康**的（空种子提交有效）⇒ 只看
+ *   health 会永远复用空壳，lane worktree 永远拿不到主仓文件（= 本缺陷原地复发）。
+ * @returns {{repo: string, action: 'cloned'|'init-degraded'|'reused'|'rebuilt', baseline: object}}
+ */
+export function ensureRepo(root, sessionId, batchId, { baselineSource = null } = {}) {
+  const repo = mainRepoDir(root, sessionId, batchId);
+  const source = typeof baselineSource === 'string' && baselineSource.length > 0 ? normPath(baselineSource) : null;
+  if (!repoPresentOf(repo)) {
+    fs.mkdirSync(path.dirname(repo), { recursive: true });
+    const kind = createBaselineRepo(repo, source);
+    ensureGitIdentity(repo);
+    return { repo, action: kind === BASELINE_KIND.NONE ? 'init-degraded' : 'cloned', baseline: baselineOfRepo(repo) };
+  }
+  const health = repoHealthOf(repo);
+  const needsUpgrade = source !== null && health.alternates.length === 0;
+  if (health.healthy && !needsUpgrade) {
+    ensureGitIdentity(repo);
+    return { repo, action: 'reused', baseline: baselineOfRepo(repo) };
+  }
+  const blocking = blockingBranchesOf(repo);
+  if (blocking.length > 0) {
+    throw new Error('lane 基线重建被拒：' + repo + ' 内仍有未合并的 lane 分支 [' + blocking.join(', ')
+      + ']（重建会吃掉这些提交）。请先人工核查（git -C ' + repo + ' fsck），或把它们 merge 进 '
+      + ORCH_BRANCH + ' 后重试；本工具不静默删除带 lane 提交的仓。');
+  }
+  fs.rmSync(repo, { recursive: true, force: true });
+  fs.mkdirSync(path.dirname(repo), { recursive: true });
+  const kind = createBaselineRepo(repo, source);
+  ensureGitIdentity(repo);
+  return { repo, action: 'rebuilt', baseline: baselineOfRepo(repo) };
 }
 
 export function listWorktrees(repo) {

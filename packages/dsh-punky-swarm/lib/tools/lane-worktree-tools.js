@@ -23,7 +23,7 @@ import { overBudgetOf, hasOverBudgetEvent, recordCheckpointTotalMismatch, lanePr
 import * as EVT from '../state/event-types.js';
 import { TERMINAL } from '../state/constants.js';
 import { runGit } from './git-utils.js';
-import { ORCH_BRANCH, orchDirOf, laneDirOf, laneBranch, normPath, validateIds, ensureRepo, listWorktrees, countBaseFiles, ensureOrch, createLaneWorktree, doCheckpoint, doMerge } from './lane-worktree-ops.js';
+import { ORCH_BRANCH, orchDirOf, laneDirOf, laneBranch, normPath, validateIds, ensureRepo, listWorktrees, countBaseFiles, ensureOrch, createLaneWorktree, doCheckpoint, doMerge, resolveBaselineSourceOf, BASELINE_KIND } from './lane-worktree-ops.js';
 
 // git 可用性探测（工具调用前置；git 不可用 → 返回清晰错误并提示安装）
 function gitProbe() {
@@ -35,7 +35,7 @@ export function worktreeToolCreate(ctx, deps) {
   const { store, root, resolveBatchSession } = deps;
   return toolSpec({
     name: 'lane_worktree_create',
-    description: '为 lane 建 git worktree 物理隔离（集成分支 punky/orch 常驻 + lane 分支 punky/<laneId>，基线 orch HEAD）。幂等复用；残留先 remove --force + prune；git 身份缺失兜底 punky/punky@localhost。根 = <root>/sessions/<sessionId>/worktrees/<batchId>/<laneId>。仅 C 类批多 lane 同仓库时于 exec 派发前调用，返回路径作 worker 的 cwd。',
+    description: '为 lane 建 git worktree 物理隔离（集成分支 punky/orch 常驻 + lane 分支 punky/<laneId>，基线 orch HEAD；有可用基线源时 orch 基线 = 主仓 HEAD（输出 baseline.kind=clone-shared），无可用基线源则基线为空仓并标 baseline.kind=none（不再静默）。幂等复用；残留先 remove --force + prune；git 身份缺失兜底 punky/punky@localhost。根 = <root>/sessions/<sessionId>/worktrees/<batchId>/<laneId>。仅 C 类批多 lane 同仓库时于 exec 派发前调用，返回路径作 worker 的 cwd。',
     parameters: {
       sourceRunId: { type: 'string', description: '来源 run（缺省取 agent.session.id），缺失即拒' },
       batchId: { type: 'string', required: true, description: '批次 ID' },
@@ -48,10 +48,18 @@ export function worktreeToolCreate(ctx, deps) {
         orchBranch: { type: 'string' }, reused: { type: 'boolean' }, base: { type: 'string' }, sessionId: { type: 'string' },
         reason: { type: 'string', enum: ['created', 'reused', 'recreated-after-residual'] },
         isolated: { type: 'boolean' }, baseFiles: { type: 'integer' },
+        // P-base · 基线元数据（kind 闭集；source 只在 clone-shared 时在场；files = lane 受控文件数）
+        baseline: { type: 'object', additionalProperties: false, properties: {
+          kind: { type: 'string', required: true, enum: ['clone-shared', 'none'] },
+          source: { type: 'string' },
+          head: { oneOf: [{ type: 'string' }, { type: 'null' }] },
+          files: { type: 'integer' },
+        } },
         error: { type: 'string' }, // 执行路径 git 不可用返回 {ok:false,error}（schema 与实现对齐）
       } },
-      render: (_args, v) => TEXT_OUTPUT(v.ok === false ? 'worktree create failed: ' + (v.error ?? '') : 'worktree: ' + v.worktree + ' @' + v.branch + (v.reused ? ' (reused)' : '') + ' isolated=' + v.isolated + ' baseFiles=' + v.baseFiles + ' [' + v.reason + ']'),
+      render: (_args, v) => TEXT_OUTPUT(v.ok === false ? 'worktree create failed: ' + (v.error ?? '') : 'worktree: ' + v.worktree + ' @' + v.branch + (v.reused ? ' (reused)' : '') + ' isolated=' + v.isolated + ' baseFiles=' + v.baseFiles + ' baseline=' + (v.baseline?.kind ?? 'none') + ' [' + v.reason + ']'),
     },
+
     async execute(args, exec) {
       const probe = gitProbe();
       if (!probe.ok) return { ok: false, error: 'git 不可用：' + probe.error + '（lane_worktree_create 需要 git；请安装并加入 PATH，或设 DSH_GIT_BIN）' };
@@ -60,16 +68,27 @@ export function worktreeToolCreate(ctx, deps) {
       const batch = store.readBatch(sessionId, args.batchId);
       if (!batch) throw new Error('batch not found: ' + args.batchId + ' @' + sessionId);
       if (!(args.laneId in batch.lanes)) throw new Error('unknown lane: ' + args.laneId + ' @' + args.batchId);
-      ensureRepo(root, sessionId, args.batchId);
+      // P-base：基线源解析（会话 header.cwd → 主仓）+ `_repo` 三分支保证。
+      //   无源时**显式退化**（输出/事件标 baseline.kind=none + 恰 1 行 warn），不再静默。
+      const ensured = ensureRepo(root, sessionId, args.batchId, { baselineSource: resolveBaselineSourceOf(exec) });
+      if (ensured.action === 'rebuilt') {
+        ctx.logger?.warn?.('[lane-worktree] _repo 基线重建：' + args.batchId + '（对象面失效或旧空壳；重建前已确认无 lane 分支）');
+      }
       const { repo, orch } = ensureOrch(root, sessionId, args.batchId);
       const { dir, branch, reused, reason } = createLaneWorktree(root, sessionId, args.batchId, args.laneId);
       const base = runGit(orch, ['rev-parse', 'HEAD']);
       const baseFiles = countBaseFiles(dir);
       const isolated = baseFiles > 0 && listWorktrees(repo).includes(normPath(dir));
+      // baseline：输出面与事件面共用同一份元数据（kind/source/head/files；只存元数据，不存文件列表）
+      const baseline = { ...ensured.baseline, files: baseFiles };
+      if (baseline.kind === BASELINE_KIND.NONE) {
+        ctx.logger?.warn?.('[lane-worktree] 无可用基线源（会话 header.cwd 不在任何 git 仓 / git 不可用）'
+          + ' ⇒ baseline.kind=none，lane worktree 不含仓文件（isolated=false）；在有主仓基线的会话内调用可消除本告警');
+      }
       store.appendEvent(sessionId, args.batchId, EVT.EVT_WORKTREE_CREATED, {
-        lane: args.laneId, worktree: dir, branch, orchBranch: ORCH_BRANCH, reused, base: base.ok ? base.stdout : null,
+        lane: args.laneId, worktree: dir, branch, orchBranch: ORCH_BRANCH, reused, base: base.ok ? base.stdout : null, baseline,
       });
-      return { ok: true, worktree: dir, branch, orchBranch: ORCH_BRANCH, reused, base: base.ok ? base.stdout : null, sessionId, reason, isolated, baseFiles };
+      return { ok: true, worktree: dir, branch, orchBranch: ORCH_BRANCH, reused, base: base.ok ? base.stdout : null, sessionId, reason, isolated, baseFiles, baseline };
     },
   });
 }
