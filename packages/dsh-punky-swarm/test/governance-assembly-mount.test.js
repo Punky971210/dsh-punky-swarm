@@ -51,8 +51,34 @@ const INTENT_EVENTS = ['fs/write-intent', 'fs/edit-intent', 'fs/delete-intent'];
 
 const quiet = { warn() {}, info() {}, error() {}, debug() {} };
 
-/** 生效配置：语义等同 `cordis.patch.yml` 静态段 `governance.hook.enabled: true`（其余走缺省）。 */
-const STATIC_CFG = { governance: { hook: { enabled: true } } };
+/**
+ * 生效配置：语义等同 `cordis.patch.yml` 静态段 `governance.hook.enabled: true`（其余走缺省）。
+ *
+ * 【写路径护栏独立开关 · 批 punky-writegate-config-20261130 · **判据 B**】本文件四档（ok/partial/throws/absent）
+ *   的差异轴是 `ctx.on`，而四档的**共同前提**一直是「写路径面在役」——`ok` 档的对照性正来自「三事件真挂上」
+ *   + `writePath.installed===true`。开关缺省 `false` 后，这个共同前提消失 ⇒ ok 档会如实变成「关闭态」，
+ *   对照档失效、partial 档也无从证明「缺的是写路径面」。⇒ 本配置**显式打开**开关，把四档原有语义钉住。
+ *   关闭态（`disabled`）另用下面的 `DISABLED_CFG` 单列构造 —— 两种配置各管一档，不混用。
+ */
+const STATIC_CFG = { governance: { hook: { enabled: true, writePathGuard: { enabled: true } } } };
+
+/**
+ * 「写路径面有意关闭」态：`governance.hook.enabled` 仍为 `true`（**治理 hook 照装**），只是没写
+ * `writePathGuard` 键 ⇒ 缺省 `false`。与 `STATIC_CFG` **只差开关这一个值**（唯一变量对照）。
+ * 语义要点：这不是「装了一半」（`partial`），也不是「拒绝装配」（`inert`）。
+ */
+const DISABLED_CFG = { governance: { hook: { enabled: true } } };
+
+/** 记录型 logger：关闭态必须「一条 info + 零 warn 级半装配」，这组读数只能从日志面取。 */
+function recording() {
+  const infos = [];
+  const warns = [];
+  return {
+    infos,
+    warns,
+    logger: { info: (m) => infos.push(String(m)), warn: (m) => warns.push(String(m)), error() {}, debug() {} },
+  };
+}
 
 /**
  * 四档 ctx 构造器（四档差异**只在一根轴** = `ctx.on` 对 `fs/*` 的行为）。
@@ -60,8 +86,11 @@ const STATIC_CFG = { governance: { hook: { enabled: true } } };
  */
 function ctxOf(mode) {
   const handlers = [];
-  const ctx = { logger: quiet, get: () => undefined, handlers };
-  const okOn = (name) => { handlers.push(String(name)); return () => {}; };
+  // 【批 punky-writegate-config-20261130】新增 `listeners` 映射：四态档只看「挂没挂上」（handlers），
+  //   而「开真拦 / 关真放」这一对要看**拦不拦**，必须拿到监听函数本体才能真发一次事件。
+  const listeners = new Map();
+  const ctx = { logger: quiet, get: () => undefined, handlers, listeners };
+  const okOn = (name, fn) => { handlers.push(String(name)); listeners.set(String(name), fn); return () => {}; };
   if (mode === 'ok') {
     ctx.on = okOn;
   } else if (mode === 'partial') {
@@ -80,13 +109,16 @@ function ctxOf(mode) {
   return ctx;
 }
 
-/** 真实生产挂载路径：护栏行 `apply` 登记 `guard` 端口 → `port.mount()`（= core `mountGuard` 的同一入口）。 */
-function mountViaPort(mode) {
+/**
+ * 真实生产挂载路径：护栏行 `apply` 登记 `guard` 端口 → `port.mount()`（= core `mountGuard` 的同一入口）。
+ * `config` 缺省 `STATIC_CFG`（写路径面开）；`disabled` 档传 `DISABLED_CFG`。
+ */
+function mountViaPort(mode, config = STATIC_CFG) {
   const ctx = ctxOf(mode);
   const disposeRow = guardRowApply(ctx);
   try {
     const port = corePort('guard');
-    const handle = port.mount({ config: STATIC_CFG, root: ROOT, allowlistScope: null, onRefusal: null });
+    const handle = port.mount({ config, root: ROOT, allowlistScope: null, onRefusal: null });
     const report = typeof port.assemblyReport === 'function' ? port.assemblyReport() : null;
     return { ctx, handle, report };
   } finally {
@@ -96,9 +128,9 @@ function mountViaPort(mode) {
 }
 
 /** 直调路径（单测夹具形态）：不经端口，直接调 wiring 工厂。 */
-function mountDirect(mode) {
+function mountDirect(mode, config = STATIC_CFG, logger = quiet) {
   const ctx = ctxOf(mode);
-  const handle = installGovernanceHook(ctx, { root: ROOT, config: STATIC_CFG, logger: quiet });
+  const handle = installGovernanceHook(ctx, { root: ROOT, config, logger });
   return { ctx, handle };
 }
 
@@ -168,7 +200,59 @@ test('AC-6 partial 档（单件级）：installWritePathGuard 的 missing 契约
   } finally { oneHole.dispose(); }
 });
 
-// ══ 档位 throws（mount 级 · AG-19：走真实 `lib/guard/index.js#mount` 的 catch 面）══════════════
+// ══ 档位 disabled（写路径面**有意关闭** · 批 punky-writegate-config-20261130 新增）════════════
+// 与上面三档的区别：坏的不是 `ctx.on`（本档用 `ok` 的 ctx，全通），而是**配置**——唯一变量是开关值。
+// 这一档要同时钉住四件事，缺一件「关」就会被读成故障或读成假绿：
+//   ① 关就要真关：`fs/{write,edit,delete}-intent` 一个都不挂（零监听零开销，不是「挂着但不判」）；
+//   ② 不许谎报：`installed === false`（写路径面确实没装）而 `disabled === true`（且是**有意**的）；
+//   ③ 不许报错：不 `inert`、`missing` 为空集（空集 = 无缺口，与「三事件全挂失败」的 partial 可区分）；
+//   ④ 关闭可见：一条 info 说明「本来就没开」，且**零 warn 级**「半装配」（有意关闭不是故障）。
+test('AC-WC-6/AC-WC-7 disabled 档：配置关 ⇒ phase=disabled、writePath.disabled=true、installed=false、零 fs 监听、零 warn', () => {
+  const rec = recording();
+  const { ctx, handle } = mountDirect('ok', DISABLED_CFG, rec.logger);
+  try {
+    // ① 零监听：一个 fs intent 都不许挂（关着还挂监听 = 假开关）
+    for (const event of INTENT_EVENTS) {
+      assert.ok(!ctx.handlers.includes(event),
+        'disabled 档 ' + event + ' 不得挂到总线上（零监听零开销）；实际挂上=' + JSON.stringify(ctx.handlers));
+    }
+    // ② 不许谎报，且「有意关闭」必须可判
+    assert.equal(handle.installed, false, 'disabled 档顶部 installed 必须为 false（写路径面确实没装，禁谎报 true）');
+    assert.equal(handle.writePath?.installed, false, 'writePath.installed 必须为 false');
+    assert.equal(handle.writePath?.disabled, true, 'writePath.disabled 必须为 true —— 这是「有意关闭」与「装配失败」的唯一分界');
+    assert.equal(handle.writePath?.enabled, false, 'writePath.enabled 须如实反映配置开关值');
+    // ③ 不许报错
+    assert.equal(handle.inert, false, 'disabled 不是 inert（治理 hook 本身装着，L1/L2/L3/L5 照常在役）');
+    assert.deepEqual(handle.writePath?.missing, [],
+      'disabled 档 missing 必须为空集（空集 = 无缺口；与 partial 档「三事件全挂失败」的非空集可区分）');
+    // ④ 关闭可见：一条 info + 零 warn 级「半装配」
+    assert.ok(rec.infos.some((m) => /write path guard disabled by config/.test(m)),
+      '关闭态必须留一条 info（关闭要可见，禁静默离线）；实际 info=' + JSON.stringify(rec.infos));
+    assert.equal(rec.warns.some((m) => /半装配/.test(m)), false,
+      '关闭态不得打「半装配」warn（有意关闭不是故障）；实际 warn=' + JSON.stringify(rec.warns));
+  } finally { try { handle.dispose(); } catch { /* 关闭态 dispose 为空实现，幂等 */ } }
+});
+
+test('AC-WC-6 disabled 档（真实挂载路径）：经 port.mount 后 assemblyReport 报 disabled，且总线零 fs 监听', () => {
+  const { ctx, handle, report } = mountViaPort('ok', DISABLED_CFG);
+  try {
+    assert.ok(report, 'disabled 档同样须有只读装配态读数出口');
+    assert.equal(report.phase, 'disabled',
+      '配置关 ⇒ phase 必须是 disabled；实际=' + JSON.stringify(report.phase)
+      + '（若得到 partial，就是「关掉之后面板恒报降级」——本批要防的镜像事故）');
+    assert.equal(report.writePath.disabled, true, '读数体 writePath.disabled 必须为 true');
+    assert.equal(report.writePath.installed, false, '读数体 writePath.installed 必须为 false');
+    assert.equal(report.hook.inert, false, '治理 hook 仍装着 ⇒ hooks.inert 必须为 false');
+    // 反例三条同时钉死（关闭 ≠ partial / ≠ 假绿）
+    assert.notEqual(report.phase, 'partial', 'disabled 不得落 partial');
+    assert.notEqual(report.writePath.installed, true, 'disabled 不得自报 installed:true');
+    for (const event of INTENT_EVENTS) {
+      assert.ok(!ctx.handlers.includes(event), 'disabled 档 ' + event + ' 不得在总线上');
+    }
+  } finally { try { handle.dispose(); } catch { /* 幂等 */ } }
+});
+
+
 test('AC-9 throws 档（mount 级）：mount catch 返回 inert + reason 稳定 + stack 非空', () => {
   const { handle } = mountViaPort('throws');
   try {
@@ -206,16 +290,20 @@ test('AC-8 absent 档：ctx.on 缺失 ⇒ inert + reason 含 ctx.on unavailable'
   } finally { try { viaPort.handle.dispose(); } catch { /* 幂等 */ } }
 });
 
-// ══ 只读装配态出口（§2.3 / AC-7）：三态可机械区分 ══════════════════════════════════════════
-test('AC-7 装配态读出口：ok / partial / inert 三态各自由真实装配构造得出', () => {
+// ══ 只读装配态出口（§2.3 / AC-7）：**四态**可机械区分且互斥 ══════════════════════════════════
+// 【批 punky-writegate-config-20261130】三态 → 四态：新增 `disabled`（写路径面有意关闭）。
+// 判序契约 = `inert` → `disabled` → `ok` → `partial`；`disabled` 必须**不落** `partial`（否则面板恒报降级）。
+test('AC-7 装配态读出口：ok / disabled / partial / inert 四态各自由真实装配构造得出', () => {
   const cases = [
     { mode: 'ok', phase: 'ok' },
+    // 唯一变量 = 配置开关值（ctx 同为全通）：四种构造各唯一命中一档
+    { mode: 'ok', phase: 'disabled', config: DISABLED_CFG },
     { mode: 'partial', phase: 'partial' },
     { mode: 'absent', phase: 'inert' },
     { mode: 'throws', phase: 'inert' },
   ];
-  for (const { mode, phase } of cases) {
-    const { handle, report } = mountViaPort(mode);
+  for (const { mode, phase, config } of cases) {
+    const { handle, report } = mountViaPort(mode, config ?? STATIC_CFG);
     try {
       assert.ok(report !== null && typeof report === 'object',
         mode + ' 档：须有只读装配态读数出口（guard 端口的 assemblyReport）');
@@ -238,9 +326,83 @@ test('AC-7 装配态读出口：ok / partial / inert 三态各自由真实装配
           'partial 不得同时两路齐全（否则应判 ok）');
       }
       if (report.phase === 'inert') assert.equal(report.hook.inert, true);
+      // 【四态新增档 · 批 punky-writegate-config-20261130】disabled 与 partial / inert 必须可机械区分：
+      //   它不是「装了一半」（无缺口 ⇒ missing 空集），也不是「拒绝装配」（hook.inert 为 false）。
+      if (report.phase === 'disabled') {
+        assert.equal(report.hook.inert, false, 'disabled 不是 inert（故障优先于意图的判序只在 inert 为真时生效）');
+        assert.equal(report.writePath.disabled, true, 'disabled 档 writePath.disabled 必须为 true');
+        assert.equal(report.writePath.installed, false, 'disabled 档写路径面确实没装 ⇒ installed 为 false');
+        assert.deepEqual(report.writePath.missing, [], 'disabled 档无装配缺口 ⇒ missing 必为空集（这是与 partial 的分界）');
+      }
       // 读出口只读：不因调用而改变装配结果
       assert.equal(handle.installed === true, report.hook.installed === true, '读数须与句柄实值一致');
     } finally { try { handle.dispose(); } catch { /* 幂等 */ } }
+  }
+});
+
+// ══ 开关本体：开真拦 / 关真放（**同一构造对跑，唯一变量 = 开关值**）══════════════════════════
+test('AC-WC-3 / AC-WC-4 开真拦 · 关真放（fs 通道同一构造对跑）', () => {
+  // 构造：同一个越界写 exec（相对路径 + 无 session cwd ⇒ 无放行依据）。判据源 AC-WC-3/4 的「同一路径、同一 exec」。
+  const outOfDomain = 'other-domain/x.txt';
+  const exec = { name: 'write', callId: 'assembly-pair', arguments: { path: outOfDomain }, agent: { session: { id: 'sess-assembly' } } };
+
+  // ── 开态：三事件真挂上，且同一 exec 被真拒（抛 write-path-denied、next 未达）──
+  const on = mountDirect('ok', STATIC_CFG);
+  try {
+    const listener = on.ctx.listeners.get('fs/write-intent');
+    assert.equal(typeof listener, 'function', '开态 fs/write-intent 必须有监听者（否则「开」是空话）');
+    let onNext = 0;
+    assert.throws(
+      () => listener({ displayPath: outOfDomain }, exec, () => { onNext += 1; }),
+      /write-path-denied:/,
+      '开态越界写必须真拒（拒串前缀 write-path-denied）；否则「开真拦」不成立',
+    );
+    assert.equal(onNext, 0, '拒态不得穿透 next()（拒必须真的短路）');
+  } finally { try { on.handle.dispose(); } catch { /* 幂等 */ } }
+
+  // ── 关态：同一 exec、同一路径，零 fs 监听 ⇒ 无拦截面（结构性放行，不是「拦了但没抛」）──
+  const off = mountDirect('ok', DISABLED_CFG);
+  try {
+    for (const event of INTENT_EVENTS) {
+      assert.equal(off.ctx.listeners.has(event), false,
+        '关态 ' + event + ' 不得有监听者（零监听零开销）；有监听者 = 假开关');
+    }
+    // 对照组读数：开态被拒的同一 exec，在关态没有任何监听会去看它 ⇒ 不存在拦截路径。
+    assert.equal([...off.ctx.listeners.keys()].filter((k) => k.startsWith('fs/')).length, 0,
+      '关态总线上不得残留任何 fs/* 监听（判据源 C-7「关闭 = 零监听、零开销」）');
+  } finally { try { off.handle.dispose(); } catch { /* 幂等 */ } }
+});
+
+// ══ panel 出口在关闭态：`disabled` 透传到 HTTP 面（AC-WC-8 ①）════════════════════════════════
+test('AC-WC-8 ① panel GET 在关闭态透传 phase=disabled 与 writePath.disabled', () => {
+  const ctx = ctxOf('ok');
+  const disposeRow = guardRowApply(ctx);
+  try {
+    const port = corePort('guard');
+    const handle = port.mount({ config: DISABLED_CFG, root: ROOT, allowlistScope: null, onRefusal: null });
+    try {
+      const routes = [];
+      const apiCtx = { webServer: { register: (r) => { routes.push(r); return () => {}; } }, logger: quiet };
+      createApi(apiCtx, {
+        store: createStore(ROOT, { logger: quiet }),
+        root: ROOT,
+        governanceAssembly: () => port.assemblyReport(),
+      });
+      const route = routes.find((r) => r.path === '/api/dsh-punky-swarm/governance/assembly');
+      assert.ok(route, '装配态路由须在场');
+      let status = 0;
+      let body = null;
+      route.handler({ method: 'GET', url: '/api/dsh-punky-swarm/governance/assembly' },
+        { writeHead(s) { status = s; }, end(b) { body = JSON.parse(b); } });
+      assert.equal(status, 200);
+      assert.equal(body.phase, 'disabled', 'panel 出口必须如实透传 disabled（面板不得把有意关闭读成降级）');
+      assert.equal(body.writePath.disabled, true, 'panel 出口须带 writePath.disabled（字段只增，消费方可统一切换）');
+      assert.equal(Object.hasOwn(body.writePath, 'disabled'), true,
+        'writePath 键集须含 disabled（无快照形态同样有该键 ⇒ 键集同形）');
+    } finally { try { handle.dispose(); } catch { /* 幂等 */ } }
+  } finally {
+    try { disposeRow(); } catch { /* 行释放幂等 */ }
+    unregisterCorePort('guard');
   }
 });
 

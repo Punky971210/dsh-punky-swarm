@@ -42,6 +42,12 @@ const EXPECT_DEFAULTS = {
   // 【N-2】干预节流守卫：observe 缺省**开**（只落 intervention.observed 快照，零行为变更）/
   //   enforce 缺省**关**（真拒是新增拒绝路径，须显式开启——同本表 escalation.enabled 的缺省关惯例）。
   throttle: { observe: true, enforce: false, windowMs: 300000 },
+  // 【写路径护栏独立开关 · 批 punky-writegate-config-20261130 · 判据 A（返回体扩键）】
+  //   成因不是「缺省值错了」，而是「返回体多了一个键」：`resolveGovernanceConfig` 新增该段后，
+  //   本期望体（整对象 `deepEqual`）不同步补键即红。⇒ 处置 = 期望体补键，**不改任何断言口径**。
+  //   缺省 `false` = 关闭（判据源 `plan/config-plan.md` §D-1 / §D-8 Q-1 既定口径）。
+  //   与 `GOVERNANCE_DEFAULTS.writePathGuard.enabled` 须**同值**——AC-WC-1 的「两处不得分裂」正是靠本行兜住。
+  writePathGuard: { enabled: false },
 };
 
 test('I2-1 默认合并：resolveGovernanceConfig(undefined) 与 resolveGovernanceConfig({}) → 全默认', () => {

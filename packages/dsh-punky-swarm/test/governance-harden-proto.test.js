@@ -108,6 +108,9 @@ test('A NARROW 实际钳制：narrowable+flag.narrow → pre deny + 收据 narro
     governance: {
       hook: {
         enabled: true,
+        // 【写路径护栏独立开关 · 判据 B（批 punky-writegate-config-20261130）】本用例断言 mock
+        //   `hook.installed === true`（= 写路径面真装上）；缺省关 ⇒ 如实 false ⇒ 红。显式打开复原前提。
+        writePathGuard: { enabled: true },
         rules: [EX_RULE_TIMEOUT_NARROW],
         flags: { narrow: true },
       },
@@ -173,6 +176,9 @@ test('B ask 双路径：REQUIRE_APPROVAL → pre ask + 收据 ask.initiated；�
     governance: {
       hook: {
         enabled: true,
+        // 【写路径护栏独立开关 · 判据 B（批 punky-writegate-config-20261130）】同上：显式打开以复原
+        //   「装配完整」的既有前提，断言口径零改动。
+        writePathGuard: { enabled: true },
         rules: [EX_RULE_ADMIN_APPROVAL],
       },
     },
@@ -334,6 +340,9 @@ test('E 回归：原 P1 六步原型链保持绿（挂载/拦截/裁决/收据�
     governance: {
       hook: {
         enabled: true,
+        // 【写路径护栏独立开关 · 判据 B（批 punky-writegate-config-20261130）】E 回归是「原型六步链」
+        //   快照 ⇒ 同样须复原「装配完整」前提（显式打开，不放宽断言）。
+        writePathGuard: { enabled: true },
         rules: [
           { id: 'R-E1', tools: ['bash'], match: { path: '/cmd', op: 'regex', pattern: 'rm -rf' }, violations: [{ code: 'E1', category: 'hard', message: '禁止删除' }] },
           EX_RULE_ADMIN_APPROVAL,

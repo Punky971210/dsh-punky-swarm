@@ -49,6 +49,11 @@ const DENY_CFG = {
   governance: {
     hook: {
       enabled: true,
+      // 【写路径护栏独立开关 · 批 punky-writegate-config-20261130 · **判据 B**】
+      //   F-01b 断言 `handle.installed === true`（语义 = 写路径三事件真挂上了）。缺省关 ⇒ 如实 `false` ⇒ 红。
+      //   本件测的是**规则拦截链**（apply → mount → pre-execute 到达 → 拦下），不是写路径开关本身，
+      //   故夹具**显式打开**开关保住原语义：`installed:true` 仍由真实装配产出，而非改断言蒙过。
+      writePathGuard: { enabled: true },
       rules: [
         {
           id: 'R001',

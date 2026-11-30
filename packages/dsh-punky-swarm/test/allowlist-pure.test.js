@@ -26,7 +26,14 @@ function jsFilesUnder(dir) {
   const out = [];
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
-    if (statSync(p).isDirectory()) out.push(...jsFilesUnder(p));
+    // 【竞态容错 · 批 punky-writegate-config-20261130 的可选followup】
+    //   readdirSync 与 statSync 之间是两段：若另一用例在同目录造/删瞬态文件（已知：
+    //   accept-pack3-spec-contract.test.js 的 lib/__ac9b-dirty-probe__.tmpdata），
+    //   这里会抛 ENOENT 把「扫描面」变成假红。判据对象是「decide 定义只此一处」，
+    //   不看瞬态非 .js 文件 ⇒ 消失即跳过，不放宽任何判定。
+    let isDir;
+    try { isDir = statSync(p).isDirectory(); } catch { continue; }
+    if (isDir) out.push(...jsFilesUnder(p));
     else if (name.endsWith('.js')) out.push(p);
   }
   return out;

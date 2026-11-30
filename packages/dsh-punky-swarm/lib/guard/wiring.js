@@ -170,13 +170,31 @@ export function installGovernanceHook(ctx, { store, root, config, logger, onRefu
   //   · 为什么 `prepend`：宿主既有单槽 intent 监听者（`dsh-fs-observation-policy`）**不调 next()**，
   //     不 prepend 就永远轮不到本监听者。放行时照常 `next()`，不打断既有链路。
   //   · 生命周期跟 hook 句柄：`dispose()` 一并摘除。
-  const writePathHandle = installWritePathGuard({ ctx, root, log });
+  // 【写路径护栏独立开关 · 批 punky-writegate-config-20261130】开关判定放在**调用点**（本函数），
+  //   不放 `installWritePathGuard` 函数体内（判据源 §D-2 / C-3）：四个直调该函数的测试文件零改动，
+  //   且「装配决策」与「装配实现」职责分离（被调函数仍只回答「装没装上」）。
+  //   `cfg` 已来自 `resolvedCfg ?? resolveGovernanceConfig(...)` ⇒ 开关值在这里**必然**是解析后的布尔
+  //   （非法值在解析层已回落缺省并 warn，见 `resolveWritePathGuardConfig`）。
+  const writePathOn = cfg.writePathGuard?.enabled === true;
+  const writePathHandle = writePathOn
+    ? installWritePathGuard({ ctx, root, log })
+    // 关闭态句柄形状（冻结，判据源 §D-4）：零监听、零开销，`dispose()` 空实现。
+    //   ⚠ `disabled: true` 是**有意关闭**的显式标记 —— 没有它，装配态会落 `partial`（面板恒报降级）。
+    : { installed: false, disabled: true, missing: [], dispose() {} };
   // 【装配完整性上报 · 规格 §2.1 第 2 点】半装配**不得静默**：写路径护栏没装全 ⇒ 路径面判定不可用
   //   （越界写不会被拦），这一点必须在此刻留一行可诊断 warn，且下方 `installed` 如实转 false。
-  if (writePathHandle.installed !== true) {
+  //   ⚠ 本 warn 加 `writePathOn &&` 前提：**有意关闭**不是「装了一半」——关闭态改为下方一条 info，
+  //   否则一条有效诊断信号会变成常态噪音（判据源 §D-3 warn 面改造）。
+  if (writePathOn && writePathHandle.installed !== true) {
     log?.warn?.('[governance] write path guard 半装配（fs/{write,edit,delete}-intent 未全挂上 ⇒ 路径面判定不可用）: '
       + 'missing=' + JSON.stringify(writePathHandle.missing ?? [])
       + ' —— 治理 hook 不得自报 installed:true；排查看 lib/guard/write-path-guard.js 的挂载失败 warn');
+  }
+  // 【关闭要可见 · C-12】关闭态必须留一条 **info**（不是 warn：有意关闭不是故障），且装配态读数
+  //   同步报 `writePath.disabled=true` / `phase:'disabled'` —— 静默离线是安全面最坏的形态。
+  if (!writePathOn) {
+    log?.info?.('[governance] write path guard disabled by config'
+      + '（governance.hook.writePathGuard.enabled=false）—— 越界写不拦，其余治理面（L1/L2/L3/L5）照常');
   }
 
   const ALLOWLIST_RULE_REF = 'tools.allowlist';
@@ -268,7 +286,9 @@ export function installGovernanceHook(ctx, { store, root, config, logger, onRefu
     if (d.primitive === 'ALLOW') {
       // 【写通道鉴权】仅 `verdict='deny'` 的策略行在此生效（当前 = `run_code`：PTC 独立进程，
       //   进程内无路径可判，R-4 只允许工具面 deny）。路径类判定一律在 `fs/*-intent` 面（见上方装配）。
-      const writePathDenial = writePathPreDecision(exec, { root, log });
+      //   ⚠ 本行**同受** `writePathOn` 门控（判据源 §D-3 第 3 条）：否则「关真放」只对 fs 通道成立、
+      //   对 `run_code` 不成立 —— 那就成了「只在特定通道上生效的假开关」。
+      const writePathDenial = writePathOn ? writePathPreDecision(exec, { root, log }) : null;
       if (writePathDenial !== null) return writePathDenial;
       return next();
     }
@@ -388,10 +408,20 @@ export function installGovernanceHook(ctx, { store, root, config, logger, onRefu
   //   （AG-02 的缺陷本体：写路径护栏完全没挂上，hook 仍自报 installed:true 达 17 小时）。
   //   语义变更已登记：影响面 = 8 个直调 `installGovernanceHook` 的测试文件（规格 C-4，已逐个实核其 ctx
   //   均具备 intent 挂载能力，无需改夹具）。`writePath` 子对象把明细一并交出去，避免调用方二次推断。
+  // 【写路径护栏独立开关 · 批 punky-writegate-config-20261130】关闭态**禁谎报**（C-8）：
+  //   `installed` 仍是 `writePathHandle.installed === true` ⇒ 关闭时为 `false`（写路径面确实没装），
+  //   而「有意关闭」由 `writePath.disabled` 单独承载 —— 二者混同会让关闭态被读成半装配（`partial`）。
   const writePathInstalled = writePathHandle.installed === true;
+  const writePathDisabled = writePathHandle.disabled === true;
   const handle = {
     installed: writePathInstalled,
-    writePath: { installed: writePathInstalled, missing: [...(writePathHandle.missing ?? [])] },
+    // `enabled` = 开关值（配置面事实），`disabled` = 关闭态标记（装配面事实）；字段只增，旧键名零改动。
+    writePath: {
+      enabled: writePathOn,
+      installed: writePathInstalled,
+      disabled: writePathDisabled,
+      missing: [...(writePathHandle.missing ?? [])],
+    },
     inert: false,
     refusals: { count: () => refusalCount },
     dispose() {

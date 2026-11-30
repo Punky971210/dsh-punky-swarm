@@ -56,8 +56,16 @@ function makeHook({ allowlist, scope } = {}) {
     stale: () => false,
   };
   const config = allowlist === undefined ? {} : { tools: { allowlist } };
+  // 【写路径护栏独立开关 · 批 punky-writegate-config-20261130 · **判据 B**】
+  //   本件的判定对象是 **allowlist / ask 通道**，与写路径面无关 —— 但它经 `installGovernanceHook`
+  //   装配面并断言 `hook.installed === true`（语义 = 写路径面真装上了）。缺省 `false` 让该断言如实转
+  //   `false` ⇒ 整族红。处置 = 夹具**显式打开**开关，把「写路径面在役」这个既有前提钉住，
+  //   **不放宽任何断言**（把 `installed` 改成 `inert===false` 会悄悄改掉本族的前提口径）。
   const hook = installGovernanceHook(ctx, {
-    store, root, config, allowlistScope: scope ?? ['write', 'pwsh', 'bash', 'edit'],
+    store,
+    root,
+    config: { ...config, governance: { hook: { writePathGuard: { enabled: true } } } },
+    allowlistScope: scope ?? ['write', 'pwsh', 'bash', 'edit'],
   });
   assert.equal(hook.installed, true, 'hook 须装配成功（root + ctx.on 齐备）');
   const pre = handlers['tools/pre-execute'];

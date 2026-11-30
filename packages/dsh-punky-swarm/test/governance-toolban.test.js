@@ -375,8 +375,18 @@ test('A-4 装配级 fail-closed：坏 runtime.json 条目 ⇒ 载入 warn 指名
       'A-4：载入期 warn 须**指名**坏条目（实际 warn = ' + JSON.stringify(resolveWarns) + '）');
 
     // ② hook 照常挂载（用回退后的空表）：installed + pre 订阅在 + 写命令零拦截
+    //   【写路径护栏独立开关 · 批 punky-writegate-config-20261130 · **判据 B**】本用例的判据是
+    //   「坏配置**不得炸装配**」——它用 `hook.installed === true` 作装配成功的代理量。缺省关后该代理量
+    //   如实转 `false`（写路径面确实没装），代理失效 ⇒ 夹具**显式打开**开关，让代理量重新可读；
+    //   **不**把断言降级成 `inert === false`（那会把「装配完整」这件事从判据里删掉）。
     const hook = installGovernanceHook(fakeCtx(), {
-      store: null, root, config: { governance: { hook: { enabled: true, toolBan: resolvedBad.toolBan } } },
+      store: null,
+      root,
+      config: {
+        governance: {
+          hook: { enabled: true, writePathGuard: { enabled: true }, toolBan: resolvedBad.toolBan },
+        },
+      },
     });
     try {
       assert.equal(hook.installed, true, 'A-4：坏配置不得炸装配 —— hook 必须照常 mounted');

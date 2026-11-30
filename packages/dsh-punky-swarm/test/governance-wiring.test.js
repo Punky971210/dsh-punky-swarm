@@ -48,6 +48,13 @@ const DENY_CFG = {
   governance: {
     hook: {
       enabled: true,
+      // 【写路径护栏独立开关 · 批 punky-writegate-config-20261130 · **判据 B**】
+      //   I1-1 / I1-8 断言 `hook.installed === true`（语义 = 写路径面真装上了）。缺省关 ⇒ 如实 `false` ⇒ 红。
+      //   本件测的是 wiring 的 pre/post 位点与 disposer 契约，不是开关本身 ⇒ 夹具**显式打开**开关，
+      //   把这两个用例的既有前提钉住（断言口径零改动）。
+      //   ⚠ ASK_CFG / NARROW_CFG **刻意不动**：其用例不断言装配态，留在缺省关态反而顺带覆盖「关态下
+      //     ask / narrow 判定链仍照常工作」——那是本批 AC-WC-12「四档不受写路径开关牵连」的旁证。
+      writePathGuard: { enabled: true },
       rules: [
         {
           id: 'R001',

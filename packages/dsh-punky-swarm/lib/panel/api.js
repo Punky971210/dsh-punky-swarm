@@ -45,7 +45,9 @@ function q(url) {
  */
 const UNASSEMBLED_REPORT = Object.freeze({
   hook: { installed: false, inert: true, reason: 'no-assembly-snapshot' },
-  writePath: { installed: false, missing: [] },
+  // `disabled: false` 只为**键集同形**（无装配快照 ⇒ 谈不上「有意关闭」）：消费方可统一切换，
+  //   不必逐键判存在（批 punky-writegate-config-20261130 的四态扩键，§D-7 ④）。
+  writePath: { installed: false, disabled: false, missing: [] },
   phase: 'inert',
   configSource: 'default',
 });

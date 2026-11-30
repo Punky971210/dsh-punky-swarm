@@ -25,16 +25,25 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //   `lib/panel/gov-config.js` 读的是磁盘 `runtime.json` 的 `governance` 段 = **配置态**；
 //   两者不是同一件事（partial 档的实证就是「配置在、装配缺」），**禁混用**。
 //
-// 三态判据（`governanceAssemblyPhaseOf`，机械可判，AC-7 直接引用这三条）：
-//   · `ok`      ：`hook.installed === true` **且** `writePath.installed === true`
-//   · `inert`   ：`hook.inert === true`（装配被**拒绝** ⇒ 整条治理面零生效，可见故障）
-//   · `partial` ：其余（装配**做了一半**：`hook` 或写路径护栏缺一）
+// 四态判据（`governanceAssemblyPhaseOf`，机械可判，判序固定 —— 批 punky-writegate-config-20261130 起为四态）：
+//   · `inert`    ：`hook.inert === true`（装配被**拒绝** ⇒ 整条治理面零生效，可见故障）
+//   · `disabled` ：`writePath.disabled === true`（写路径面**有意关闭**：配置如此，不是故障）
+//   · `ok`       ：`hook.installed === true` **且** `writePath.installed === true`
+//   · `partial`  ：其余（装配**做了一半**：`hook` 或写路径护栏缺一）
+//   ⚠ 判序是契约（判据源 §D-4 / C-5）：`inert` → `disabled` → `ok` → `partial`。
+//     · `disabled` 必须排在 `ok`/`partial` **之前**：关闭态两路并非「装了一半」，若落到 `partial`，
+//       面板就恒报降级 —— 那是旧事故（护栏没挂却自报 `installed:true` 达 17 小时）的**镜像错误**
+//       （一个假绿、一个假红）。
+//     · `inert` 仍在最前：整体被拒装时没有「装配态」可言，**故障优先于意图**（配置写着关闭也一样报 inert）。
 //   ⚠ `partial` 取「其余」而不是单列 `hook.installed===true && writePath.installed===false`：
 //     §2.1 收紧后半装配的 `hook.installed` 已是 `false`（AC-6 明确要求），若体检式并列三条件，
-//     半装配就会掉出三态表变成「无态」—— 三态必须是**全序且覆盖全集**的。
+//     半装配就会掉出态表变成「无态」—— 四态必须是**全序且覆盖全集**的。
 //
-// 语义边界：`inert` 与 `partial` 不是一回事。`inert` = 治理面**整体没装**（dispose 空实现、零拦截）；
-//   `partial` = 治理面**装了一半**（部分判定面生效）。混同会让「装了一半」继续被当成「装好了」或「没装」。
+// 语义边界：`inert` / `disabled` / `partial` 三者互不等价。
+//   `inert` = 治理面**整体没装**（dispose 空实现、零拦截）；
+//   `disabled` = 治理面装着、**写路径这一面有意不装**（越界写不拦，L1/L2/L3/L5 照常）；
+//   `partial` = 治理面**装了一半**（部分判定面生效，且不是有意为之）。
+//   混同会让「有意关闭」被读成故障、或让「装了一半」继续被当成「装好了」。
 
 /** 装配态单槽（进程内唯一 = ESM 模块单例）。`null` = 从未记录过任何一次装配。 */
 let LAST_ASSEMBLY = null;
@@ -43,14 +52,16 @@ const boolOf = (v) => v === true;
 const stringOrNull = (v) => (typeof v === 'string' && v.length > 0 ? v : null);
 
 /**
- * 三态判定（纯函数，零 IO）。输入只取两条布尔链，不猜、不补默认值。
- * @param {{hook?: {installed?: boolean, inert?: boolean}, writePath?: {installed?: boolean}}} [snapshot]
- * @returns {'ok'|'partial'|'inert'}
+ * 四态判定（纯函数，零 IO）。输入只取三条布尔链，不猜、不补默认值。
+ * 判序固定：`inert` → `disabled` → `ok` → `partial`（判据源 §D-4 / C-5，见文件头）。
+ * @param {{hook?: {installed?: boolean, inert?: boolean}, writePath?: {installed?: boolean, disabled?: boolean}}} [snapshot]
+ * @returns {'ok'|'disabled'|'partial'|'inert'}
  */
 export function governanceAssemblyPhaseOf(snapshot) {
   const hook = snapshot?.hook;
   const writePath = snapshot?.writePath;
   if (boolOf(hook?.inert)) return 'inert';
+  if (boolOf(writePath?.disabled)) return 'disabled';
   if (boolOf(hook?.installed) && boolOf(writePath?.installed)) return 'ok';
   return 'partial';
 }
@@ -59,8 +70,8 @@ export function governanceAssemblyPhaseOf(snapshot) {
  * 规范化成对外返回体（四键，**字段只增**；AC-7）。
  * @param {{hook?: object, writePath?: object, configSource?: string, at?: string}|null} snapshot
  * @returns {{hook: {installed: boolean, inert: boolean, reason: string|null},
- *            writePath: {installed: boolean, missing: string[]},
- *            phase: 'ok'|'partial'|'inert', configSource: string}}
+ *            writePath: {installed: boolean, disabled: boolean, missing: string[]},
+ *            phase: 'ok'|'disabled'|'partial'|'inert', configSource: string}}
  */
 export function governanceAssemblyReportOf(snapshot) {
   const hook = {
@@ -71,6 +82,9 @@ export function governanceAssemblyReportOf(snapshot) {
   const srcMissing = Array.isArray(snapshot?.writePath?.missing) ? snapshot.writePath.missing : [];
   const writePath = {
     installed: boolOf(snapshot?.writePath?.installed),
+    // 「写路径面有意关闭」的显式读数（字段只增）：与 `installed:false` 搭配才可区分
+    //   「关闭」与「半装配」——只有 `installed:false` 的读数是不可判的（C-6 / C-8）。
+    disabled: boolOf(snapshot?.writePath?.disabled),
     // 只保留字符串事件名：读数是**事件名集**（AC-8 的断言对象），混入非字符串会让调用方无从诊断
     missing: srcMissing.filter((name) => typeof name === 'string' && name.length > 0),
   };
@@ -98,9 +112,11 @@ export function governanceAssemblyReportOf(snapshot) {
 export function recordGovernanceAssembly(handle, { configSource } = {}) {
   LAST_ASSEMBLY = {
     hook: { installed: handle?.installed, inert: handle?.inert, reason: handle?.reason },
-    // ⚠ 只认句柄自带的 `writePath`：`inert` 句柄没有该键 ⇒ 记 `installed:false`（**不得**推成 true）
+    // ⚠ 只认句柄自带的 `writePath`：`inert` 句柄没有该键 ⇒ 记 `installed:false` / `disabled:false`
+    //   （**不得**推成 true，**也不得**按配置反推 disabled —— 禁第二真源）
     writePath: {
       installed: handle?.writePath?.installed,
+      disabled: handle?.writePath?.disabled,
       missing: handle?.writePath?.missing,
     },
     configSource,

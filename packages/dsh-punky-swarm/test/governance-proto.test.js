@@ -46,6 +46,10 @@ const PROTO_CFG = {
   governance: {
     hook: {
       enabled: true,
+      // 【写路径护栏独立开关 · 批 punky-writegate-config-20261130 · **判据 B**】
+      //   P1-1 断言 `hook.installed === true`（语义 = 写路径面真装上了）。缺省关 ⇒ 如实 `false` ⇒ 红。
+      //   本件是「六步原型链」的演示配置，前提一直是「治理面完整装配」⇒ 显式打开开关复原该前提。
+      writePathGuard: { enabled: true },
       rules: [
         {
           id: 'R001',

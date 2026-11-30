@@ -35,6 +35,17 @@ const GOVERNANCE_DEFAULTS_RAW = {
         enforce: false,
         windowMs: 300000,
     },
+    // 【写路径护栏独立开关 · 批 punky-writegate-config-20261130】开关只控「写路径这一面装不装」
+    //   （`fs/{write,edit,delete}-intent` 三监听 + `pre` 面 `run_code` 的 deny 行），**不**控治理 hook
+    //   是否装配 —— 关掉它，L1/L2/L3/L5 四档照旧在役（粒度正确性由这条保证）。
+    //   缺省 `false`（本批既定口径，判据源 `plan/config-plan.md` §D-1 / §D-8 Q-1）：未写该键的部署
+    //   写路径面不在役；装配态读数报 `disabled`（**有意关闭**，不是 `partial` 降级）。
+    //   为什么必须落在 `hook` 段内：`remountGovernanceHook` 的比较基准是
+    //   `JSON.stringify(resolveGovernanceConfig(governance.hook))` ⇒ 键不进返回体，改 runtime.json
+    //   就静默不重挂（§D-5 第一号红区）。
+    writePathGuard: {
+        enabled: false,
+    },
 };
 // escalation.primitives 合法值域（计入可配置子集；REQUIRE_APPROVAL 与状态门收据不可配入——红线）
 const ESCALATION_PRIMITIVES = ['DENY', 'NARROW', 'DEFER', 'PAUSE'];
@@ -45,6 +56,9 @@ export const GOVERNANCE_DEFAULTS = Object.freeze({
         primitives: Object.freeze([...GOVERNANCE_DEFAULTS_RAW.escalation.primitives]),
     }),
     throttle: Object.freeze({ ...GOVERNANCE_DEFAULTS_RAW.throttle }),
+    // 与 escalation / throttle 同款嵌套 freeze：漏了 freeze 调用方就能改动工厂缺省
+    //   （缺省值单点可改 = AC-WC-1 / C-11 的前提）。
+    writePathGuard: Object.freeze({ ...GOVERNANCE_DEFAULTS_RAW.writePathGuard }),
 });
 const RULE_MATCH_OPS = ['eq', 'gt', 'gte', 'lt', 'lte', 'in', 'regex'];
 const VIOLATION_CATEGORIES = ['hard', 'pausable', 'narrowable', 'soft', 'manual_review', 'ftra', 'unknown'];
@@ -270,6 +284,38 @@ export function resolveThrottleConfig(raw, warn) {
         windowMs,
     };
 }
+// 【写路径护栏独立开关 · 批 punky-writegate-config-20261130】**本函数是开关门限的唯一真源**（导出，
+//   与 `resolveThrottleConfig` / `resolveEscalationConfig` 同一纪律：非法回落缺省 + 响亮 warn，禁静默用错值）。
+//   ⚠ 为什么不散在 `resolveGovernanceConfig` 内联：本函数要能被测试与未来守卫**直调**，两面才必然同判
+//   （AG-10 的教训 —— 守卫自写门限、校验器另一套门限，同一个配置给出两个读数）。
+//   只认对象形态下的 `enabled` 布尔（`writePathGuard: true` 这类裸布尔**不接受**：防「写了却当没写」的静默）。
+// @param {unknown} raw `governance.hook.writePathGuard` 原始值
+// @param {((m: string) => void)|undefined} warn 点名用 warn 回调
+// @returns {{enabled: boolean}}
+export function resolveWritePathGuardConfig(raw, warn) {
+    const d = GOVERNANCE_DEFAULTS.writePathGuard;
+    // 键缺失 = 缺省值（缺省不等于是错 ⇒ 零 warn）。
+    if (raw === undefined) return { enabled: d.enabled };
+    // 裸布尔 / null / 数组 / 字符串 / 数字：形态非法 ⇒ 回落缺省 + 点名（不抛错、不让治理面 inert）。
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+        warn?.('governance.hook.writePathGuard 形态非法（须为对象形态 { enabled: bool }，不接受裸布尔/数组/字符串/null/数字），'
+            + '回落默认 enabled=' + d.enabled);
+        return { enabled: d.enabled };
+    }
+    const unknown = Object.keys(raw).filter((k) => k !== 'enabled');
+    if (unknown.length > 0) {
+        warn?.('governance.hook.writePathGuard 含未知子键: ' + unknown.join(', ')
+            + '（只认 enabled；未知子键不静默吞，仅取 enabled 生效）');
+    }
+    if (typeof raw.enabled !== 'boolean') {
+        // `{enabled:"true"}` / `{}`（写了对象却没给布尔）都落这里：一律 false + 点名，不猜意图。
+        warn?.('governance.hook.writePathGuard.enabled 非法（须为布尔 true/false；实际='
+            + JSON.stringify(raw.enabled) + '），回落默认 enabled=' + d.enabled);
+        return { enabled: d.enabled };
+    }
+    return { enabled: raw.enabled };
+}
+
 function normalizePresetRefs(preset) {
     const errors = [];
     if (preset === undefined)
@@ -407,5 +453,8 @@ export function resolveGovernanceConfig(config, opts) {
         // 【N-2】节流参数同样走「非法回落缺省 + 响亮 warn」而不是静默用错值：
         //   `windowMs` 非正数会让判据恒放行（守卫静默失效），必须以缺省值兜住并留痕。
         throttle: resolveThrottleConfig(c.throttle, warn),
+        // 【写路径护栏独立开关】必须进返回体 —— 这是热切的唯一门票（`remountGovernanceHook` 的
+        //   `JSON.stringify` 比较基准就是本返回体）；缺此键 ⇒ 改 runtime.json 静默不重挂。
+        writePathGuard: resolveWritePathGuardConfig(c.writePathGuard, warn),
     };
 }

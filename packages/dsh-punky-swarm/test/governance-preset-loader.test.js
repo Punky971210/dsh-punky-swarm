@@ -192,6 +192,11 @@ const EXPECT_DEFAULTS = {
   escalation: { enabled: false, threshold: 3, windowMs: 600000, primitives: ['DENY', 'NARROW'] },
   // 【N-2】干预节流守卫（与 governance-config.test.js EXPECT_DEFAULTS 逐字同构，两处必须同步改）。
   throttle: { observe: true, enforce: false, windowMs: 300000 },
+  // 【写路径护栏独立开关 · 批 punky-writegate-config-20261130 · 判据 A（返回体扩键）】
+  //   与 `governance-config.test.js` 的 EXPECT_DEFAULTS **逐字同构**（两处必须同步改：只顾一处 =
+  //   两套「全默认」基准，后续任何 resolve 键变更都要再踩一次）。
+  //   缺省 `false` = 关闭；本表是三处整对象 `deepEqual`（undefined / {} / {}+presetTable）的回归基准。
+  writePathGuard: { enabled: false },
 };
 
 test('T3-1 无 preset 键零行为差：resolve({}) / resolve({rules}) 与 EXPECT_DEFAULTS / 既有语义一致（回归）', () => {

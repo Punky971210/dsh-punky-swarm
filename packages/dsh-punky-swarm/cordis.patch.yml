@@ -147,6 +147,16 @@
               pause: false     # 原语开关（feature-flag 式；默认关 → 该原语回退 DENY）
               narrow: false
               defer: false
+            # 写路径护栏独立开关（**不随 toolBan**；缺省 false = 关闭）。只控「写路径这一面装不装」，
+            #   不控治理 hook 是否装配 —— 关掉它，上面四档 preset 与既有规则照旧在役。
+            #   true  = 装 fs/{write,edit,delete}-intent 三监听 + pre 面 run_code 的 deny 行（越界写真拒）
+            #   false = 零监听零开销；装配态读数报 disabled（**有意关闭**，不是 partial 降级），
+            #           且启动留一条 info 级「write path guard disabled by config」——关闭可见，不静默离线
+            # 只认对象形态 { enabled: bool }（裸布尔 true/false 不接受：防「写了却当没写」的静默）；
+            #   非法值一律回落缺省 false 并响亮 warn，不抛错、不让整条治理面 inert。
+            # 热更：改 <root>/config/runtime.json 的同一路径即可，免重启（governance 顶层键已在热更白名单）。
+            # writePathGuard:
+            #   enabled: false   # ← 示例注释（出厂走缺省 false，勿取消注释即"已启用"）
     # ── DSH provider 行：**已移入预设组合**（丙 · 装配隔离，2026-11-08 用户裁决）────────────
     # 原 `- id: dsh-punky-swarm-provider-dsh` 行曾插在此处（全局装配）。现改挂在
     #   `dsh-agent-preset-punky.config.plugins`（= `presets/punky-preset/agent.cordis.yml`）里：
