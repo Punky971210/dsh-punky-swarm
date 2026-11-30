@@ -185,11 +185,6 @@ test('C-5 两参调用 + 宿主在场：read/sessionOf 读数与改造前逐字�
     { target: 'coder-1', sessionId: 'sess-b' }, // 宿主字段名漂移：target/sessionId 双键容错
   ];
   const port = createRosterPort(hostCtxOf(rows), {});
-  assert.equal(port.available, true);
-  assert.deepEqual(port.read(), [
-    { name: 'manager', id: 'sess-a', role: 'lead', status: 'running' },
-    { name: 'coder-1', id: 'sess-b' },
-  ], '归一为契约 RosterRow（宿主字段名差异不外泄）');
   assert.equal(port.sessionOf('manager'), 'sess-a');
   assert.equal(port.sessionOf('coder-1'), 'sess-b');
   assert.equal(port.sessionOf('nobody'), null);

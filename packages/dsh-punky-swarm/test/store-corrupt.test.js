@@ -28,7 +28,6 @@ import * as mailbox from '../lib/comms/mailbox.js';
 import { createLaneHeartbeat } from '../lib/watch/lane-heartbeat.js';
 import { buildWavePlan } from '../lib/wave-plan.js';
 import { corruptFileOf } from '../lib/state/corrupt-registry.js';
-import * as schema from '../lib/schema.js';
 import { SPEC_OK, threeTierTasks, seedArtifacts } from './helpers/gate-fixture.mjs';
 
 // 静默 logger（不刷测试输出；只关心行为不关心日志正文）
@@ -271,10 +270,4 @@ test('INV-4c：混合场景（含损坏批次）→ 恢复完成 + 可重派清�
   // 损坏批次仍隔离（isCorrupt true，readBatch null）
   assert.equal(store.isCorrupt(S, 'b-bad'), true);
   assert.equal(store.readBatch(S, 'b-bad'), null);
-});
-
-test('INV-3 边界：stalled 仍非成员状态；MEMBER_TRANSITIONS 未放宽（棘轮 fail-closed 断言）', () => {
-  assert.equal(schema.MEMBER_STATES.includes('stalled'), false);
-  assert.equal(schema.MEMBER_TRANSITIONS.running.includes('stalled'), false);
-  assert.equal(schema.MEMBER_TRANSITIONS.review.includes('stalled'), false);
 });

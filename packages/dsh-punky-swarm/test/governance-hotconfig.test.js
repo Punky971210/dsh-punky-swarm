@@ -80,8 +80,13 @@ const EX_RULE_ADMIN_APPROVAL = {
 test('T1 ALLOWED_TOP_KEYS 含 governance（热更白名单，harden-plan §5.4 A.1）', () => {
   assert.equal(ALLOWED_TOP_KEYS.has('governance'), true, 'governance 顶层键已纳入 runtime.json 白名单');
   // 既有键不被破坏（回归）
-  for (const k of ['aip', 'capabilities', 'mailbox', 'resume', 'ratchet', 'escalation']) {
+  for (const k of ['aip', 'capabilities', 'mailbox', 'ratchet']) {
     assert.equal(ALLOWED_TOP_KEYS.has(k), true, '既有顶层键保留: ' + k);
+  }
+  // 2026-12-01 批 punky-slim-exec-20261201 · D-06：`resume` / `escalation` 已出白名单（两键消费点取**静态 config**
+  //   ⇒ 热更永不可能生效且无提示）⇒ 本断言是 absence 锁：任一键回白名单即红。
+  for (const k of ['resume', 'escalation']) {
+    assert.equal(ALLOWED_TOP_KEYS.has(k), false, '已出白名单（D-06）: ' + k);
   }
 });
 

@@ -27,7 +27,8 @@ export const VOCABULARY_REL = 'lib/state/vocabulary.json';
 
 export const VOCABULARY_KINDS = Object.freeze(['gate', 'event', 'reason', 'role', 'section', 'element']);
 
-const VOCABULARY_SCHEMA = 'dsh-punky-swarm/vocabulary@1';
+// `@2`（2026-12-01 批 punky-slim-exec-20261201 · D-05）：删「弃用重定向」列 ⇒ $schema 语义变化、版本必须前移（恢复需重建列并回溯 72 条，不可逆）。
+const VOCABULARY_SCHEMA = 'dsh-punky-swarm/vocabulary@2';
 
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -198,8 +199,6 @@ function checkEntryShape(e, at, problems) {
   else if (!VERSION_RE.test(e.since)) problems.push(`${at}.since 须为版本号：${e.since}`);
   if (e.deprecatedIn !== null && !isNonBlankString(e.deprecatedIn)) problems.push(`${at}.deprecatedIn 必填（版本号或 null）`);
   else if (typeof e.deprecatedIn === 'string' && !VERSION_RE.test(e.deprecatedIn)) problems.push(`${at}.deprecatedIn 须为版本号：${e.deprecatedIn}`);
-  if (e.replacedBy !== null && !isNonBlankString(e.replacedBy)) problems.push(`${at}.replacedBy 必填（id 或 null）`);
-  else if (typeof e.replacedBy === 'string' && !ID_RE.test(e.replacedBy)) problems.push(`${at}.replacedBy 须为 id 形态：${e.replacedBy}`);
   if (e.note !== undefined && !isNonBlankString(e.note)) problems.push(`${at}.note 若在场须非空`);
   // 「停用而非删除」一致性：enabled:false ⇒ 必须有停用版本
   if (e.enabled === false && e.deprecatedIn == null) {
@@ -253,7 +252,6 @@ export function validateVocabulary(doc) {
 
   const ids = new Set();
   const codes = new Set();
-  const pendingReplacedBy = [];
   for (const [i, e] of doc.entries.entries()) {
     const at = `entries[${i}]`;
     if (!checkEntryShape(e, at, problems)) continue;
@@ -261,11 +259,6 @@ export function validateVocabulary(doc) {
     else ids.add(e.id);
     if (codes.has(e.code)) problems.push(`${at}.code 全表唯一性冲突：${e.code}`);
     else codes.add(e.code);
-    if (typeof e.replacedBy === 'string') pendingReplacedBy.push([at, e.replacedBy]);
-  }
-  // 唯一性 / 引用须在**全表**收齐后判（防「先见后引用」误报）
-  for (const [at, ref] of pendingReplacedBy) {
-    if (!ids.has(ref)) problems.push(`${at}.replacedBy 悬空（本表不存在该 id）：${ref}`);
   }
 
   return { ok: problems.length === 0, problems };

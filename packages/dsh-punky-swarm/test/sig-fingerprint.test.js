@@ -345,10 +345,7 @@ test('A1-④ 幂等 + 既有首装配行为逐字不变', () => {
     const once = stripCmdPrefix(cmd, role, skills);
     assert.equal(stripCmdPrefix(once, role, skills), once, '幂等：对已剥结果再剥不变（' + JSON.stringify(cmd) + '）');
   }
-  // 既有行为逐字不变（`contract.test.js:95-98` 同款断言，此处防本次加固破面）
-  assert.equal(assembleCmd('coder', ['dev-coder'], '实现'), '[role=coder] [skills=dev-coder] 实现');
-  assert.equal(assembleCmd(null, null, 'plain'), 'plain');
-  assert.equal(assembleCmd('audit', [], ''), '[role=audit] ');
+  // 既有行为逐字不变（`assembleCmd` 三连的守面在 `contract.test.js` 的 `assembleCmd：前缀组合与空输入`）
   assert.equal(assembleCmd('coder', ['dev-coder'], '[role=coder] [skills=dev-coder] 实现'),
     '[role=coder] [skills=dev-coder] 实现', '落盘 cmd 重入 ⇒ 逐字不变（幂等端到端）');
   // 非行首同形文本不受影响（旧有边界，本次加固不得破坏）

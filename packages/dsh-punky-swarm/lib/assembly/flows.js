@@ -44,7 +44,9 @@ export function clearFlowCache() {
  *   导出**保形保留**（调用方形状零变化）；本身零副作用、零 I/O。
  * 【2026-10-08 · 批 `engine-techdebt-cleanup-20261008` G-1 评估（**T-4**，Leader 裁决 D-3）】
  *   复核消费者：**外部 lib 零消费**（除本文件内部自调用外无 importer）；**内部生产调用点 = 2**（`:140` `flowsForBatch` ← 被 `lib/state/gates.js:44` 消费；`:477` `flowsDeclarationOf`）
- *   ／测试消费者 = 3 文件／`scripts/audit/out/dead-code-classified.json` 既有计数 `prod:14 / testUse:14`。
+ *   ／测试消费者 = 3 文件（`prod:14 / testUse:14` 为 **2026-11-09 历史计数**：出该数的
+ *   `scripts/audit/out/dead-code-classified.json` 已于 2026-12-01 批 `punky-slim-exec-20261201` 删除
+ *   ——它未入库、未入包、无读点，且其读数与现值不可比；现值见同批重跑，不要据本行数字做判定）。
  *   ⇒ **非死代码**：「被内部调用」即本函数的**正常形态**；(a) 内联/降私有属**风格优化、非债清理**，
  *   且须改**活门禁路径**而收益为 0、牵动 3 个测试文件 ⇒ **采 (b) 保留 + 订正注释**。
  * @returns {{ ok: boolean, team: string|null, flows: object|null, path: string|null, problems: string[],

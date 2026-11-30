@@ -134,10 +134,6 @@ export function hasCorePort(name) {
   return typeof name === 'string' && name.trim() !== '' && REGISTRY.has(name);
 }
 
-/** 已登记键清单（自检/探针面；返回新数组，外部改动不影响登记表）。 */
-export function corePortNames() {
-  return [...REGISTRY.keys()];
-}
 
 /** 摘除（幂等：未登记返回 false，不抛）。仅用于「接管」与「卸载」两个有名称的场景。 */
 export function unregisterCorePort(name) {

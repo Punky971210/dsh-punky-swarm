@@ -21,7 +21,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import { sendJson } from '../json-response.js';
 import { isTrustedConfigRequest } from '../webui/config-trust.js';
 import { createToolsPort, createHttpPort } from '../../provider-dsh/tools-http.js';
-import { SUITE_TOOLS, RESIDENT_TOOL_NAMES } from '../../engine/suite.js';
+import { RESIDENT_TOOL_NAMES } from '../../engine/suite.js';
 import { HOST_INTERSECT_EXEMPT } from '../../governance/host-tools.js';
 
 export const MCP_PROTOCOL_VERSION = '2025-06-18';
@@ -89,31 +89,7 @@ export const MCP_PATH = '/mcp';
 /** loopback 三值白名单（按 `req.socket.remoteAddress` 判定；非 loopback 一律拒）。 */
 export const LOOPBACK_ADDRESSES = Object.freeze(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 
-/** 暴露族（**声明面**）：批内状态读写面 = `blackboard`（S1 迁族后的数据面）∪ `read`（只读投影面）。 */
-export const EXPOSED_KINDS = Object.freeze(['blackboard', 'read']);
-
-// 【M1 · `:56` 删除本地定义】原处手写 `Object.freeze(['list_agents','wait_agent'])`（2 件的
-//   **求交豁免子集**，却顶着「宿主提供」的名字）⇒ 已下沉到 `lib/governance/host-tools.js` 的
-//   `HOST_INTERSECT_EXEMPT`（策略语义），本处仅保留**再导出**以不破外部消费面。
-//   ⚠ 再导出**取值 = HOST_INTERSECT_EXEMPT（2 件）**，不是 7 件事实集：本符号的**既有消费方**
-//   （如 `test/mcp-data-plane.test.js:120` 按它建宿主桩）依赖的是「2 件豁免子集」这一行为；
-//   若换成 7 件全集，桩循环会静默从 2 次变 7 次（**行为变更藏在一个改名里**，正是本批要治的病）。
-// 【④ 同名不同物改名】原导出名与 `lib/governance/host-tools.js` 的**同名 7 件全集**一名两义 ⇒
-//   本处改 `HOST_INTERSECT_EXEMPT_SUBSET`（「求交豁免子集」口径显式进名，用途词区分）。
-//   两张名单**都不删、不合并**：governance 侧仍是 7 件事实集，本处仍是 `HOST_INTERSECT_EXEMPT`（2 件策略集）。
-/** @deprecated 语义 = **求交豁免子集**（2 件），非「宿主提供全集（7 件）」。新代码请直接用 `HOST_INTERSECT_EXEMPT`。 */
-export const HOST_INTERSECT_EXEMPT_SUBSET = HOST_INTERSECT_EXEMPT;
-
 const MAX_BODY_BYTES = 1 << 20; // 1 MiB：单帧上限（超限按畸形帧处理，不无限缓冲）
-
-/**
- * 暴露集（**派生**，禁手写名单）：`{t │ t.kind ∈ {blackboard, read}}`。
- * 唯一的手写名单在测试侧（冻结基准），生产侧不复制。
- */
-export function exposedToolNamesOf(suite = SUITE_TOOLS) {
-  const kinds = new Set(EXPOSED_KINDS);
-  return suite.filter((t) => t && kinds.has(t.kind)).map((t) => t.name);
-}
 
 /**
  * **可调面**（`tools/list` 真正宣告的集合）= 声明面 ∩ 实际可派发面。
@@ -127,12 +103,12 @@ export function exposedToolNamesOf(suite = SUITE_TOOLS) {
  *
  * **求交豁免**（`HOST_INTERSECT_EXEMPT`）：这 2 件不参与求交 —— 它们是宿主 Team 面只读件，
  * 本仓不注册它们属正常形态，且本仓无法自证其在真宿主的可见性（登记未验证）。
- * ⚠ **M1 语义更正**：本行原写一个 2 件数组（旧别名，④ 已改名为 `HOST_INTERSECT_EXEMPT_SUBSET`）；求交需要的从来是
+ * ⚠ **M1 语义更正**：本行原写一个 2 件数组（当时的本地别名，该再导出已作为死导出删除，不再有本地符号）；求交需要的从来是
  * **豁免子集（策略）**，不是「宿主提供全集（事实 7 件）」——若误用全集，会把 `subagent` 等
  * 未注册件一并豁免，等于放宽「能宣告必须真能调到」。故改为 `HOST_INTERSECT_EXEMPT`。
  */
 export function callableToolNamesOf(ctx, declaredNames = RESIDENT_TOOL_NAMES) {
-  // 【2026-11-09 常驻面收窄】声明基准从「kind ∈ EXPOSED_KINDS 的 21 件」改为**显式常驻名单 7 件**
+  // 【2026-11-09 常驻面收窄】声明基准从「kind 派生的 21 件」（该派生所用的 kind 白名单常量已按 D-03 删除）改为**显式常驻名单 7 件**
   //   （`lib/engine/suite.js` 的 RESIDENT_TOOL_NAMES）。两个理由：
   //     ① 排除项横跨 blackboard/read 两族（gate_status/artifact_types/log_export 在族内、lane_checkpoint_status 在 read）
   //        ⇒ kind 派生无法表达逐件取舍；

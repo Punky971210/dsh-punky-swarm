@@ -26,7 +26,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //   C. 读端契约 2 单例缓存：key = 绝对路径 + mtime + size（同 flows.js:66 CACHE 形），改文件即时生效
 //   D. 读端契约 3 停用≠删除：`tokensOfKind` **含** `enabled:false`（S-④ ①）；写端过滤两态可分（S-④ ②）
 //   E. 读端契约 4 零副作用：只读往返后交付物文件字节不变，且返回形态极简（无写句柄）
-//   F. `validateVocabulary` 内部一致性：唯一性 / 字段缺失 / 枚举 / pending 一致性 / 未知 kind / replacedBy 悬空
+//   F. `validateVocabulary` 内部一致性：唯一性 / 字段缺失 / 枚举 / 未知 kind；`replacedBy` 悬空校验
+//      已于 2026-12-01 批 `punky-slim-exec-20261201`（D-05）随列一并删除 ⇒ F7 改为「已删列不再是校验面」
+//      的 absence 断言（填悬空引用亦不拒 —— 若该校验回生，F7 必红）。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -62,7 +64,7 @@ test.after(() => {
 function seedVocab(entries, metaOverride = {}) {
   const root = tempRootTracked();
   const doc = {
-    $schema: 'dsh-punky-swarm/vocabulary@1',
+    $schema: 'dsh-punky-swarm/vocabulary@2',
     meta: {
       version: 1,
       updated: '2026-09-19',
@@ -79,16 +81,16 @@ function seedVocab(entries, metaOverride = {}) {
 
 const ENTRY_ACTIVE = {
   id: 'reason-no-such-token', code: 'no_such_token', label: '新增用例码', kind: 'reason',
-  enabled: true, since: '0.4.4', deprecatedIn: null, replacedBy: null,
+  enabled: true, since: '0.4.4', deprecatedIn: null,
 };
 const ENTRY_RETIRED = {
   id: 'reason-legacy-token', code: 'legacy_token', label: '已停用码', kind: 'reason',
-  enabled: false, since: '0.3.0', deprecatedIn: '0.4.4', replacedBy: 'reason-no-such-token',
+  enabled: false, since: '0.3.0', deprecatedIn: '0.4.4',
   note: '停用而非删除：既有产物仍解析通过',
 };
 const ENTRY_GATE = {
   id: 'gate-token-unknown', code: 'GATE_TOKEN_UNKNOWN', label: '未登记 token', kind: 'gate',
-  enabled: true, since: '0.4.4', deprecatedIn: null, replacedBy: null,
+  enabled: true, since: '0.4.4', deprecatedIn: null,
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -137,8 +139,8 @@ test('A4 顶层键序 = $schema→meta→sources→entries（避免清单抖动�
   const d = loadVocabulary();
   // 读端返回 = 判定位（ok/problems 在前）+ 词表四键（**原序**：blueprint §2.1(a) 冻结，防清单抖动）
   assert.deepEqual(Object.keys(d), ['ok', 'problems', '$schema', 'meta', 'sources', 'entries']);
-  assert.equal(d.$schema, 'dsh-punky-swarm/vocabulary@1');
-  assert.equal(d.meta.version, 1);
+  assert.equal(d.$schema, 'dsh-punky-swarm/vocabulary@2');
+  assert.equal(d.meta.version, 2);
 });
 
 test('A5 `sources` 为**非空**证据锚数组（id/path/line/note 四字段齐）', () => {
@@ -268,7 +270,7 @@ test('S-④① `tokensOfKind` **含** enabled:false 的 token（历史产物仍�
 });
 
 test('S-④① `reasonTokenKnown(停用 token)` ⇒ known:true + restated:true（读端不拒）', () => {
-  // 夹具须**自洽**：停用条目的 replacedBy 必须指向本表已存在的 id（否则 schema 先拒 ⇒ ok:false ⇒ 零索引）
+  // 夹具须**自洽**：本表须整体通过 schema（否则 ok:false ⇒ 零索引 ⇒ 下面测的是 fail-closed 那档）
   const { root } = seedVocab([ENTRY_ACTIVE, ENTRY_RETIRED]);
   assert.equal(loadVocabulary({ root }).ok, true, '夹具自身须通过 schema（防「用坏夹具测出假绿/假红」）');
   const r = reasonTokenKnown('legacy_token', { root });
@@ -348,7 +350,7 @@ test('E2 返回形态极简：loadVocabulary 无写句柄、无事件出口（�
 
 function docOf(entries) {
   return {
-    $schema: 'dsh-punky-swarm/vocabulary@1',
+    $schema: 'dsh-punky-swarm/vocabulary@2',
     meta: { version: 1, updated: '2026-09-19', counts: { gateCodes: 86, reasonTokens: 45 } },
     sources: [{ id: 'gate-entry', path: 'lib/state/gates.js', line: 30, note: 'GATE_* 拒码面（Entry 门）' }],
     entries,
@@ -365,7 +367,7 @@ test('F2 非对象 / $schema 版本锚错 ⇒ ok:false', () => {
   assert.equal(validateVocabulary('x').ok, false);
   assert.equal(validateVocabulary({}).ok, false);
   const d = docOf([]);
-  d.$schema = 'dsh-punky-swarm/vocabulary@2';
+  d.$schema = 'dsh-punky-swarm/vocabulary@3';
   assert.equal(validateVocabulary(d).ok, false);
 });
 
@@ -389,10 +391,17 @@ test('F6 enabled:false 但 deprecatedIn:null ⇒ ok:false（停用必须有停�
   assert.equal(validateVocabulary(docOf([{ ...ENTRY_ACTIVE, enabled: false, deprecatedIn: null }])).ok, false);
 });
 
-test('F7 replacedBy 悬空（指向不存在的 id）⇒ ok:false', () => {
-  assert.equal(validateVocabulary(docOf([{ ...ENTRY_ACTIVE, replacedBy: 'ghost-entry' }])).ok, false);
-  // 反向：replacedBy 指向**本表已存在**的 id ⇒ 合规
-  assert.equal(validateVocabulary(docOf([ENTRY_ACTIVE, ENTRY_RETIRED])).ok, true);
+test('F7 已删列（D-05）：`replacedBy` 不再是校验面 —— 填悬空引用亦判合规（校验回生即红）', () => {
+  // 2026-12-01 批 `punky-slim-exec-20261201`（D-05）：该列已从词表删除，shape 校验与悬空引用校验一并删除。
+  //   判据 = **零语义消费**（e4 两向构造：填本表已存在 id ⇒ 门行为与空值逐字相同）⇒ 该列唯一副作用是
+  //   「填错 ⇒ 整表不可用 + fail-open 放行」，故删列 + 删校验。本用例是 absence 锁：
+  assert.equal(validateVocabulary(docOf([{ ...ENTRY_ACTIVE, replacedBy: 'ghost-entry' }])).ok, true,
+    '悬空引用不得再被拒（悬空校验已随列删除）');
+  assert.equal(validateVocabulary(docOf([{ ...ENTRY_ACTIVE, replacedBy: 42 }])).ok, true,
+    '非 null/非字符串亦不得再被拒（shape 校验已随列删除）');
+  // 对照：其余形状判据仍在役（防「整个 validate 被削掉」被本条读成假绿）
+  assert.equal(validateVocabulary(docOf([{ ...ENTRY_ACTIVE, since: 'v0.4' }])).ok, false,
+    '对照：since 形态判据须仍在役');
 });
 
 test('F8 meta.counts 缺项 / sources 空 ⇒ ok:false', () => {

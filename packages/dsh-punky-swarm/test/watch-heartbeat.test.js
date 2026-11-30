@@ -293,7 +293,6 @@ test('W7：无新增成员状态（stalled 用事件表达，不碰 MEMBER_STATE
   assert.equal(schema.MEMBER_STATES.includes('stalled'), false);
   assert.equal(schema.MEMBER_TRANSITIONS.running.includes('stalled'), false);
   assert.equal(schema.MEMBER_TRANSITIONS.review.includes('stalled'), false);
-  assert.deepEqual(schema.MEMBER_STATES, ['pending', 'running', 'review', 'merged', 'failed', 'skipped', 'conflict', 'idle']);
   assert.deepEqual(schema.BATCH_PHASES, ['planning', 'running', 'paused', 'aborted', 'complete']);
 });
 

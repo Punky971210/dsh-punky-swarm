@@ -81,7 +81,7 @@ function seedVocab(pkg, entries) {
   const abs = path.join(pkg, ...VOCABULARY_REL.split('/'));
   fs.mkdirSync(path.dirname(abs), { recursive: true });
   fs.writeFileSync(abs, JSON.stringify({
-    $schema: 'dsh-punky-swarm/vocabulary@1',
+    $schema: 'dsh-punky-swarm/vocabulary@2',
     meta: { version: 1, updated: '2026-09-19', counts: { gateCodes: 86, reasonTokens: 45 } },
     sources: [{ id: 'gate-entry', path: 'lib/state/gates.js', line: 30, note: 'GATE_* 拒码面（Entry 门）' }],
     entries,
@@ -96,13 +96,15 @@ function seedBrokenVocab(pkg) {
   fs.writeFileSync(abs, '{ "entries": [ , not json', 'utf8');
 }
 
+// 2026-12-01 批 `punky-slim-exec-20261201`（D-05）：`replacedBy` 列已随词表删除（含 shape / 悬空校验）
+//   ⇒ 夹具不再携带该字段（保留会让下一读者以为列还在）。
 const ENTRY_ACTIVE = {
   id: 'reason-no-such-token', code: 'no_such_token', label: '新增用例码', kind: 'reason',
-  enabled: true, since: '0.4.4', deprecatedIn: null, replacedBy: null,
+  enabled: true, since: '0.4.4', deprecatedIn: null,
 };
 const ENTRY_RETIRED = {
   id: 'reason-legacy-token', code: 'legacy_token', label: '已停用码', kind: 'reason',
-  enabled: false, since: '0.3.0', deprecatedIn: '0.4.4', replacedBy: 'reason-no-such-token',
+  enabled: false, since: '0.3.0', deprecatedIn: '0.4.4',
   note: '停用而非删除：既有产物仍解析通过',
 };
 

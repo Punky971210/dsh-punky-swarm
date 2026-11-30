@@ -69,8 +69,10 @@ export const SUITE_TOOLS = Object.freeze([
   //     故不变量 `modeGate ⊆ memberDeny` 保持，且不引入未实现的模式门。
   entry('owns_coverage', 'blackboard', false, true, true),
   // 【批 `punky-engine-pure-spec` · lane `e3-probe`】F-1 宿主内自检（plan §S-6）：
-  //   · `kind: 'diagnostics'` —— **新族，刻意不入 `EXPOSED_KINDS`**（blackboard/read）：它不是 MCP 数据面的一部分，
+  //   · `kind: 'diagnostics'` —— **新族，刻意不入暴露族**（blackboard/read）：它不是 MCP 数据面的一部分，
   //     归入暴露族会让 `callableToolNamesOf`（常驻 7 件 ∩ 注册面）与 kind 派生面对不上 ⇒ 假红。
+  //     （注：原注释此行引用的 `EXPOSED_KINDS` 符号已于 2026-12-01 批 `punky-slim-exec-20261201` 删除，
+  //      故改为直述语义「不入暴露族」；同日该批亦记录了 `HOST_INTERSECT_EXEMPT` 实测为 2 件而非规格所写的 7 件。）
   //   · `modeGate: false` —— 纯只读诊断，不写任何批次状态，无须模式门（不变量 `modeGate ⊆ memberDeny` 保持）。
   //   · `memberDeny: true` —— 成员无诊断需求；让成员自证「宿主面完整性」会把审计面交给被审方。
   //   · `write: false` —— 零写入（不落事件、不改台账），故不入写族与溯源守卫面。

@@ -20,7 +20,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //   A2.2 缺省默认开；显式 enabled=false → installed:false、零副作用
 //   A2.3 ctx.on / root 缺失 → 静默降级不 throw
 //   A2.4 只有「可复核产物类」工具产证据（KIND_BY_TOOL 是唯一判据，无第二份排除名单）
-//   A2.5 退役面守卫：裁决侧模块与注册表不再回流
+// 原 A2.5「退役面守卫」已并入 `test/retired-locks.test.js`（G4）—— absence 锁合并，批 `punky-slim-exec-20261201`；
+//   本文件只留 A2.1–A2.4 守活面 + `resolveVerifyConfig 边界` + `A2.1 显式 DI`，其余一字未动。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -28,7 +29,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { mountVerify, resolveVerifyConfig } from '../lib/verify/mount.js';
 import { installEvidenceCapture } from '../lib/verify/evidence.js';
-import * as selector from '../lib/verify/selector.js';
 
 // fake ctx（参照 trajectory.test.js R5 先例）：可查注册表、可派发、可退订
 function makeCtx() {
@@ -138,16 +138,6 @@ test('A2.4 只有「可复核产物类」工具产证据：KIND_BY_TOOL 是唯�
     '台账按发射顺序追加',
   );
   m.dispose();
-});
-
-test('A2.5 退役面守卫：裁决侧模块不得回流，selector 只留规范化与哈希', () => {
-  const gateFile = new URL('../lib/verify/gate.js', import.meta.url);
-  assert.equal(fs.existsSync(gateFile), false, 'lib/verify/gate.js 已退役（接线属功能立项，不在重构范围）');
-  const REQUIRED_SELECTOR_EXPORTS = ['canonicalizeArgs', 'stableHash'];
-  const missingSelectorExports = REQUIRED_SELECTOR_EXPORTS.filter((n) => !(n in selector));
-  assert.deepEqual(missingSelectorExports, [], 'selector 必须仍导出两个纯函数：缺 ' + JSON.stringify(missingSelectorExports));
-  assert.deepEqual(Object.keys(selector).filter((n) => /regist|freez/i.test(n)), [],
-    '注册表/冻结器面不得回流（退役面命名守卫）');
 });
 
 test('resolveVerifyConfig 边界：缺省默认开 / 显式关才关', () => {

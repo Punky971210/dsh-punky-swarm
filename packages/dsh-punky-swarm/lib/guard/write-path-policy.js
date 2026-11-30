@@ -40,7 +40,6 @@ import { SUITE_TOOLS } from '../engine/suite.js';
 export const WRITE_PATH_DENIED = 'write-path-denied:';
 
 /** 收据来源标识（写进 `receipt.source`；与 A/B/C 三通道的来源并列，不合并、不改义）。 */
-export const WRITE_PATH_GUARD_SOURCE = 'guard-write-path';
 
 /**
  * 策略行取值域（P-0 自洽面）。

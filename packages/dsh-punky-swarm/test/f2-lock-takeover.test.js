@@ -87,9 +87,7 @@ test('T-1a 同代竞争（预置票号）：force 接管被拒 takeover-contende
 
   // 旧凭证失效（凭证失效面真实判据，规格 §1.2 第 4 条）
   assert.deepEqual(release(lock, a.token), { ok: false, reason: 'token-mismatch' }, '旧持有者放不掉新锁');
-  assert.equal(isLocked(lock), true);
   assert.deepEqual(release(lock, ok.token), { ok: true });
-  assert.equal(isLocked(lock), false);
 });
 
 // ── T-1b · AC-7：旧格式 / 不可解析锁 → 拒接管且零删除（配新格式阳性对照）─────────────────

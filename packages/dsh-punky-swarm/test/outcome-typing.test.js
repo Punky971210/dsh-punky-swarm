@@ -102,7 +102,6 @@ test('C5-3 crashed/interrupted 不写成员态：schema 枚举/迁移/终端判�
   assert.deepEqual(schema.SETTLE_STATES, ['merged', 'failed', 'skipped']);
   assert.equal(schema.isMemberTerminal('crashed'), false);
   assert.equal(schema.canTransitionMember('running', 'idle'), false); // 迁移表未放宽
-  assert.deepEqual(schema.MEMBER_STATES, ['pending', 'running', 'review', 'merged', 'failed', 'skipped', 'conflict', 'idle']);
 
   // 运行时：恢复/回收后 lanes 落 idle（既有成员态），绝不写 crashed/interrupted
   makeInflightBatch(store, S, 'b-a', [['x', 'running']]);

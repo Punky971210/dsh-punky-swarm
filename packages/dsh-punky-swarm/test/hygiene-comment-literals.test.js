@@ -24,7 +24,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //
 // 口径（判据源 `## 需求` §一）：
 //   · 扫描面 = `lib/**` 递归，只收 `*.js` / `*.ts`，排除 `*.d.ts` / `node_modules` / `.tsbuild`（与旧锁同口径）；
-//   · 码表 = **只读解析** `test/retired-codes-lock.test.js` 的 `RETIRED_CODES`（**唯一真源**；
+//   · 码表 = **只读解析** `test/retired-locks.test.js` 的 `RETIRED_CODES`（**唯一真源**；
 //     不另立第二份码表 —— 判据 D-10）；解析失败或条数异常即 fail（防「静默空表」假绿）；
 //   · 归一化 = 剥离「紧邻 `.` / `-` / `/` 的转义反斜杠」⇒ 转义变体回落为逐字形态后比对；
 //   · 断言 = 命中数 **= 0**（**断言**，非 warn）。
@@ -40,7 +40,7 @@ import { fileURLToPath } from 'node:url';
 /** 包根（**基于本文件位置**派生，不依赖 cwd —— e1 A2 实测：cwd=仓库根时 `lib` / 锁文件均 ENOENT 假红）。 */
 const PKG_ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 
-const LOCK_REL = join('test', 'retired-codes-lock.test.js');
+const LOCK_REL = join('test', 'retired-locks.test.js');
 
 /** 只读解析锁用例的 `RETIRED_CODES`（跳过 `//` 注释行，仅取数组块内的单引号字面量）。 */
 function retiredCodesOf(lockPath) {
@@ -58,7 +58,7 @@ function retiredCodesOf(lockPath) {
   return out;
 }
 
-/** 扫描面（与 `retired-codes-lock.test.js` 的 `libSources` 同口径）。 */
+/** 扫描面（与 `retired-locks.test.js` 的 `libSources` 同口径）。 */
 function libSources(dir, out = []) {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     const p = join(dir, e.name);

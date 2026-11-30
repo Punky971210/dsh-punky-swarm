@@ -18,10 +18,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 export const AIP_COMMAND_TYPES = ['get', 'start', 'continue', 'cancel', 'complete', 're-stream'];
 
-export const TASK_STATES = [
-  'accepted', 'working', 'awaiting-input', 'awaiting-completion',
-  'completed', 'canceled', 'failed', 'rejected',
-];
 
 export function toAipMessage(msg) {
   const box = msg?.box ?? {};

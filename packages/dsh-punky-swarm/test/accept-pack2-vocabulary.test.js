@@ -22,11 +22,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 // 只读纪律：
 //   · 本件**不改**任何仓内文件；夹具（词表 / 团队资产 / 产物）一律落 `os.tmpdir()`。
 //   · **禁跑** `npm run build` / `npm test`（build 窗口归 pack2 coder；tester 只在单文件粒度跑 `node --test`）
-//     —— 但**读** build 产物（`lib/types/contracts.d.ts`）是本件判据的一部分（AC-10）。
+//     —— 原注曾称「读 TS build 产物是本件判据的一部分（原 AC-10）」——该表述**已订正**：该 AC 已随
+//        「取消 TS 双载体」一并取消，本件**不**再以任何 TS 产物为判据（2026-12-01 批
+//        `punky-slim-exec-20261201` · D-09；三枚指向 contracts.* 的路径常量亦随之删除）。
 //   · 执行方式：`node --test test/accept-pack2-vocabulary.test.js`
 //
 // 独立计算原则（对齐 `scripts/evidence-guard.mjs:44`「禁写期望值」）：
-//   AC-3/AC-4/AC-10 的集合**本件自行运行期计算**（不读 `check-vocab-counts.mjs` 的自报结论），
+//   AC-3/AC-4 的集合**本件自行运行期计算**（不读 `check-vocab-counts.mjs` 的自报结论），
 //   以免「脚本自证自己」。两侧口径与 pack2 K-4 职责 1 同源：`code: 'GATE_…'` 字面量 ∪ `throw new Error('GATE_…` 字面量。
 //
 // 四态纪律：每条用例正文首行写明**失败条件**；`AC-pack2-1` 的「改前 RED」是时点读数（本件只能断言其机制在场），
@@ -55,9 +57,6 @@ const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 const VOCAB_JSON_REL = 'lib/state/vocabulary.json';
 // 【TR1 出清后删除】原 `const VOCAB_JS_REL = 'lib/state/vocabulary.js';` —— AC-8 改为行为面后**零引用**
 //   （读源码文本的路径已不再需要）；留着会误导读者以为本件仍在数注释字面。删后本件 12/12 仍绿。
-const CONTRACTS_TS_REL = 'lib/types/contracts.ts';
-const CONTRACTS_DTS_REL = 'lib/types/contracts.d.ts';
-const CONTRACTS_JS_REL = 'lib/types/contracts.js';
 const SCRIPT_REL = 'scripts/check-vocab-counts.mjs';
 const BATCH_ARTIFACTS = process.env.PUNKY_BATCH_ARTIFACTS
   ?? path.join('C:\\', 'Users', 'Administrator', '.dsh', 'punky-preset', 'sessions',
@@ -92,20 +91,7 @@ const IDENTIFIER_ONLY = [
   'GATE_TEAM_ASSET_', 'GATE_X_RE', 'GATE_X_Y',
 ];
 
-// ── 独立解析：union / 发射码 / 词表 / 退役锁 ────────────────────────────────
-
-/** `GateErrorCode` union 成员（止于终结该 type 别名的 `;` 行）。 */
-function unionMembers() {
-  const ts = readRel(CONTRACTS_TS_REL);
-  const start = ts.indexOf('export type GateErrorCode =');
-  assert.ok(start >= 0, 'contracts.ts 内找不到 `export type GateErrorCode =`');
-  const body = [];
-  for (const line of ts.slice(start).split(/\r?\n/)) {
-    body.push(line);
-    if (/;\s*$/.test(line)) break;
-  }
-  return new Set([...body.join('\n').matchAll(/['"](GATE_[A-Z0-9_]+)['"]/g)].map((m) => m[1]));
-}
+// ── 独立解析：发射码 / 词表 / 退役锁 ────────────────────────────────────────
 
 /** 发射码集（`code:` 字面量 ∪ throw 字面量）。**面 = `scripts/lib/source-face.mjs` 单点**（不再就地写扩展名过滤）。
  *  加宽前本函数只扫 `lib/` 下的 `.ts` ⇒ `lib/engine/dispatch.js`、`lib/tools/assign-tools.js`、
@@ -129,11 +115,12 @@ function vocabEntries() {
 }
 const vocabCodes = (kind) => new Set(vocabEntries().filter((e) => !kind || e.kind === kind).map((e) => e.code));
 
-/** 退役锁的 31 码（从用例文件 `const RETIRED_CODES = [ … ];` 原文提取；本件只读它、不改它）。 */
+/** 退役锁的 35 码（从用例文件 `test/retired-locks.test.js` 的 `const RETIRED_CODES = [ … ];` 原文提取；
+ *  本件只读它、不改它。原 `test/retired-codes-lock.test.js` 已按批 `punky-slim-exec-20261201` D-08 并入该件）。 */
 function retiredCodes() {
-  const text = readRel('test/retired-codes-lock.test.js');
+  const text = readRel('test/retired-locks.test.js');
   const start = text.indexOf('const RETIRED_CODES = [');
-  assert.ok(start >= 0, 'retired-codes-lock 内找不到 RETIRED_CODES');
+  assert.ok(start >= 0, 'retired-locks 内找不到 RETIRED_CODES');
   const end = text.indexOf('];', start);
   assert.ok(end > start, 'RETIRED_CODES 数组未闭合');
   return new Set([...text.slice(start, end).matchAll(/['"]([A-Z][A-Z0-9_]*)['"]/g)].map((m) => m[1]));
@@ -195,7 +182,7 @@ function seedVocab(pkg, entries) {
   const abs = path.join(pkg, ...VOCABULARY_REL.split('/'));
   fs.mkdirSync(path.dirname(abs), { recursive: true });
   fs.writeFileSync(abs, JSON.stringify({
-    $schema: 'dsh-punky-swarm/vocabulary@1',
+    $schema: 'dsh-punky-swarm/vocabulary@2',
     meta: { version: 1, updated: '2026-10-24', counts: { gateCodes: 0, reasonTokens: 0 } },
     // `sources` 是 schema 必检面（`checkSources`：id/path/line/note 四项齐、path 须在**真包根**在场）
     sources: [{ id: 'gate-entry', path: 'lib/state/gates.js', line: 1, note: 'GATE_* 拒码面（Entry 门）' }],
@@ -295,7 +282,7 @@ test('AC-pack2-5 负例：未登记 token 必拒 —— 判定单点 ＋ 命令�
   const okPkg = mkPkg();
   seedVocab(okPkg, [{
     id: 'gate-accept-fixture-ok', code: 'GATE_ACCEPT_FIXTURE_OK', label: '夹具：已登记码',
-    kind: 'gate', enabled: true, since: '0.5.3', deprecatedIn: null, replacedBy: null,
+    kind: 'gate', enabled: true, since: '0.5.3', deprecatedIn: null,
   }]);
   assert.equal(gateCodeKnown('GATE_ACCEPT_FIXTURE_OK', { root: okPkg, force: true }).known, true,
     '同夹具下已登记码须被判 known（阳性对照）');
@@ -306,7 +293,7 @@ test('AC-pack2-5 负例：未登记 token 必拒 —— 判定单点 ＋ 命令�
   writeTeam(pkg);
   seedVocab(pkg, [{
     id: 'reason-known-fixture', code: 'known_fixture_token', label: '夹具：已登记 reason',
-    kind: 'reason', enabled: true, since: '0.5.3', deprecatedIn: null, replacedBy: null,
+    kind: 'reason', enabled: true, since: '0.5.3', deprecatedIn: null,
   }]);
   assert.equal(loadVocabulary({ root: pkg, force: true }).ok, true, '夹具词表须 schema 自洽（否则 C3 走 fail-open，测出假绿）');
   const state = mkTmp('accept-p2-state-');
@@ -325,7 +312,7 @@ test('AC-pack2-5 负例：未登记 token 必拒 —— 判定单点 ＋ 命令�
 // ═══════════════════════════════════════════════════════════════════════════════
 test('AC-pack2-7 退役锁 GREEN；词表∩退役锁可算且逐码有理由；两枚幽灵码各有显式归属', (t) => {
   // 失败条件：锁用例回归（退役码回生）/ 交集非空却无理由（两本账）/ 幽灵码被悄悄漏掉（R-09、R-14 要求「禁悄悄漏掉」）。
-  const r = runNodeTest(['test/retired-codes-lock.test.js']);
+  const r = runNodeTest(['test/retired-locks.test.js']);
   assert.equal(r.status, 0, '退役锁须仍 GREEN；尾部输出：\n' + r.out.slice(-800));
   const retired = retiredCodes();
   const codes = vocabCodes();

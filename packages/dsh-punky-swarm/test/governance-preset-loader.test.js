@@ -195,13 +195,12 @@ const EXPECT_DEFAULTS = {
   // 【写路径护栏独立开关 · 批 punky-writegate-config-20261130 · 判据 A（返回体扩键）】
   //   与 `governance-config.test.js` 的 EXPECT_DEFAULTS **逐字同构**（两处必须同步改：只顾一处 =
   //   两套「全默认」基准，后续任何 resolve 键变更都要再踩一次）。
-  //   缺省 `false` = 关闭；本表是三处整对象 `deepEqual`（undefined / {} / {}+presetTable）的回归基准。
+  //   缺省 `false` = 关闭；本文件对整对象 `deepEqual` 的回归基准只剩「`{}+presetTable`」一处
+  //   （「`undefined` / `{}`」两处默认合并基准由 `governance-config.test.js` 的 I2-1 守）。
   writePathGuard: { enabled: false },
 };
 
 test('T3-1 无 preset 键零行为差：resolve({}) / resolve({rules}) 与 EXPECT_DEFAULTS / 既有语义一致（回归）', () => {
-  assert.deepEqual(resolveGovernanceConfig(undefined), EXPECT_DEFAULTS);
-  assert.deepEqual(resolveGovernanceConfig({}), EXPECT_DEFAULTS);
   // 传 presetTable 也不改变无引用形态（表注入零副作用）
   assert.deepEqual(resolveGovernanceConfig({}, { presetTable: TABLE }), EXPECT_DEFAULTS);
   const c = resolveGovernanceConfig({ rules: [rule('R1')] }, { presetTable: TABLE });

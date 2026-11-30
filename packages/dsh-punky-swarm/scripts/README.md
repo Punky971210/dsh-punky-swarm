@@ -118,6 +118,8 @@
 
 配套口径：**判据资产比例的非阻断读数**见 `scripts/asset-ratio.mjs`（只报数，不设阈值、不阻断）。
 
+> **发布面口径**：归档目录**不入发布包**，仅存于仓库（`package.json` 的 `files` 含 `!scripts/_archive`，根 `package.json` 由 `scripts/gen-root-pkg.mjs` 再生成同步）⇒ 装包后 `scripts/` 下**没有** `_archive/`；追回旧件走 `git show <sha>~1:<原路径>`。
+
 ---
 
 ## 三、已归档

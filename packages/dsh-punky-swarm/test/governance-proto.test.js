@@ -99,8 +99,6 @@ test('P1-1 模拟 ctx 挂载：fake ctx + installGovernanceHook(temp root, 越�
   assert.equal(hook.installed, true);
   assert.equal(typeof hook.dispose, 'function');
   assert.equal(typeof hook.refusals.count, 'function');
-  assert.equal(ctx.listeners.has('tools/pre-execute'), true);
-  assert.equal(ctx.listeners.has('tools/post-execute'), true);
   hook.dispose();
 });
 

@@ -31,6 +31,7 @@ import { danglingLanesOf } from '../lib/state/dangling.js';
 import { smokeOf } from '../lib/state/gates.js';
 import { poolViewOf } from '../lib/tools/task-tools.js';
 import { seedArtifacts, runLane } from './helpers/gate-fixture.mjs';
+import { assertBaseRoutes } from './helpers/base-routes.mjs';
 
 const project = { danglingLanesOf, smokeOf, poolViewOf };
 
@@ -71,13 +72,8 @@ function invoke(route, url) {
 test('registers the protocol route set (existence, not count)', () => {
   // 期望来源：e35/p7 的**实跑取证**（探针四入口 allSameRouteSet=true、各 count=7），**不是从 routes 反推** ——
   // 因此不构成同源恒真。形式用逐条存在性：新增第 8 条路由**不得红**（用户裁定：只锚定存在性，不锚定数量）。
-  assert.ok(routes.some((r) => r.path === '/api/dsh-punky-swarm'), '缺路由 /api/dsh-punky-swarm');
-  assert.ok(routes.some((r) => r.path === '/api/dsh-punky-swarm/batches'), '缺路由 /api/dsh-punky-swarm/batches');
-  assert.ok(routes.some((r) => r.path === '/api/dsh-punky-swarm/sessions'), '缺路由 /api/dsh-punky-swarm/sessions');
-  assert.ok(routes.some((r) => r.path === '/api/dsh-punky-swarm/batch'), '缺路由 /api/dsh-punky-swarm/batch');
-  assert.ok(routes.some((r) => r.path === '/api/dsh-punky-swarm/mailbox'), '缺路由 /api/dsh-punky-swarm/mailbox');
-  assert.ok(routes.some((r) => r.path === '/api/dsh-punky-swarm/locks'), '缺路由 /api/dsh-punky-swarm/locks');
-  assert.ok(routes.some((r) => r.path === '/api/dsh-punky-swarm/stream'), '缺路由 /api/dsh-punky-swarm/stream');
+  // 逐条存在性断言抽在 `test/helpers/base-routes.mjs`（D-7：同主体同期望在三文件各写一遍 ⇒ 唯一一份）。
+  assertBaseRoutes(routes, 'api.test.js · createApi 直注册');
 });
 
 test('GET /batches requires session', () => {
