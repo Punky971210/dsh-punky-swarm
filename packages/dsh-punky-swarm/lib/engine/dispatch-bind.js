@@ -109,8 +109,8 @@ export function dispatchIndexEntryOf(sessionId, batchId, lane, ownerSessionId) {
 
 export function laneBindingOf(store, sessionId, logger) {
   // 【批 `punky-guard-writeface-20261129` · lane workset-writedomain】枚举循环已**上提**为
-  //   `lib/state/dispatch-events.js#firstBatchBindingOfSession`（同一实现两处共用）：D13 写域判定
-  //   住在 `lib/guard/**` 墙，而 guard 墙不得 import engine 墙 ⇒ 口径必须下沉到 state 才不产生第二份。
+  //   `lib/state/dispatch-events.js#firstBatchBindingOfSession`（单一实现）：口径下沉到 state，
+  //   本仓不再有第二份枚举循环。
   //   本函数保留为 engine 墙的对外名义入口，返回值 / 失败留痕 / 「首个命中」口径**逐字不变**：
   //   枚举失败 ⇒ `batch-enum-failed:` warn + 返 null；单批读坏 ⇒ `batch-read-failed:` warn + 跳过；
   //   正常无命中 ⇒ 零 warn。

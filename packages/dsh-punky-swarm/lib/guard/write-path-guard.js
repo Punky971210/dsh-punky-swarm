@@ -21,7 +21,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //
 // 判据源：批次 `punky-write-channel-20261126` 的 `plan/whitelist-spec.md`（§方案①②③④ / §需求 R-1…R-8）
 //   与 `plan/four-channels-escape.md`（四通道测绘 + R-1…R-8）；
-//   D13 档判据源：批次 `punky-guard-writeface-20261129` 的 `plan/scope.md` §二（写域扩展 · 方案 A，Leader 已裁）。
 //
 // ── 为什么挂两处，各管什么 ───────────────────────────────────────────────────────────────
 //   ① `fs/{write,edit,delete}-intent`（waterfall，`ctx.on(..., { prepend: true })`）：
@@ -46,24 +45,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //   · 未走宿主 fs 服务落盘的工具（如 `comfyui_fetch_output` 的缺省下载目录）在 intent 面判不到。
 //   · 【批 `punky-write-channel-20261126` · lane e4b-fix-scope】D1/D2 的「本批」判据有两条档位，
 //     其中「直做会话写自身会话产物域」这一档只到「该批真源存在」——见 `batchAdmittedOf` 的注释。
-//   · 【批 `punky-guard-writeface-20261129` · lane workset-writedomain】**D13 的声明解析是新增 IO**：
-//     它只在「`derived === true` 且 `sessionCwd` 可得」这一窗口发生（成员首写仓时），读的是批次真源
-//     （与 D1/D2 的 `batchAdmittedOf` **同一 IO 类**）。`classifyWritePath` 自身仍零 IO —— 声明由
-//     `scope.writeDomain` 带入（解析在 `resolveWriteDomainOf`，装在装配层、按会话缓存 + 事件失效）。
-//     其余 deny 分支仍零 IO（L-1 不破）。
-//   · D13 的**审计面**是「批次真源里的声明本体 + 放行判定的 `declaredBatchId/declaredRoot` + 首见一行
-//     info」，**不落逐写账**：写路径是热路径，逐次落盘会自我放大 IO。逐次取证走既有的
-//     `lane_checkpoint` 的 `git add -A`（全量 diff 留痕）。
 import fs from 'node:fs';
 import path from 'node:path';
 import { isInsideRoot, isInsideRootResolved } from '../state/gates/presence.js';
 import { batchFilePathOf } from '../state/batch-paths.js';
-import { firstDispatchOfSession, firstBatchRecordOfSession } from '../state/dispatch-events.js';
-import {
-  EMPTY_WRITE_DOMAIN,
-  writeDomainOfBatch,
-  writeDomainTargetViolationOf,
-} from '../state/write-domain.js';
+import { firstDispatchOfSession } from '../state/dispatch-events.js';
 import { corePort, hasCorePort } from '../core-ports.js';
 import { isChildSession } from '../engine/dispatch-mode.js';
 import { createRefusalReceipt } from '../governance/receipt-model.js';
@@ -224,18 +210,13 @@ function writePathParentResolverOf(ctx) {
 }
 
 /**
- * 组装判定用 scope（纯数据，**零 IO**）。
- *
- * `writeDomain` 由调用方（`installWritePathGuard` 的解析器，或单测直构造）传入 —— 本函数**不读**
- * 批次真源（守住「scope 组装零 IO」这条既有纪律）。缺省 = `EMPTY_WRITE_DOMAIN` ⇒ D13 整档不生效，
- * 判定行为与改动前逐字一致（AC-4b）。
- * @param {{root?: string|null, exec?: any, parentSessionOf?: Function|null,
- *          writeDomain?: {batchId: string|null, roots: readonly string[]}}} input
+ * 组装判定用 scope（纯数据，**零 IO**）：本函数**不读**批次真源
+ * （守住「scope 组装零 IO」这条既有纪律）。
+ * @param {{root?: string|null, exec?: any, parentSessionOf?: Function|null}} input
  * @returns {{engineRoot: string|null, sessionsDir: string|null, sessionCwd: string|null, derived: boolean, agentless: boolean,
- *            ownSessionId: string|null, batchOwnerSessionIds: readonly string[],
- *            writeDomain: {batchId: string|null, roots: readonly string[]}}}
+ *            ownSessionId: string|null, batchOwnerSessionIds: readonly string[]}}
  */
-export function writePathScopeOf({ root, exec, parentSessionOf, writeDomain } = {}) {
+export function writePathScopeOf({ root, exec, parentSessionOf } = {}) {
   const engineRoot = typeof root === 'string' && root.length > 0 ? path.resolve(root) : null;
   // 会话根拼接沿用既有口径（`lib/state/store.js:313` 等五处同形 `path.join(root, 'sessions')`）。
   const sessionsDir = engineRoot === null ? null : path.join(engineRoot, 'sessions');
@@ -250,38 +231,7 @@ export function writePathScopeOf({ root, exec, parentSessionOf, writeDomain } = 
     agentless: exec?.agent === undefined || exec?.agent === null,
     ownSessionId: nonEmptyString(exec?.agent?.session?.id),
     batchOwnerSessionIds: batchOwnerSessionIdsOf(exec, { parentSessionOf }),
-    writeDomain: writeDomain ?? EMPTY_WRITE_DOMAIN,
   };
-}
-
-/**
- * 解析某个成员会话的**声明写域**（读侧单点，唯一 IO 入口）。
- *
- * 读法：经 `firstBatchRecordOfSession`（与 `lib/engine/dispatch-bind.js#laneBindingOf` **同一循环**，
- *   口径同源 = `listAllBatches` + `readBatch` + `firstDispatchOfSession` 首个命中），再取该批
- *   `writeDomainOfBatch`。**只读**：本函数无写面（权限面裁决见 `lib/state/write-domain.js` 头注释）。
- *
- * 为什么不做「多批合并」：一个成员会话只应服务一个批；首个命中之后的批即便也派发过它，
- *   合并可写域 = 把两个批的声明叠起来（放行面单调增长），属隐蔽放宽 ⇒ 取首个命中（既有口径）。
- * @param {{listAllBatches?: Function, readBatch?: Function}|null|undefined} storeRead 读端（store 端口 read 面）
- * @param {string|null} sessionId 成员会话 id
- * @param {{log?: any}} [deps]
- * @returns {{batchId: string|null, roots: readonly string[]}}
- */
-export function resolveWriteDomainOf(storeRead, sessionId, { log } = {}) {
-  if (typeof sessionId !== 'string' || sessionId.length === 0) return EMPTY_WRITE_DOMAIN;
-  let record = null;
-  try {
-    record = firstBatchRecordOfSession(storeRead, sessionId, log);
-  } catch (e) {
-    log?.warn?.('[dsh-punky-swarm] write-domain resolve failed (D13 不生效，回落既有 D12 deny): '
-      + String(e?.message ?? e));
-    return EMPTY_WRITE_DOMAIN;
-  }
-  if (record === null) return EMPTY_WRITE_DOMAIN;
-  const { batchId, roots } = writeDomainOfBatch(record.batch);
-  if (roots.length === 0) return EMPTY_WRITE_DOMAIN;
-  return Object.freeze({ batchId: batchId ?? record.batchId ?? null, roots });
 }
 
 /**
@@ -355,74 +305,19 @@ function allowOf(domainId, rootDir) {
 }
 
 /**
- * D13：成员在**本批声明根**内的仓内落盘（判据源 `plan/scope.md` §二·2.1）。
+ * 路径域判定（**纯词法、无 IO**；p2 §方案① 伪码的实现 + GAP-WP-06 收窄）。
  *
- * 三重合取（缺一即回落既有 D12 deny，行为与改动前逐字一致）：
- *   ① `scope.derived === true` —— **只对成员开**。root 会话仍走既有 D11 原档，逐字不变（K-4）。
- *   ② `scope.sessionCwd !== null` —— 仓根解析基，沿用 D11 同一口径；**禁** `process.cwd()` 代替。
- *   ③ 目标 ∈ `sessionCwd/<声明根>` —— 用既有单点 `isInsideRoot` 逐根判。
- *
- * 内部顺序（**硬拒表先于包含判定**，K-6）：
- *   a. 静态硬拒表（零 IO 常量）：`baselines/**` / `node_modules/**` / `.git/**` / `.gitignore` —— 命中即 D12；
- *   b. 仓外绝对路径：`path.relative(sessionCwd, abs)` 逃出仓根（`..` / 跨盘绝对）—— 命中即 D12；
- *   c. 声明根包含：逐根 `isInsideRoot`，命中即 allow(D13)，`root` = 该声明根绝对路径
- *      （供 `judgeWriteTarget` 做既有的符号链接复核）。
- *
- * 为什么 (a) 必须先判：声明根可以被写得比预期更宽（例如整仓 `exec`），而 `baselines/**` 是
- *   Leader 单写者、`.gitignore` / `node_modules/**` / `.git/**` 是不可让渡边界 —— 它们必须在
- *   **任何**声明下被拒，不能靠「声明不会这么写」的口头约定（AC-5 硬边界逐条构造）。
- *
- * 为什么 (b) 与 (c) 都不能省（形态重叠但语义不同）：(b) 挡的是「仓外绝对路径」这条 AC-5 点名项，
- *   它必须在**没有**声明根包含（或声明根异常）时也成立；(c) 才是放行面。两者都走时，
- *   顺序保证「越界路径永远不会因为某条根的词法巧合而放行」。
- * @param {string} abs 已 `path.resolve` 的绝对路径
- * @param {ReturnType<typeof writePathScopeOf>} scope
- * @returns {{tier:'deny'|'allow', domain:string, ruleRef:string, root:string|null,
- *            declaredBatchId?: string|null, declaredRoot?: string|null}|null} null ⇒ 不适用（回落 D11/D12）
- */
-function classifyWriteDomain(abs, scope) {
-  if (scope.derived !== true) return null;           // ① 只对成员开（root 走 D11）
-  if (scope.sessionCwd === null) return null;        // ② 无仓根解析基 ⇒ 整档关闭
-  const domain = scope.writeDomain;
-  const roots = Array.isArray(domain?.roots) ? domain.roots : [];
-  if (roots.length === 0) return null;               // 无声明 ⇒ 零感知（AC-4b）
-
-  const relToRepo = path.relative(scope.sessionCwd, abs);
-  // a. 静态硬拒表（零 IO）
-  if (writeDomainTargetViolationOf(relToRepo) !== null) return denyOf('D12');
-  // b. 仓外绝对路径（`..` 逃出 / 跨盘绝对 / 仓根本身）
-  if (relToRepo === '' || relToRepo.startsWith('..') || path.isAbsolute(relToRepo)) return denyOf('D12');
-  // c. 声明根包含（既有单点）
-  for (const rel of roots) {
-    const rootAbs = path.join(scope.sessionCwd, rel);
-    if (isInsideRoot(abs, rootAbs)) {
-      return {
-        ...allowOf('D13', rootAbs),
-        declaredBatchId: domain.batchId ?? null,
-        declaredRoot: rel,
-      };
-    }
-  }
-  return denyOf('D12');                              // 仓内但不在任何声明根 ⇒ 非声明根，拒
-}
-
-/**
- * 路径域判定（**纯词法、无 IO**；p2 §方案① 伪码的实现 + GAP-WP-06 收窄 + D13 写域扩展）。
- *
- * 判定序：禁区（D3–D10）→ 允许面（D1/D2，含会话段 / 批次段两个合取项）→ **D13（声明写域）**
+ * 判定序：禁区（D3–D10）→ 允许面（D1/D2，含会话段 / 批次段两个合取项）
  *   → D11 条件放行 → D12 兜底 deny。
  * 禁区先判是必须的：允许面之下的一个指向禁区的符号链接，不能因为先命中允许面就放行
  * （那一步的词法判定挡不住链接，由 `judgeWriteTarget` 的放行后复核兜住）。
- * D13 排在 D11 **之前**且只对 derived 开：root 会话的 D11 三行逐字不变（K-4 的 diff 只增不删）。
  *
  * **IO 边界（L-1 / AC-6 不破）**：本函数自身零 IO；唯一的 IO 出现在 D1/D2 **允许候选分支**
  * （`batchAdmittedOf` 读批次真源），与既有的放行后符号链接复核同档 —— deny 分支始终零 IO。
- * D13 **不在此处引入 IO**：声明由 `scope.writeDomain` 带入（解析见 `resolveWriteDomainOf`）。
  *
  * @param {string} absPath 解析后的绝对路径（`target.displayPath`）
  * @param {ReturnType<typeof writePathScopeOf>} scope
- * @returns {{tier:'deny'|'allow'|'conditional', domain:string, ruleRef:string, root:string|null,
- *            declaredBatchId?: string|null, declaredRoot?: string|null}}
+ * @returns {{tier:'deny'|'allow'|'conditional', domain:string, ruleRef:string, root:string|null}}
  */
 export function classifyWritePath(absPath, scope) {
   if (typeof absPath !== 'string' || absPath.length === 0 || !path.isAbsolute(absPath)) return denyOf('D12');
@@ -460,10 +355,6 @@ export function classifyWritePath(absPath, scope) {
   for (const [child, domainId] of Object.entries(ENGINE_DENY_CHILDREN)) {
     if (isInsideRoot(abs, path.join(scope.engineRoot, child))) return denyOf(domainId);
   }
-
-  // D13：成员在「本批声明根」内的仓内落盘（只对 derived 开；无声明 ⇒ 整档不生效）
-  const d13 = classifyWriteDomain(abs, scope);
-  if (d13 !== null) return d13;
 
   // D11 条件放行：三个前置缺一即整档关闭（回落 D12 deny）
   //   ① 解析基可得（header.cwd，禁以 process.cwd() 代替）
@@ -565,42 +456,6 @@ export function writePathPreDecision(exec, { root, log } = {}) {
 }
 
 /**
- * D13 放行的**审计留痕**（Leader 2026-11-29 约束②：新的可写域必须能事后查）。
- *
- * 留痕三面（不新造落盘面）：
- *   ① 声明本体在**批次真源**里（`writeDomain.roots/declaredAt/declaredBy`，持久可查，且建批后冻结）；
- *   ② 放行判定返回 `domain='D13'` + `declaredBatchId` + `declaredRoot`（调用方 / 探针可直读）；
- *   ③ 本函数按 (会话, 批, 根) **去重**打一行 info —— 只记元数据，不记文件内容，也不落逐写账。
- * 为什么不做「每次放行落一条账」：写路径是热路径（一批内可达数百次 write/edit），逐次落盘会
- *   自我放大 IO，且与 L-1「deny 零 IO」的同一精神冲突。逐次取证的正路是 `lane_checkpoint` 的
- *   `git add -A`（既有全量 diff 留痕）；本函数只负责让「声明生效了」这一次可辨。
- * @param {any} log
- * @param {Set<string>} seen 去重集（装配闭包内，随 dispose 释放）
- * @param {{sessionId?: string|null, verdict: any}} input
- */
-function noteWriteDomainGrant(log, seen, { sessionId, verdict }) {
-  if (verdict?.domain !== 'D13') return;
-  const key = String(sessionId ?? '(none)') + '\u0000' + String(verdict.declaredBatchId ?? '')
-    + '\u0000' + String(verdict.declaredRoot ?? '');
-  if (seen.has(key)) return;
-  seen.add(key);
-  try {
-    log?.info?.('[dsh-punky-swarm] D13 声明写域生效: session=' + String(sessionId ?? '(none)')
-      + ' batch=' + String(verdict.declaredBatchId ?? '(unknown)')
-      + ' root=' + String(verdict.declaredRoot ?? '(unknown)')
-      + '（目标根 = ' + String(verdict.root ?? '') + '；声明本体见批次真源 writeDomain，建批后不可变更）');
-  } catch { /* 观察者纪律：留痕失败不得改变裁决 */ }
-}
-
-/** 取 store 端口读面（缺席 ⇒ null；D13 恒不生效，与改动前等价）。 */
-function storeReadPortOf() {
-  try {
-    if (!hasCorePort('store')) return null;
-    return corePort('store')?.read ?? null;
-  } catch { return null; }
-}
-
-/**
  * 装 `fs/{write,edit,delete}-intent` 三处监听（waterfall，prepend：必须排在宿主既有单槽 intent 监听者之前）。
  *
  * 放行时 `next()` 照常穿透（不打断宿主的 observation-policy / workspace-changes）；拒时抛错 ⇒
@@ -612,11 +467,6 @@ function storeReadPortOf() {
  *   为什么必须收紧：原实现 `installed: disposers.length > 0` 让「挂上任意一个」算装好 ⇒ 三个全挂失败时
  *   返回 `false`、挂上一个时返回 `true`，而调用方（`wiring.js`）只看布尔 ⇒ **半装配对上游不可见**。
  *   配套纪律：`missing` 是**事件名集**，不是计数（调用方按名可诊断，按计数只能知道「有几个」）。
- *
- * 【D13 声明解析的缓存纪律】声明读的是批次真源（IO）。缓存按**成员会话 id** 建，并在
- *   `store.onStateChange` 时**整表清空** —— 建批 / 改批 / 结算都会触发该回调 ⇒ 不会长期持有旧声明。
- *   为什么不设 TTL：TTL 会让同一会话的判定随时间漂移（同样的写，前一秒允、后一秒拒），
- *   对治理面是更差的确定性；事件驱动失效是唯一可解释的口径。
  *
  * @param {{ctx: any, root?: string|null, log?: any}} input
  * @returns {{installed: boolean, missing: string[], dispose: () => void}}
@@ -631,41 +481,13 @@ export function installWritePathGuard({ ctx, root, log } = /** @type {any} */ ({
   // 取不到 ⇒ null ⇒ 退回两跳（改动前的行为）：既不静默放宽，也不因宿主面缺席而整档 fail-closed。
   const parentSessionOf = writePathParentResolverOf(ctx);
 
-  // ── D13 声明解析（读侧缓存 + 事件驱动失效）─────────────────────────────────────────
-  const storeRead = storeReadPortOf();
-  /** @type {Map<string, {batchId: string|null, roots: readonly string[]}>} */
-  const writeDomainCache = new Map();
-  const grantedSeen = new Set();
-  let unsubState = null;
-  try {
-    const port = hasCorePort('store') ? corePort('store') : null;
-    if (typeof port?.onStateChange === 'function') {
-      const off = port.onStateChange(() => { writeDomainCache.clear(); });
-      unsubState = typeof off === 'function' ? off : null;
-    }
-  } catch { unsubState = null; }
-  const writeDomainOf = (sessionId) => {
-    if (storeRead === null) return EMPTY_WRITE_DOMAIN;
-    if (typeof sessionId !== 'string' || sessionId.length === 0) return EMPTY_WRITE_DOMAIN;
-    const hit = writeDomainCache.get(sessionId);
-    if (hit !== undefined) return hit;
-    const resolved = resolveWriteDomainOf(storeRead, sessionId, { log });
-    writeDomainCache.set(sessionId, resolved);
-    return resolved;
-  };
-
   const decide = (target, exec) => {
     // 轴一：`engine` 行 = 写入不经工具参数面（治理套件）⇒ 不在判定面（结构性豁免，不是按身份放行）
     const row = writePathPolicyOf(exec?.name, writePathSubjectOf(exec));
     if (row !== null && row.verdict === 'engine') return null;
-    const sessionId = nonEmptyString(exec?.agent?.session?.id);
-    const writeDomain = writeDomainOf(sessionId);
-    const scope = writePathScopeOf({ root, exec, parentSessionOf, writeDomain });
+    const scope = writePathScopeOf({ root, exec, parentSessionOf });
     const verdict = judgeWriteTarget(target?.displayPath, scope);
-    if (verdict.tier !== 'deny') {
-      noteWriteDomainGrant(log, grantedSeen, { sessionId, verdict });
-      return null;
-    }
+    if (verdict.tier !== 'deny') return null;
     const reason = writePathDeniedText(exec?.name);
     writePathRefusal({ root, exec, domain: verdict.domain, reason, log });
     return reason;
@@ -704,12 +526,6 @@ export function installWritePathGuard({ ctx, root, log } = /** @type {any} */ ({
         try { d(); } catch { /* 幂等：重复释放不阻断卸载 */ }
       }
       disposers.length = 0;
-      writeDomainCache.clear();
-      grantedSeen.clear();
-      if (unsubState !== null) {
-        try { unsubState(); } catch { /* 幂等：重复释放不阻断卸载 */ }
-        unsubState = null;
-      }
     },
   };
 }

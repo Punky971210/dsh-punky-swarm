@@ -22,13 +22,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //   改一处就会静默改掉派发归属。⇒ 口径升为**显式参数**（`order` / 专门的 `firstDispatchOfSession`），
 //   调用点必须自己声明要哪一种。
 //
-// 【批 `punky-guard-writeface-20261129` · lane workset-writedomain】**枚举面也收进本文件**：
-//   「worker 会话 → 本批」的反查原先只存在 `lib/engine/dispatch-bind.js#laneBindingOf` 一处，
-//   而 D13 写域判定（`lib/guard/**` 墙）也需要同一反查 —— 但 guard 墙**不得** import engine 墙。
+// 【批 `punky-guard-writeface-20261129` · lane workset-writedomain】**枚举面收进本文件**：
+//   「worker 会话 → 本批」的反查原先只存在 `lib/engine/dispatch-bind.js#laneBindingOf` 一处。
 //   ⇒ 把「枚举 `listAllBatches` + 逐批 `readBatch` + `firstDispatchOfSession` 首个命中」上提为本文件的
-//   `firstBatchBindingOfSession` / `firstBatchRecordOfSession`（**同一个内部循环**，两个薄出口），
-//   engine 的 `laneBindingOf` 改为委托 ⇒ 口径**同源**，不会出现第二份实现。
-//   失败留痕（`batch-enum-failed:` / `batch-read-failed:`）随枚举一起上提，文案逐字不变。
+//   `firstBatchBindingOfSession`（**唯一出口**），engine 的 `laneBindingOf` 改为委托 ⇒ 口径**同源**，
+//   不会出现第二份实现。失败留痕（`batch-enum-failed:` / `batch-read-failed:`）随枚举一起上提，
+//   文案逐字不变。
 
 const DISPATCH_TYPE = 'member.dispatch';
 
@@ -134,25 +133,6 @@ export function firstBatchBindingOfSession(store, sessionId, logger) {
       });
     }
     out = bind;
-    return true;
-  });
-  return out;
-}
-
-/**
- * 某 worker 会话**首个命中**的批 + **批真源本体**（D13 写域声明读入口用）。
- *
- * 与 `firstBatchBindingOfSession` 共用**同一内部循环**（口径同源）；差别只在出口多带 `batch`，
- * 免得调用方再读一次真源（少一次 IO，也避免两次读之间真源被改）。
- * @returns {{sessionId: string, batchId: string, lane: string, batch: object|null}|null}
- */
-export function firstBatchRecordOfSession(store, sessionId, logger) {
-  if (!sessionId || !store || typeof store.listAllBatches !== 'function') return null;
-  let out = null;
-  forEachBatchCandidate(store, sessionId, logger, (ownerSession, batchId, batch) => {
-    const hit = firstDispatchOfSession(batch, sessionId);
-    if (!hit) return false;
-    out = { sessionId: ownerSession, batchId, lane: hit.lane, batch };
     return true;
   });
   return out;
