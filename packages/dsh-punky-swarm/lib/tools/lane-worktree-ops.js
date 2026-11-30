@@ -61,23 +61,41 @@ function ensureGitIdentity(repo) {
 // ── 基线源解析与 `_repo` 三分支（P-base · plan §2.3）────────────────────────────────
 
 /**
- * 基线源解析（两段式；plan §2.3 第 1 点）。
+ * 基线源解析（**只认显式入参**；本批 plan 步 1 §1.1 / §1.3）。
  *
- * `exec.agent.session.header.cwd` → `rev-parse --show-toplevel` 得 top → `rev-parse --git-common-dir` 得 common：
- *   · 普通仓：common = '<top>/.git'（相对）⇒ 源 = top；
- *   · linked worktree：common 为**绝对** '<主仓>/.git' ⇒ 源 = dirname(common)（主仓）。
+ * 来源只有一处：调用方显式传入的 `repoRoot`（绝对路径）。两段式解析保持既有语义：
+ *   `repoRoot` → `rev-parse --show-toplevel` 得 top → `rev-parse --git-common-dir` 得 common；
+ *   `basename(common) === '.git'` ⇒ 源 = `dirname(common)`（linked worktree 时回到主仓），否则源 = top。
  *
  * 为什么两段：`lane_worktree_create` 成员**也能调**（`suite.js` 里 memberDeny:false）。成员若在某个 lane
- *   worktree 里调用，单用 `--show-toplevel` 会把「那个 lane 的分支 HEAD」错当基线。
- * 为什么禁 `process.cwd()`：与 D11 同口径 —— 会话仓根只能来自 `header.cwd`，缺则整档退化（不猜）。
- * @param {any} exec 工具执行上下文（宿主写入的 `exec.agent.session.header`）
- * @returns {string|null} 源仓根（已 realpath 归一）或 null（无可用基线源）
+ *   worktree 内给出该 worktree 的路径，单用 `--show-toplevel` 会把「那个 lane 的分支 HEAD」错当基线。
+ * 为什么禁隐式回落：引擎进程 cwd 与调用方会话毫无关系（宿主是 Desktop 派生的 web 进程）；而宿主执行上下文
+ *   里的会话 cwd 同样不可靠 —— 它可能指向一个非 git 目录（静默退化成 `kind='none'`），更坏的是它可能恰指向
+ *   **另一个仓**：那时 `kind='clone-shared'` + `isolated=true` 的回执看起来完全正常，错基线不可见。⇒ 不猜。
+ *
+ * 三种输入形态的回执必须可区分（否则又是「两种答案写在同一个回执上」）：
+ *   · 未给（`undefined` / `null`）⇒ 返回 `null`：已知退化，工具层落 1 行 warn + `baseline.kind='none'`；
+ *   · 给了但不可用（非字符串 / 空串 / 非绝对路径 / 不存在 / 不在任何 git 仓）⇒ **抛错**：操作者错误须当场知道；
+ *   · 给了且可用 ⇒ 返回经 realpath 归一的源仓根。
+ * @param {unknown} repoRoot 调用方显式传入的仓根（绝对路径；主仓根或仓内任一目录均可）
+ * @returns {string|null} 源仓根（已 realpath 归一）或 null（未给 ⇒ 无可用基线源）
  */
-export function resolveBaselineSourceOf(exec) {
-  const rawCwd = exec?.agent?.session?.header?.cwd;
-  if (typeof rawCwd !== 'string' || rawCwd.length === 0 || !path.isAbsolute(rawCwd)) return null;
-  const top = runGit(rawCwd, ['rev-parse', '--show-toplevel']);
-  if (!top.ok || top.stdout.length === 0) return null;
+export function resolveBaselineSourceOf(repoRoot) {
+  if (repoRoot === undefined || repoRoot === null) return null;
+  if (typeof repoRoot !== 'string' || repoRoot.trim().length === 0) {
+    throw new Error('repoRoot 无效：期望非空绝对路径字符串，收到 ' + JSON.stringify(repoRoot)
+      + '（不传即退化 baseline.kind=none；给了就必须可用）');
+  }
+  if (!path.isAbsolute(repoRoot)) throw new Error('repoRoot 无效：必须是绝对路径，收到 ' + JSON.stringify(repoRoot));
+  let stat = null;
+  try { stat = fs.statSync(repoRoot); } catch { stat = null; }
+  if (stat === null) throw new Error('repoRoot 不可用：路径不存在 ' + repoRoot);
+  if (!stat.isDirectory()) throw new Error('repoRoot 不可用：不是目录 ' + repoRoot);
+  const top = runGit(repoRoot, ['rev-parse', '--show-toplevel']);
+  if (!top.ok || top.stdout.length === 0) {
+    throw new Error('repoRoot 不可用：' + repoRoot + ' 不在任何 git 仓内（git rev-parse --show-toplevel 失败：'
+      + (top.stderr || ('exit ' + top.code)) + '）');
+  }
   const topDir = normPath(top.stdout);
   const common = runGit(topDir, ['rev-parse', '--git-common-dir']);
   if (!common.ok || common.stdout.length === 0) return topDir;

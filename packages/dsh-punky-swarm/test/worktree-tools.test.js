@@ -25,8 +25,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 // T7 lane_checkpoint_status：只读查询 checkpoint 历史 + latest；不依赖 git（git 不可用也可查）
 // T8 L5 可判定：reason 枚举穷尽三分支（created/reused/recreated-after-residual）+ isolated/baseFiles 单一判定位
 //    + output.schema 同步声明（RED：ok:true + reused:true + baseFiles===0 不得被判为隔离生效）
-// T10 P-base 基线可得（plan AC-WR-10 的上半面）：有源 ⇒ baseline=clone-shared + lane 受控文件集 = 源 HEAD 受控文件集；
-//    无源 ⇒ baseline.kind='none' + 恰 1 行 warn（不静默）。改前对照：同一夹具打在 d96ab99 上 ⇒ 0 / absent / false。
+// T10 P-base 基线可得（plan AC-WR-10 的上半面）：显式 repoRoot ⇒ baseline=clone-shared + lane 受控文件集 = 源 HEAD 受控文件集；
+//    缺省（不给 repoRoot）⇒ baseline.kind='none' + 恰 1 行点名 repoRoot 的 warn（不静默）。改前对照：同一夹具打在 d96ab99 上 ⇒ 0 / absent / false。
+// T11 步 1 显式错值 fail-closed（本批 plan 步 1 §1.3 / AC-BD-3）：相对路径 / 非 git 目录 ⇒ 抛错；对照：不给 repoRoot ⇒ 不抛（读数在 T10 后半段）。
 // 备注：本文件在 git 可用环境运行（git 是本能力硬依赖）；
 //       引擎状态根内布局 <root>/sessions/<sessionId>/worktrees/<batchId>/{_repo,orch,<laneId>}
 import test from 'node:test';
@@ -435,7 +436,9 @@ test('T9 A2 早退不丢断点指针：无 worktree 时 laneProgress 仍落盘 /
 // 论证对象：有基线源时 `_repo` = 主仓基线的**共享对象克隆**，lane worktree 真拿到源 HEAD 的受控文件。
 // 判据只用**映射关系**（受控文件集相等 / 内容 blob 相等 / alternates 指向源），不写数量字面量（K-8）。
 // 改前对照（同一夹具打在 d96ab99 的 `lane-worktree-ops.js` 上）：baseFiles=0 / 无 alternates / isolated=false。
-test('T10 P-base 基线：有源 ⇒ baseline=clone-shared + lane 受控文件集 = 源 HEAD 受控文件集 + 内容同源；无源 ⇒ none + 恰 1 行 warn', async () => {
+// 【本批修改】基线源由「宿主会话头 cwd」改为「显式 repoRoot 入参」⇒ 本用例的两次 create 调用都显式给 repoRoot。
+//   失败条件（改后）：不给 repoRoot 也拿到 clone-shared（即回落仍在）、或给了 repoRoot 读数仍为 none。
+test('T10 P-base 基线：显式 repoRoot ⇒ baseline=clone-shared + lane 受控文件集 = 源 HEAD 受控文件集 + 内容同源；缺省 ⇒ none + 恰 1 行点名 repoRoot 的 warn', async () => {
   const { root, byName } = setup();
   const tool = byName.lane_worktree_create;
   const norm = (p) => { let q; try { q = fs.realpathSync.native(p); } catch { q = path.resolve(p); } return q.replace(/\\/g, '/').replace(/\/+$/, ''); };
@@ -452,14 +455,15 @@ test('T10 P-base 基线：有源 ⇒ baseline=clone-shared + lane 受控文件�
   assert.equal(git(['commit', '-m', 'baseline'], { cwd: src }).ok, true, '构造：git commit');
   const srcFiles = git(['-C', src, 'ls-files']).stdout.split('\n').filter(Boolean);
   const srcHead = git(['-C', src, 'rev-parse', 'HEAD']).stdout;
-  const SRC_SESS = { agent: { session: { id: 'sess-wt', header: { cwd: src } } } };
+  // 基线源不再取自会话头：会话上下文只提供 session id（sess-wt）；仓根一律走显式 repoRoot 入参。
+  const SRC_SESS = EXEC_SESS;
 
   await byName.wave_plan.execute({ batchId: 'b-wt10', tasks: [{ id: 'l1' }] }, SRC_SESS);
-  const r = await tool.execute({ batchId: 'b-wt10', laneId: 'l1' }, SRC_SESS);
+  const r = await tool.execute({ batchId: 'b-wt10', laneId: 'l1', repoRoot: src }, SRC_SESS);
   assertOutputConforms(tool, r, 'T10 有源分支返回值');
   assert.equal(r.ok, true);
   assert.equal(r.baseline.kind, 'clone-shared', '有基线源 ⇒ kind=clone-shared');
-  assert.equal(r.baseline.source, norm(src), '基线源 = 会话 header.cwd 解析出的仓根');
+  assert.equal(r.baseline.source, norm(src), '基线源 = 显式 repoRoot 解析出的仓根（会话头已不再是来源）');
   assert.equal(r.baseline.head, srcHead, '基线 = 源 HEAD');
   assert.equal(r.baseFiles, srcFiles.length, 'baseFiles = 源 HEAD 受控文件数（映射关系，非数量字面量）');
   assert.equal(r.baseline.files, srcFiles.length);
@@ -479,12 +483,12 @@ test('T10 P-base 基线：有源 ⇒ baseline=clone-shared + lane 受控文件�
   assert.equal(norm(fs.readFileSync(altFile, 'utf8').trim()), norm(path.join(src, '.git', 'objects')), 'alternates 指向源对象库');
 
   // 幂等：第二次调用复用同一 worktree（不重建、不重克隆）
-  const r2 = await tool.execute({ batchId: 'b-wt10', laneId: 'l1' }, SRC_SESS);
+  const r2 = await tool.execute({ batchId: 'b-wt10', laneId: 'l1', repoRoot: src }, SRC_SESS);
   assert.equal(r2.reused, true);
   assert.equal(r2.baseline.kind, 'clone-shared');
   assert.equal(r2.baseFiles, srcFiles.length);
 
-  // 无源对照（**独立批 + 无 header.cwd**）：显式标 none、读数诚实、告警恰 1 行（AC-WR-11）
+  // 无源对照（**独立批 + 不给 repoRoot**）：显式标 none、读数诚实、告警恰 1 行且点名 repoRoot（AC-BD-2 对照组）
   const warns = [];
   const none = setup({}, { ...console, warn: (m) => warns.push(String(m)) });
   await none.byName.wave_plan.execute({ batchId: 'b-wt10b', tasks: [{ id: 'l1' }] }, EXEC_SESS);
@@ -495,4 +499,38 @@ test('T10 P-base 基线：有源 ⇒ baseline=clone-shared + lane 受控文件�
   assert.equal(r3.baseFiles, 0);
   assert.equal(r3.isolated, false);
   assert.equal(warns.filter((m) => m.includes('baseline.kind=none')).length, 1, '无源恰 1 行 warn，实测 warns=' + JSON.stringify(warns));
+  assert.equal(warns.filter((m) => m.includes('repoRoot')).length, 1, '无源恰 1 行 warn 且点名 repoRoot（不给 = 已知退化，必须可见），实测 warns=' + JSON.stringify(warns));
+});
+
+// ── T11 步 1 显式错值 fail-closed（本批 plan 步 1 §1.3 / AC-BD-3）──────────────────────────────
+// 论证对象：`repoRoot` **给了就必须可用** —— 不可用时抛错，不得静默退化成 `baseline.kind='none'`。
+//   两档不可混：不传 = 已知退化（T10 后半段：ok:true + kind=none + 1 行 warn）；给错 = 操作者错误（当场抛）。
+// 失败条件（改前必红）：改前的实现没有 `repoRoot` 入参 ⇒ 两个错值都被忽略 ⇒ 不抛且返回 kind=none ⇒ 本用例红。
+// 失败条件（改后）：任一错值被放过（抛改退化为 none）、或抛错路径留下半成品 `_repo`、或不给 repoRoot 反而抛。
+test('T11 步 1 显式 repoRoot 错值 fail-closed：非绝对路径 / 非 git 目录 ⇒ 抛错（不退化成 none），且不给 repoRoot 时不抛', async () => {
+  const { root, byName } = setup();
+  const tool = byName.lane_worktree_create;
+  await byName.wave_plan.execute({ batchId: 'b-wt11', tasks: [{ id: 'l1' }] }, EXEC_SESS);
+
+  // ① 相对路径（非绝对）⇒ 抛
+  await assert.rejects(() => tool.execute({ batchId: 'b-wt11', laneId: 'l1', repoRoot: 'relative/not/abs' }, EXEC_SESS),
+    /repoRoot 无效：必须是绝对路径/, '相对路径 ⇒ 抛（不退化）');
+
+  // ② 绝对路径但不在任何 git 仓 ⇒ 抛，且错误串点名传入的路径
+  const nonRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'punky-nonrepo-'));
+  try {
+    await assert.rejects(() => tool.execute({ batchId: 'b-wt11', laneId: 'l1', repoRoot: nonRepo }, EXEC_SESS),
+      (e) => String(e?.message ?? '').includes('不在任何 git 仓内') && String(e?.message ?? '').includes(nonRepo),
+      '非 git 目录 ⇒ 抛且点名传入路径');
+  } finally {
+    fs.rmSync(nonRepo, { recursive: true, force: true });
+  }
+
+  // ③ fail-closed 发生在任何建仓动作之前：两次抛错后 `_repo` 仍不在场（不留半成品）
+  assert.equal(fs.existsSync(wtRoot(root, 'b-wt11')), false, '抛错路径不得留下半成品 _repo/工作树');
+
+  // ④ 对照：不给 repoRoot ⇒ 不抛（已知退化路径，读数在 T10 后半段）
+  const ok = await tool.execute({ batchId: 'b-wt11', laneId: 'l1' }, EXEC_SESS);
+  assert.equal(ok.ok, true, '不给 repoRoot ⇒ 不抛（已知退化，非操作者错误）');
+  assert.equal(ok.baseline.kind, 'none', '缺省 ⇒ 显式 none，实测=' + JSON.stringify(ok.baseline));
 });

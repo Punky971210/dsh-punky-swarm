@@ -35,11 +35,13 @@ export function worktreeToolCreate(ctx, deps) {
   const { store, root, resolveBatchSession } = deps;
   return toolSpec({
     name: 'lane_worktree_create',
-    description: '为 lane 建 git worktree 物理隔离（集成分支 punky/orch 常驻 + lane 分支 punky/<laneId>，基线 orch HEAD；有可用基线源时 orch 基线 = 主仓 HEAD（输出 baseline.kind=clone-shared），无可用基线源则基线为空仓并标 baseline.kind=none（不再静默）。幂等复用；残留先 remove --force + prune；git 身份缺失兜底 punky/punky@localhost。根 = <root>/sessions/<sessionId>/worktrees/<batchId>/<laneId>。仅 C 类批多 lane 同仓库时于 exec 派发前调用，返回路径作 worker 的 cwd。',
+    description: '为 lane 建 git worktree 物理隔离（集成分支 punky/orch 常驻 + lane 分支 punky/<laneId>，基线 orch HEAD；基线源只来自显式 repoRoot：给出 ⇒ orch 基线 = 该仓 HEAD（输出 baseline.kind=clone-shared），缺省 ⇒ 基线为空仓并标 baseline.kind=none + 恰 1 行 warn（不猜、不回落宿主会话 cwd / process.cwd），给出但不可用（非绝对 / 不在任何 git 仓）⇒ 抛错不退化）。幂等复用；残留先 remove --force + prune；git 身份缺失兜底 punky/punky@localhost。根 = <root>/sessions/<sessionId>/worktrees/<batchId>/<laneId>。仅 C 类批多 lane 同仓库时于 exec 派发前调用，返回路径作 worker 的 cwd。**调用契约：C 批 Leader 派发前必须显式传 repoRoot=<主仓根>**（如 D:/dsh/Punky-multi-agent-engine），否则 lane worktree 不含仓文件（isolated=false）。',
     parameters: {
       sourceRunId: { type: 'string', description: '来源 run（缺省取 agent.session.id），缺失即拒' },
       batchId: { type: 'string', required: true, description: '批次 ID' },
       laneId: { type: 'string', required: true, description: 'lane 任务 ID（wave_plan task id）' },
+      // 基线源**只**来自显式入参（本批 plan 步 1 §1.1）：缺省 ⇒ baseline.kind=none + 恰 1 行 warn，不猜、不回落。
+      repoRoot: { type: 'string', description: '主仓根（绝对路径，可选但显式）：给出 ⇒ _repo 从该仓 git clone --shared 拿基线（baseline.kind=clone-shared）；缺省 ⇒ baseline.kind=none + 1 行 warn（不猜、不回落宿主会话 cwd / process.cwd）；给出但不可用（非绝对 / 不在任何 git 仓）⇒ 直接抛错，不退化成 none' },
       session: { type: 'string', description: '批次归属会话（缺省=当前执行会话）' },
     },
     output: {
@@ -68,9 +70,10 @@ export function worktreeToolCreate(ctx, deps) {
       const batch = store.readBatch(sessionId, args.batchId);
       if (!batch) throw new Error('batch not found: ' + args.batchId + ' @' + sessionId);
       if (!(args.laneId in batch.lanes)) throw new Error('unknown lane: ' + args.laneId + ' @' + args.batchId);
-      // P-base：基线源解析（会话 header.cwd → 主仓）+ `_repo` 三分支保证。
-      //   无源时**显式退化**（输出/事件标 baseline.kind=none + 恰 1 行 warn），不再静默。
-      const ensured = ensureRepo(root, sessionId, args.batchId, { baselineSource: resolveBaselineSourceOf(exec) });
+      // 基线源 = **显式 repoRoot**（本批 plan 步 1）：未给 ⇒ null（已知退化，走 warn + baseline.kind=none）；
+      //   给了但不可用 ⇒ resolveBaselineSourceOf 抛错（fail-closed，不退化成 none）。两条回执可区分。
+      const baselineSource = resolveBaselineSourceOf(args.repoRoot);
+      const ensured = ensureRepo(root, sessionId, args.batchId, { baselineSource });
       if (ensured.action === 'rebuilt') {
         ctx.logger?.warn?.('[lane-worktree] _repo 基线重建：' + args.batchId + '（对象面失效或旧空壳；重建前已确认无 lane 分支）');
       }
@@ -82,8 +85,8 @@ export function worktreeToolCreate(ctx, deps) {
       // baseline：输出面与事件面共用同一份元数据（kind/source/head/files；只存元数据，不存文件列表）
       const baseline = { ...ensured.baseline, files: baseFiles };
       if (baseline.kind === BASELINE_KIND.NONE) {
-        ctx.logger?.warn?.('[lane-worktree] 无可用基线源（会话 header.cwd 不在任何 git 仓 / git 不可用）'
-          + ' ⇒ baseline.kind=none，lane worktree 不含仓文件（isolated=false）；在有主仓基线的会话内调用可消除本告警');
+        ctx.logger?.warn?.('[lane-worktree] 无可用基线源（未给 repoRoot / repoRoot 不可用或被拒 / git 不可用）'
+          + ' ⇒ baseline.kind=none，lane worktree 不含仓文件（isolated=false）；请在调用时显式传 repoRoot=<主仓根>');
       }
       store.appendEvent(sessionId, args.batchId, EVT.EVT_WORKTREE_CREATED, {
         lane: args.laneId, worktree: dir, branch, orchBranch: ORCH_BRANCH, reused, base: base.ok ? base.stdout : null, baseline,
