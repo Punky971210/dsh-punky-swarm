@@ -1,6 +1,6 @@
 {
   "coord": {
-    "casesBase": 2573,
+    "casesBase": 2613,
     "engineVersion": "0.6.2",
     "hostHostVersion": null,
     "hostKernel": "2.0.24-next",
@@ -45,9 +45,9 @@
       "track1Source": "measured",
       "track2Source": "render"
     },
-    "generatedAt": "2026-11-29T06:01:48.962Z",
+    "generatedAt": "2026-11-30T12:39:56.251Z",
     "generator": "scripts/dev/baseline-capture.mjs",
-    "reason": "重冻于 4e657ff：AG-01 台账锚点订正 + AG-02 装配完整性上报落地后刷新坐标；tests 2565→2573（新增 governance-assembly-mount 8 例）、files 283→284，反控 observedExitCode 保持 1"
+    "reason": "重冻于 113838e：写路径护栏独立开关（缺省关、可热切）+ 撤 D13 声明写域 + worktree 基线改显式 repoRoot 后刷新坐标；tests 2573→2613（+40，含 writegate-config-switch 4 例、governance-assembly-mount 8→12、worktree-tools +2）、files 284→287、pass 2568→2608；反向对照 observedExitCode 保持 1（该项是历史实测，重采不覆盖）"
   },
   "redRegistry": {
     "count": 0,
@@ -55,12 +55,12 @@
   },
   "schemaVersion": 1,
   "track1": {
-    "cases": 2573,
+    "cases": 2613,
     "exitCode": 0,
     "fail": 0,
     "failNames": [],
-    "files": 284,
-    "pass": 2568,
+    "files": 287,
+    "pass": 2608,
     "skipped": 1,
     "todo": 4
   },
