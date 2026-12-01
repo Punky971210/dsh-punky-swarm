@@ -24,7 +24,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //   A. 交付物本体：schema 自洽、`entries` 判据（R1 冻结空表）、meta.counts、键序、sources 证据锚在场
 //   B. 读端契约 1 fail-closed：缺失 / JSON 坏 / schema 不过 ⇒ `ok:false` 且不抛
 //   C. 读端契约 2 单例缓存：key = 绝对路径 + mtime + size（同 flows.js:66 CACHE 形），改文件即时生效
-//   D. 读端契约 3 停用≠删除：`tokensOfKind` **含** `enabled:false`（S-④ ①）；写端过滤两态可分（S-④ ②）
+//   D. 读端契约 3 停用≠删除：`reasonTokenKnown` 对 `enabled:false` 返回 known:true ＋ restated:true
+//      （**放行 + 告警**，S-④ ① 的行为面）；未登记 ⇒ unknown（S-④ ②）
+//      【2026-12-01 · 批 `punky-slim-retire-20261201` / lane `e4-p09` · P-09】原 `tokensOfKind`（按 kind 建
+//      token 索引的零消费导出）随 72 条 gate 词条一并退役 ⇒ S-④① 的「索引面含停用条目」不可判，改用
+//      `reasonTokenKnown` 的 restated 位承担同一契约（停用 ≠ 删除：既有产物仍解析通过）。
 //   E. 读端契约 4 零副作用：只读往返后交付物文件字节不变，且返回形态极简（无写句柄）
 //   F. `validateVocabulary` 内部一致性：唯一性 / 字段缺失 / 枚举 / 未知 kind；`replacedBy` 悬空校验
 //      已于 2026-12-01 批 `punky-slim-exec-20261201`（D-05）随列一并删除 ⇒ F7 改为「已删列不再是校验面」
@@ -40,8 +44,6 @@ import {
   VOCABULARY_REL,
   VOCABULARY_KINDS,
   loadVocabulary,
-  tokensOfKind,
-  gateCodeKnown,
   reasonTokenKnown,
   validateVocabulary,
 } from '../lib/state/vocabulary.js';
@@ -112,21 +114,21 @@ test('A2 `loadVocabulary()`（缺省 root=包根）读到交付物且 schema 自
   assert.deepEqual(v, { ok: true, problems: [] });
 });
 
-test('A3 交付物 `entries` 已填**真值底料**（非空 ＋ 全表唯一 ＋ 口径 = kind:gate）', () => {
+test('A3 交付物 `entries` 形状（**空表已合法**：gate 词条与 `gateCodeKnown` 读者已退役 ＋ 全表唯一 ＋ 口径 = kind:gate）', () => {
   const d = loadVocabulary();
   assert.ok(Array.isArray(d.entries));
-  // 【2026-10-24 · 批 punky-iter-a-20261024 / pack2 裁决 Q-D 改判】底料不再是空表：受控词表由
-  //   「R1 冻结空表」改为「按 `GateErrorCode` union 填真值」（底料源唯一 = union；禁按正则全仓灌）。
-  //   空表语义不变：空表 ⇒ 全部 token 未登记 ⇒ **全拒**（见 `lib/state/vocabulary.js` 头注三档），
-  //   故交付物**必须**非空 —— 空表是拒绝态，不是交付态。
-  //   ⚠ 仍**不断言具体条目数**：该数随合法规约新增单调上升，写死会让邻居 lane 合法新增误红。
-  //   规模真值口径归 `scripts/check-vocab-counts.mjs`（两侧运行期计算）与 `exec/e2-vocab.md` 读数表。
-  assert.ok(d.entries.length > 0, '交付物 entries 不得为空（空表 = 全拒态，不是交付态）');
+  // 【2026-12-01 · 批 `punky-slim-retire-20261201` / P-09 · **推翻 2026-10-24 Q-D 改判**】
+  //   原裁决：「底料按 `GateErrorCode` union 填真值，空表 = 全拒态，不是交付态 ⇒ 交付物必须非空」。
+  //   本批用户裁决删除 72 条 `kind:'gate'` 词条 + `gateCodeKnown` 导出（零生产消费），
+  //   ⇒ **底料的唯一读者消失**，「空表 ⇒ 全拒」这个后果不再可达（`reasonTokenKnown` 走 kind:'reason'，
+  //   与 gate 词条无关；`reasonTokens` 本就为 0）。故本批起 **entries 允许为空**：
+  //   无读者的底料不构成交付物义务。仍保留形状校验 —— 将来若重新填充，必为全表唯一且 kind:gate。
+  //   ⚠ 仍**不断言具体条目数**（历史教训：写死会让合法新增误红）。
   const ids = new Set();
   const codes = new Set();
   for (const [i, e] of d.entries.entries()) {
     const at = `entries[${i}]`;
-    assert.equal(e.kind, 'gate', at + ' 本批底料一律 kind:gate（底料源 = GateErrorCode union）');
+    assert.equal(e.kind, 'gate', at + ' 若填充底料则一律 kind:gate（底料源 = GateErrorCode union）');
     assert.match(String(e.since), /^v?\d+\.\d+\.\d+$/, at + '.since 须版本号口径：' + e.since);
     assert.equal(ids.has(e.id), false, at + '.id 全表唯一性冲突：' + e.id);
     assert.equal(codes.has(e.code), false, at + '.code 全表唯一性冲突：' + e.code);
@@ -158,11 +160,14 @@ test('A5 `sources` 为**非空**证据锚数组（id/path/line/note 四字段齐
   }
 });
 
-test('A6 导出面 = 冻结 6 符号 + 2 常量（`node --check` 之外的形状判据）', () => {
+test('A6 导出面 = 2 常量 + 3 函数（`node --check` 之外的形状判据）', () => {
+  // 【2026-12-01 · P-09】原为「冻结 6 符号 + 2 常量」（5 函数）。`tokensOfKind` / `gateCodeKnown` 两个
+  //   零生产消费导出已随 72 条 gate 词条退役删除 ⇒ 现役函数面 = 3 个（loadVocabulary / reasonTokenKnown /
+  //   validateVocabulary）；两者的**不在场**由本件同批 absence 断言钉住（退役回生即红）。
   assert.equal(VOCABULARY_REL, 'lib/state/vocabulary.json');
   assert.deepEqual([...VOCABULARY_KINDS], ['gate', 'event', 'reason', 'role', 'section', 'element']);
   assert.ok(Object.isFrozen(VOCABULARY_KINDS), 'VOCABULARY_KINDS 须冻结');
-  for (const f of [loadVocabulary, tokensOfKind, gateCodeKnown, reasonTokenKnown, validateVocabulary]) {
+  for (const f of [loadVocabulary, reasonTokenKnown, validateVocabulary]) {
     assert.equal(typeof f, 'function');
   }
 });
@@ -260,13 +265,13 @@ test('C5 缓存按 root 隔离：两个临时根互不串味（key 含绝对路�
 // D. 读端契约 3 —— 停用≠删除（S-④ 两态可分）
 // ─────────────────────────────────────────────────────────────────────────────
 
-test('S-④① `tokensOfKind` **含** enabled:false 的 token（历史产物仍解析通过）', () => {
+test('S-④① `reasonTokenKnown` **含** enabled:false 的 token（历史产物仍解析通过）', () => {
+  // 【2026-12-01 · P-09】原用例判 `tokensOfKind('reason'|'gate')` 的索引面含停用条目；该导出已退役 ⇒
+  //   同一契约改由 `reasonTokenKnown` 的 `restated` 位承担（见下一例）：停用条目仍判 known:true（放行），
+  //   只看「是否在用」的 restated 位转 true 供调用方告警。
   const { root } = seedVocab([ENTRY_ACTIVE, ENTRY_RETIRED, ENTRY_GATE]);
-  const reasons = tokensOfKind('reason', { root });
-  assert.ok(reasons.has('no_such_token'));
-  assert.ok(reasons.has('legacy_token'), '停用条目必须仍在读端索引内 ⇒ 禁用≠删除');
-  assert.equal(tokensOfKind('gate', { root }).has('GATE_TOKEN_UNKNOWN'), true);
-  assert.equal(tokensOfKind('event', { root }).has('whatever'), false);
+  assert.equal(reasonTokenKnown('legacy_token', { root }).known, true, '停用条目在判定面仍须 known（禁用≠删除）');
+  assert.equal(reasonTokenKnown('legacy_token', { root }).restated, true, '停用须由 restated 位告知「告警而非拒绝」');
 });
 
 test('S-④① `reasonTokenKnown(停用 token)` ⇒ known:true + restated:true（读端不拒）', () => {
@@ -297,24 +302,21 @@ test('S-④② 两态可分：**未登记** token ⇒ known:false（新写点被
 test('S-④② 空表（极端形态）⇒ 任何 token 都 unknown（空表 = 全拒，非放行）', () => {
   const { root } = seedVocab([]);
   assert.equal(reasonTokenKnown('no_such_token', { root }).known, false);
-  assert.equal(gateCodeKnown('GATE_TOKEN_UNKNOWN', { root }).known, false);
-  assert.equal(tokensOfKind('reason', { root }).size, 0);
 });
 
-test('`gateCodeKnown` 只认 kind=gate（跨 kind 不串味）', () => {
+test('`reasonTokenKnown` 只认 kind=reason（跨 kind 不串味）', () => {
+  // 【2026-12-01 · P-09】原用例判 `gateCodeKnown` 与 `reasonTokenKnown` 互不认领（gate/reason 两向）。
+  //   `gateCodeKnown` 已退役 ⇒ 保留**在役方向**：kind:'gate' 的词条不得被 reason 判定面认领。
   const { root } = seedVocab([ENTRY_ACTIVE, ENTRY_GATE, ENTRY_RETIRED]);
-  assert.equal(gateCodeKnown('GATE_TOKEN_UNKNOWN', { root }).known, true);
-  assert.equal(gateCodeKnown('no_such_token', { root }).known, false, 'kind=reason 的码不得被 gate 判定面认领');
+  assert.equal(reasonTokenKnown('no_such_token', { root }).known, true, 'kind=reason 的词条须被 reason 面认领');
   assert.equal(reasonTokenKnown('GATE_TOKEN_UNKNOWN', { root }).known, false, 'kind=gate 的码不得被 reason 判定面认领');
 });
 
 test('入参非字符串 / 空串 ⇒ known:false（零副作用，不抛）', () => {
   const { root } = seedVocab([ENTRY_ACTIVE, ENTRY_GATE]);
   for (const bad of [null, undefined, 42, {}, '', '   ']) {
-    assert.equal(gateCodeKnown(bad, { root }).known, false);
     assert.equal(reasonTokenKnown(bad, { root }).known, false);
   }
-  assert.equal(tokensOfKind('bogus', { root }).size, 0);
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -325,8 +327,6 @@ test('E1 只读往返后交付物文件**逐字节不变**（零副作用）', (
   const before = fs.readFileSync(VOCAB_ABS);
   const st1 = fs.statSync(VOCAB_ABS);
   loadVocabulary({ force: true });
-  tokensOfKind('reason', { force: true });
-  gateCodeKnown('GATE_TOKEN_UNKNOWN', { force: true });
   reasonTokenKnown('no_such_token', { force: true });
   validateVocabulary(loadVocabulary({ force: true }));
   const after = fs.readFileSync(VOCAB_ABS);

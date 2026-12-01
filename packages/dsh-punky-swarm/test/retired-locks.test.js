@@ -25,7 +25,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //        **退役码登记锁**：C 类 35 码在 `lib/**` 零字面量命中（含注释），取代散布在
 //        gate-lite-batch2 / concurrency-gate / governance / writing-team-asset 四处的手写「已删零命中」变体。
 //   G3 ← `test/prune-verify.test.js`（原 105 行 · 1 例）
-//        **未接线导出删除核对**：18 个被删符号在 `lib/**` 零引用（含各自所属文件内，零容忍）。
+//        **未接线导出删除核对**：17 个被删符号在 `lib/**` 零引用（含各自所属文件内，零容忍）。
+//        （原 18 条；1 条随所属文件整模块删除而移出，见 G5 —— 那条删后恒真，留着只是假覆盖。）
 //   G4 ← `test/verify-mount.test.js` 的 **A2.5 段**（原 ~9 行 · 1 例）
 //        **退役面守卫**：裁决侧模块（`lib/verify/gate.js`）不得回流、selector 只留两个纯函数、注册表/冻结器面不得回流。
 //        ⚠ `verify-mount.test.js` 只摘 A2.5，其 A2.1–A2.4 与其余用例**一字不动**（守活面仍在该文件）。
@@ -52,7 +53,9 @@ import { fileURLToPath } from 'node:url';
 import { judgeWriteTarget, writePathScopeOf, installWritePathGuard } from '../lib/guard/write-path-guard.js';
 import { createStore } from '../lib/state/store.js';
 import { createTools } from '../lib/tools/register.js';
-import { buildWavePlan } from '../lib/wave-plan.js';
+import { buildWavePlan, ROLE_WHITELIST } from '../lib/wave-plan.js';
+// 【G5 · e3-p07c】盲审登记面单点：P-07c 删掉的是示例模块，登记面留在 `lib/assembly/schema.js` —— 本组钉它在役。
+import { BLIND_REVIEW_ROLES, BLIND_REVIEW_TEMPLATE_KEYS } from '../lib/assembly/schema.js';
 import { registerCorePort, unregisterCorePort } from '../lib/core-ports.js';
 import * as selector from '../lib/verify/selector.js';
 import { collectSourceFiles } from '../scripts/lib/source-face.mjs';
@@ -458,7 +461,10 @@ const PRUNED = [
   ['lib/aip/agent-descriptor.js', 'ACS_REQUIRED_FIELDS'],
   ['lib/aip/agent-descriptor.js', 'ACS_SKILL_REQUIRED_FIELDS'],
   ['lib/aip/identity.js', 'isEntityAic'],
-  ['lib/assembly/audit-blind-review.js', 'BLIND_REVIEW_ORDER'],
+  // 【2026-12-01 · 批 `punky-slim-retire-20261201` · lane `e3-p07c` · DK-6】原条目
+  //   ['lib/assembly/audit-blind-review.js', 'BLIND_REVIEW_ORDER'] **已移出**：所属文件随 P-07c 整模块删除，
+  //   本件对「锚点文件不在场」的条目按 `existsSync` 过滤（`outOfScan` 同款）⇒ 零命中断言退化为**恒真**。
+  //   覆盖面改由下方 **G5** 承接（比原条目更宽：模块不得回流 + 盲审登记面仍在役）。
   ['lib/state/lane-exempt.js', 'DEFAULT_THRESHOLD_MULTIPLIER'],
   ['lib/state/machine.js', 'RATCHET_RULES'],
   ['lib/wave-plan.js', 'MANAGER_PLANS'],
@@ -515,4 +521,29 @@ test('A2.5 退役面守卫：裁决侧模块不得回流，selector 只留规范
   assert.deepEqual(missingSelectorExports, [], 'selector 必须仍导出两个纯函数：缺 ' + JSON.stringify(missingSelectorExports));
   assert.deepEqual(Object.keys(selector).filter((n) => /regist|freez/i.test(n)), [],
     '注册表/冻结器面不得回流（退役面命名守卫）');
+});
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// G5 · 【2026-12-01 · 批 `punky-slim-retire-20261201` · lane `e3-p07c`】盲审骨架退役面守卫
+//   删除面 = 盲审骨架模块（158 行）+ 其测试件（172 行），合计 330 行。
+//   **删掉的是盲审的唯一可执行示例，不是盲审能力本身**：登记面仍在 `lib/assembly/schema.js`
+//     （`BLIND_REVIEW_ROLES` / `BLIND_REVIEW_TEMPLATE_KEYS` 定义 + 视图 3 完整性校验）与
+//     `lib/wave-plan.js`（`ROLE_EXTENSIONS` / `ROLE_WHITELIST`）⇒ 本组两面都钉：
+//     ① 示例不得回流（模块文件不在场）；② 能力登记面不得被后续清理误删。
+//   来源：原 G3 条目 `['lib/assembly/audit-blind-review.js', 'BLIND_REVIEW_ORDER']` 已移出 `PRUNED` ——
+//     所属文件删除后该条目恒真（扫描与 `outOfScan` 都按 `existsSync` 过滤锚点文件），留着只是假覆盖。
+//   判据形态（**存在性，不拦新增**，对齐用户裁定 T-2）：断言三角色 / 六模板键**各自在场**，不断言集合等值
+//     ⇒ 新增第 4 个盲审角色不会误红；删掉任一在役角色或模板键才红。
+// ═══════════════════════════════════════════════════════════════════════════════
+
+test('P-07c 盲审骨架退役面守卫：模块不得回流 + 盲审登记面仍在役', () => {
+  assert.equal(existsSync(join(PKG_ROOT, 'lib/assembly/audit-blind-review.js')), false,
+    '盲审骨架模块已整模块删除（P-07c）；重建须显式立项——设计结构登记见批次产物 exec/p07c.md');
+  const missingRoles = ['audit-panelist', 'audit-aggregate', 'audit-critic'].filter((r) => !BLIND_REVIEW_ROLES.includes(r));
+  assert.deepEqual(missingRoles, [], '盲审角色集登记面（lib/assembly/schema.js）不得缺角色：缺 ' + JSON.stringify(missingRoles));
+  const REQUIRED_TEMPLATE_KEYS = ['bundle', 'panelist', 'aggregate', 'critic', 'checklist', 'config'];
+  const missingKeys = REQUIRED_TEMPLATE_KEYS.filter((k) => !BLIND_REVIEW_TEMPLATE_KEYS.includes(k));
+  assert.deepEqual(missingKeys, [], '六模板键登记面（规格钉死面）不得缺键：缺 ' + JSON.stringify(missingKeys));
+  const outsideWhitelist = ['audit-panelist', 'audit-aggregate', 'audit-critic'].filter((r) => !ROLE_WHITELIST.has(r));
+  assert.deepEqual(outsideWhitelist, [], '盲审角色须仍在 wave_plan 角色白名单内：缺 ' + JSON.stringify(outsideWhitelist));
 });

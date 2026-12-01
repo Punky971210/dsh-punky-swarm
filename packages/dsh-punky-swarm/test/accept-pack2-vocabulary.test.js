@@ -28,8 +28,17 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //   · 执行方式：`node --test test/accept-pack2-vocabulary.test.js`
 //
 // 独立计算原则（对齐 `scripts/evidence-guard.mjs:44`「禁写期望值」）：
-//   AC-3/AC-4 的集合**本件自行运行期计算**（不读 `check-vocab-counts.mjs` 的自报结论），
-//   以免「脚本自证自己」。两侧口径与 pack2 K-4 职责 1 同源：`code: 'GATE_…'` 字面量 ∪ `throw new Error('GATE_…` 字面量。
+//   集合类判据**本件自行运行期计算**，不读任何生产脚本的自报结论，以免「脚本自证自己」。
+//
+// 【2026-12-01 · 批 `punky-slim-retire-20261201` / lane `e4-p09` · P-09 退役处置】本件原有三处依赖已随退役移除：
+//   · `scripts/check-vocab-counts.mjs`（266 行机检）已**归档**至 `scripts/_archive/punky-slim-retire-20261201/`；
+//   · `lib/state/vocabulary.js` 的 `gateCodeKnown`（零生产消费导出）与词表 **72 条 `kind:'gate'` 条目**已删。
+//   处置口径（唯一不变式：只移除对已删对象的依赖，不顺带削弱其他判定力）：
+//     · `AC-pack2-1` 改判**退役形态不变式**（在役面与归档本恰一在场：皆无 = 直接删除、皆有 = 退役未落地）；
+//     · `AC-pack2-2` 的判据对象（脚本 exit 0 ＋ 发射码 ⊆ 词表）整体消失 ⇒ **整例删除并留痕**（不改成空断言）；
+//     · `AC-pack2-5/8` 的 gate 分支改落在**仍在役的 reason 判定面**（同一判定单点 `reasonTokenKnown`，
+//       阳性对照与空表两态一字未减）；`AC-pack2-9` 的脚本半删除，`test/` 侧「counts 不当真值」半原样保留。
+//   ⚠ 代价（用户已决、知情接受）：自本批起「发射码 ⊆ 词表」**不再有任何机检守护**。
 //
 // 四态纪律：每条用例正文首行写明**失败条件**；`AC-pack2-1` 的「改前 RED」是时点读数（本件只能断言其机制在场），
 //   真实读数由 exec 报告原样贴出。
@@ -43,10 +52,9 @@ import { fileURLToPath } from 'node:url';
 
 import { createGates } from '../lib/state/gates.js';
 import {
-  VOCABULARY_REL, loadVocabulary, gateCodeKnown, reasonTokenKnown,
+  VOCABULARY_REL, loadVocabulary, reasonTokenKnown,
 } from '../lib/state/vocabulary.js';
 import { writeSyntheticTeam } from './helpers/team-fixture.mjs';
-import { collectSourceFiles } from '../scripts/lib/source-face.mjs';
 
 const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // 【2026-11-15 删除】原 `const REPO_ROOT = path.resolve(PKG_ROOT, '..', '..');` ——
@@ -57,7 +65,10 @@ const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 const VOCAB_JSON_REL = 'lib/state/vocabulary.json';
 // 【TR1 出清后删除】原 `const VOCAB_JS_REL = 'lib/state/vocabulary.js';` —— AC-8 改为行为面后**零引用**
 //   （读源码文本的路径已不再需要）；留着会误导读者以为本件仍在数注释字面。删后本件 12/12 仍绿。
-const SCRIPT_REL = 'scripts/check-vocab-counts.mjs';
+/** P-09 退役前的机检路径（**absence 锁**：在役面必须已无此件）。 */
+const RETIRED_SCRIPT_REL = 'scripts/check-vocab-counts.mjs';
+/** 退役落点：**归档而非删除**（可直接 `git checkout` 复活）。 */
+const ARCHIVED_SCRIPT_REL = 'scripts/_archive/punky-slim-retire-20261201/check-vocab-counts.mjs';
 const BATCH_ARTIFACTS = process.env.PUNKY_BATCH_ARTIFACTS
   ?? path.join('C:\\', 'Users', 'Administrator', '.dsh', 'punky-preset', 'sessions',
     'aa_8dbc24d193cde729_sess_Io1QHlQjQQDFxw', 'artifacts', 'punky-iter-a-20261024');
@@ -91,24 +102,12 @@ const IDENTIFIER_ONLY = [
   'GATE_TEAM_ASSET_', 'GATE_X_RE', 'GATE_X_Y',
 ];
 
-// ── 独立解析：发射码 / 词表 / 退役锁 ────────────────────────────────────────
-
-/** 发射码集（`code:` 字面量 ∪ throw 字面量）。**面 = `scripts/lib/source-face.mjs` 单点**（不再就地写扩展名过滤）。
- *  加宽前本函数只扫 `lib/` 下的 `.ts` ⇒ `lib/engine/dispatch.js`、`lib/tools/assign-tools.js`、
- *  `lib/state/store` 下各 `.js` 等**手写 `.js`** 的 `GATE_*` 发射点**恒在面外**，「发射码 ⊆ 词表」对该族**恒真**
- *  （假绿：实测 12 个真发射码全部只在本批加宽前的面外）。面内排除两条：`*.d.ts` 的 `code:` 命中是**类型位**
- *  不是发射位（`.d.ts` 已随批 B1「取消 TS 双载体」删除，排除规则保留防回流）；`.ts` 的镜像 `.js` 若再计一次会把同一码数两次。
- *  **面共享 ≠ 自证自己**：断言比的是**词表**，码提取仍在本件独立实现（与 `check-vocab-counts.mjs` 各自一份）。
- */
-function emittedCodes() {
-  const set = new Set();
-  for (const abs of collectSourceFiles(PKG_ROOT)) {
-    const text = fs.readFileSync(abs, 'utf8');
-    for (const m of text.matchAll(/code:\s*['"](GATE_[A-Z0-9_]+)['"]/g)) set.add(m[1]);
-    for (const m of text.matchAll(/throw new Error\(\s*['"](GATE_[A-Z0-9_]+)/g)) set.add(m[1]);
-  }
-  return set;
-}
+// ── 独立解析：词表 / 退役锁 ──────────────────────────────────────────────────
+//
+// 【P-09 退役删除】原 `emittedCodes()`（自行扫源件面取 `code:` ∪ `throw new Error(` 字面量，
+//   用于 AC-pack2-2 独立复算「发射码 ∖ 词表」）已删除：词表不再登记 `kind:'gate'` 条目 ⇒ 该复算
+//   在空册下缺口恒 = 全部发射码（判据对象消失，非放宽）。面单点 `scripts/lib/source-face.mjs`
+//   的独立消费方仍在 `test/ts-gate-face.test.js`（同一件继续判面集合相等）。
 
 function vocabEntries() {
   return JSON.parse(readRel(VOCAB_JSON_REL)).entries ?? [];
@@ -203,34 +202,32 @@ const batchOf = (tasks) => ({
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// AC-1 机检脚本在场且两条职责齐备（「改前 RED」为时点读数，见报告）
+// AC-1（P-09 退役後形态）机检脚本「退役 ⇒ 归档」不变式：在役面与归档本**恰一**在场
 // ═══════════════════════════════════════════════════════════════════════════════
-test('AC-pack2-1 `check-vocab-counts.mjs` 在场，两条职责（发射码扫描 ＋ 标识符排除）齐备', () => {
-  // 失败条件：脚本缺失（K-4 未交付）/ 只扫一条发射面（漏 throw 形态 ⇒ R-15 的「混用扫描面」陷阱）/
-  //           未排除 `.d.ts`（注释污染集合 ⇒ 缺口恒非零的假红）。
-  assert.ok(existsRel(SCRIPT_REL), '缺 ' + SCRIPT_REL);
-  const src = readRel(SCRIPT_REL);
-  assert.ok(/code:/.test(src), '职责 1 须扫 `code:` 字面量发射面');
-  assert.ok(/throw new Error/.test(src), '职责 1 须同时扫 `throw new Error(` 发射面（R-15：两口都扫且明写口径）');
-  assert.ok(/\.d\.ts/.test(src), '扫描面须显式排除 `*.d.ts`（否则注释会污染集合）');
-  assert.ok(/node_modules/.test(src), '扫描面须显式排除 `node_modules`');
+test('AC-pack2-1 `check-vocab-counts.mjs` 退役不变式：在役面与归档本恰一在场（退役≠删除）', () => {
+  // 【2026-12-01 · P-09】原判据 = 「脚本在场且两条职责齐备」（读源码验 `code:` / `throw new Error` / `.d.ts` /
+  //   `node_modules` 四处）。词表 72 条 gate 条目退役後，该脚本所判的「发射码 ⊆ 词表」已无判据对象
+  //   ⇒ 判据改判**退役动作本身的形态**，且写法对「退役前 / 退役後」两态同时成立（不在本 lane 中间步骤制造假红）：
+  //   · 在役面有件 XOR 归档本有件 —— 两件皆无 = 被**直接删除**（用户裁决明令退役≠删除，禁）；
+  //     两件皆有 = 退役未落地（在役面残留）。
+  // 失败条件：脚本被直接删除（归档本缺失）/ 归档后又回生到 `scripts/`（两件皆在）。
+  const inService = existsRel(RETIRED_SCRIPT_REL);
+  const archived = existsRel(ARCHIVED_SCRIPT_REL);
+  assert.equal(inService !== archived, true,
+    `退役形态非法：在役面在场=${inService}｜归档本在场=${archived}`
+    + '（须恰一在场 —— 皆无 = 直接删除；皆有 = 退役未落地）');
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// AC-2 发射码 ⊆ 词表（改后）：脚本 exit 0 ＋ 本件独立复算缺口 = 0
+// 【2026-12-01 · P-09 · AC-2 整例删除】
+//   `AC-pack2-2` 原判两件事：① `node scripts/check-vocab-counts.mjs` exit 0；② 本件独立复算「发射码 ∖ 词表」= ∅。
+//   72 条 `kind:'gate'` 词条退役後，任何真实发射码都必然落在词表之外（缺口恒 = 全部发射码）⇒ ② **不可判**；
+//   ① 的载体（脚本）已归档 ⇒ 也不可判。判据对象整体消失，按「不拿删测试掩盖」的口径**显式删除并留痕**，
+//   不改成一条看似通过的空断言。
+//   ⚠ 代价（用户已决、知情接受）：自本批起**「发射码 ⊆ 词表」不再有任何机检守护** —— 新增 `GATE_*` 码
+//     既不会被要求登记，也不会因为未登记而被点名。面单点 `scripts/lib/source-face.mjs` 的车轮不打滑：
+//     它仍被 `test/ts-gate-face.test.js`（面集合相等）与 `test/retired-locks.test.js` 消费。
 // ═══════════════════════════════════════════════════════════════════════════════
-test('AC-pack2-2 `node scripts/check-vocab-counts.mjs` exit 0；独立复算「发射码 ∖ 词表」= ∅', () => {
-  // 失败条件：脚本 exit≠0（机检自报缺口）/ 独立复算仍有缺口码（= 底料漏登记，转拦截后会批量误拒 R-01）。
-  const r = spawnSync(process.execPath, [SCRIPT_REL], { cwd: PKG_ROOT, encoding: 'utf8' });
-  const out = (r.stdout ?? '') + (r.stderr ?? '');
-  assert.equal(r.status, 0, '脚本须 exit 0；原始输出尾部：\n' + out.slice(-1500));
-  const emit = emittedCodes();
-  const vocab = vocabCodes('gate');
-  const gap = [...emit].filter((c) => !vocab.has(c)).sort();
-  assert.deepEqual(gap, [], `发射码未入词表（缺口须 = 0）：${JSON.stringify(gap)}`);
-  assert.ok(emit.size > 0, '发射码集不得为空（扫描面写错会静默通过 ⇒ 假绿）');
-  process.stdout.write(`[AC-pack2-2] 发射码=${emit.size}｜词表 gate=${vocab.size}｜缺口=${gap.length}\n`);
-});
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // AC-3 底料 = union 成员（**双向**）＋ 12 码在 union 内
@@ -269,25 +266,26 @@ test('AC-pack2-4 词表 code 集 ∩「仅标识符」清单 = ∅（清单自�
 // AC-5 负例：未登记 token **必拒**（Q-D 的核心风险面）
 // ═══════════════════════════════════════════════════════════════════════════════
 test('AC-pack2-5 负例：未登记 token 必拒 —— 判定单点 ＋ 命令门 C3 端到端，含同输入阳性对照', () => {
+  // 【2026-12-01 · P-09】gate 分支改落在**仍在役的 reason 判定面**（`reasonTokenKnown`）：`gateCodeKnown`
+  //   已作为零消费导出删除、词表零 gate 条目 ⇒ 「未登记 gate code 必拒」无对象可测。判定结构（负例 ＋
+  //   同夹具阳性对照 ＋ C3 端到端三件套）与断言强度一字未减，只是被检 kind 换成 reason。
   // 失败条件：
-  //   ① 未登记 code 被判 known（= 拦截没生效，词表形同虚设）；
-  //   ② 已登记 code 亦被判 unknown（= 拦过头，会误拒全部合法产物）；
+  //   ① 未登记 token 被判 known（= 拦截没生效，词表形同虚设）；
+  //   ② 已登记 token 亦被判 unknown（= 拦过头，会误拒全部合法产物）；
   //   ③ 产物声明未登记 `reason:` token 时命令门不返回 GATE_TOKEN_UNKNOWN（= 「转拦截」未落到门禁面）。
-  const PROBE = 'GATE_ACCEPT_SUITE_UNREGISTERED_PROBE';
-  // ① 真仓词表：探测码必未登记
-  assert.equal(gateCodeKnown(PROBE).known, false, '未登记 code 不得被判 known：' + PROBE);
-  assert.equal(reasonTokenKnown('accept-suite-unregistered-probe').known, false,
-    '未登记 reason token 不得被判 known');
+  const PROBE = 'accept_suite_unregistered_probe';
+  // ① 真仓词表：探测 token 必未登记（当前交付词表零条目 ⇒ 任何 token 都未登记）
+  assert.equal(reasonTokenKnown(PROBE).known, false, '未登记 token 不得被判 known：' + PROBE);
   // ② 阳性对照（临时根）：同判据、同形状，只让「是否登记」不同 ⇒ 证明拒绝是**针对性**的
   const okPkg = mkPkg();
   seedVocab(okPkg, [{
-    id: 'gate-accept-fixture-ok', code: 'GATE_ACCEPT_FIXTURE_OK', label: '夹具：已登记码',
-    kind: 'gate', enabled: true, since: '0.5.3', deprecatedIn: null,
+    id: 'reason-accept-fixture-ok', code: 'accept_fixture_ok', label: '夹具：已登记 token',
+    kind: 'reason', enabled: true, since: '0.5.3', deprecatedIn: null,
   }]);
-  assert.equal(gateCodeKnown('GATE_ACCEPT_FIXTURE_OK', { root: okPkg, force: true }).known, true,
-    '同夹具下已登记码须被判 known（阳性对照）');
-  assert.equal(gateCodeKnown(PROBE, { root: okPkg, force: true }).known, false,
-    '同夹具下未登记码仍须被判 unknown（排除「一律 unknown」的假拦截）');
+  assert.equal(reasonTokenKnown('accept_fixture_ok', { root: okPkg, force: true }).known, true,
+    '同夹具下已登记 token 须被判 known（阳性对照）');
+  assert.equal(reasonTokenKnown(PROBE, { root: okPkg, force: true }).known, false,
+    '同夹具下未登记 token 仍须被判 unknown（排除「一律 unknown」的假拦截）');
   // ③ 端到端：命令门 C3（产物声明未登记 reason token ⇒ GATE_TOKEN_UNKNOWN）
   const pkg = mkPkg();
   writeTeam(pkg);
@@ -356,43 +354,46 @@ test('AC-pack2-7 退役锁 GREEN；词表∩退役锁可算且逐码有理由；
 // ═══════════════════════════════════════════════════════════════════════════════
 // AC-8 `vocabulary.js` 注释订正（R-03：空表 ⇒ 全拒，非放行）
 // ═══════════════════════════════════════════════════════════════════════════════
-test('AC-pack2-8 空表语义（**行为面**）：真仓词表 known:true ／ 空表副本 known:false（空表不是放行）', () => {
+test('AC-pack2-8 空表语义（**行为面**）：已登记表 known:true ／ 空表副本 known:false（空表不是放行）', () => {
   // 【TR1 出清 · 2026-11-01】原断言读的是**注释文本**（`src.match(/空表/)` ≥1、旧表述 = 0）。
   //   变异实测（副本 + 读路径重定向；真仓 lib 零改动）：
   //     · 改实现「空表 ⇒ 全放行」而注释一字不动 ⇒ 旧断言**仍绿**（J-1：不保护行为）
   //     · 只改注释措辞、实现不动 ⇒ 旧断言**变红**（J-2：实际在测文本）
-  //   ⇒ 改为钉**实际判定结果**（两态）：真仓词表 ⇒ known:true；同 schema/meta/sources 的空表副本 ⇒ known:false。
-  const realDoc = JSON.parse(readRel(VOCABULARY_REL));
-  const sample = realDoc.entries.find((e) => e.kind === 'gate' && typeof e.code === 'string');
-  assert.ok(sample, '前置：真仓词表须含至少一条 gate 词条（否则本判据无样例可取）');
-
-  // 态① 真仓词表：该码已登记 ⇒ known:true（放行档；防「恒拒」把本判据变恒真）
-  assert.equal(gateCodeKnown(sample.code).known, true,
-    '真仓词表下 ' + sample.code + ' 必须 known:true（对照态）');
+  //   ⇒ 改为钉**实际判定结果**（两态）：已登记词表 ⇒ known:true；只把 entries 换成 [] 的副本 ⇒ known:false。
+  // 【2026-12-01 · P-09】态①原取「真仓词表里的 gate 样例」——交付词表现在是空表（72 条 gate 词条已退役），
+  //   再无样例可取 ⇒ 态① 改用**同形状临时夹具**（一条 reason 词条）。判定对象（空表 vs 非空表的行为分档）
+  //   与强度一字未变，只是样例来源从交付物改为夹具。
+  const root1 = mkPkg();
+  const abs = seedVocab(root1, [{
+    id: 'reason-sample-token', code: 'sample_reason_token', label: '夹具：样例 token',
+    kind: 'reason', enabled: true, since: '0.6.0', deprecatedIn: null,
+  }]);
+  // 态①（对照态）：同 schema/meta/sources，entries 含该条 ⇒ known:true（防「恒拒」把本判据变恒真）
+  assert.equal(reasonTokenKnown('sample_reason_token', { root: root1, force: true }).known, true,
+    '非空表下已登记 token 必须 known:true（对照态）');
 
   // 态② 空表副本（**保留 schema/meta/sources，仅 entries: []**）⇒ known:false（全拒档）
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'punky-tr1-empty-'));
-  const abs = path.join(root, VOCABULARY_REL);
-  fs.mkdirSync(path.dirname(abs), { recursive: true });
-  fs.writeFileSync(abs, JSON.stringify({ ...realDoc, entries: [] }));
-  const load = loadVocabulary({ root, force: true });
+  const doc = JSON.parse(fs.readFileSync(abs, 'utf8'));
+  doc.entries = [];
+  fs.writeFileSync(abs, JSON.stringify(doc, null, 2), 'utf8');
+  const load = loadVocabulary({ root: root1, force: true });
   assert.equal(load.ok, true,
     '空表本身必须**合法**（否则测到的是「词表不可用 ⇒ fail-open」那档，两档会互读）；problems='
     + JSON.stringify(load.problems ?? []));
-  assert.equal(gateCodeKnown(sample.code, { root, force: true }).known, false,
+  assert.equal(reasonTokenKnown('sample_reason_token', { root: root1, force: true }).known, false,
     '**空表 ⇒ 全拒**：空表不是放行（若实现把空表当放行 ⇒ 本断言必红）');
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // AC-9 `meta.counts` 未被升为判据（K-6 硬）
 // ═══════════════════════════════════════════════════════════════════════════════
-test('AC-pack2-9 机检脚本对 `counts` 零判定性引用；test/ 内无「counts vs 数值」真值比对', () => {
-  // 失败条件：新脚本拿 counts 当真值判据（⇒ 邻居 lane 合法增条目即误红，造出必假红的第二真源）。
+test('AC-pack2-9 `test/` 内无「counts vs 数值」真值比对', () => {
+  // 【2026-12-01 · P-09】原用例判两件事：①机检脚本对 counts 零判定性引用；②test/ 内无 counts 与字面数值
+  //   的真值比对。判据对象 ① 的载体（该脚本）已归档 ⇒ 只保留 ②（活面）。①的结论性事实随归档一同消失，
+  //   不再有机检面 —— 与「词表规模真值机检退役」同一代价（用户已决、知情接受）。
+  // 失败条件：拿 counts 当真值判据（⇒ 邻居 lane 合法增条目即误红，造出必假红的第二真源）。
   //   口径（判据对象 = **判定性引用**，不是「出现过 counts」）：`counts`（可带 `.key`）紧邻比较符
-  //   且右侧是**字面数值** ⇒ 命中；`[vocab-counts] GAP ${c} <= …` 这类**日志文本**不算（打印/形状读允许）。
-  const src = readRel(SCRIPT_REL);
-  const scriptCmp = src.match(/counts(?:\.\w+)?\s*(?:===|!==|==|!=|>=|<=|>|<)\s*\d/g) ?? [];
-  assert.deepEqual(scriptCmp, [], '脚本内对 counts 的判定性引用须 = 0：' + JSON.stringify(scriptCmp));
+  //   且右侧是**字面数值** ⇒ 命中；日志文本（打印/形状读）不算。
   const bad = [];
   const walk = (dir) => {
     for (const d of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -422,6 +423,6 @@ test('AC-pack2-9 机检脚本对 `counts` 零判定性引用；test/ 内无「co
 //   ⚠ 代价（已知并接受）：往后往仓里摆一个不属于任何已知面的新目录 / 新文件（例如新建 `tooling/`）
 //     **不再有任何机检提醒**，写域归属全靠 review / audit 人工把关。
 //   ⚠ 连带孤儿清理（均只被本例使用）：`FACE_RULES` / `FACE_ORDER` / `KNOWN_FACES` / `RELEASE_RE` /
-//     `classifyFace` / `REPO_ROOT`。`spawnSync` 仍被 `AC-pack2-2` / `AC-pack2-5` 使用，导入保留。
+//     `classifyFace` / `REPO_ROOT`。`spawnSync` 仍被 `runNodeTest`（AC-pack2-7）使用，导入保留。
 // ═══════════════════════════════════════════════════════════════════════════════
 

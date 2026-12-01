@@ -110,23 +110,7 @@ function entriesOf(opts) {
   return Array.isArray(doc.entries) ? doc.entries : [];
 }
 
-/**
- * 按 kind 建 token 索引。
- * **含 `enabled:false` 的词条**（「禁用≠删除」：历史产物仍解析通过）。
- * @param {string} kind ∈ {@link VOCABULARY_KINDS}
- * @param {{root?: string|null, force?: boolean}} [opts]
- * @returns {Set<string>} code 集合（词表不可用 ⇒ 空集）
- */
-export function tokensOfKind(kind, opts = {}) {
-  const set = new Set();
-  if (typeof kind !== 'string' || !VOCABULARY_KINDS.includes(kind)) return set;
-  for (const e of entriesOf(opts)) {
-    if (e && e.kind === kind && typeof e.code === 'string') set.add(e.code);
-  }
-  return set;
-}
-
-/** 判定单点（`gateCodeKnown` / `reasonTokenKnown` 共用，防两套口径）。 */
+/** 判定单点（`reasonTokenKnown` 单点消费，防两套口径；原与 `gateCodeKnown` 共用，后者已退役）。 */
 function knownOf(kind, token, opts) {
   const unknown = { known: false, entry: null, restated: false };
   if (typeof token !== 'string' || token.trim() === '') return unknown;
@@ -139,17 +123,7 @@ function knownOf(kind, token, opts) {
 }
 
 /**
- * 校验一条 `kind:'gate'` 的码字面量（**未登记即 unknown** —— Q-3=B 的收紧面）。
- * @param {string} code
- * @param {{root?: string|null, force?: boolean}} [opts]
- * @returns {{known: boolean, entry: object|null, restated: boolean}}
- */
-export function gateCodeKnown(code, opts = {}) {
-  return knownOf('gate', code, opts);
-}
-
-/**
- * 校验一条 `kind:'reason'` 的 token 原文（与 {@link gateCodeKnown} 同返回形、同判定单点）。
+ * 校验一条 `kind:'reason'` 的 token 原文。
  * @param {string} token
  * @param {{root?: string|null, force?: boolean}} [opts]
  * @returns {{known: boolean, entry: object|null, restated: boolean}}

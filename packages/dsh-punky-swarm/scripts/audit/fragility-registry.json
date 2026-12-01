@@ -456,18 +456,6 @@
       "review": "2027-02-16"
     },
     {
-      "id": "test/radius-log-only.test.js#360fdc3b#F-path",
-      "file": "test/radius-log-only.test.js",
-      "family": "F-path",
-      "hitSha8": "360fdc3b",
-      "lineAtRegistration": 34,
-      "reason": "authoritative-source",
-      "note": "按字面路径读真源做断言：目标 lib/engine/radius.js 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。",
-      "addedAt": "2026-11-16",
-      "addedBy": "batch/quality-governance-20261116",
-      "review": "2027-02-16"
-    },
-    {
       "id": "test/ratchet-wiring.test.js#ee2cc7eb#F-path",
       "file": "test/ratchet-wiring.test.js",
       "family": "F-path",

@@ -19,9 +19,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //
 // 本文件是**薄入口**（契约 §S-1.4：≤ 120 行）：判定链实现在 `./wiring.js`（订阅 + pre/post 决策）/
 // `./kernel.js`（6 原语内核）/ `./tool-ban.js`（第三类判定面）/ `./allowlist.js` / `./state-store.js` /
-// `./narrow.js` / `./classify.js` / `./denial.js` / `./types.js` —— 全部是本包内的**同一份**代码
+// `./narrow.js` / `./classify.js` —— 全部是本包内的**同一份**代码
 // （`exports['./guard']` 子路径，不是复制品），因此与 core 共享同一份 `lib/core-ports.js` 模块实例
 // ⇒ 端口是**同进程同一对象**，不是跨进程协议。
+//
+// 【2026-12-01 批订正】本枚举原还列有两件，均已删除，故不再列出：
+//   `./denial.js`（拒码→族→路由；批 `punky-slim-retire-20261201` 的 P-07a 退役）、
+//   `./types.js`（`export {}` 空壳；批 `punky-slim-exec-20261201` 的 D-04 删除）。
 //
 // 三件职责（契约 §S-2.4 / §S-4.4，顺序与时机是契约不是偏好）：
 //   ① 登记第 9 个端口键 `guard`（**先摘后登**：同进程重建 / 多夹具第二次 apply 否则抛 `DUPLICATE_CORE_PORT`）；
