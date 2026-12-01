@@ -281,13 +281,49 @@ test('AC-03② createIdentityIndex 行为：默认为空、写后能读、实例
 //   `identityIndex.set(`，而是唯一入口 `recordWorkerIdentity(identityIndex, …)`（它内部才 set）。
 //   判据语义不变：**同一函数体、同一幂等守卫之后、只此一处**。本用例随之改锁该入口，
 //   并反向锁死「不得再出现裸 set」——否则单点化会被下一次手改悄悄退回去。
+/**
+ * 取 `const <name> = (…) => { … }` 的**函数体**（花括号配对；跳过字符串/行注释内部的括号）。
+ *
+ * 结构定位，不依赖函数体内部的任何标记文本 —— 原形态用
+ * `indexOf('const register = (')` + `indexOf('return true;', start)` 切片：
+ *   · 前者逐字匹配，参数列表/空格一重排即「前置不成立」假红；
+ *   · 后者把「函数体边界」建在**业务语句**（提前 return）的位置上，一旦 `return true;` 前移或被
+ *     替换，切片会**静默截断**成一半函数体（断言仍绿但已不看真函数）。
+ */
+function functionBodyOf(src, name) {
+  const head = new RegExp('(?:const|let|var)\\s+' + name + '\\s*=\\s*\\([^)]*\\)\\s*=>\\s*\\{').exec(src);
+  if (!head) return null;
+  const open = head.index + head[0].length - 1; // 指向函数体的 `{`
+  let depth = 0;
+  for (let i = open; i < src.length; i++) {
+    const ch = src[i];
+    if (ch === '"' || ch === '\'' || ch === '`') {
+      for (i += 1; i < src.length; i += 1) {
+        if (src[i] === '\\') { i += 1; continue; }
+        if (src[i] === ch) break;
+      }
+      continue;
+    }
+    if (ch === '/' && src[i + 1] === '/') { const nl = src.indexOf('\n', i); i = nl < 0 ? src.length : nl; continue; }
+    if (ch === '{') depth += 1;
+    else if (ch === '}') { depth -= 1; if (depth === 0) return src.slice(open + 1, i); }
+  }
+  return null;
+}
+
 test('AC-2 ① 源级：身份写入（recordWorkerIdentity）与 dispatchIndex 索引写入同处 register 函数体（同点同守卫）', () => {
   const src = fs.readFileSync(REGISTER_JS, 'utf8');
-  const start = src.indexOf('const register = (');
-  assert.ok(start >= 0, '前置：`dispatch-register.js` 必须存在 `const register = (` 写点函数（实测缺失）');
-  const end = src.indexOf('return true;', start);
-  assert.ok(end > start, '前置：register 函数体须以 `return true;` 收尾（实测未找到边界）');
-  const body = src.slice(start, end);
+  // 【批 punky-criteria-trim-20261201 · lane e1-text · F1 改造站点 `:286`/`:288`】
+  //   原形态 = 逐字 `indexOf('const register = (')` + `indexOf('return true;', start)` 两条文本切片锚。
+  //   ⇒ 改为**结构定位**（空白容忍的函数头正则 + 花括号配对取体）：语义等价（取不到仍判红），
+  //   形态无关（空格/参数换行/注释重排不再假红），且函数体边界不再建在业务语句位置上。
+  //   残留静态面的理由（如实声明）：本条判据对象是「两个写点在同一函数体内且守序」——
+  //   JS 无运行期手段观察「源码结构」，故保留源级；行为面（幂等 / 不覆写 / 可读回）由 AC-03② 与
+  //   `installDispatchRegistration` 的链面用例承担。
+  const head = /(?:const|let|var)\s+register\s*=\s*\(/.exec(src);
+  assert.ok(head, '前置：`dispatch-register.js` 必须存在 `register` 写点函数（实测缺失）');
+  const body = functionBodyOf(src, 'register');
+  assert.ok(body !== null, '前置：register 函数体须能被花括号配对取出（实测不可解析）');
   assert.ok(/recordWorkerIdentity\(identityIndex/.test(body),
     '身份表写入必须落在 register 函数体内（AC-2 ① 的源级判据；AG-03 后经唯一入口 recordWorkerIdentity）；实际函数体=\n' + body);
   assert.ok(!/identityIndex\.set\(/.test(body),

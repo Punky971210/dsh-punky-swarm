@@ -195,7 +195,12 @@ test('C5 观察面：extra 点数不为 1 时只打印、不判红（Node 发现
 // ── B-3：`N` 运行期算 —— 源码不得含该数量常量 ─────────────────────────────
 
 test('B-3 源码无数量常量（`N` 必须运行期算，写死必致加/删 helper 后假绿或假红）', () => {
-  assert.equal(READINGS_SOURCE.includes('19'), false, '源码不得出现该数量常量（含注释与字符串）');
+  // 【批 punky-criteria-trim-20261201 · lane e1-text · F1 改造站点 `:198`】原形态 `READINGS_SOURCE.includes('19')`
+  //   是**裸子串**匹配：日期（`2026-07-19`）、版本号、十六进制尾巴里的 `19` 都会假红，而它真正要防的是
+  //   「把运行期读数写成数值字面量」。⇒ 收窄为**独立数值 token**（前后不得紧邻字母/数字/`.`/`-`），
+  //   语义变异（`const N = 19`）仍红，日期/版本/内嵌数字不再假红。判据对象与严格度（含注释与字符串）不变。
+  assert.equal(/(?<![\w.-])19(?![\w.-])/.test(READINGS_SOURCE), false,
+    '源码不得出现该数量常量（独立数值 token；含注释与字符串）');
   assert.equal(/=\s*19\b/.test(READINGS_SOURCE), false, '不得把 N 赋成字面量');
 });
 
@@ -203,5 +208,9 @@ test('B-6b 源码纪律：新脚本不经 shell / 不采集 stdout / 以 close �
   assert.equal(/shell\s*:\s*true/.test(READINGS_SOURCE), false);
   assert.equal(/\bexecSync\b/.test(READINGS_SOURCE), false);
   assert.equal(/child\.stdout/.test(READINGS_SOURCE), false, '子进程 stdout 不采集（通道纪律与 guard 同源）');
-  assert.equal(/child\.on\('close'/.test(READINGS_SOURCE), true, '退出码来自 close 事件');
+  // 【批 punky-criteria-trim-20261201 · lane e1-text · F1 改造站点 `:206`】原形态
+  //   `/child\.on\('close'/` 把**单引号**写进判据（源码改用双引号 / 加空格即假红，属形态锁）。
+  //   ⇒ 改引号无关 + 空格容忍：语义变异（改从 stdout/管道取码、或去掉 close 取值）仍红。
+  assert.match(READINGS_SOURCE, /child\.on\(\s*['"]close['"]/,
+    '退出码须来自 close 事件（引号/空白样式不限）');
 });

@@ -70,9 +70,16 @@ test('W-1 事件类型登记：`acceptance.waiver` 与 `human.decision` 是两�
     '★豁免事件不得与真人裁决共用一个 type（finding R-3 的核心）');
   // 单点纪律：调用点必须引用常量，不得散布裸字面量。
   const src = fs.readFileSync(MEMBER_GATES_ABS, 'utf8');
-  assert.equal(src.includes("'acceptance.waiver'"), false,
-    '`member-gates.js` 不得出现裸字面量 \'acceptance.waiver\'（须经 EVT.EVT_ACCEPTANCE_WAIVER）');
-  assert.equal(src.includes('EVT.EVT_ACCEPTANCE_WAIVER'), true, '豁免分支须引用常量');
+  // 【批 punky-criteria-trim-20261201 · lane e1-text · F1 改造站点 `:73`/`:75`】原形态把**引号样式**
+  //   写进了判据（码值改用双引号即假红），且 `includes` 只认一种写法（双引号裸字面量反而漏网）。
+  //   ⇒ 改造两面：① 裸字面量检测改为**引号无关 + 从常量值派生**（派生出正则，值改了判据自动跟随，
+  //   不再有第二份字面量）；② 常量引用检查改为**词边界正则**（空白/换行/注释重排不影响）。
+  //   残留静态面的理由（如实声明）：`是否引用了常量` 不是运行期可观察事实 —— 值相同时行为完全一致；
+  //   值漂移面由 W-2 的行为断言兜住（`ofType(..., EVT.EVT_ACCEPTANCE_WAIVER)` 落空即红，含零 human.decision 反向判据）。
+  const bareLiteralRe = new RegExp('[\'"]' + EVT.EVT_ACCEPTANCE_WAIVER.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[\'"]');
+  assert.equal(bareLiteralRe.test(src), false,
+    '`member-gates.js` 不得出现裸字面量 \'' + EVT.EVT_ACCEPTANCE_WAIVER + '\'（须经 EVT.EVT_ACCEPTANCE_WAIVER；引号样式不限）');
+  assert.match(src, /\bEVT\.EVT_ACCEPTANCE_WAIVER\b/, '豁免分支须引用常量 EVT.EVT_ACCEPTANCE_WAIVER');
 });
 
 // ══ W-2 链路面（核心）：waiver 放行落独立事件、零 human.decision ═════════════════════════════════

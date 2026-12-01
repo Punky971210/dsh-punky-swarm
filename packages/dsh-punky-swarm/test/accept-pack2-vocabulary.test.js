@@ -114,6 +114,20 @@ function vocabEntries() {
 }
 const vocabCodes = (kind) => new Set(vocabEntries().filter((e) => !kind || e.kind === kind).map((e) => e.code));
 
+/**
+ * 解析报告文本的「逐码说明」面 ⇒ 被点名的码集合（`AC-pack2-7` 的两条报告类判据共用）。
+ *
+ * 【批 punky-criteria-trim-20261201 · lane e1-text · F1 改造站点 `:331`/`:345`（Leader 裁 Q-P05-2 = B）】
+ * 原形态是 `report.includes(<码>)` 全文子串匹配：判「字面出现过」，拿不到「缺哪几码」的结构化读数。
+ * 改为先解析出码集合（反引号包裹 或 独立成词的大写下划线码）再断集合差 —— 判据对象不变。
+ */
+function documentedCodesOf(report) {
+  const out = new Set();
+  for (const m of String(report).matchAll(/`([A-Z][A-Z0-9_]{2,})`/g)) out.add(m[1]);
+  for (const m of String(report).matchAll(/(?:^|[^A-Za-z0-9_])([A-Z][A-Z0-9_]{2,})(?![A-Za-z0-9_])/g)) out.add(m[1]);
+  return out;
+}
+
 /** 退役锁的 35 码（从用例文件 `test/retired-locks.test.js` 的 `const RETIRED_CODES = [ … ];` 原文提取；
  *  本件只读它、不改它。原 `test/retired-codes-lock.test.js` 已按批 `punky-slim-exec-20261201` D-08 并入该件）。 */
 function retiredCodes() {
@@ -327,9 +341,15 @@ test('AC-pack2-7 退役锁 GREEN；词表∩退役锁可算且逐码有理由；
   }
   if (inter.length > 0 && reportOnDisk) {
     const report = fs.readFileSync(reportPath, 'utf8');
-    for (const c of inter) {
-      assert.ok(report.includes(c), `交集码 ${c} 未在报告内逐码说明（禁口头说明）`);
-    }
+    // 【批 punky-criteria-trim-20261201 · lane e1-text · F1 改造站点 `:331`（Leader 裁 Q-P05-2 = B：改造，
+    //   不整件退役）】原形态是逐码 `report.includes(c)` 全文子串匹配 —— 只判「字面出现过」，拿不到缺口
+    //   结构化读数。⇒ 改为**先解析报告结构（码集合）再断言集合差**：判据对象（逐码书面说明、禁口头说明）
+    //   与治理价值不变，失败时可点名缺哪几码。
+    const documented = documentedCodesOf(report);
+    const missing = inter.filter((c) => !documented.has(c));
+    assert.deepEqual(missing, [],
+      '交集码须在报告内逐码点名说明（禁口头说明）；缺=' + JSON.stringify(missing)
+      + '；报告已点名=' + JSON.stringify([...documented].sort()));
   } else if (inter.length > 0) {
     t.diagnostic('交集非空 ' + JSON.stringify(inter) + '，但报告不在场 ⇒ 逐码理由未核（不计通过，亦不判红）。');
   }
@@ -338,11 +358,13 @@ test('AC-pack2-7 退役锁 GREEN；词表∩退役锁可算且逐码有理由；
   //   该列已从词表删除 ⇒ 判据收为「`enabled:false` ＋ note 非空」。当前交付词表 `entries` 为空 ⇒ 本分支走
   //   `t.diagnostic`（不判红），但保留旧条件会让下一读者以为该列还在。
   const report = reportOnDisk ? fs.readFileSync(reportPath, 'utf8') : '';
+  // 【F1 改造站点 `:345`】`report.includes(ghost)` ⇒ 报告码集合成员判定（同上，解析后断集合）
+  const documentedCodes = documentedCodesOf(report);
   for (const ghost of ['GATE_MANAGER_NOT_RAISED', 'GATE_EXIT_MISSING_PLAN']) {
     const entry = vocabEntries().find((e) => e.code === ghost) ?? null;
     const registered = entry !== null && entry.enabled === false
       && typeof entry.note === 'string' && entry.note.trim().length > 0;
-    const documented = report.includes(ghost);
+    const documented = documentedCodes.has(ghost);
     if (!reportOnDisk && !registered) {
       t.diagnostic(ghost + ' 既未登记、报告又不在场 ⇒ 归属本环境不可核（不计通过）。');
       continue;

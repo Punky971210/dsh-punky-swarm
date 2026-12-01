@@ -159,14 +159,17 @@ test('T-1 L1 静态写集：rt 字段集恰 20、八写集与冻结集集合相�
   assert.deepEqual([...keys].sort(), [...RT_FIELDS_19].sort(), 'rt 字段集须与冻结 19 项集合相等');
 
   // ② seam 四要素（d1 §5 接口约定硬要求）
-  // P4-b 不可改造（Leader 裁定）：期望值来自**源码形态**（"唯一实现/单点定义"契约），匹配结果只有次数、无身份面；无处可取 identity ⇒ 归 P4-b。
+  // P4-b 不可改造（在位 Leader 裁定）：期望值来自**源码形态**（"唯一实现/单点定义"契约），匹配结果只有次数、无身份面；无处可取 identity ⇒ 归 P4-b。
   // map 出身份即原文 = 第二真源，matchAll 位置仍是运行时。保留计数。
-  assert.equal((INDEX_SRC.match(/if \(typeof onWrite !== 'function'\) return base;/g) ?? []).length, 1,
-    'seam 早退须恰 1 处（生产零路径的唯一证据）');
-  // P4-b 不可改造（Leader 裁定）：期望值来自**源码形态**（"唯一实现/单点定义"契约），匹配结果只有次数、无身份面；无处可取 identity ⇒ 归 P4-b。
-  // map 出身份即原文 = 第二真源，matchAll 位置仍是运行时。保留计数。
-  assert.equal((INDEX_SRC.match(/new Proxy\(/g) ?? []).length, 1, 'new Proxy( 须恰 1 处');
-  assert.equal(INDEX_SRC.includes('rtWriteLog'), true, 'seam 读取位须在场');
+  // 【批 punky-criteria-trim-20261201 · lane e1-text · F1 站点 `:164`/`:168`/`:169`】plan 判「改造」，
+  //   与上述在位 P4-b 裁定（**保留计数**）冲突 ⇒ 本 lane 取折中且不越权：判据对象与**计数语义一字不改**，
+  //   只摘掉三条的**文本形态锁**（空白 / 引号 / 换行重排不再假红）。语义变异（去掉早退、多出第二个 Proxy、
+  //   删掉 rtWriteLog 读取位）仍红。冲突已登 `exec/e1-text-gap.md` 交 audit 裁决，未静默改判。
+  assert.equal((INDEX_SRC.match(/if\s*\(\s*typeof\s+onWrite\s*!==\s*['"]function['"]\s*\)\s*return\s+base\s*;/g) ?? []).length, 1,
+    'seam 早退须恰 1 处（生产零路径的唯一证据；空白/引号样式不限）');
+  // P4-b 不可改造（Leader 裁定）：同上，保留计数；本次仅形态无关化。
+  assert.equal((INDEX_SRC.match(/new\s+Proxy\s*\(/g) ?? []).length, 1, 'new Proxy( 须恰 1 处（空白样式不限）');
+  assert.match(INDEX_SRC, /\brtWriteLog\b/, 'seam 读取位须在场（标识符词边界，不锁出现处数）');
 
   // ③ apply 内旧 `let <句柄>` 残留 == 0（AC-2；B-4 的兜底）
   const applyStart = INDEX_SRC.indexOf('export const apply = (ctx, config = {}) => {');

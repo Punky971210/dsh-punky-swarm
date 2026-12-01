@@ -77,7 +77,13 @@ test('I-24-3 单点判定：decide 定义仅 1 处；判据落点 = wiring（⑥
   // 【⑥-2 · 2026-11-08 裁决丙】判据落点从 `tools/tier-gate.js` 迁到 `governance/wiring.js`
   //   （只有 hook 能产真正的审批态）。断言随之改指新落点 —— 若谁把判定搬回工具层，这里立刻红。
   const wiring = readFileSync(WIRING_SRC, 'utf8');
-  assert.ok(wiring.includes('decideAllowlist('), 'wiring 必须实际调用纯函数（判据唯一落点）');
+  // 【批 punky-criteria-trim-20261201 · lane e1-text · F1 改造站点 `:80`】原形态
+  //   `wiring.includes('decideAllowlist(')` 是**逐字**匹配：写成 `decideAllowlist (`（空格）、
+  //   或参数换行（`decideAllowlist\n  ({`）都会被判「没调用」⇒ **等价重排假红**（p0 实测该件
+  //   是唯一「单引号→双引号即红」的读数来源）。
+  //   ⇒ 改**空白无关**的调用形态判据：语义变异（删掉该调用 / 把判定搬回工具层）仍红，
+  //   格式化重排（空格 / 换行 / 引号 / 注释）不再红。判据对象（「wiring 实际调用纯函数」）不变。
+  assert.match(wiring, /\bdecideAllowlist\s*\(/, 'wiring 必须实际调用纯函数（判据唯一落点）');
   assert.equal(/allowlist[A-Za-z]*\.(includes|some|filter)/.test(wiring), false, 'wiring 内不得内联白名单匹配');
   assert.equal(/\.includes\(allowlist/.test(wiring), false, 'wiring 内不得自写命中判断');
   assert.ok(/^import \{[^}]*canonicalDigest[^}]*\} from '\.\/allowlist\.js';$/m.test(wiring),

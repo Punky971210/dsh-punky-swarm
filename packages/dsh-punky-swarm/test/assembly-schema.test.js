@@ -53,6 +53,58 @@ const catalog = { has: (name) => SKILL_NAMES.has(name) };
 
 const patchYml = readFileSync(join(__dirname, '..', 'cordis.patch.yml'), 'utf8').replace(/\r\n/g, '\n');
 
+/**
+ * 按缩进树解析 `cordis.patch.yml` 引擎行的 `config:` 子树（**不引 YAML 依赖**：契约面只取断言需要的标量）。
+ * 手法与 `test/governance-config.test.js` 的 `hookSubtreeOf` 同源：空行/注释跳过、`key:` 起子对象、
+ * `key: <标量>` 存值（`[a, b]` 收成数组）——⇒ 断言面对**解析后的取值**，不锁缩进/注释/引号/键序。
+ */
+function patchConfigOf(yamlText) {
+  const lines = yamlText.split('\n');
+  const indentOf = (s) => s.length - s.replace(/^[ \t]+/, '').length;
+  const isBlankOrComment = (s) => s.trim().length === 0 || s.trim().startsWith('#');
+  const clean = (s) => s.replace(/[ \t]+#.*$/, '').replace(/[ \t]+$/, '');
+  const scalarOf = (t0) => {
+    const t = t0.trim();
+    if (t === 'true') return true;
+    if (t === 'false') return false;
+    if (/^-?\d+$/.test(t)) return Number(t);
+    const arr = /^\[(.*)\]$/.exec(t);
+    if (arr) {
+      const inner = arr[1].trim();
+      return inner.length === 0 ? [] : inner.split(',').map((s) => scalarOf(s));
+    }
+    return t;
+  };
+  const rowIdx = lines.findIndex((l) => /^[ \t]*- id: dsh-punky-swarm[ \t]*$/.test(l));
+  if (rowIdx < 0) throw new Error('cordis.patch.yml 未找到 `- id: dsh-punky-swarm` 引擎行');
+  let cfgIdx = -1;
+  for (let i = rowIdx + 1; i < lines.length; i++) {
+    if (/^[ \t]*- id: /.test(lines[i])) break; // 出本列表项即停
+    if (/^[ \t]*config:[ \t]*$/.test(lines[i])) { cfgIdx = i; break; }
+  }
+  if (cfgIdx < 0) throw new Error('cordis.patch.yml 引擎行缺 config: 子树');
+  const rootIndent = indentOf(lines[cfgIdx]);
+  const root = {};
+  const stack = [{ indent: rootIndent, node: root }];
+  for (let i = cfgIdx + 1; i < lines.length; i++) {
+    const raw = lines[i];
+    if (isBlankOrComment(raw)) continue;
+    const indent = indentOf(raw);
+    if (indent <= rootIndent) break;
+    const m = /^([A-Za-z0-9_.-]+):[ \t]*(.*)$/.exec(clean(raw).trim());
+    if (!m) continue;
+    while (stack.length > 1 && indent <= stack[stack.length - 1].indent) stack.pop();
+    const parent = stack[stack.length - 1].node;
+    if (m[2].length === 0) {
+      parent[m[1]] = {};
+      stack.push({ indent, node: parent[m[1]] });
+    } else {
+      parent[m[1]] = scalarOf(m[2]);
+    }
+  }
+  return root;
+}
+
 // ── 注册表完整性（A1.1/A1.2）──
 
 test('CAPABILITY_REGISTRY registers all 10 capability keys（P1-01/03 新增 logs/topic；punky-auditlog-impl-m1 新增 auditlog；L2 注入预算新增 injectBudget；ACPs 面移除后删 acps/identity 两键）', () => {
@@ -108,14 +160,20 @@ test('registry defaults align with lib/schema.js defaults', () => {
 });
 
 test('cordis.patch.yml aligns with registry defaults (显式取值与缺省同源)', () => {
-  for (const key of ['aip', 'trajectory', 'watch', 'worktree']) {
-    const re = new RegExp(key + ':\n\\s+enabled: true');
-    assert.match(patchYml, re, key + ' must be enabled: true in patch.yml');
+  // 【批 punky-criteria-trim-20261201 · lane e1-text · F1 改造站点 `:113`/`:117`/`:128`】
+  //   原形态 = `assert.match(patchYml, /<key>:\n\s+enabled: true/)` 三条：锁的是**源码文本形态**
+  //   （缩进/注释/键序/引号任一重排即假红），且「文本在场」并不等于「该键的取值被装配读到」。
+  //   ⇒ 改为解析 config 子树后断言**字段取值**：语义等价（仍锁 enabled 的真假、缺键仍红），形态无关。
+  const cfg = patchConfigOf(patchYml);
+  assert.equal(cfg.aip?.enabled, true,
+    'aip.enabled must be true in patch.yml（解析取值=' + JSON.stringify(cfg.aip) + '）');
+  for (const key of ['trajectory', 'watch', 'worktree']) {
+    assert.equal(cfg.capabilities?.[key]?.enabled, true,
+      key + '.enabled must be enabled: true in patch.yml（解析取值=' + JSON.stringify(cfg.capabilities?.[key]) + '）');
   }
   // verify 键由 verify-wiring lane 追加；补键后本断言仍须绿（前瞻对齐）
-  if (patchYml.includes('verify:')) {
-    assert.match(patchYml, /verify:\n\s+enabled: true/);
-  }
+  assert.equal(cfg.capabilities?.verify?.enabled, true,
+    'verify.enabled must be true in patch.yml（解析取值=' + JSON.stringify(cfg.capabilities?.verify) + '）');
   // discovery 键（批 punky-slim-boundary-20261201 · P11 退役）：键保留、缺省 false ⇒ patch 段取值
   //   **必须与 `DISCOVERY_DEFAULTS.enabled` 同值**（同源判据，不另写一份字面量：任一侧翻动而另一侧没跟上即红）。
   if (patchYml.includes('discovery:')) {
@@ -125,7 +183,9 @@ test('cordis.patch.yml aligns with registry defaults (显式取值与缺省同�
       'patch.yml 的 discovery.enabled 须与 DISCOVERY_DEFAULTS.enabled 同值（当前 = ' + DISCOVERY_DEFAULTS.enabled + '）');
   }
   // mergeAgent 嵌套默认关（需宿主注入 spawner）
-  assert.match(patchYml, /mergeAgent:\n\s+enabled: false/, 'mergeAgent must stay enabled: false in patch.yml');
+  assert.equal(cfg.capabilities?.worktree?.mergeAgent?.enabled, false,
+    'mergeAgent must stay enabled: false in patch.yml（解析取值='
+    + JSON.stringify(cfg.capabilities?.worktree?.mergeAgent) + '）');
 });
 
 test('EXCLUSIONS is an empty reserved table (no natural mutex today)', () => {

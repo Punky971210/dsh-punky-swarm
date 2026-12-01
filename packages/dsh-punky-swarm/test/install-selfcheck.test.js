@@ -205,10 +205,42 @@ test('I-6(c) 缺口态：空 home ⇒ exit 非 0 且 JSON 列出缺口项', () =
   }
 });
 
-test('I-6(d) home 显式可注入，且脚本不引用 DSH_HOME 作为 home 来源', () => {
-  const src = fs.readFileSync(SELFCHECK, 'utf8');
-  assert.ok(src.includes('--home'), '脚本须支持 --home 注入（I-6(d)）');
-  assert.ok(!src.includes('DSH_HOME'),
-    '脚本不得引用 DSH_HOME 作为 home 来源（lib/assets.js:210 只读 opts.home ?? homedir()）——grep 级断言');
-  assert.ok(src.includes('userInfo'), '脚本须以 os.userInfo().homedir 识别**真实** home（只读分支判据）');
+test('I-6(d) home 显式可注入（`--home` 真生效），且脚本不把 DSH_HOME 当 home 来源', () => {
+  // 【批 punky-criteria-trim-20261201 · lane e1-text · F1 改造站点 `:210`/`:211`/`:213`】
+  //   原三条是对脚本源码的 grep 级文本断言（`src.includes('--home')` / `!includes('DSH_HOME')` /
+  //   `includes('userInfo')`）：注释里出现这几个词就会影响判定，且「文本在场」不等于「行为真如此」。
+  //   ⇒ 改为**跑脚本看行为**（与 I-6(b)/(c) 同一手法），用「同一空夹具、只差 DSH_HOME」的成对构造：
+  //     ① `--home` 真生效：指向空目录 ⇒ 判缺口（若 `--home` 被忽略，会落回真实 home ⇒ exit 0）；
+  //     ② DSH_HOME 不作 home 来源：把它指向**同一个**空目录再跑 ⇒ 仍按真实 home 判 exit 0。
+  //   原 `:213`（以 `os.userInfo().homedir` 识别真实 home ⇒ 走只读分支）**不在本条重复构造**：
+  //   该面已有行为机检 —— I-6(a) 对真实 home 前后 sha256 全等（零写入）证明只读分支在役，
+  //   I-6(b) 对 `--home <tmp>` 证明可写分支在役；本条不再以文本形态冒充该判定。
+  const decoy = mkTmp('punky-selfcheck-dshhome-');
+  /** 跑一次 `--json` 并解析（解析失败按断言失败计，不静默当空对象）。 */
+  const runJson = (args, env) => {
+    const r = runSelfcheck(args, env);
+    let doc = null;
+    assert.doesNotThrow(() => { doc = JSON.parse(r.stdout); },
+      'stdout 须为合法 JSON；实测前 300 字符=' + r.stdout.slice(0, 300));
+    return doc;
+  };
+  try {
+    // ① `--home` 真生效：JSON.home 必须等于注入目录（而不是任何 home 派生值）。
+    const injected = runJson(['--home', decoy, '--json']);
+    assert.equal(path.resolve(String(injected.home)), path.resolve(decoy),
+      '`--home` 须真生效（JSON.home 须等于注入目录）：实测=' + String(injected.home));
+
+    // ② `DSH_HOME` 不作 home 来源：**同一命令只差 DSH_HOME** 的成对构造 —— 判据是「读数不变」，
+    //    不是「必须是某个具体路径」。这一条必须与环境的 home 形状解耦：测试链经
+    //    `test/helpers/isolated-home.preload.mjs` 把 `os.homedir()` 重定向到隔离目录（而
+    //    `os.userInfo().homedir` 仍是真实主目录）⇒ `mode` 会随宿主环境变化，不构成契约面。
+    const base = runJson(['--json']);
+    const decoyed = runJson(['--json'], { DSH_HOME: decoy });
+    assert.notEqual(path.resolve(String(decoyed.home)), path.resolve(decoy),
+      'home 不得取自 DSH_HOME：实测=' + String(decoyed.home));
+    assert.equal(decoyed.home, base.home,
+      'home 读数不得受 DSH_HOME 影响（须与不带该变量时逐字相同）：base=' + String(base.home) + ' / decoy=' + String(decoyed.home));
+  } finally {
+    fs.rmSync(decoy, { recursive: true, force: true });
+  }
 });

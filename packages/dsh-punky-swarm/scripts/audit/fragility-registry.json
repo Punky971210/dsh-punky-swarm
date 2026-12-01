@@ -302,18 +302,6 @@
       "review": "2027-02-16"
     },
     {
-      "id": "test/install-selfcheck.test.js#271b3c54#F-path",
-      "file": "test/install-selfcheck.test.js",
-      "family": "F-path",
-      "hitSha8": "271b3c54",
-      "lineAtRegistration": 46,
-      "reason": "authoritative-source",
-      "note": "按字面路径读真源做断言：目标 scripts/selfcheck-install.mjs 改名/拆分时本应红（断言随之失效），这是期望失效而非脆点；故登记接受。",
-      "addedAt": "2026-11-16",
-      "addedBy": "batch/quality-governance-20261116",
-      "review": "2027-02-16"
-    },
-    {
       "id": "test/lane-session-bind.test.js#524d5b0d#F-path",
       "file": "test/lane-session-bind.test.js",
       "family": "F-path",

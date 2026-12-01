@@ -42,10 +42,15 @@ const PKG_ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 
 const LOCK_REL = join('test', 'retired-locks.test.js');
 
-/** 只读解析锁用例的 `RETIRED_CODES`（跳过 `//` 注释行，仅取数组块内的单引号字面量）。 */
+/** 只读解析锁用例的 `RETIRED_CODES`（跳过 `//` 注释行，仅取数组块内的引号字面量）。 */
 function retiredCodesOf(lockPath) {
   const text = readFileSync(lockPath, 'utf8');
-  const start = text.indexOf('const RETIRED_CODES = [');
+  // 【批 punky-criteria-trim-20261201 · lane e1-text · F1 改造站点 `:48`】原形态
+  //   `text.indexOf('const RETIRED_CODES = [')` 锁的是**逐字文本**（等号两侧空格/换行/`let`→`const` 之外的
+  //   任何格式重排都会假红）。⇒ 改**词法无关的定位**：空白量不限、允许跨行。语义等价（定位不到仍判红），
+  //   且对「代码被格式化成多行」这种无语义改动免疫。
+  const anchor = /const\s+RETIRED_CODES\s*=\s*\[/.exec(text);
+  const start = anchor ? anchor.index : -1;
   assert.ok(start >= 0, '未能定位 RETIRED_CODES（锁用例结构已变）');
   const end = text.indexOf('];', start);
   assert.ok(end > start, 'RETIRED_CODES 数组未闭合（锁用例结构已变）');
@@ -53,7 +58,7 @@ function retiredCodesOf(lockPath) {
   const out = [];
   for (const line of block.split('\n')) {
     if (line.trim().startsWith('//')) continue;
-    for (const m of line.matchAll(/'([^']*)'/g)) out.push(m[1]);
+    for (const m of line.matchAll(/['"]([^'"]*)['"]/g)) out.push(m[1]);
   }
   return out;
 }
@@ -86,8 +91,13 @@ test('归一化退役码守卫：lib/** 内退役码（含转义变体）命中�
   assert.equal(codes.length > 0, true, '码表解析为空 ⇒ 本件恒绿（RETIRED_CODES 结构变了？）');
   assert.deepEqual(codes.filter((c, i, a) => a.indexOf(c) !== i), [], '码表不得有重复条目（重复会让命中数判据失真）');
   const lockText = readFileSync(lockPath, 'utf8');
-  assert.deepEqual(codes.filter((c) => !lockText.includes("'" + c + "'")), [],
-    '解析出的每条码必须能在锁文件里以带引号字面量回找（防解析器把注释/示例当码）');
+  // 【本批改造 F06 / 批 punky-criteria-trim-20261201 · lane e1-text · F1 站点 `:89`】原形态
+  //   `lockText.includes("'" + c + "'")` 把**引号样式**写进了判据（码表整体改用双引号即假红）。
+  //   ⇒ 改**引号无关**的回找（单/双引号等价），语义等价：解析器若把注释/示例当码仍会红。
+  const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const quotedIn = (text, code) => new RegExp('[\'"]' + escapeRe(code) + '[\'"]').test(text);
+  assert.deepEqual(codes.filter((c) => !quotedIn(lockText, c)), [],
+    '解析出的每条码必须能在锁文件里以**引号字面量**回找（防解析器把注释/示例当码；引号样式不限）');
 
   const sources = libSources(join(PKG_ROOT, 'lib'));
   // 【本批改造 F06】原形态 `sources.length > 100` 是**lib 文件数快照**：模块合法拆并即假红，

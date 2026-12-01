@@ -11,9 +11,10 @@
 
 > **两套口径必须分开说，不可混算**（2026-11-29 批 `punky-fix-ag-20261129` 重算，AG-01/AG-04）：
 > ① **本台账口径** = 下表**逐件登记**的脚本：**24 件 / 8,418 行**（行数按 §四 唯一口径逐件复算并求和）。
-> ② **`asset-ratio.mjs` 口径** = `scripts/**` 全部 `.js`/`.mjs`（排除 `_archive`/`out`）：**31 件 / 13,130 行**。
+> ② **`asset-ratio.mjs` 口径** = `scripts/**` 全部 `.js`/`.mjs`（排除 `_archive`/`out`）：**30 件 / 12,900 行**（本批 `punky-criteria-trim-20261201` 归档后实测；@`e5beb63` 时点为 **31 件 / 13,130 行**）。
 > 差额 **7 件 / 4,712 行** = 未逐件登记的 3 件 test-chain 段脚本（`check-memory-caliber.mjs` 411 · `check-provider-caps.mjs` 349 · `check-skill-frontmatter.mjs` 558）
 > ＋ `dev/` 4 件（`baseline-capture.mjs` 1309 · `baseline-decide.mjs` 627 · `probe-clean-import.mjs` 354 · `test-chain.mjs` 1104）。
+> ⚠ 上述差额为 **@`e5beb63` 时点的历史分析**，勿与现值混算。本批归档的 `dev/probe-writegate-assembly.mjs`（139 行）**从未登记在本台账**（§1.1–§1.4、§三 均无该行），故 §一「逐件登记 24 件」不受归档影响；现行全文件口径见 §四 表（30 件 / 12,900 行）。
 > 复算命令：`node scripts/asset-ratio.mjs --json`（口径真源）与
 > `Get-ChildItem scripts -Recurse -File | Where-Object { $_.Extension -in '.js','.mjs' -and $_.FullName -notmatch '\\_archive\\|\\out\\' }`（逐件列）。
 > 上一版记「26 个 / 8941 行」是**算术累加值与行列表不一致**的旧值（行列表当时只有 24 行），本批已按实测重算并对齐。
@@ -129,12 +130,14 @@
 | `scripts-cleanup-20261115` | 10 | 2055 | 冗余同步脚本 + 一次性探针 |
 | `scripts-cleanup-20261116` | 12 | 2356 | `scripts/audit/` 零入口审计工具链 + 自述一次性工具 |
 | `scripts-cleanup-20261116b` | 2 | 739 | **判据可信度台账清理批**：`neighbor-scan.mjs`（无可复跑时机、与 baseline 棘轮疑似重叠）+ `tool-face-audit.mjs`（自述无复跑时机、零消费方）。依据 `docs/criteria-ledger.md` B2/D5 + 用户 2026-11-16 裁决 |
+| `punky-criteria-trim-20261201` | 1 | 139 | `dev/probe-writegate-assembly.mjs`（`AC-WC-14` 装配态探针）**已归档** → `_archive/punky-criteria-trim-20261201/`。理由：**零接线**（八消费面全零命中：无 `npm` script / 无 test 引用 / 无文档入口 / **本台账从未登记过它**）＋ 判据面已由 `test/governance-assembly-mount.test.js` 的 `AC-WC-6/AC-WC-7 disabled 档`（随 `npm test` 自动跑、带唯一变量对照组）承接 ⇒ 保留只增维护面。归档件 README 载明替代判据与复跑命令 |
 
 ---
 
 ## 四、当前资产比例（读数由 `scripts/asset-ratio.mjs` 产出）
 
 > **读数锚 `@5da4fa6`**（`5da4fa6bd5f7fcf22321af3f2bf09a1690ec2de1`，2026-12-01 三批瘦身 `punky-slim-*` 收口 + 团队技能收敛后重算；上一锚 `@766042a` 见演化石）。
+> **本批 `punky-criteria-trim-20261201` 归档 1 件 139 行后已重算**（`scripts` 31 → **30** 件、13,039 → **12,900** 行）：本表三个面读数均为**归档后实测值**，非上锚原值。
 > 复算：`node scripts/asset-ratio.mjs --json`（口径：排除 `_archive` / `out` / `node_modules`，行数按 `\n` 计数 + 末尾无换行时 +1）。
 > ⚠ **该锚值不再随文档改动漂移**：`asset-ratio` 只收 `lib/**/*.js` 与 `test/`、`scripts/` 下的 `.js`/`.mjs`，**`.md` 不计入** ⇒ 改 `scripts/README.md`、`docs/**`、`reports/**` 都不会推动本表数字。
 
@@ -142,15 +145,15 @@
 |---|---|---|---|
 | `lib/`（生产，`lib/**/*.js`） | **199** | **40260** | 1.000 |
 | `test/`（判据，含 helper） | **302**（278 `.test.js` + 24 helper） | **76489** | 1.900 |
-| `scripts/`（判据工具链，在役） | **31** | **13039** | 0.324 |
-| 判据合计 | **333** | **89528** | **2.224** |
-| 生产占全仓代码 | — | — | **31.0%** |
+| `scripts/`（判据工具链，在役） | **30** | **12900** | 0.320 |
+| 判据合计 | **332** | **89389** | **2.220** |
+| 生产占全仓代码 | — | — | **31.1%** |
 
 口径注记：`lib/` 的 41140 行含 **76** 行冻结头（19 个弃用面文件 × **4** 行，实核见下）——**是注释不是逻辑**。
 （上一版记「95 行 = 19 × 5」，实核为每文件 4 行 ⇒ 76 行；命令：对 19 个 `lib/**/*.js` 定位于 `【已弃用面 · 冻结中】` 并数紧随的连续 `//` 行。）
 
 **演化石（各时点值，均保留各自的锚，不可与上表现值混算）**：
-`scripts/` 37 文件 11140 行 / 判据 **2.443**（归档前） → 26 / 8908 / **2.348**（2026-11-16 首批清理，@`f47e843`）→ 24 / 8171 / **2.328**（B2+D5 归档，@`7e9d494`）→ 31 / 13130 / 2.154（@`e5beb63`）→ 31 / 13146 / 2.149（@`766042a`）→ **31 / 13039 / 2.224**（@`5da4fa6`，2026-12-01 三批瘦身 + 技能收敛后重算）。
+`scripts/` 37 文件 11140 行 / 判据 **2.443**（归档前） → 26 / 8908 / **2.348**（2026-11-16 首批清理，@`f47e843`）→ 24 / 8171 / **2.328**（B2+D5 归档，@`7e9d494`）→ 31 / 13130 / 2.154（@`e5beb63`）→ 31 / 13146 / 2.149（@`766042a`）→ 31 / 13039 / 2.224（@`5da4fa6`，2026-12-01 三批瘦身 + 技能收敛后重算）→ **30 / 12900 / 2.220**（@ 本批 `punky-criteria-trim-20261201`，归档 `dev/probe-writegate-assembly.mjs` 139 行）。
 `lib/` 侧：194 / 35522（@`f47e843`） → 194 / 35500（@`7e9d494`） → 210 / 40899（@`e5beb63`） → 211 / 41140（@`766042a`） → **199 / 40260**（@`5da4fa6`，−12 文件 / −880 行：`archive`/`discovery×3`/`radius`/`denial`/`receipt`/`contract`/`liveness`/`audit-blind-review`/`types/contracts`/`gates/cx` 退役，新增 `gates/artifact-read.js`）。
 > ⚠ **判据比反而升高（2.149 → 2.224）**：本批削的是分母（生产 −880 行），分子只减 107 行（`scripts` −107、`test` 净 **+1,211**，来自 `retired-locks.test.js` 等防回生锁）。**行数瘦身成功不等于判据比改善**——判据精简是独立一批（用户裁 P-05）。
 

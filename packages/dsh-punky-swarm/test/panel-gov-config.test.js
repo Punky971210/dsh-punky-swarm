@@ -33,20 +33,30 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '..');
-const client = fs.readFileSync(path.join(repo, 'lib', 'client.js'), 'utf8');
+const client = fs.readFileSync(path.join(repo, 'lib', 'client.js'), 'utf8').replace(/\r\n/g, '\n');
 
-/** 段文本抽取（与 test/client-sync.test.js / panel-render.test.js 同法：marker → 下一 marker｜外壳尾）。 */
+/**
+ * 段文本抽取（与 test/client-sync.test.js / panel-render.test.js 同法：marker → 下一 marker｜外壳尾）。
+ *
+ * 【批 punky-criteria-trim-20261201 · lane e1-text · F1 改造站点 `:42`/`:47`/`:49`】
+ *   三条原为裸 `assert.ok(...)`：判据对象是**抽取前提**（段标记在场 / 外壳尾在场 / 末段非空），
+ *   不是被测行为 —— 属 ND-4 ⑤「显式前提断言」，但原消息未带 ⑤(b) 要求的「前提：」前缀，
+ *   且 `endsWith('  }\n});\n')` 把**行尾样式**写进判据（CRLF 即假红）。
+ *   ⇒ 处置（不删任何一条、不翻转正负向）：① 三条消息改以「前提：」起头（⑤(b) 机检可判）；
+ *   ② 文件读入即归一化行尾 ⇒ 前提断言与行尾样式解耦；③ 判定对象（段可抽取）本身无运行期替代 ——
+ *   抽取失败时 `new Function` 只会抛无定位信息的 SyntaxError，故**保留为前提**而非上移为行为断言。
+ */
 function segmentOf(clientText, name) {
   const marker = '// ===== [panel-segment] ' + name + '.js =====';
   const start = clientText.indexOf(marker);
-  assert.ok(start >= 0, 'client.js 缺失段标记: ' + marker);
+  assert.ok(start >= 0, '前提：client.js 缺失段标记: ' + marker);
   const rel = clientText.slice(start + marker.length);
   const nextMarker = rel.indexOf('// ===== [panel-segment]');
   if (nextMarker >= 0) return clientText.slice(start, start + marker.length + nextMarker);
   const SHELL_TAIL = '  }\n});\n';
-  assert.ok(clientText.endsWith(SHELL_TAIL), 'client.js 缺外壳尾');
+  assert.ok(clientText.endsWith(SHELL_TAIL), '前提：client.js 缺外壳尾');
   const end = clientText.length - SHELL_TAIL.length;
-  assert.ok(end > start, 'client.js 末段为空');
+  assert.ok(end > start, '前提：client.js 末段不得为空');
   return clientText.slice(start, end);
 }
 

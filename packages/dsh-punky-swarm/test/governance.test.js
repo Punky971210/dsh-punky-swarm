@@ -427,7 +427,13 @@ test('assign_check: A 类显式 session → 镜像后执行会话 guard 放行�
   const execCtx = { agent: { session: { id: 'sess-real' } } };
   // 镜像前：执行会话未评估 → 门禁 1 误拦（对比基准）
   const before = guardFn()({ name: 'pwsh', agent: { session: { id: 'sess-real' } } });
-  assert.ok(before && before.includes('尚未进行任务难度评估'));
+  // 【批 punky-criteria-trim-20261201 · lane e1-text · F1 改造站点 `:430`】
+  //   原形态 `before.includes('尚未进行任务难度评估')` 锁的是**提示文案散文**（改一句措辞即假红，
+  //   而对「是否拦在门禁 1」无额外鉴别力）。⇒ 改断**稳定的机读门禁标识** `[task-difficulty-gate]`
+  //   （`lib/tools/tier-gate.js:152` 起的固定前缀 = 工具面对外的契约面，文案正文自由）。行为面不变：
+  //   下面 `assign_check` 后同调用必须放行 ⇒ 「拦 / 放」两态仍在同一用例内成对。
+  assert.ok(before && before.includes('[task-difficulty-gate]'),
+    '门禁 1 须以固定标识 [task-difficulty-gate] 拦下未评估会话（实测=' + JSON.stringify(before) + '）');
   await by.assign_check.execute({ difficulty: 'A', rationale: '测试：单线程直做，仅评估当前动作', session: 'probe-x' }, execCtx); // A
   assert.equal(st.readGovernance('sess-real').lastAssign.form, 'A');
   assert.equal(st.readGovernance('sess-real').lastAssign.mirroredFrom, 'probe-x');

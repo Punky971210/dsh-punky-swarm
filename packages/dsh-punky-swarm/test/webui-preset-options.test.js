@@ -59,9 +59,42 @@ test('W3 文案面：zh/en 各含 l1/l2/l3 + 合计行键；compose 文案键已
   assert.equal(src.includes('gov.preset.compose'), false, 'compose 文案键应删除（不再有组合项语义）');
 });
 
+/**
+ * 取 `gov-config` 段并用 `new Function` 独立求值（与 `test/panel-gov-config.test.js` 同法：
+ * 段顶层是纯函数声明 ⇒ 只取函数，不执行任何 UI 组件）。`tt` 由调用方注桩（返回 locale 模板）。
+ *
+ * 【批 punky-criteria-trim-20261201 · lane e1-text · F1 改造站点 `:63`】原形态是
+ * `assert.match(src, /function fmtN2\(k, n, m\)/)` —— 锁的是**函数签名文本**（改参数名/加空格即假红，
+ * 且不证明双占位符真的都被替换）。⇒ 上移为**函数行为**判据。
+ */
+function evalFmtN2(tt) {
+  const marker = '// ===== [panel-segment] gov-config.js =====';
+  const start = src.indexOf(marker);
+  assert.ok(start >= 0, '前提：client.js 须含 gov-config 段标记');
+  const rel = src.slice(start + marker.length);
+  const nextMarker = rel.indexOf('// ===== [panel-segment]');
+  let seg;
+  if (nextMarker >= 0) {
+    seg = src.slice(start, start + marker.length + nextMarker);
+  } else {
+    // gov-config 是**末段** ⇒ 后界 = 外壳尾（与 panel-gov-config.test.js::segmentOf 同一形态）
+    const SHELL_TAIL = '  }\n});\n';
+    assert.ok(src.endsWith(SHELL_TAIL), '前提：client.js 缺外壳尾（末段抽取的后界）');
+    seg = src.slice(start, src.length - SHELL_TAIL.length);
+  }
+  return new Function('tt', seg + '\n; return { fmtN2 };')(tt);
+}
+
 test('W4 合计行：fmtN2 通用实现（已选 N 项 · 合计 M 条），不依赖固定两项', () => {
-  assert.match(src, /function fmtN2\(k, n, m\)/, 'fmtN2 双占位符格式化存在');
-  assert.match(src, /fmtN2\('gov\.preset\.total', presetSel\.length, presetTotal\)/, '合计行调用点在档');
+  // 【改造站点 `:63`】行为面：两个占位符都被替换，且「非两项」输入照样正确（原文本断言给不出这条）。
+  const { fmtN2 } = evalFmtN2((k) => (k === 'gov.preset.total' ? '已选 {n} 项 · 合计 {m} 条' : k));
+  assert.equal(typeof fmtN2, 'function', 'fmtN2 须可从 gov-config 段取出并调用（导出面/函数外形）');
+  assert.equal(fmtN2('gov.preset.total', 3, 12), '已选 3 项 · 合计 12 条',
+    '双占位符须都被替换（N=3/M=12 的「非两项」输入）');
+  assert.equal(fmtN2('gov.preset.total', 4, 7), '已选 4 项 · 合计 7 条', '换参数须跟着变（非硬编码）');
+  // 【改造站点 `:64`】调用点在档：文本形态判据保留但**空白/引号无关**（原逐字正则对空格敏感）。
+  assert.match(src, /fmtN2\(\s*['"]gov\.preset\.total['"]\s*,\s*presetSel\.length\s*,\s*presetTotal\s*\)/,
+    '合计行调用点在档（fmtN2(总行键, 已选项数, 规则总数)；空白/引号样式不限）');
   assert.equal(/presetSel\.length === 2/.test(src), false, '不得再以「恰好两项」判定组合摘要');
 });
 

@@ -79,11 +79,19 @@ test('I2-3 显式关闭：传 {enabled:false} → enabled===false（rules 空表
 });
 
 test('I2-4 cordis.patch.yml 对齐断言：governance.hook 键 → enabled:true、rules:[], defaults.deny:DENY、flags 全 false', () => {
-  assert.match(patchYml, /governance:\n\s+hook:\n\s+enabled: true/, 'governance.hook.enabled must default true');
-  assert.match(patchYml, /rules: \[\]/, 'rules empty by default (零拦截)');
-  assert.match(patchYml, /deny: DENY/, 'defaults.deny must be DENY (fail-closed 兜底)');
-  // flags 行允许行尾注释（pause 行带 CAGE feature-flag 说明）
-  assert.match(patchYml, /pause: false[^\n]*\n\s+narrow: false[^\n]*\n\s+defer: false/, 'flags must all default false');
+  // 【批 punky-criteria-trim-20261201 · lane e1-text · F1 改造站点 `:82`/`:83`/`:84`/`:86`】
+  //   原形态 = 四条 `assert.match(patchYml, /…/)`：锁的是**源码文本形态**（缩进/注释/引号/行内注释
+  //   位置任一重排即假红；`rules: []` 正则更是全文件首个 `rules: []` 就命中，不证明它落在 hook 子树）。
+  //   ⇒ 改为用同文件既有的 `hookSubtreeOf`（缩进树解析，`:118` 起，AC-FIX-03 已确立的「解析后断结构」手法）
+  //   断言**字段取值**：语义等价（取值/结构不对仍红），形态无关，且判定面收窄到 hook 子树（比原正则更准）。
+  const hook = hookSubtreeOf(patchYml);
+  assert.equal(hook.enabled, true, 'governance.hook.enabled must default true（实际=' + JSON.stringify(hook.enabled) + '）');
+  assert.deepEqual(hook.rules, [], 'rules empty by default (零拦截)（实际=' + JSON.stringify(hook.rules) + '）');
+  assert.equal(hook.defaults?.deny, 'DENY',
+    'defaults.deny must be DENY (fail-closed 兜底)（实际=' + JSON.stringify(hook.defaults) + '）');
+  // flags 键的行尾注释不再影响判定（解析器只取标量；原正则需 `[^\n]*` 容忍注释）。
+  assert.deepEqual(hook.flags, { pause: false, narrow: false, defer: false },
+    'flags must all default false（实际=' + JSON.stringify(hook.flags) + '）');
 });
 
 test('I2-5 兜底值域校验（P0 死配置修复）：defaults.deny 合法拒绝类原语生效、ALLOW 回退 DENY、非法值回退 DENY', () => {
