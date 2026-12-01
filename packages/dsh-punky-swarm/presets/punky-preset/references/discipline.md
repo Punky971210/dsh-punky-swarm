@@ -132,7 +132,7 @@
 - **D-1（执行单元 = lane）**：凡进入批次治理面的执行动作，其唯一合法载体是 `wavePlan` 里的 lane；**禁止**用裸 `subagent` 把活绕开批次去跑。**依据**：产物声明面（`produce` / `outputs`）、交接边（`handoffs`）、结算记录三者**全部挂在 lane 上**——绕开 lane 的执行没有可声明的对象，于是产物无归属、交接无入边、结算无主体；这不是「流程不规范」而是**证据缺失**，事后**无法复原**。
 - **坑一：把「Leader 能自己做」读成「Leader 该自己做」**。后果：落实者与判定者合为一体，验收面失去独立性；该动作又不进 lane ⇒ 不占预算、不过门禁、不留中间锚，长跑时静默失控。**判定口径**：分界**不看难度感受、不看工作量大小**，唯一来源是 §0 的难度轴（档位定义与偏离字段 `deviation` 在那里，本节不复述）；一经判为建批档，执行主体就是 lane，Leader 只保留拆解 / 派发 / 裁决三件事。
 - **坑二：拿「活太小」当临时开子代理的理由**。后果：任务包六要素、写域互斥、单写者锁**同时落空**——两个子代理并行改同一文件时没有仲裁面，冲突只能等人工事后发现。**判定口径**：确需临时拆活时走**细拆补 lane**（图变更入口），让新任务与既有任务共用同一套依赖、锁与结算语义；**拆不动说明拆解粒度不够**，不是执行形态可以放宽。
-- **坑三：进度快照攒到最后一次性补写**。后果：监管面只看得见「还没结算」、看不见长到哪一步；进程崩溃后恢复面**没有中间锚**——已完成的子步骤无法自证做过，重做成本全额再付一次。**判定口径**：一子步骤一快照；快照的判据是**可独立读取**（含步骤序号与产物落点），不是「有文件就算」——攒批后补写的快照在时间上不可信，与没写等价（复核时按「无快照」处理）。
+- **坑三：留痕攒到最后一次性补写**。后果：监管面只看得见「还没结算」、看不见长到哪一步；进程崩溃后恢复面**没有中间锚**——已完成的子步骤无法自证做过，重做成本全额再付一次。**判定口径**：留痕真源 = `worktree.checkpoint` 事件——每个 subtask 完成即一次 `lane_checkpoint(subtaskId)`，禁攒批；`<lane>/progress/NN-<slug>.md` 降为**可选人读补充**，不作判据、不进结算门与长跑判定（攒批后补写的快照在时间上不可信，与没写等价）。
 
 ## §0j 临时组队与 Leader 编排纪律
 
@@ -192,7 +192,7 @@
 | **输入** | plan 层验收标准载体（`## 验收标准`）+ 各 exec lane 的产物/证据（`outputs` / produce）。缺任一 → 拒（机制面 = P1） |
 | **输出** | `acceptance-report.md`（逐条结论 + 总 verdict）+ `gap-list.json`（**唯一**未决项载体）；verdict ∈ `{pass, fail, skip}` |
 | **收敛判据（满足即必须收口）** | a. 验收标准条目 **100% 逐条有结论**（不留「待定」）；b. 未决怀疑须落成 gap-list 条目并标 `blocking` / `followup`，**过程形式的追加不算载体**；c. `blocking` = 「不满足即无法判定某条验收标准」，其余一律 `followup` |
-| **长跑防治** | 每轮落 `<lane>/progress/NN-<slug>.md`（**progress 落盘要求受引擎注入规则约束**：当引擎注入 `singleArtifactWrite` 抑制时，**以引擎注入的规则行为准**）；「证据不足以判定」→ 记 gap-list **并给出结论**（fail 或 pass-with-gap），**不得以「继续调查」为默认终点**（`GATE_EXIT_PENDING_AUDIT` 卡整批 complete） |
+| **长跑防治** | 每完成一个 subtask 即 `lane_checkpoint(subtaskId)`（**留痕真源**，禁攒批）；`<lane>/progress/NN-<slug>.md` 为**可选人读补充**、不作判据；「证据不足以判定」→ 记 gap-list **并给出结论**（fail 或 pass-with-gap），**不得以「继续调查」为默认终点**（`GATE_EXIT_PENDING_AUDIT` 卡整批 complete） |
 | **与机制面的关系** | 本节是**语义口径**；P1（**判据来源锚定**）**仍落地**（见后段 + 附录 A.4）；**P2（`audit_contract` 声明化）已随团队资产面退役删净**（声明驱动门 `GATE_AUDIT_CONTRACT_MISSING` / `GATE_AUDIT_CONTRACT_EXEMPT` 已无发射点） |
 
 **P1 机制面（全局严格）**
@@ -573,7 +573,7 @@
 - **`idle` 语义（用户澄清）：字面意义的「空闲态」**——成员当前无在跑动作，**不是崩溃态**；故 `idle → running` 是常规操作（**续跑 / 重派**的合法入口），不必先有「故障」。**注意（K3，2026-09-21）**：「返工」**不走状态机**（`review → running` 已去除）——返工 = gap-list + 新任务批次；`idle` 同时是进程重启的在途 lane 落位态（见下条）。
 - 进程重启后 in-flight 成员**自动落 `idle`**（`system.recovered`）；用 `batch_status` 核对后用 `member_set_status` 重派。
 - 过期/长程探针（**原 `lane_heartbeat` / `lane_longrun`，两工具已于 G3 B1 删除**）：`stalled` 仍用**事件**表达、**不改成员状态**；`candidate` 事件 + broadcast 语义保留，**只标记不改状态**——改由 `batch_status` / `log_export` 读其事件面。
-- **步骤级断点保全**：worker 每完成一子步骤即落盘可独立读取的进度快照（含 `step N/total` 与产物落点），**禁止攒批**；崩溃后由新 worker 读取快照**跳过已完成步骤**；保全**只做物理留存**，**不触发自动续跑**。
+- **步骤级断点保全**：留痕真源 = `worktree.checkpoint` 事件——worker 每完成一个 subtask 即一次 `lane_checkpoint(subtaskId)`（含 `step N/total` 与产物落点），**禁止攒批**；崩溃后由新 worker 读 `lane_checkpoint_status` **跳过已完成步骤**；`<lane>/progress/NN-<slug>.md` 为**可选人读补充**、不作判据；保全**只做物理留存**，**不触发自动续跑**。
   - **配套工具面（G-10 补名）**：`lane_checkpoint`（在 lane worktree 内 `git add -A && git commit`，无变更则 no-op；可带 `progress:{step,total}`——commit message 与 `worktree.checkpoint` 事件内嵌 `step N/total`）／`lane_checkpoint_status`（**只读**：从批次事件流读该 lane 的 checkpoint 历史与 latest 进度，**不依赖 git 调用**）——续跑前的唯一查询入口。
   - **防回生锚点（两处合并口径）**：`lane_checkpoint` 只做**物理保全**（worktree 内提交 + 断点指针），**不触发任何自动恢复**（守「不做续跑」红线：崩溃后**不自动拉起重跑**）；续跑前查 checkpoint 的**唯一查询入口** = `lane_checkpoint_status`——**禁**另立第二查询入口，**禁**让 checkpoint 事件触发自动重派。
 - Leader 直做产物用 `asset_claim` 复制归位进批次资产根。
@@ -686,7 +686,7 @@
 
 ### 14.5 超窗例外（原子任务）
 
-允许超 10M，但**三件套缺一不可**：① plan 产物写明**超窗理由 ＋ 预估 W**；② 派发时**附 longrun 豁免**（存档件 §三 的 0h）；③ 强制**分段 checkpoint**（每子步骤落 `<lane>/progress/NN-<slug>.md`）。
+允许超 10M，但**三件套缺一不可**：① plan 产物写明**超窗理由 ＋ 预估 W**；② 派发时**附 longrun 豁免**（存档件 §三 的 0h）；③ 强制**分段 checkpoint**（每完成一个 subtask 即 `lane_checkpoint(subtaskId)`；`<lane>/progress/NN-<slug>.md` 为可选人读补充）。
 
 ### 14.6 与 longrun 工具的衔接（现状：人工估算口径）
 

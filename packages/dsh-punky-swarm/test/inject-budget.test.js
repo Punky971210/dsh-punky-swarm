@@ -273,8 +273,15 @@ const GOLDEN_COMPOSE = Object.freeze({
   //   取法：`git show HEAD:./lib/engine/dispatch-taskpack.js:183` 已核 HEAD 为无定语的旧串，
   //   故 HEAD 上本件为绿、该红确属授权改动的必然传导。重采探针见
   //   `artifacts/punky-gate-fix/e6-suite-refreeze/probe/golden-refreeze.mjs`（只读，可复跑）。
-  bytes: 2543,
-  sha256: '9a0abb1663ae3799da4381f816e80f8db5fb1f13fe3c5adf3c48cbc6349f578d',
+  // 【2026-12-01 · 留痕真源口径改动】同步重冻（**冻结值同步，非放宽断言**）：
+  //   纪律 §0i 由「每完成一子步骤即落 `<lane>/progress/NN-<slug>.md`」改为「留痕真源 =
+  //   `worktree.checkpoint` 事件（每个 subtask 一次 `lane_checkpoint(subtaskId)`），progress 降为
+  //   可选人读补充」；`lib/engine/dispatch-taskpack.js` 的默认支与抑制支文案同步改写
+  //   ⇒ `composeWorkerPrompt` +107 B ⇒ bytes 2543 → 2650、sha256 随变；lines 仍 40（未增删行）。
+  //   取法：重采探针 `D:/AI_Workspace/DSH/DSH/tmp/probe-refreeze.mjs`（只读，连跑两次逐字相同）；
+  //   对照：改动前 HEAD 上该件为绿，故本红确属本次改动的必然传导。
+  bytes: 2650,
+  sha256: '69121dcc310dbad61df96ad1e6e125c0357cb791550d6efd77a99f157c0b0818',
   // 【TR-A-07 · 2026-11-30】`lines` **保留但不再参与断言**：原先唯一下游（:485 的行数断言）已删除，
   //   因为「行数已由 sha256 蕴含」（同 sha ⇒ 同字节 ⇒ 同行数）。字段留作采集出处与人工复核读数 ——
   //   删掉它会连带丢掉「黄金基线共 40 行」这一历史事实（本文件末尾的采集说明也以它为佐证）。

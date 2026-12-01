@@ -49,7 +49,11 @@ const BASELINE_HEAD = 'bf061aa';
 //   ⇒ `composeWorkerPrompt` +115 B ⇒ 1905 → 2020 B、sha256 随变（行数仍 21）。
 //   取法同上（`git show HEAD:./…:183` 已核 HEAD 为无定语旧串）；重采探针见
 //   `artifacts/punky-gate-fix/e6-suite-refreeze/probe/golden-refreeze.mjs`。
-const NEUTRAL_SHA256 = 'c011f1241fd50c8d5a6203cff508721ed238adc0759e79cef256bccf68612a75';
+// 【2026-12-01 · 留痕真源口径改动】同步重冻（**冻结值同步，非放宽断言**）：
+//   纪律 §0i 改为「留痕真源 = `worktree.checkpoint` 事件」，`dispatch-taskpack.js` 默认支文案随之改写
+//   ⇒ `composeWorkerPrompt` +107 B ⇒ 2020 → 2127 B、sha256 随变（行数仍 21）。
+//   取法：重采探针 `D:/AI_Workspace/DSH/DSH/tmp/probe-refreeze.mjs`（只读，连跑两次逐字相同）。
+const NEUTRAL_SHA256 = '0d237a673878e252ed4023c79121d477c214ed0cdfe4ca6c179ca1530424b638';
 
 // E-CK6 的「未声明」形态：`role: null`（不触 role 语料库，跨机稳定）、`preflight` 缺省（走警示行）、
 //   `checkpoints` / `resume` / `injectBudget` / `archContext` 皆缺省 ⇒ 正是判据要求的「未声明」。
@@ -113,7 +117,7 @@ test('E-CK6 不回归：未声明 `checkpoints` 且 `resume !== true` ⇒ prompt
   assert.equal(sha256(text), NEUTRAL_SHA256,
     '零回归基线（HEAD ' + BASELINE_HEAD + ' 改前实测）必须逐字符相等；'
     + '若不相等 ⇒ 条件段的空行/文本泄漏进了缺省路径');
-  assert.equal(Buffer.byteLength(text, 'utf8'), 2020, '字节数须与重冻后基线一致（2020 B；L-6 随 N-5 限定语 +115）');
+  assert.equal(Buffer.byteLength(text, 'utf8'), 2127, '字节数须与重冻后基线一致（2127 B；2026-12-01 留痕真源改动 +107）');
 });
 
 test('R-4 派发路径：`WavePlanTask.resume === true` ⇒ 引擎自派的任务包真带条款（另一侧无）', async () => {

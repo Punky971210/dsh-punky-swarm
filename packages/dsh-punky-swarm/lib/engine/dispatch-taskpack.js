@@ -288,12 +288,13 @@ export function composeWorkerPrompt({
   const writeTargets = [...new Set([...produce, ...outputs].filter((p) => typeof p === 'string' && p.trim().length > 0))];
   const singleArtifactWriteLane = singleArtifactWrite === true || (layer === 'audit' && writeTargets.length === 1);
   if (singleArtifactWriteLane) {
-    rule('**【progress 快照 · 本 lane = 单件写盘 lane】**写盘约束 = **只写声明的这一件产物**；');
-    L.push('   ⇒ 本任务包**自动抑制**「每完成一子步骤即落 progress 快照」一行（该纪律与本 lane 的**单件写盘约束直接冲突**，'
-      + '两条打架时**以更严者为准** = 单件约束）；');
-    L.push('   子步骤记录写进**该件产物正文**或**汇报**里，**不得**另开进度快照文件（多写一件即越界）。');
+    rule('**【留痕真源 · 本 lane = 单件写盘 lane】**写盘约束 = **只写声明的这一件产物**；');
+    L.push('   ⇒ 子步骤留痕仍走 `lane_checkpoint(subtaskId=<原声明 id>)`（落在事件面，不占写盘面，照常逐项核）；'
+      + '**不得**另开快照文件（多写一件即越界），子步骤记录写进**该件产物正文**或**汇报**里。');
   } else {
-    rule('**【progress 快照】**每完成一个子步骤即落 `<lane>/progress/NN-<slug>.md`（禁攒批；崩溃后新 worker 据此跳过已完成步骤）。');
+    rule('**【留痕真源】**每个 subtask 完成即一次 `lane_checkpoint(subtaskId=<原声明 id>)`（禁攒批；'
+      + '崩溃后新 worker 据 `lane_checkpoint_status` 跳过已完成步骤）。'
+      + '`<lane>/progress/NN-<slug>.md` 为**可选人读补充**，不作判据。');
   }
   if (leaderPromptBudget) {
     L.push('');

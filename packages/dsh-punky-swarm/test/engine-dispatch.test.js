@@ -113,7 +113,10 @@ test('P2b 任务包骨架 · plan 层：额外带「六标题齐备」纪律（�
 //   GR-12：exec/audit 报告的验收项编号以**判据源中承载 exec 验收项的那一章**为准，
 //          **不等于**该章 `## 验收标准` 内的**自检项**编号。
 //          章号与编号形态**随判据源自定**（如 §6 + `L-AC-1..N`，或 `V-1..V-28`）。
-//   GR-13：「单件写盘 lane」（写盘约束 = 只写一件）与纪律「每步落 progress 快照」**直接冲突** ⇒ 引擎自动抑制。
+//   GR-13：2026-12-01 起留痕真源 = `worktree.checkpoint` 事件（每个 subtask 一次
+//          `lane_checkpoint(subtaskId)`），`<lane>/progress/NN-*.md` 降为可选人读补充。
+//          「单件写盘 lane」（写盘约束 = 只写一件）与「另开快照文件」仍直接冲突 ⇒ 抑制支改为
+//          「留痕走事件面、不得另开文件」，两支不再互相打架。
 //   ⚠ 两条断言均为**可达构造**（规则缺失即变红，禁空转 —— 纪律 §15⑤）：
 //     GR-12 缺规则 ⇒ 四个要素键任一缺失即红；GR-13 缺分支 ⇒ 单件 lane 仍带默认 progress 行 ⇒ 反向断言红。
 //   ⚠ 2026-10-23：原断言编码「以判据源 §6 为准 / 照抄 §6 的编号」的**写死形态**，
@@ -133,26 +136,31 @@ test('P2c 任务包骨架 · GR-12：验收项编号口径以判据源承载验�
   }
 });
 
-test('P2d 任务包骨架 · GR-13 默认支：非单件写盘 lane 必须列 progress 快照行（纪律 §0i）', () => {
+test('P2d 任务包骨架 · GR-13 默认支：非单件写盘 lane 必须列留痕真源行（纪律 §0i）', () => {
   const p = composeWorkerPrompt({
     batchId: 'b-sw0', lane: 'e1', cmd: '实现 X', layer: 'exec', role: 'coder',
     produce: ['exec/e1/'], outputs: ['exec/e1/outputs/x.md'], // 写盘面 2 件 ⇒ 非单件
     firstLine: '[swarm-lane:b-sw0/e1#0123456789abcdef]',
   });
-  assert.ok(p.includes('progress/NN-<slug>.md'), '默认支须列 progress 快照行');
+  for (const k of ['留痕真源', 'lane_checkpoint(subtaskId', '可选人读补充']) {
+    assert.ok(p.includes(k), '默认支缺要素：' + k);
+  }
+  // 反向：旧口径（把 progress 快照写成纪律必需）不得回潮
+  assert.equal(p.includes('每完成一个子步骤即落'), false, '旧口径回潮：progress 快照再被写成必需');
   assert.equal(p.includes('单件写盘 lane'), false, '非单件 lane 不得走抑制支');
 });
 
-test('P2e 任务包骨架 · GR-13 抑制支：audit 层 + 声明写盘面恰一件 ⇒ 自动抑制 progress 行（冲突时从更严者）', () => {
+test('P2e 任务包骨架 · GR-13 抑制支：audit 层 + 声明写盘面恰一件 ⇒ 只写一件、留痕走事件面', () => {
   const single = composeWorkerPrompt({
     batchId: 'b-sw1', lane: 'a1', cmd: '聚合验收', layer: 'audit', role: 'supervisor',
     consume: ['plan/spec.md'], produce: ['audit/slim-summary.md'], outputs: ['audit/slim-summary.md'],
     firstLine: '[swarm-lane:b-sw1/a1#0123456789abcdef]', artifactsRoot: 'R:/artifacts/b-sw1',
   });
   assert.ok(single.includes('单件写盘 lane'), '须显式声明本 lane 为单件写盘 lane');
-  assert.ok(single.includes('自动抑制'), '须写明 progress 行被自动抑制');
+  assert.ok(single.includes('不得'), '须明确禁止另开快照文件');
+  assert.ok(single.includes('lane_checkpoint(subtaskId'), '留痕仍须走事件面（不得因单件而免留痕）');
   assert.equal(single.includes('progress/NN-<slug>.md'), false,
-    '抑制支不得再出现默认 progress 行（否则两条纪律仍在打架）');
+    '抑制支不得再列快照落盘路径（否则又在要求多写一件）');
   // 显式声明位（直调逃生阀）：exec 层亦可强制走抑制支
   const forced = composeWorkerPrompt({
     batchId: 'b-sw2', lane: 'e2', cmd: '单件产出', layer: 'exec', role: 'coder',
