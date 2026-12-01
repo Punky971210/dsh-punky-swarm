@@ -51,9 +51,11 @@ import { syncAssets } from '../lib/assets.js';
 
 const PKG_ROOT = fileURLToPath(new URL('../', import.meta.url));
 
-/** 团队技能指针目录（与判据源 §概述 三面映射 ③ 逐字一致）。 */
+/** 团队技能指针目录（与判据源 §概述 三面映射 ③ 逐字一致）。
+ *  【2026-12-01 团队技能收敛】`software-team` / `video-team` 的 SKILL.md 已并入 `punky-teams`
+ *  （伞技能 + references/teams 子技能）⇒ 两条退出清单，改由 `punky-teams` 承载。 */
 const SKILL_NAMES = [
-  'design-team', 'research-team', 'software-team', 'writing-team',
+  'punky-teams', 'design-team', 'research-team', 'writing-team',
 ];
 
 /** 上游聚合包名（面② 的载体；其 dependencies 自动带出另三件团队包，见取证④）。 */

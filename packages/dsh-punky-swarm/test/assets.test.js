@@ -41,19 +41,19 @@ function baseManifest(assets) {
 const ASSET_PRESET = { rel: 'presets/punky-preset', target: { root: 'preset', subpath: 'punky-preset' } };
 // 退役（2026-09-30 · 批 debt-cleanup-20260930）：原 `presets/engine-team` 条目已随**团队资产装配面整体退役**
 //   从两张表**双侧同删**（条目 10 → 9）⇒ 本文件不再持有该夹具常量，也不再为该落点建树/断言（否定式登记）。
-const ASSET_SOFTWARE = { rel: 'skills/software-team', target: { root: 'skill', subpath: 'software-team' } };
+const ASSET_PUNKY_TEAMS = { rel: 'skills/punky-teams', target: { root: 'skill', subpath: 'punky-teams' } };
 const ASSET_DESIGN = { rel: 'skills/design-team', target: { root: 'skill', subpath: 'design-team' } };
 // 【清单条目 11 → 10（2026-09-17）】原「团队装配资产说明」技能条目随该技能目录**整体退役**删除：
 //   其内容并入 `skills/software-team/SKILL.md` 的「装配资产（team-asset）说明与用途」章节，
 //   故本条不再登进 `asset-manifest.json` 与 `lib/assets.js` 的 DEFAULT_ASSETS（两处必须与源树同形）。
 const ASSET_RESEARCH = { rel: 'skills/research-team', target: { root: 'skill', subpath: 'research-team' } };
 const ASSET_WRITING = { rel: 'skills/writing-team', target: { root: 'skill', subpath: 'writing-team' } };
-// 【2026-10-23 · 批 punky-logfix-20261023/Q-24】`skills/video-team` 源树在仓却漏登记 ⇒ 用户机整支技能不可用；
-//   随 C 项与 `asset-manifest.json` / `lib/assets.js` 的 DEFAULT_ASSETS **同形同序补 1 条**（条目 9 → 10）。
-const ASSET_VIDEO = { rel: 'skills/video-team', target: { root: 'skill', subpath: 'video-team' } };
+/** 【2026-12-01 团队技能收敛】`skills/software-team` / `skills/video-team` 的 SKILL.md 已并入
+ *  `skills/punky-teams`（伞技能 + references/teams 子技能）⇒ 两条不在清单内（其 `references/roles`
+ *  源树仍在包内供角色解析，但不作为宿主技能同步）。`skills/video-team` 的旧登记注释见 git 历史。 */
 
 /** 清单条目集（与包内 `asset-manifest.json` **同序、同集**；集由 `manifestRelsOfPackage()` 现算，不写数字）。 */
-const ALL_ASSETS = [ASSET_PRESET, ASSET_SOFTWARE, ASSET_DESIGN, ASSET_RESEARCH, ASSET_WRITING, ASSET_VIDEO];
+const ALL_ASSETS = [ASSET_PRESET, ASSET_PUNKY_TEAMS, ASSET_DESIGN, ASSET_RESEARCH, ASSET_WRITING];
 
 /**
  * 清单真源（**包内** `asset-manifest.json`）的 `assets[].rel` 集合。
@@ -67,11 +67,10 @@ function manifestRelsOfPackage() {
 /** 落点冻结表（Q-2 枚举 + design-team / research-team / writing-team / video-team）：根枚举 → home 下相对段 → 该资产源树内的代表性文件。 */
 const ALL_TARGETS = [
   { asset: ASSET_PRESET, rel: ['.dsh', '.agent-presets', 'punky-preset'], file: 'preset.yml' },
-  { asset: ASSET_SOFTWARE, rel: ['.agents', 'skills', 'software-team'], file: 'SKILL.md' },
+  { asset: ASSET_PUNKY_TEAMS, rel: ['.agents', 'skills', 'punky-teams'], file: 'SKILL.md' },
   { asset: ASSET_DESIGN, rel: ['.agents', 'skills', 'design-team'], file: 'SKILL.md' },
   { asset: ASSET_RESEARCH, rel: ['.agents', 'skills', 'research-team'], file: 'SKILL.md' },
   { asset: ASSET_WRITING, rel: ['.agents', 'skills', 'writing-team'], file: 'SKILL.md' },
-  { asset: ASSET_VIDEO, rel: ['.agents', 'skills', 'video-team'], file: 'SKILL.md' },
 ];
 
 /** 全部清单条落点存在性断言（落点冻结 Q-2 + v3 自建手册三件 + research-team + writing-team + video-team）。 */

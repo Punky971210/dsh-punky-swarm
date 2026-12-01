@@ -54,7 +54,7 @@ const REAL_HOME = os.userInfo().homedir;
 
 /** 团队技能指针目录（与判据源 §概述 三面映射 ③ 逐字一致）。 */
 const SKILL_NAMES = [
-  'design-team', 'research-team', 'software-team', 'writing-team',
+  'punky-teams', 'design-team', 'research-team', 'writing-team',
 ];
 
 const sha = (buf) => crypto.createHash('sha256').update(buf).digest('hex');

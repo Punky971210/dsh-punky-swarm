@@ -8,29 +8,24 @@
       "target": { "root": "preset", "subpath": "punky-preset" }
     },
     {
-      "rel": "skills/software-team",
-      "note": "软件工程团队技能（运行期唯一可加载面，真源）",
-      "target": { "root": "skill", "subpath": "software-team" }
+      "rel": "skills/punky-teams",
+      "note": "团队技能总入口（唯一同宿主安装的团队技能）：选队路由 + Leader 必做四件 + 产物与验收约定；五队分工在 references/teams/<team>.md（software / video / research 已就绪，design / writing 待重写）",
+      "target": { "root": "skill", "subpath": "punky-teams" }
     },
     {
       "rel": "skills/design-team",
-      "note": "设计团队技能（运行期唯一可加载面，真源）",
+      "note": "设计团队技能（待重写为 punky-teams 子技能；现为旧结构，角色语料 references/roles/ 供引擎解析）",
       "target": { "root": "skill", "subpath": "design-team" }
     },
     {
       "rel": "skills/research-team",
-      "note": "调研团队技能（三层角色 research-planner / researcher / research-auditor 的职责与产物契约；装配面已退役，本技能只写用途、职责与纪律）",
+      "note": "调研团队技能（punky-teams 已有 references/teams/research-team.md 子技能；旧技能暂留待该队收口时删除）",
       "target": { "root": "skill", "subpath": "research-team" }
     },
     {
       "rel": "skills/writing-team",
-      "note": "写作团队技能（三层 writing-planner/drafter·polisher·publisher/writing-auditor；含论证型审核分线四角色 theory-mapper/logic-auditor/structure-auditor/evidence-auditor，定义见 references/roles/；装配面已退役）",
+      "note": "写作团队技能（待重写为 punky-teams 子技能；角色语料 references/roles/ 供引擎解析）",
       "target": { "root": "skill", "subpath": "writing-team" }
-    },
-    {
-      "rel": "skills/video-team",
-      "note": "视频制作团队技能（三层 7 角色 coordinator·designer / producer·captioner·motion-designer·audio-engineer / supervisor 的职责与产物契约；装配面已退役，本技能只写用途、职责与纪律）",
-      "target": { "root": "skill", "subpath": "video-team" }
     }
   ]
 }

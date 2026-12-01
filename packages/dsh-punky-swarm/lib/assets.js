@@ -34,11 +34,10 @@ const TARGET_ROOTS = {
 /** 内置默认资产表（清单不可用时的降级表；落点与冻结值逐字等价）。 */
 const DEFAULT_ASSETS = [
   { rel: 'presets/punky-preset', target: { root: 'preset', subpath: 'punky-preset' } },
-  { rel: 'skills/software-team', target: { root: 'skill', subpath: 'software-team' } },
+  { rel: 'skills/punky-teams', target: { root: 'skill', subpath: 'punky-teams' } },
   { rel: 'skills/design-team', target: { root: 'skill', subpath: 'design-team' } },
   { rel: 'skills/research-team', target: { root: 'skill', subpath: 'research-team' } },
   { rel: 'skills/writing-team', target: { root: 'skill', subpath: 'writing-team' } },
-  { rel: 'skills/video-team', target: { root: 'skill', subpath: 'video-team' } },
 ]
 
 /** 包根目录（lib/assets.js -> 包根）。 */
