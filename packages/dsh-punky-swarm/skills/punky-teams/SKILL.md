@@ -28,7 +28,7 @@ tags: ["team", "分工", "交付"]
 | **video-team** | 出片：分镜 / 配音 / 动效 / 字幕 / 合成 | `references/teams/video-team.md` | 就绪 |
 | design-team | 设计规格 / 配方 / 视觉资产工作流 | `references/teams/design-team.md` | 待重写（现读 `skills/design-team/SKILL.md`） |
 | writing-team | 长文 / 论稿 / 改稿 / 审校 | `references/teams/writing-team.md` | 待重写（现读 `skills/writing-team/SKILL.md`） |
-| research-team | 调研 / 取证 / 来源分级 / 覆盖矩阵 | `references/teams/research-team.md` | 待重写（现读 `skills/research-team/SKILL.md`） |
+| research-team | 调研 / 取证 / 来源分级 / 覆盖矩阵 | `references/teams/research-team.md` | 就绪 |
 
 > 一个任务只用一支团队；串行跨队时**分两次建批**，不在一批里混两队。
 
