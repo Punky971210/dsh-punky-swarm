@@ -8,7 +8,7 @@ description: |
   引擎不再解析任何团队资产，**现行装配 = 引擎基线 ＋ 成员槽位 ＋ 指引**。
   本技能只写用途、职责与纪律（不承载、也不指向装配数据）。
   能力层指向本机既有调研技能池（加载名 = 宿主 SKILL.md frontmatter 的 name）：
-  spec-writing / decision-mapping / tech-benchmark-planning / ara-compiler /
+  speclang / decision-mapping / tech-benchmark-planning / ara-compiler /
   ara-research-manager / citation-evaluator / arxiv-translator / ara-rigor-reviewer。
   当需要确定调研团队某角色"是谁/能做什么/不能做什么/成功标准/输出格式"，
   或需要按调研链路产出可核查的调研产物时加载本技能。
@@ -47,9 +47,6 @@ triggers:
 | plan | `research-planner` | 界定问题与**调研判据**（问题清单、来源分级 A/B/C、覆盖矩阵、停止条件），牵头 plan 层 | `plan/plan-researcher-spec.md`（含 `## 验收标准` / `## 约束`）+ `plan/task-tree.json` |
 | exec | `researcher` | 执行调研：**来源可核、逐条溯源**（每条结论带出处与获取方式），不杜撰 | `exec/research-report.md`（含引用清单）+ `exec/evidence.json` |
 | audit | `research-auditor` | **独立核实**：抽查 ≥3 条引用可复现、标记无法核实的结论、给 gap-list；只读不改，牵头 audit 层 | `audit/source-verification.md` + `audit/gap-list.json` |
-
-> 三个角色名均不在引擎基础角色集内，故在团队资产里全部按自定义（扩展）角色声明，并由该资产的
-> `plan_leads` / `audit_leads` 认可 `research-planner` / `research-auditor` 承担对应层的牵头（逐字取值见资产，本文件不复制）。
 
 ## 产物契约（三层，沿用引擎既有目录约定，不新增产物类型）
 
@@ -97,7 +94,7 @@ triggers:
 | worker 收工自检 | 产物落点与门禁要求（产物契约 + 交接件） |
 | 排查「角色缺操作手册」 | 技能映射的读端位置与当前取值 |
 
-> **不做判档**：难度（A/B/C）由 Leader 用 `assign_check({difficulty, rationale, scope:'full'})` 主动写入；本技能不判档、不替代 `wave_plan` 门禁。
+> **难度不写**：由 Leader 用 `assign_check({ difficulty, rationale, scope: 'full' })` 现场评，判据见包内 `presets/punky-preset/references/discipline.md` §0。
 
 ## 三层门禁（Tier3 · 引擎强制）
 
@@ -116,14 +113,13 @@ triggers:
 - **lane id 纪律**：须逐字等于资产 `branches[].id`，否则链推进落 `no-lane-for-step`。
 - **交接顺序**：产出后**先 `handoff_submit`、再发 `settle-request`**（顺序反了 auto-settle 判 `GATE_HANDOFF_MISSING` 并使批暂停）——**仅当 `gates.handoff.entry` 开启（runtime `gates.handoff.*` 或 env `PSWARM_HANDOFF_GATE`）时拦截**。
 - **exec ↔ plan 依赖（**三道门**）**：**exec 分支之间无 `deps`**（可高并发并行、lane 数不限），但**每个 exec lane 必须消费 plan 产物**——由引擎在建批期强制：`flows.exec.consumes_required_per_lane: ["plan/"]`（**逐 lane**，任一 exec lane 缺该前缀 ⇒ 拒建批 `GATE_EXEC_INPUT_MISSING`）＋ `flows.exec.consumes_required: ["plan/"]`（**批级**覆盖）；另 `GATE_ORPHAN_PRODUCT` 保证 plan 产物不被孤儿化（plan 层硬拒），entry 门 `GATE_ENTRY_MISSING` 保证声明的 consume **逐个在场**后才派发。⇒ **exec 形态自由（无 deps），但与 plan 的依赖是硬门禁**；lane 间真实依赖由建批 `tasks[].deps` 声明。
-- **通信**：`swarm_report` 回 Leader；`swarm_cc` 抄送 Leader（**只写元数据**，不复制正文；原 `mailbox_send` 传递通道已于 G3 B1 删除）。
-- **进度**：每完成一子步骤落 `<lane>/progress/NN-<slug>.md`（**lane 域**，勿落层域）。
+- **通信**：`swarm_report` 回 Leader；`swarm_cc` 抄送 Leader（**只写元数据**，不复制正文）。
+- **进度**：每个 subtask 完成即一次 `lane_checkpoint({ batchId, laneId, message, subtaskId })`（**禁攒批**；`progress/NN-*.md` 为可选人读补充，lane 域，勿落层域）。
 - **长程**：longrun 豁免由 Leader **派发时附带**，成员不得自改。
 - **止轮与收口**：需止住自动推进用 `batch_control(pause)`（非终态、可逆）；**先了结成员态（`member_settle`）→ 再迁相位到终态**（写成员态属 C 档动作）。
 
 ## 边界
 
 - 本技能**不承载装配数据**：装配面**已整体退役**（2026-09-27 裁决 ＋ 批 `retire-team-chain-20260927` 清尾，**进退役锁**）⇒ **无资产可为准**；**现行装配面 = 引擎基线 ＋ 成员槽位 ＋ 指引**，本文件只写**用途、职责边界与契约**。
-- **不替代引擎门禁**：文中「须/必须」若落在**非运行期判据**上（`flows.exec.contract` = 未接线声明；`chain.needHuman`、`flows.*.progress_contract` = **已退役、声明即拒**），视为约定而非门禁行为。
 - 只声明**本团队**角色与技能；跨团队引用只作指针，不复制他队角色定义。
 - 不新增产物类型：只用引擎既有 `plan/` `exec/` `audit/` 前缀。

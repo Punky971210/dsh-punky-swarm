@@ -70,7 +70,7 @@ discipline_refs: [C-17, C-18, C-19, C-20, C-21, C-22]
 ### 产物契约
 - 音频文件（配音 / BGM / SFX，写域内）
 - `exec/<name>-audio.md`（上表三段齐备）
-- 进度快照 `exec/progress/NN-<slug>.md`（每完成一个子步骤即落，**禁攒批**）
+- 留痕：每个 subtask 一次 `lane_checkpoint(subtaskId)`（**禁攒批**；进度快照为可选人读补充）
 - 全部落**批次产物根**；落盘只用 `write` / `edit`；行数用 `count("\n")`
 
 ## 授权与工具面（注入用）

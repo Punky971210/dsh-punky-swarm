@@ -56,10 +56,10 @@
 
 ## 测试阶段
 
-### SP-06：Spec 驱动测试（非 Manager 驱动）
+### SP-06：Spec 驱动测试（非逐条下达驱动）
 
-- **描述**：Tester 收到任务后自主读取 spec.md 的 Acceptance Criteria 构建测试集，不等待 Manager 逐条下达。
-- **复用建议**：减少 Manager 的沟通开销，Tester 的测试更全面（spec 覆盖度更高）。
+- **描述**：Tester 收到任务后自主读取 spec.md 的 Acceptance Criteria 构建测试集，不等待 Leader 逐条下达。
+- **复用建议**：减少 Leader 的沟通开销，Tester 的测试更全面（spec 覆盖度更高）。
 - **OpenViking 语义**：`mcp__openviking__remember` 提交本条（标签 `type=history` / `importance=4`，成功模式）
 
 ### SP-07：每次打回记录失败模式
@@ -108,7 +108,7 @@
     { "role": "user", "content": "SP-03 单子模块逐个迭代（type=history, importance=3）：每子模块独立过设计排期→细拆→执行→验收→复盘全链路，不并行处理多个子模块设计。" },
     { "role": "user", "content": "SP-04 API 粒度细拆（type=history, importance=3）：Coordinator 先按 spec.md API 定义将 Coder 任务细拆到单个 API 级别（task-tree.json，按需声明才产出），Designer 再消费产出任务包。" },
     { "role": "user", "content": "SP-05 Coder 自检后交付+exec 两段式（type=history, importance=3）：Coder 最小自检通过后交付；exec 拆 exec-work（tester ∥ coder，deps 均为空）与 exec-review（reviewer 独立跑测试），不串行直链。" },
-    { "role": "user", "content": "SP-06 Spec 驱动测试（type=history, importance=4）：Tester 自主读取 spec.md Acceptance Criteria 构建测试集，不等待 Manager 逐条下达。" },
+    { "role": "user", "content": "SP-06 Spec 驱动测试（type=history, importance=4）：Tester 自主读取 spec.md Acceptance Criteria 构建测试集，不等待 Leader 逐条下达。" },
     { "role": "user", "content": "SP-07 每次打回记录失败模式（type=history, importance=4）：打回时附带失败模式标签，为 Leader 复盘积累结构化失败数据。" },
     { "role": "user", "content": "SP-08 打回时附带 MUST-FIX 清单（type=history, importance=3）：Reviewer 打回 REWORK 时输出结构化 MUST-FIX 清单（编号/预期行为/严重级别）。" },
     { "role": "user", "content": "SP-09 复盘必读 6 类产出物（type=history, importance=4）：复盘逐个读取 Leader 决策包/Designer 四件套/Coder 代码/Tester 报告/Reviewer 裁定/Supervisor 验收报告。" },

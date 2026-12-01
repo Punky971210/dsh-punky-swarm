@@ -72,7 +72,7 @@ discipline_refs: [C-05, C-06, C-09, C-10, C-11, C-12]
 ### 产物契约
 - 场次 HTML（写域内，self-contained）
 - `exec/<name>-impl.md`（上表四段齐备）
-- 进度快照 `exec/progress/NN-<slug>.md`（每完成一个子步骤即落，**禁攒批**）
+- 留痕：每个 subtask 一次 `lane_checkpoint(subtaskId)`（**禁攒批**；进度快照为可选人读补充）
 - 落盘只用 `write` / `edit`；行数用 `count("\n")`
 
 ## 授权与工具面（注入用）

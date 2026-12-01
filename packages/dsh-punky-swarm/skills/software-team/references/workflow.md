@@ -85,7 +85,7 @@ wave4: [audit-pair / accept：验收 + 对账]
 | 模板（references/templates/） | 产出物 | 产物类型 | layer / 目录 | 产出角色 | consume 归属 |
 |---|---|---|---|---|---|
 | leader-decision-pack.md | leader-decision-pack.md（粗拆决策包） | plan（任务层产物） | plan/ | Leader（人工对接 + grill 后） | Coordinator（细拆输入） |
-| plan-template.md | plan.md（四件套之一） | plan（排期） | plan/ | Designer（spec-writing） | Coder/Tester/Reviewer（spec 参照） |
+| plan-template.md | plan.md（四件套之一） | plan（排期） | plan/ | Designer（speclang） | Coder/Tester/Reviewer（spec 参照） |
 | call-chain-matrix-template.md | spec.md 的「调用链矩阵」章节（CH-*） | spec（执行规范） | plan/ | Designer（四件套组装时填充） | Coder/Tester（实现/测试依据） |
 | endpoint-behavior-template.md | spec.md 的「端点行为」章节（EP-*） | spec（执行规范） | plan/ | Designer（四件套组装时填充） | Coder/Tester（实现/测试依据） |
 | success-pattern-seeds.md | OpenViking 记忆（type=history/decision，SP-01~10 种子） | retrospective（复盘） | audit/ | Leader（复盘落库，非文件产物） | 记忆沉淀（后续批次检索复用） |
@@ -99,8 +99,8 @@ wave4: [audit-pair / accept：验收 + 对账]
 |---|---|
 | dp1 分配判定（ready→空闲实例） | Entry Gate（consume 齐备才派发）+ assign_check（A/B/C） |
 | dp2 完成确认（产出完整性） | Exit Gate（outputs/produce 落盘才 merged）；exec 层产物可含独立行 `gate: <命令>`（行首锚定，可多行顺序执行）→ merged 前置确定性执行、exit 0 通过（失败拒 merged 留 review；声明 needHuman 则转人工闸） |
-| dp3 审查路由（REWORK/PASS） | review 状态 + member_settle（返工 review→running 保留）；audit 层产物可含独立行 `needHuman: true` → merged 须带 `human:<裁决人>:<时间>:<结论>` 证据（缺则 GATE_NEEDHUMAN_PENDING） |
-| dp4 验收判定（gap-list 对账） | Complete Gate（audit 验收完成才 complete） |
+| 审查路由（REWORK/PASS） | review 状态 + member_settle（返工 review→running 保留）；audit 层产物可含独立行 `needHuman: true` → merged 须带 `human:<裁决人>:<时间>:<结论>` 证据（缺则 GATE_NEEDHUMAN_PENDING） |
+| 验收判定（gap-list 对账） | Complete Gate（audit 验收完成才 complete） |
 
 ## 五、职责分工要点
 

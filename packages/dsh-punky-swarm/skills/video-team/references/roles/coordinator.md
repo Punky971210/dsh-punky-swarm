@@ -66,7 +66,7 @@ discipline_refs: [C-01, C-05, C-06]
 
 ### 产物契约
 - `plan/<name>-recon.md`（上表三节齐备）
-- 进度快照 `plan/progress/NN-<slug>.md`（每完成一个子步骤即落，禁攒批）
+- 留痕：每个 subtask 一次 `lane_checkpoint(subtaskId)`（**禁攒批**；进度快照为可选人读补充）
 - 全部落**批次产物根**（`artifacts/<batchId>/`），**不落工作区根**；落盘只用 `write` / `edit`（行数用 `count("\n")`）。
 
 ## 授权与工具面（注入用）

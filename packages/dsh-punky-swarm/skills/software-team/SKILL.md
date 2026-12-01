@@ -3,8 +3,8 @@ name: software-team
 description: |
   软件工程团队模版（引擎的**下游指引**，不作为引擎组件使用）：三层 6 角色
   （plan coordinator·designer / exec coder·tester·reviewer / audit supervisor）
-  的职责边界、产物契约、任务包规格（按 spec-writing）、回报与交接通道，
-  以及 team 成员的管理面（官方工具，不用 member_*）。
+  的职责边界、产物契约、任务包规格（按 speclang）、回报与交接通道，
+  以及 team 成员的管理面（官方工具）与 lane 账本（`member_set_status` / `member_settle`）。
   吞吐分层：coordinator/designer/reviewer/supervisor = 低~中吞吐；coder/tester = 高吞吐且可池化（同类型多实例），Leader 按吞吐分配。
   当需要确定软件团队某角色"是谁/能做什么/不能做什么/成功标准/输出格式"，
   或需要按该团队的三层链路交付可核查的改动时加载本技能。
@@ -23,7 +23,6 @@ triggers:
 # software-team · 软件工程团队模版
 
 > **定位**：本文件是**模版**（引擎的**下游指引**），**不作为引擎组件**使用。
-> **不依赖 `team-asset.yml`**：同目录若仍存在该文件，属待清理面。
 
 ---
 
@@ -35,7 +34,7 @@ triggers:
 2. **定 roster**：按层定名册 —— plan（`coordinator-*` / `designer-*`）· exec（`coder-*` / `tester-*` / `reviewer-*`）· audit（`supervisor-*`）；**不限席**；席位不足时**合规复用**（复用须登记 + lane 记录注明实际执行者，见 §二 池化条目）。**记忆沉淀与复盘归档由 Leader 承接**（原 `doc-manager` 席位已弃用）。
 3. **逐个拉起席位（先取件 → 再拼装）**：**先调 `role_guide({ role })` 取件**，把返回的 `guide` 三段（`## 你的职责` / `## 你被授权决定` / `## 交付要求`）**原样拼进 `prompt`**（即 `spawn_teammate` 的 `prompt`）—— 引擎侧**同源单点**，**禁手抄**；随后 `spawn_teammate({ name, description, prompt })` —— **逐个**建 **durable 席位**（**不是**一次性 subagent）。
 4. **人工直派同样先取件**：不经 `spawn_teammate`、由 Leader **自写任务包**时（`lane_dispatch` 取回 `firstLine` 后自写首行），**同样先调 `role_guide({ role })` 取件**，把三段**落进任务包**正文，**禁手抄** —— 两条派发路径共用同一取件口，产出与引擎自派任务包**逐字同源**。
-5. **写黑板 `wave_plan`**：复用既有 `batch` / `wave_plan`（**不新黑板**）；`tasks[].roster` 写成员名作**声明**；难度档在**引擎层写 `D`**（team 通道档；引擎枚举 `A|B|C|D`——D 与 C **同属建批档、同受建批门禁**，既有以 `C` 声明的批次仍兼容）。
+5. **写黑板 `wave_plan`**：复用既有 `batch` / `wave_plan`（**不新黑板**）；`tasks[].roster` 写成员名作**声明**；难度不写：由 Leader 用 `assign_check` 现场评（判据见包内 `presets/punky-preset/references/discipline.md` §0）。
 6. **派活**：`send_message(target=<成员名>, message=…)` —— **派活与唤醒的唯一正式通道**。
 7. **入边交接**：上游出件后 `handoff_submit(from, to, artifacts, assertions)`（**成员自交**，Leader 可代交）⇒ 下游 `handoff_view` 报 `READY` 才开工。
 8. **lane 进度与终态**：`member_set_status`（进度）→ `member_set_status(review)` → **`member_settle(merged|failed|conflict|skipped)`**；**audit 席位必须显式 settle**（不 settle ⇒ 批永久挂 `running`）。
@@ -107,9 +106,9 @@ audit └ supervisor ──── 全量验收（逐条核对）+ 漂移评判 +
 
 ---
 
-## 三、任务包规格（**按 `spec-writing` 写**）
+## 三、任务包规格（**按 `speclang` 写**）
 
-`designer` 出包**必须遵循 `spec-writing` 的规格**，最小结构：
+`designer` 出包**必须遵循 `speclang` 的规格**，最小结构：
 
 | 段 | 内容 | 硬性 |
 |---|---|---|
@@ -292,7 +291,7 @@ audit └ supervisor ──── 全量验收（逐条核对）+ 漂移评判 +
 
 1. **读批**：`batch_status({ batchId, session: '<批次归属 session 键>' })` —— **不带 `session` 会 `batch not found`**；
 2. **各自照包开工，互不等待**：coder 做实现，tester 写测试套件；
-3. **每完成一子步骤**即落 `exec/progress/NN-<slug>.md`（**禁止攒批**）；
+3. **每个 subtask 完成即一次** `lane_checkpoint({ batchId, laneId, message, subtaskId })`（**禁攒批**；`progress/NN-*.md` 为可选人读补充）；
 4. ⚠ **落盘只用 `write`/`edit`** —— 本机 `pwsh` 写盘会被护栏拒（报 L3 拒绝）；
 5. **自证**：每条结论配**原始回显**（不转述、不美化、**未验证就写「未验证」**）；
 6. `handoff_submit` ⇒ **双写回报**（见 §五）。

@@ -44,7 +44,7 @@ graph TD
 |:----|------|------|------|
 | ① | 开启任务 + 人工粗拆（grill 质询 + 细节对接） | Leader | `leader-decision-pack.md` + 场次清单（plan/） |
 | ② | 场次摸底（约束 / 依赖与风险 / 写域矩阵） | Coordinator | `plan/<name>-recon.md`（plan/） |
-| ③ | 逐线出包（场次规格 + 单场任务包，**按 `spec-writing` 写**） | Designer | `plan/<name>-spec.md` + `plan/<name>-taskpack-<n>.md`（plan/） |
+| ③ | 逐线出包（场次规格 + 单场任务包，**按 `speclang` 写**） | Designer | `plan/<name>-spec.md` + `plan/<name>-taskpack-<n>.md`（plan/） |
 | ④ | 派活（**唯一真推送 = `send_message`**） | Leader | 成员任务包（首行含角色取件） |
 | ⑤ | 场次实现（**`exec-work` 步 · 四角色同 wave 并行、deps 为空 ⇒ 互不依赖**） | producer / captioner / motion-designer / audio-engineer | 场次产物（exec/）+ `exec/<name>-<面>.md` |
 | ⑥ | 入边交接（上游 `handoff_submit` ⇒ 下游 `handoff_view` 报 `READY` 才开工） | 上游 lane | 交接入边（`batch.handoffs`） |
@@ -97,10 +97,10 @@ wave3: [audit：supervisor 逐条对账 + 独立复现 + gap-list + 复盘归档
 |---|---|
 | dp1 分配判定（ready→空闲实例） | **Entry Gate**（consume 齐备才派发）+ `assign_check`（A/B/C/D 档）；exec 层 lane 需 consume 齐备 |
 | dp2 完成确认（产物完整性） | **Exit Gate**（outputs/produce 落盘才 merged）；exec 层产物可含独立行 `gate: <命令>`（行首锚定）⇒ merged 前置确定性执行、exit 0 通过 |
-| dp3 审查路由（通过 / 返工） | `review` 状态 + `member_settle`；audit 层产物可含独立行 `needHuman: true` ⇒ merged 须带 `human:<裁决人>:<时间>:<结论>` 证据 |
-| dp4 验收判定（gap-list 对账） | **Complete Gate**（audit 验收完成才 `complete`）；**audit 席位不自动结算 ⇒ 必须显式 `member_settle`**，否则批永久挂 `running` |
+| 审查路由（通过 / 返工） | `review` 状态 + `member_settle`；audit 层产物可含独立行 `needHuman: true` ⇒ merged 须带 `human:<裁决人>:<时间>:<结论>` 证据 |
+| 验收判定（gap-list 对账） | **Complete Gate**（audit 验收完成才 `complete`）；**audit 席位不自动结算 ⇒ 必须显式 `member_settle`**，否则批永久挂 `running` |
 
-> **本域的硬化项补充**（video 特有，落在 dp2/dp4）：
+> **本域的硬化项补充**（video 特有，落在 plan 与 audit 两处）：
 > - **帧级自查**：帧内元素的遮盖 / 层级 / 错位须逐帧可判；**采样密度必须写明**（**计数不可跨采样密度比较**，判据主体是相交对的**身份集合**而非总数）。
 > - **气口处置**：按**呼吸组**识别、**整组压缩**；**判据未成立时只报不裁**，并产出**逐组**人工审核包。
 > - **素材许可登记**：DoD 必含项——每个素材有一行许可（自产 / 授权 / 公有领域 / 生成式产出）；**未确权的素材不得进入交付**。

@@ -3,8 +3,8 @@ name: video-team
 description: |
   视频制作团队模版（引擎的**下游指引**，不作为引擎组件使用）：三层 7 角色
   （plan coordinator·designer / exec producer·captioner·motion-designer·audio-engineer / audit supervisor）
-  的职责边界、产物契约、任务包规格（按 spec-writing）、回报与交接通道，
-  以及 team 成员的管理面（官方工具，不用 member_*）。
+  的职责边界、产物契约、任务包规格（按 speclang）、回报与交接通道，
+  以及 team 成员的管理面（官方工具）与 lane 账本（`member_set_status` / `member_settle`）。
   吞吐分层：coordinator/designer/supervisor = 低~中吞吐；producer/captioner/motion-designer/audio-engineer = 高吞吐且可池化（同类型多实例），Leader 按吞吐分配。
   当需要确定视频团队某角色"是谁/能做什么/不能做什么/成功标准/输出格式"，
   或需要按该团队的三层链路交付可核查的场次产物与成片时加载本技能。
@@ -37,7 +37,7 @@ triggers:
 2. **定 roster**：按层定名册 —— plan（`coordinator-*` / `designer-*`）· exec（`producer-*` / `captioner-*` / `motion-designer-*` / `audio-engineer-*`）· audit（`supervisor-*`）；**七个角色，无第八个**；席位不足时**合规复用**（复用须登记 + lane 记录注明实际执行者，见 §二 池化条目）。
 3. **逐个拉起席位（先取件 → 再拼装）**：**先调 `role_guide({ role })` 取件**，把返回的 `guide` 三段（`## 你的职责` / `## 你被授权决定` / `## 交付要求`）**原样拼进 `prompt`**（即 `spawn_teammate` 的 `prompt`）—— 引擎侧**同源单点**，**禁手抄**；随后 `spawn_teammate({ name, description, prompt })` —— **逐个**建 **durable 席位**（**不是**一次性 subagent）。
 4. **人工直派同样先取件**：不经 `spawn_teammate`、由 Leader **自写任务包**时（`lane_dispatch` 取回 `firstLine` 后自写首行），**同样先调 `role_guide({ role })` 取件**，把三段**落进任务包**正文，**禁手抄** —— 两条派发路径共用同一取件口，产出与引擎自派**逐字同源**。
-5. **写黑板 `wave_plan`**：复用既有 `batch` / `wave_plan`（**不新黑板**）；`tasks[].roster` 写成员名作**声明**；难度档在**引擎层写 `D`**（team 通道档；引擎枚举 `A|B|C|D`——D 与 C **同属建批档、同受建批门禁**，历史以 `C` 声明者仍兼容）。
+5. **写黑板 `wave_plan`**：复用既有 `batch` / `wave_plan`（**不新黑板**）；`tasks[].roster` 写成员名作**声明**；难度不写：由 Leader 用 `assign_check` 现场评（判据见包内 `presets/punky-preset/references/discipline.md` §0）。
 6. **派活**：`send_message(target=<成员名>, message=…)` —— **派活与唤醒的唯一正式通道**。
 7. **入边交接**：上游出件后 `handoff_submit(from, to, artifacts, assertions)`（**成员自交**，Leader 可代交）⇒ 下游 `handoff_view` 报 `READY` 才开工。
 8. **lane 进度与终态**：`member_set_status`（进度）→ `member_set_status(review)` → **`member_settle(merged|failed|conflict|skipped)`**；**audit 席位必须显式 settle**（不 settle ⇒ 批永久挂 `running`）。
@@ -111,7 +111,7 @@ audit ┌ supervisor ─────── 全量验收（逐条核对 + 独立�
 | 层 | 角色 | 吞吐 | 干什么 | 产物契约 |
 |---|---|---|---|---|
 | **plan** | **`coordinator`** | 低 | **场次拆线与写域划线者**：只读侦察（现状、素材盘点、**消费方契约摸底**：目标平台/容器的编码与时长约束）+ **拆线**（切出场次线，**逐线判定写域**）+ 定**渲染纪律**（分段渲染：每场 standalone → 合成）+ 标依赖 DAG | `plan/<name>-recon.md`（含 `## 约束清单` / `## 依赖与风险` / `## 写域矩阵`） |
-| | **`designer`** | 中 | **场次规格与单场任务包产出者**：① 场次规格（分镜/时间轴/素材清单/字幕口径）② **单场任务包**（每场一份独立 spec，按 `spec-writing` 最小结构）；每包给【**预算行**】+【**验收标准**】+【**约束**】**串行提交，提交即启动下游** | `plan/<name>-spec.md` + `plan/<name>-taskpack-<n>.md` |
+| | **`designer`** | 中 | **场次规格与单场任务包产出者**：① 场次规格（分镜/时间轴/素材清单/字幕口径）② **单场任务包**（每场一份独立 spec，按 `speclang` 最小结构）；每包给【**预算行**】+【**验收标准**】+【**约束**】**串行提交，提交即启动下游** | `plan/<name>-spec.md` + `plan/<name>-taskpack-<n>.md` |
 | **exec** | **`producer`** | **高·池化** | **单场可视产物实现者**（一个写域 = 一场）：照包产**一个 standalone HTML**（自包含、可独立渲染/截图）；消费 `hyperframes-core` 合成契约与 `general-video`/`slideshow` 场次形态；用 `comfyui-use` Layer A 配方产素材图；用 `frame-occlusion-audit` 自查 | 场次 HTML（写域内）+ `exec/<name>-impl.md` |
 | | **`captioner`** | **高·池化** | **字幕与气口口径执行者**：产字幕（`embedded-captions`）；按 `voice-breath-trim` 的**呼吸组**口径标气口；产**逐段人工审核包** | 字幕文件（写域内）+ `exec/<name>-captions.md` |
 | | **`motion-designer`** | **高·池化** | **动效与动画实现者**：按 `motion-graphics` 的**原子动效规则**实现动效（`hyperframes` 族提供动效运行时与适配器）；动效**用子合成**组织；产出**动效规格**（时长、缓动、触发） | 动效产出（写域内）+ `exec/<name>-motion.md` |
@@ -138,9 +138,9 @@ audit ┌ supervisor ─────── 全量验收（逐条核对 + 独立�
 
 ---
 
-## 三、任务包规格（**按 `spec-writing` 写**）
+## 三、任务包规格（**按 `speclang` 写**）
 
-`designer` 出包**必须遵循 `spec-writing` 的规格**，最小结构 **8 段**：
+`designer` 出包**必须遵循 `speclang` 的规格**，最小结构 **8 段**：
 
 | 段 | 内容 | 硬性 |
 |---|---|---|
@@ -196,7 +196,7 @@ audit ┌ supervisor ─────── 全量验收（逐条核对 + 独立�
 
 1. **读批**：`batch_status({ batchId, session: '<批次归属 session 键>' })` —— **不带 `session` 会 `batch not found`**；
 2. **各自照包开工，互不等待**：`producer` 做场次可视产物；`captioner` 做字幕与气口；`motion-designer` 做动效；`audio-engineer` 做配音与音频；
-3. **每完成一子步骤**即落 `exec/progress/NN-<slug>.md`（**禁止攒批**）；
+3. **每个 subtask 完成即一次** `lane_checkpoint({ batchId, laneId, message, subtaskId })`（**禁攒批**；`progress/NN-*.md` 为可选人读补充）；
 4. ⚠ **落盘只用 `write`/`edit`** —— 本机 `pwsh` 写盘会被 L3 护栏拒（`L3-W01`）；
 5. **自证**：每条结论配**原始回显**（不转述、不美化、**未验证就写「未验证」**）；
 6. `handoff_submit` ⇒ **双写回报**（见 §五）。

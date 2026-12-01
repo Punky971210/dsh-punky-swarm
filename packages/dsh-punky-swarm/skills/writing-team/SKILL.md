@@ -11,7 +11,7 @@ description: |
   引擎不再解析任何团队资产，**现行装配 = 引擎基线 ＋ 成员槽位 ＋ 指引**。
   本技能只写用途、职责与纪律（不承载、也不指向装配数据）。
   能力层指向本机既有写作技能池（加载名 = 宿主 SKILL.md frontmatter 的 name）：
-  spec-writing / writing-trio / wechat-writing-style / humanizer / lieflat-less-ai-tone /
+  speclang / writing-trio / wechat-writing-style / humanizer / lieflat-less-ai-tone /
   revision-patterns / baoyu-markdown-to-html / event-authenticity-check。
   当需要确定写作团队某角色"是谁/能做什么/不能做什么/成功标准/输出格式"，
   或需要按写作链路产出可交付稿件（成稿 / 改稿 / 排版交付）时加载本技能。
@@ -65,7 +65,7 @@ triggers:
 | exec | `drafter` | 按规格成稿 | `exec/draft.md` |
 | exec | `polisher` | 修订 / 去 AI 痕 / 密度压缩（逐处改动与依据留痕） | `exec/polish-report.md` |
 | audit | `writing-auditor` | 判据对照审稿（结构完整、风格一致、事实与引用可核、AI 痕清单命中）；**只读不改稿**，牵头 audit 层 | `audit/editorial-review.md` + `audit/gap-list.json` |
-| **Leader**（最后交付） | `publisher` | 排版与交付（如公众号 HTML）——**由 Leader 在交接后执行**，**不占团队链步** | `exec/publish/<platform>.html` + `exec/delivery-report.md` |
+| **Leader**（最后交付） | `publisher` | 排版与交付（如公众号 HTML）——**由 Leader 在交接后执行**，**不占团队 lane** | `exec/publish/<platform>.html` + `exec/delivery-report.md` |
 
 ## 论证型稿件审核分线（4 角色，可选启用）
 
@@ -85,10 +85,6 @@ triggers:
 - `theory-mapper` 只出判据，**不审稿、不成稿**；三条 audit 线**只读核查**，缺陷走报告与新批次 exec 承接，均**不自行改稿**。
 - 分层口径单一：概念家族的分层（层数与各层判定条件）由 `theory-mapper` 定义一次，structure-auditor 与 evidence-auditor **沿用同一套**，不得各立一套。
 - 角色名不在引擎基础角色集内 ⇒ 用作 lane `role` 时会有 `GATE_ROLE_INVALID` **告警**（非拒态，D-1 已裁决接受），建批期可按需忽略；但**角色定义文件必须在场**，否则派发被 `GATE_ROLE_UNRESOLVED` 拒。
-
-> 五个角色名均不在引擎基础角色集内，故在团队资产里全部按自定义（扩展）角色声明，并由该资产的
-> `plan_leads` / `audit_leads` 认可 `writing-planner` / `writing-auditor` 承担对应层的牵头
-> （逐字取值见资产，本文件不复制）。
 
 ## 三层职责与产物契约
 
@@ -119,15 +115,15 @@ triggers:
 
 ### 最后交付（**Leader 执行**）— `publisher`
 
-- **归属（2026-09-18 用户裁决）**：发布/排版交付等**最后交付步骤改由 Leader 执行**（同 design-team 的生产口径）⇒ **不在团队链步内、不派 lane**；`publisher` 仍保留在资产 `layers.exec.roles`（能力声明与技能映射）。
+- **归属（2026-09-18 用户裁决）**：发布/排版交付等**最后交付步骤改由 Leader 执行**（同 design-team 的生产口径）⇒ **不在团队 lane 内、不派 lane**；`publisher` 仍作为能力声明保留（技能映射）。
 - **职责**：排版与交付（如公众号 HTML）——把审稿通过的成稿按目标平台排版成型并交付（含交付记录）。
-- **进料**：Leader 在**团队链收口后**接手——链形态 `plan → exec-draft → exec-polish → audit-pair → accept`（`pair_with: "exec-polish"` ⇒ audit 恰 1 条配对 lane）；交付前须已取到 `audit/editorial-review.md` + `audit/gap-list.json`（缺则不进入交付）。
+- **进料**：Leader 在**团队 lane 收口后**接手——形态 `plan lane → exec-draft lane → exec-polish lane → audit lane`；交付前须已取到 `audit/editorial-review.md` + `audit/gap-list.json`（缺则不进入交付）。
 - **产物**：`exec/publish/<platform>.html` ＋ `exec/delivery-report.md`。
 - **权限边界**：不改稿件正文与写作规格（要改回 drafting/polishing）；排版只做形式加工，不夹带未审内容。
 
 ## 定位边界（不做什么）
 
-- 本团队**团队链**只做写作与审稿：plan 定写作规格 → exec 成稿 → exec 修订 → audit 审稿；**最后交付（排版/发布）由 Leader 在交接后执行**（不占链步）。
+- 本团队 lane **只做写作与审稿**：plan 定写作规格 → exec 成稿 → exec 修订 → audit 审稿；**最后交付（排版/发布）由 Leader 在交接后执行**（不占团队 lane）。
 - **不承担调研**（选题的来源核查与外部资料取证归 `research-team`）；本团队只做「事实与引用可核」的**审稿核对**，不做外部取证。
 - **不承担视觉底图**（图像/海报底图/版式素材归 `design-team` 的能力层）。
 - 不新增产物类型：产物目录只用引擎既有 `plan/` `exec/` `audit/` 前缀。
@@ -136,10 +132,10 @@ triggers:
 
 | 时机 | 加载面 |
 |---|---|
-| plan 层产规格 | `writing-planner` 加载 `spec-writing` / `writing-trio` / `wechat-writing-style`（定规格与结构骨架） |
+| plan 层产规格 | `writing-planner` 加载 `speclang` / `writing-trio` / `wechat-writing-style`（定规格与结构骨架） |
 | exec 层按规格写作 | `drafter` 加载 `writing-trio` / `wechat-writing-style`（成稿）；`polisher` 加载 `humanizer` / `lieflat-less-ai-tone` / `revision-patterns` / `writing-trio`（修订） |
 | audit 层按验收信号核对 | `writing-auditor` 加载 `humanizer`（判据对照 + AI 痕清单命中） |
-| 最后交付（**Leader 执行**） | `publisher` 能力层：`baoyu-markdown-to-html`（Markdown → 平台 HTML 排版）；**不占团队链步** |
+| 最后交付（**Leader 执行**） | `publisher` 能力层：`baoyu-markdown-to-html`（Markdown → 平台 HTML 排版）；**不占团队 lane** |
 
 > 触发词见 frontmatter `triggers`：说「写作 / 成稿 / 改稿 / 去 AI 味 / 排版交付」等即命中本团队装配面。
 
@@ -165,7 +161,7 @@ triggers:
 | worker 收工自检 | 产物落点与门禁要求（产物契约 + 交接件） |
 | 排查「角色缺操作手册」 | 技能映射的读端位置与当前取值 |
 
-> **不做判档**：难度（A/B/C）由 Leader 用 `assign_check({difficulty, rationale, scope:'full'})` 主动写入；本技能不判档、不替代 `wave_plan` 门禁。
+> **难度不写**：由 Leader 用 `assign_check({ difficulty, rationale, scope: 'full' })` 现场评，判据见包内 `presets/punky-preset/references/discipline.md` §0。
 
 ## 三层门禁（Tier3 · 引擎强制）
 
@@ -184,6 +180,6 @@ triggers:
 - **lane id 纪律**：须逐字等于资产 `branches[].id`，否则链推进落 `no-lane-for-step`。
 - **交接顺序**：产出后**先 `handoff_submit`、再发 `settle-request`**（顺序反了 auto-settle 判 `GATE_HANDOFF_MISSING` 并使批暂停）——**仅当 `gates.handoff.entry` 开启（runtime `gates.handoff.*` 或 env `PSWARM_HANDOFF_GATE`）时拦截**。
 - **exec ↔ plan 依赖（**三道门**）**：**exec 分支之间无 `deps`**（可高并发并行、lane 数不限），但**每个 exec lane 必须消费 plan 产物**——由引擎在建批期强制：`flows.exec.consumes_required_per_lane: ["plan/"]`（**逐 lane**，任一 exec lane 缺该前缀 ⇒ 拒建批 `GATE_EXEC_INPUT_MISSING`）＋ `flows.exec.consumes_required: ["plan/"]`（**批级**覆盖）；另 `GATE_ORPHAN_PRODUCT` 保证 plan 产物不被孤儿化（plan 层硬拒），entry 门 `GATE_ENTRY_MISSING` 保证声明的 consume **逐个在场**后才派发。⇒ **exec 形态自由（无 deps），但与 plan 的依赖是硬门禁**；lane 间真实依赖由建批 `tasks[].deps` 声明。
-- **通信**：`swarm_report` 回 Leader；`swarm_cc` 抄送 Leader（**只写元数据**，不复制正文；原 `mailbox_send` 传递通道已于 G3 B1 删除）。
-- **进度**：每完成一子步骤落 `<lane>/progress/NN-<slug>.md`（**lane 域**，勿落层域）。
+- **通信**：`swarm_report` 回 Leader；`swarm_cc` 抄送 Leader（**只写元数据**，不复制正文）。
+- **进度**：每个 subtask 完成即一次 `lane_checkpoint({ batchId, laneId, message, subtaskId })`（**禁攒批**；`progress/NN-*.md` 为可选人读补充，lane 域，勿落层域）。
 - **止轮与收口**：需止住自动推进用 `batch_control(pause)`（非终态、可逆）；**先了结成员态（`member_settle`）→ 再迁相位到终态**（写成员态属 C 档动作）。

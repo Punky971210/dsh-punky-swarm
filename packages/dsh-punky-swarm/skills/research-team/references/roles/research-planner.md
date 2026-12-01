@@ -29,7 +29,7 @@ acceptance_hints:
 tools:
   allow: [read, glob, grep, write, edit, skill]
   deny_derived: false
-skills: [research-team, spec-writing]
+skills: [research-team, speclang]
 discipline_refs: [0c, 9, 14]
 ---
 

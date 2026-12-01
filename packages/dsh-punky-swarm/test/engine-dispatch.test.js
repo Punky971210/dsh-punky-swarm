@@ -462,10 +462,11 @@ const ROLE_FIXTURE = {
   skills: ['spec-writing'],
   tools: { allow: ['read', 'write'], deny_derived: true },
 };
-// 语料夹具（十件）。`doc-manager` 在此**只作存量兼容语料**被解析覆盖：它已从发布面（AIP agentCatalog）
-//   移除，但角色存根 `skills/software-team/references/roles/doc-manager.md` 与 VALID_ROLES / BUILTIN_ROLES
-//   均保留（见 spec K-1 / out_of_scope）⇒ 该席仍可解析，本夹具的语料覆盖面不因发布面收窄而失效。
-const ROLE_IDS = ['coder', 'coordinator', 'designer', 'doc-manager', 'reviewer', 'supervisor', 'tester',
+// 语料夹具（九件）。**2026-12-01 起 `doc-manager` 语料已删除**（团队面弃用该席位，记忆沉淀与复盘归档
+//   由 Leader 承接）⇒ 本夹具不再覆盖它。引擎常量 `VALID_ROLES` / `BUILTIN_ROLES` 仍保留该名作
+//   **存量批兼容名**（口径见 `test/roster-self-held.test.js`），与「语料是否存在」是两件事，不冲突。
+//   ⇒ RO-12 的四个分母（17 / 41 / 9 / 11）随九件语料同步重定，判定形态不变。
+const ROLE_IDS = ['coder', 'coordinator', 'designer', 'reviewer', 'supervisor', 'tester',
   'research-planner', 'researcher', 'research-auditor'];
 // 「引擎治理面」= worker 必备的回报 / 交接 / 检查点 / 状态读面（deny 掉任一件即功能自毁）。
 // 【S1 · AC-18 件1】**派生**：定义体**零手写工具名**（三处 filter 谓词 ＋ 权限维 `SUITE_DENY_TOOLS`）。
@@ -546,7 +547,7 @@ test('AC-18 件3：GOVERNANCE_FACES 派生结果 ≡ 冻结基准（集合相等
     'GOVERNANCE_FACES 派生结果必须 ≡ 冻结基准（双向相等；禁过滤后再比）');
 });
 
-test('RO-3 反向断言：十件 role 的反推集 ∩ 引擎治理面 = ∅（worker 回报/交接面不可被 deny）', () => {
+test('RO-3 反向断言：九件 role 的反推集 ∩ 引擎治理面 = ∅（worker 回报/交接面不可被 deny）', () => {
   const all = [...new Set(ROLE_IDS.flatMap((id) => deriveDenyTools(resolveRoleRef(id).tools.allow)))];
   // 【恢复 · TR-B-05】原删除理由（「邻近 :504 的更强断言已覆盖同一职能」）**是错的**：`:504` 在另一个用例（`RO-1`，断任务包
   //   裸标题行数），与本行的 `all = deriveDenyTools(...)` 无任何关系 ⇒ 删掉后 `clash` 在反推集被搬空时判空集 ⇒ 整条 RO-3 空转。
@@ -560,7 +561,7 @@ test('RO-3 反向断言：十件 role 的反推集 ∩ 引擎治理面 = ∅（w
   assert.deepEqual(vocab.filter((t) => GOVERNANCE_FACES.includes(t)), [], '工具词汇表 ∩ 治理面 = ∅');
 });
 
-test('RO-4 语料可达：十件 role 逐件解析出 title/responsibilities/deliverables/tools.allow', () => {
+test('RO-4 语料可达：九件 role 逐件解析出 title/responsibilities/deliverables/tools.allow', () => {
   let n = 0;
   for (const id of ROLE_IDS) {
     const d = resolveRoleRef(id);
@@ -658,7 +659,7 @@ test('RO-10 L-AC-2：无 deliverables 的 role 文件不判缺、不抛、裸标
     'R-2：deliverables ∧ skills ∧ hints 三者皆空 ⇒ 回退占位（零静默）');
 });
 
-test('RO-11 L-AC-3/L-AC-4：十件 role 交付要求段零路径（j1..j4）＋ 零空反引号（j5）', () => {
+test('RO-11 L-AC-3/L-AC-4：九件 role 交付要求段零路径（j1..j4）＋ 零空反引号（j5）', () => {
   const agg = { j1: 0, j2: 0, j3: 0, j4: 0, j5: 0 };
   for (const id of ROLE_IDS) {
     const d = resolveRoleRef(id);
@@ -668,11 +669,11 @@ test('RO-11 L-AC-3/L-AC-4：十件 role 交付要求段零路径（j1..j4）＋ 
     const n = pathNoiseOf(sec);
     for (const k of Object.keys(agg)) agg[k] += n[k];
   }
-  // 判据源 L-AC-3 分母 = 10 件合计**出现次数**（等价于 40 个布尔读数全 0）
+  // 判据源 L-AC-3 分母 = 9 件合计**出现次数**（等价于 36 个布尔读数全 0；2026-12-01 随 doc-manager 语料删除由 10 件改 9 件）
   assert.deepEqual(agg, { j1: 0, j2: 0, j3: 0, j4: 0, j5: 0 }, 'R-2a/R-2b：段内路径噪声与空反引号合计须为 0');
 });
 
-test('RO-12 L-AC-5/L-AC-6：三要素齐备（形态 ≥18 ＋ must_contain 43/43 ＋ 规格指向 10/10）＋ skills 12/12', () => {
+test('RO-12 L-AC-5/L-AC-6：三要素齐备（形态 ≥17 ＋ must_contain 41/41 ＋ 规格指向 9/9）＋ skills 11/11', () => {
   let formLines = 0, specLines = 0, mustTotal = 0, mustHit = 0, skillTotal = 0, skillHit = 0;
   for (const id of ROLE_IDS) {
     const d = resolveRoleRef(id);
@@ -686,11 +687,14 @@ test('RO-12 L-AC-5/L-AC-6：三要素齐备（形态 ≥18 ＋ must_contain 43/4
     }
     for (const s of (d.skills ?? [])) { skillTotal++; if (sec.includes('`' + s + '`')) skillHit++; }
   }
-  assert.ok(formLines >= 18, 'R-3(a)：形态行 ≥ 18，实得 ' + formLines);
-  assert.equal(mustTotal, 43, 'R-3(b) 分母：10 件 must_contain 合计 43 条');
+  // 【2026-12-01 · 随 doc-manager 语料删除重定分母】九件语料实测：formLines 17 / must 41 / spec 9 / skill 11。
+  //   四个**分母**照旧写死（不改成派生式，否则「少一条 must_contain」这类退化就抓不到）；
+  //   重采探针：`D:/AI_Workspace/DSH/DSH/tmp/probe-ro12.mjs`（只读，逐件读数与合计一并打印）。
+  assert.equal(formLines, 17, 'R-3(a)：九件形态行合计 17（旧 18，含 doc-manager 的 1 行）');
+  assert.equal(mustTotal, 41, 'R-3(b) 分母：九件 must_contain 合计 41 条');
   assert.equal(mustHit, mustTotal, 'R-3(b)：必含结构逐条命中 ' + mustHit + '/' + mustTotal);
-  assert.equal(specLines, 10, 'R-3(c)：规格指向行 10/10（每件恰 1 行）');
-  assert.equal(skillTotal, 12, 'R-4a 分母：10 件 skills 合计 12 条');
+  assert.equal(specLines, 9, 'R-3(c)：规格指向行 9/9（每件恰 1 行）');
+  assert.equal(skillTotal, 11, 'R-4a 分母：九件 skills 合计 11 条');
   assert.equal(skillHit, skillTotal, 'R-4a：skills 逐条命中 ' + skillHit + '/' + skillTotal);
 });
 
