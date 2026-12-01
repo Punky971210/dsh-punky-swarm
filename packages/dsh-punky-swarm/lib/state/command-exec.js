@@ -24,9 +24,9 @@ import { fileURLToPath } from 'node:url';
 // `maskQuoted` 同源，禁止在本地另立同名常量）。
 import { stripStreamMerges, segmentCommands, QUOTE_MASK, maskQuoted, headToken } from '../shell-text.js';
 // 写告示表定义单点在 `lib/shell-text.js`：此处按**原符号名**别名引用（别名即该 `Set` 实例）。
-// 【2026-11-11 两表独立】本侧取**窄表** `WRITE_HEADS_COMMAND_GATE`（8 项，语义 = 「是否破坏性写操作」）；
-//   工具面取**宽表** `WRITE_HEADS_FILE_BAN`（44 项，语义 = 「这条命令是否会写盘」）。
-//   两表**禁合并**：本面刻意窄于工具面，合并会把 8 项拉到 44 项、混淆语义域（见 shell-text.js ④ 段头注）。
+// 【2026-11-11 两表独立】本侧取**窄表** `WRITE_HEADS_COMMAND_GATE`（13 项，语义 = 「是否破坏性写操作」）；
+//   工具面取**宽表** `WRITE_HEADS_FILE_BAN`（45 项，语义 = 「这条命令是否会写盘」）。
+//   两表**禁合并**：本面刻意窄于工具面，合并会把 13 项拉到 45 项、混淆语义域（见 shell-text.js ④ 段头注）。
 import { WRITE_HEADS_COMMAND_GATE as WRITE_HEADS, WRITE_CMDLET_RE_COMMAND_GATE as WRITE_CMDLET_RE } from '../shell-text.js';
 
 // B-04：Windows `.cmd/.bat` 的同步进程树守卫入口（职责与退出码契约见该文件头注释）。
@@ -77,7 +77,11 @@ function forbiddenReFromEnv() {
 const WRITE_REDIRECT_RE = /(?<![=\-])>>?/;
 
 const WRITE_OUTFILE_RE = /(?<![\w-])-outfile\b/i;
-const WRITE_FIND_EXEC_RE = /(?<![\w-])-exec(?:dir)?\b/i;
+// `find` 的写侧：B01 起扩 `-delete` / `-fdelete`（原只 `-exec/-execdir`）。
+//   为什么**不把 `find` 放进窄表 head 集合**：head 判法只看段首 token，`find . -name x`（纯只读检索）
+//   与 `find . -delete`（破坏性删）段首同为 `find` ⇒ 入表即把只读用法一并误拦。故只做**参数感知**判定：
+//   仅当命令里出现写旗标才拦（与工具面 `lib/guard/tool-ban.js#FIND_WRITE_RE` 同口径）。
+const WRITE_FIND_EXEC_RE = /(?<![\w-])-(?:exec|execdir|delete|fdelete)\b/i;
 
 function matchWritePath(command) {
   const masked = maskQuoted(stripStreamMerges(command));
@@ -88,7 +92,7 @@ function matchWritePath(command) {
   if (WRITE_REDIRECT_RE.test(text)) return '含重定向（> / >>）';
   if (WRITE_CMDLET_RE.test(text)) return '含写文件 cmdlet';
   if (WRITE_OUTFILE_RE.test(text)) return '含落盘参数 -OutFile';
-  if (WRITE_FIND_EXEC_RE.test(text)) return '含 find -exec 写侧';
+  if (WRITE_FIND_EXEC_RE.test(text)) return '含 find 的写侧动作（-exec / -execdir / -delete / -fdelete）';
   for (const seg of segmentCommands(text)) {
     const s = seg.trim();
     if (s.length === 0) continue;

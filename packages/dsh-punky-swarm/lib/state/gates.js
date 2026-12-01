@@ -88,6 +88,9 @@ import { buildAcceptanceCoverage } from './gates/acceptance-coverage.js';
 //   `state/store/member.js` 的 G2 插点承担（与 entry / targets / checkpoints / settle-output 同款契约）。
 import { buildOwns } from './gates/owns.js';
 import { declaredKindOf, emptyReasonOf, substantiveContentOf } from './gates/presence.js';
+// 【B04 · 产物正文读取单点】收敛后本文件只保留 1 处「读产物正文」，其余 9 处同域读取在
+//   `gates/{detect,plan-contract,acceptance-coverage,entry,reason-vocabulary}.js`（同一封装，判据见该文件头）。
+import { readArtifactText } from './gates/artifact-read.js';
 // 【RQ-8 / N-06 · env 阀单点】门禁环境阀的唯一读点（`lib/state/gates/env-gate.js`）。
 //   收敛前 `process.env.GATE_*` 散在 3 个 builder（command / status / targets）共 5 处 ⇒ 无法审计
 //   「有几处在看环境」。收敛后**只**经 `gateEnv()` 取判定投影；优先级与理由见该文件头注释。
@@ -275,12 +278,8 @@ export function presenceJudge(input = {}) {
         } // O-4.2：0 字节一律判 missing
         let text = typeof input.content === 'string' ? input.content : null;
         if (text === null) {
-            try {
-                text = fs.readFileSync(abs, 'utf8');
-            }
-            catch {
-                text = null;
-            }
+            const read = readArtifactText(abs);
+            text = read.ok ? read.text : null;
         }
         if (text === null) {
             problems.push(decl + ' unreadable');

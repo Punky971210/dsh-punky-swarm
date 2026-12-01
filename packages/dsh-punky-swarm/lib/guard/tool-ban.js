@@ -17,9 +17,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import { TOOL_BAN_BEHAVIORS } from '../governance/config.js';
 import { segmentCommands, stripStreamMerges, ASSIGN_RE, maskQuoted, headToken } from '../shell-text.js';
 // 写告示表定义单点在 `lib/shell-text.js`：此处按**原符号名**别名引用（别名即该 `Set` 实例）。
-// 【2026-11-11 两表独立】本侧取**宽表** `WRITE_HEADS_FILE_BAN`（44 项，语义 = 「这条命令是否会写盘」）；
-//   命令 gate 侧取**窄表** `WRITE_HEADS_COMMAND_GATE`（8 项，语义 = 「是否破坏性写操作」）。
-//   两表**禁合并**：语义域不同，合并会把 gate 面从 8 项拉到 44 项、混淆分域（见 shell-text.js ④ 段头注）。
+// 【2026-11-11 两表独立；2026-12-01 批 punky-slim-boundary-20261201 / B01 订正计数】
+//   本侧取**宽表** `WRITE_HEADS_FILE_BAN`（45 项，语义 = 「这条命令是否会写盘」）；
+//   命令 gate 侧取**窄表** `WRITE_HEADS_COMMAND_GATE`（13 项，语义 = 「是否破坏性写操作」）。
+//   两表**禁合并**：语义域不同，合并会把 gate 面从 13 项拉到 45 项、混淆分域（见 shell-text.js ④ 段头注）。
 import { WRITE_HEADS_FILE_BAN as WRITE_HEADS, WRITE_CMDLET_RE_FILE_BAN as WRITE_CMDLET_RE } from '../shell-text.js';
 // ── 已知边界（⑤-2 · 2026-11-09 裁决乙「只消重复、词表不动」+ 解释器内联写不做启发式）────────
 //   本判定的语义 = **「这条命令是不是在写文件」**（窄），与 `lib/tools/readonly.js` 的
@@ -198,7 +199,8 @@ export function commandArgsOf(toolName, args) {
 //   实际却是**任意写通道** —— 子进程里的 `fs` 写不进 shell 文本判定面（`GLOBAL_WRITE` 只看文本），
 //   于是写路径护栏的「会话域限制」（成员写仓被拒）被一条 `node x.mjs` 整片绕过。
 //   修法三条都不许动（各有既有结构锁挡着，动了必红）：
-//     · **不入 44 项宽表** `WRITE_HEADS_FILE_BAN`（`test/command-exec.test.js` 把表宽冻结为 44 项）；
+//     · **不入宽表** `WRITE_HEADS_FILE_BAN`（2026-12-01 B01 起为 45 项；`test/command-exec.test.js`
+//       已由「表宽冻结」改为「既有项逐项在场的 ⊆ 判据 + 新增项逐个在场」，故合法新增不红）；
 //     · **不新增 behavior 值**（`test/governance-toolban.test.js` F-5 / `test/preset-rules.test.js` P-1b
 //       与 `test/p2-single-point.test.js` 把 behavior 集合与 `node -e` 判定钉死）；
 //     · **不动 `matchToolBan` 的 `entry.tool !== name` 匹配语义**（F-4 结构锁）。
@@ -375,7 +377,7 @@ export function judgeFileWriteCommand(command) {
         if (head.length > 0 && WRITE_HEADS.has(head)) {
             return { hit: true, reason: '段首为写文件命令: ' + head, segment: seg.trim() };
         }
-        // 词法收紧（本批 §一·1.1）：44 项宽表不动，另起一条**段级**判据判「解释器执行脚本」。
+        // 词法收紧（本批 §一·1.1）：宽表既有 44 项不动（B01 另增 `shred` 1 项，共 45），另起一条**段级**判据判「解释器执行脚本」。
         // 顺序放在段首写命令判定之后：两表不相交（`node` 不在宽表），此序只为不改变既有命中理由文案。
         const interpreter = judgeInterpreterScript(s);
         if (interpreter.hit) {

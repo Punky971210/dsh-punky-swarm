@@ -181,7 +181,6 @@ test('T-1/AC-3 旧文件（无 __rev）仍可写：undefined → 1 → 2，全�
     lanes: { x: 'pending' },
     chains: {},
     handoffs: {},
-    archived: false,
     events: [{ ts: now, type: 'batch.created', batchId: 'b-legacy', sessionId: S }],
     createdAt: now,
     updatedAt: now,
@@ -285,51 +284,10 @@ test('T-1/AC-6 既有投影零污染：wave_plan 与 batch_status 回显不含 _
   assert.equal(diskRev(root, 'b-proj', P), 1, '建批落盘仍带 __rev=1');
 });
 
-// ── 归档写面归一（原 D-2 残余已修：归档改经 commitBatch）────────────────────────────
-// 【2026-10-22 更新】本用例原断言「归档绕过 CAS」——那是对**缺陷**的钉桩。D-2 已由 Leader 直做收尾：
-//   `createArchive(root, { commitBatch })` 注入 + 两处批次 JSON 写点改经 `commitBatch`。
-//   现改为**正向判据**：归档必须推进 rev 且必须经过 commitBatch；并保留结构面反向断言（不得再直写）。
-//   回退风险：若有人把注入去掉，①②必红；若有人改回 atomicWrite 直写，③的结构面断言必红。
-test('T-1 归档写面已归一：归档推进 rev 且经 commitBatch（原 D-2 残余已收）', () => {
-  const root = tempRoot('f3-rev-archive-');
-  const A = 'sess-f3-archive';
-  const batchId = 'b-arch';
-  let commitCalls = 0;
-  const store = createStore(root, { revRaceHook: () => { commitCalls += 1; } });
-  seedArtifacts(root, A, batchId, ['x']);
-  store.createBatch(A, { batchId, wavePlan: planOf(batchId, threeTierTasks(['x'])), phase: 'running' });
-  store.appendEvent(A, batchId, 'probe.before-archive', {});
-
-  const revBefore = diskRev(root, batchId, A);
-  const callsBefore = commitCalls;
-  assert.equal(revBefore, 2, '建批 1 + 一次写入 ⇒ 2');
-
-  // 直接调归档（不经 setPhase 钩子，便于单独观测「归档写」这一动作本身）
-  const manifest = store.archive.archiveBatch(A, batchId);
-  assert.equal(manifest.batchId, batchId);
-  const afterArchive = readDisk(root, batchId, A);
-
-  // ① 归档事实落地
-  assert.equal(afterArchive.archived, true, '归档必须置 archived:true（单向标记）');
-  assert.equal(fs.existsSync(path.join(root, 'sessions', A, 'archive', batchId)), true, '归档目录必须在场');
-  // ② rev **必须推进**（归档是批次 JSON 的写面 ⇒ 必须参与 rev 递增，否则并发下可 rev 回退）
-  assert.equal(afterArchive.__rev, revBefore + 1, '归档写必须推进 rev（经 commitBatch ⇒ CAS 生效）');
-  // ③ 归档**必须经 commitBatch**（hook 计数增 1）⇒ 参与 CAS 比对
-  assert.equal(commitCalls, callsBefore + 1, '归档写必须经过 commitBatch（参与 CAS 比对）');
-
-  // ── 结构面（源码文本）断言：已按用户 2026-11-16 已裁规则清除（2026-11-29 · TA-F07）──────
-  // 【结案登记】原两处读 `lib/state/archive.js` 源码文本的断言已删除：
-  //   ① `assert.ok(archiveSrc.includes('commitBatch'))`（「归档须接线 commitBatch」）
-  //   ② `assert.equal((archiveSrc.match(/atomicWrite\(batchFileOf\(/g) ?? []).length, 1, …)`
-  //      （「atomicWrite 直写只允许 1 处」）
-  // 等价行为面**就在上面两行**，且是同一批次的同一事实：
-  //   · :316 `afterArchive.__rev === revBefore + 1` —— 归档写**确实推进了 rev**；
-  //   · :318 `commitCalls === callsBefore + 1` —— 归档写**确实经过注入的 commitBatch**。
-  //   `commitBatch` 是**注入面**：只要归档路径绕过它去直写 `atomicWrite`，rev 就不会被 CAS 逻辑
-  //   推进、hook 计数也不会 +1 ⇒ ① ② 两条要防的「某处改回直写」在上两行**必红**，
-  //   源码文本计数因此不提供任何额外保护（且它对「换个变量名/多一层包装」还会假红）。
-  //   ⚠ V2b 两侧读数（改文本不红 / 抽掉 commitBatch 注入 ⇒ 上两行必红）见 `exec/workset-d.md`。
-});
+// ── 【批 `punky-slim-boundary-20261201` · lane `e5-b03`】原「T-1 归档写面已归一」用例随归档机制
+//   退役整条删除（原 = 5 行沿革 + 8 行断言：归档目录在场 / 单向标记 / rev 必推进 / 必经 commitBatch）。
+//   删除理由：被观测的能力（complete 后自动归档写面）已不存在 ⇒ 无替代断言面；rev 与 commitBatch 的
+//   通用判据由本文件其余用例（CAS 冲突 / 回写在场 / 两次 commit 不自冲突）继续在役。
 
 // ── 反证：CAS 退化 / 回写缺失 ⇒ 上述判据必须变红（临时副本，仓库零改动）──────────
 const CAS_COMPARE = '    if (actual !== expected) throw batchVersionConflictOf(batchId, expected, actual);';

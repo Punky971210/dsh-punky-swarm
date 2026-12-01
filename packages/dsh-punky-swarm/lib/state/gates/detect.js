@@ -16,8 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 import { findTask } from '../task-utils.js';
 import * as EVT from '../event-types.js';
-import fs from 'node:fs';
 import { resolveArtifactIn } from '../batch-paths.js';
+import { readArtifactText, PRE_STAT } from './artifact-read.js';
 export function taskOf(batch, lane) {
     return findTask(batch, lane);
 }
@@ -54,19 +54,12 @@ export function detectNeedHuman(artifactsDir, producePaths) {
             unreadable.push(p);
             continue;
         }
-        let content;
-        try {
-            const st = fs.statSync(abs);
-            if (st.isDirectory() || st.size === 0) {
-                unreadable.push(p);
-                continue;
-            }
-            content = fs.readFileSync(abs, 'utf8');
-        }
-        catch {
+        const read = readArtifactText(abs, { preStat: PRE_STAT.DIR_OR_EMPTY });
+        if (!read.ok) {
             unreadable.push(p);
             continue;
         }
+        const content = read.text;
         if (/^needHuman:\s*true$/m.test(content))
             return { declared: true, path: p, unreadable };
     }
@@ -96,16 +89,10 @@ export function detectGate(artifactsDir, paths) {
         catch {
             continue;
         }
-        let content;
-        try {
-            const st = fs.statSync(abs);
-            if (st.isDirectory() || st.size === 0)
-                continue;
-            content = fs.readFileSync(abs, 'utf8');
-        }
-        catch {
+        const read = readArtifactText(abs, { preStat: PRE_STAT.DIR_OR_EMPTY });
+        if (!read.ok)
             continue;
-        }
+        const content = read.text;
         GATE_LINE_RE.lastIndex = 0;
         let m;
         while ((m = GATE_LINE_RE.exec(content)) !== null) {
@@ -133,16 +120,10 @@ export function detectGateOff(artifactsDir, paths) {
         catch {
             continue;
         }
-        let content;
-        try {
-            const st = fs.statSync(abs);
-            if (st.isDirectory() || st.size === 0)
-                continue;
-            content = fs.readFileSync(abs, 'utf8');
-        }
-        catch {
+        const read = readArtifactText(abs, { preStat: PRE_STAT.DIR_OR_EMPTY });
+        if (!read.ok)
             continue;
-        }
+        const content = read.text;
         if (GATE_OFF_LINE_RE.test(content))
             return { declared: true, path: p };
     }
@@ -167,16 +148,10 @@ export function detectScriptAnchors(artifactsDir, paths) {
         catch {
             continue;
         }
-        let content;
-        try {
-            const st = fs.statSync(abs);
-            if (st.isDirectory() || st.size === 0)
-                continue;
-            content = fs.readFileSync(abs, 'utf8');
-        }
-        catch {
+        const read = readArtifactText(abs, { preStat: PRE_STAT.DIR_OR_EMPTY });
+        if (!read.ok)
             continue;
-        }
+        const content = read.text;
         GATE_SCRIPT_SHA_RE.lastIndex = 0;
         let m;
         while ((m = GATE_SCRIPT_SHA_RE.exec(content)) !== null) {

@@ -179,7 +179,7 @@ export function detectPreflightReport(artifactsDir, paths) {
 }
 
 export function buildMemberGates(cx) {
-  const { gates, readBatch, newEvent, emitStateChange, makeContractMissingSink, archive, ratchet, commitBatch, artifactsDirOf, log } = cx;
+  const { gates, readBatch, newEvent, emitStateChange, makeContractMissingSink, ratchet, commitBatch, artifactsDirOf, log } = cx;
 
   function runMergedGateChain(batch, { sessionId, batchId, lane, note, collect, emitContractMissing, checkpointPrimitives = null }) {
   const g = gates.checkExitGate(sessionId, batchId, batch, lane);
@@ -428,20 +428,10 @@ export function buildMemberGates(cx) {
     batch.updatedAt = new Date().toISOString();
     commitBatch(sessionId, batchId, batch);
     emitStateChange({ type: 'batch.phase', sessionId, batchId, from, to, ...(reasonStr ? { reason: reasonStr } : {}) });
-    if (to === 'complete') {
-      try {
-        archive.archiveBatch(sessionId, batchId);
-      } catch (err) {
-        try {
-          const b = readBatch(sessionId, batchId);
-          if (b) {
-            b.events.push(newEvent(EVT.EVT_ARCHIVE_FAILED, { reason: String((err && err.message) || err) }));
-            b.updatedAt = new Date().toISOString();
-            commitBatch(sessionId, batchId, b);
-          }
-        } catch { }
-      }
-    }
+    // 【批 `punky-slim-boundary-20261201` · lane `e5-b03`】原 `to === 'complete'` 自动归档钩子
+    //   （一次归档调用 + `archive.failed` 失败留痕）已删除：用户裁决「会话由宿主管理，
+    //   插件引擎不管批次」。`setPhase` 的成败**完全不含**归档面（历史上归档失败也只落事件、不抛），
+    //   故删除后 `complete` 迁移的成功条件与改前逐条相同。
     return batch;
   }
 

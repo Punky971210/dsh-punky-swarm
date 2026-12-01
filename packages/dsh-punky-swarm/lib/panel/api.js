@@ -53,7 +53,7 @@ const UNASSEMBLED_REPORT = Object.freeze({
 });
 
 export function createApi(ctx, deps) {
-  const { store, root, catalog, agentCatalog, aipFormat, discovery } = deps;
+  const { store, root, catalog, agentCatalog, aipFormat } = deps;
   // 判据三纯函数（`danglingLanesOf` / `smokeOf` / `poolViewOf`）的**唯一来源**：
   //   装配态 = `corePort('store').project`（契约 §S-4.2，三函数与核心实现同一引用）；
   //   单测直调本工厂时经 `deps.project` 注入**同一函数引用**（不是复制品）。
@@ -230,38 +230,13 @@ export function createApi(ctx, deps) {
       },
     });
   }
-  // 发现服务（ADP 语义）：discovery 服务实例注入时注册
-  //   POST /api/dsh-punky-swarm/discover — 统一发现查询（DiscoveryRequest → DiscoveryResponse）
-  //   GET  /.well-known/aip          — 发现服务预置信息（地址/协议版本/能力概要）
-  if (discovery) {
-    register({
-      match: 'exact',
-      path: '/api/dsh-punky-swarm/discover',
-      handler(req, res) {
-        return readJsonBody(req).then((body) => {
-          const resp = discovery.discover(body);
-          // 响应码映射：ADP 错误（result 缺省、error 存在）→ 400（客户端 4xxxx）/ 500（服务端 5xxxx）；成功 → 200
-          const status = resp.error
-            ? (String(resp.error.code).startsWith('5') ? 500 : 400)
-            : 200;
-          sendJson(res, status, resp);
-        }).catch((e) => sendJson(res, 500, { error: { code: 50001, message: 'InternalError', data: String(e.message) } }));
-      },
-    });
-    register({
-      match: 'exact',
-      path: '/.well-known/aip',
-      handler(req, res) {
-        try {
-          sendJson(res, 200, discovery.wellKnown());
-        } catch (e) { sendJson(res, 500, { error: { code: 50001, message: 'InternalError', data: String(e.message) } }); }
-      },
-    });
-  }
+  // 发现服务（ADP）**已退役**（批 punky-slim-boundary-20261201 · P11）：原先在此注册的两条 HTTP 路由
+  //   （发现查询 + 预置信息）**整块删除**，注入面同删；配置键仍在 schema（缺省关，见 lib/schema.js 相应注释）。
+  // ⚠ 有意行为破坏（用户已裁）：外部 ADP 客户端访问上述两条路由现在 404。
 
-  // WebUI 治理配置写通道（路由落点 = discover 段与 stream 段之间）：
+  // WebUI 治理配置写通道（路由落点 = 原 discover 段与 stream 段之间）：
   //   GET + POST /api/dsh-punky-swarm/config —— 配置页页载取数 / 受控字段集保存（写 <root>/config/runtime.json）。
-  //   条件注册仿 discovery/agentCatalog（上方注入形态）：deps.configEndpoints.runtimeConfig
+  //   条件注册仿 agentCatalog（上方注入形态）：deps.configEndpoints.runtimeConfig
   //   注入时注册；未注入不注册 → 既有 7 路由/9 路由计数测试零回归（不改既有注册面，disposer 统一回收）。
   //   trusted 判定（GET/POST 共用）：Host loopback/trustedHosts + sec-fetch-site≠cross-site + Origin 同源
   //   （isTrustedConfigRequest，lib/webui/config-trust.js；trustedHosts 出厂 [] → loopback-only）。

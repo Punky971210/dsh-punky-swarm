@@ -100,11 +100,11 @@ function seedBrokenVocab(pkg) {
 //   ⇒ 夹具不再携带该字段（保留会让下一读者以为列还在）。
 const ENTRY_ACTIVE = {
   id: 'reason-no-such-token', code: 'no_such_token', label: '新增用例码', kind: 'reason',
-  enabled: true, since: '0.4.4', deprecatedIn: null,
+  enabled: true, since: '0.4.4',
 };
 const ENTRY_RETIRED = {
   id: 'reason-legacy-token', code: 'legacy_token', label: '已停用码', kind: 'reason',
-  enabled: false, since: '0.3.0', deprecatedIn: '0.4.4',
+  enabled: false, since: '0.3.0',
   note: '停用而非删除：既有产物仍解析通过',
 };
 

@@ -168,22 +168,18 @@ export function autoSettleEnabledOf(enabled) {
 export function autoSettleSwitchOf(config) {
     return config?.autoSettle?.enabled;
 }
-// ── capabilities.discovery：发现服务（lib/discovery/service.js）──
-// ADP（Agent Discovery Protocol）统一 POST /discover + /.well-known/aip 预置；
-//   enabled=true（默认）：webServer 存在时挂载发现服务（消费 tool catalog + agent-descriptor 目录）；
-//   nodes：节点级 active 覆写——{ <aic|name>: { active: false } } 时该节点不出现在查询结果（默认 active=true）。
+// ── capabilities.discovery：**已退役**（批 punky-slim-boundary-20261201 · P11）──
+// 原 ADP（Agent Discovery Protocol）发现服务（POST /discover + GET /.well-known/aip）整块删除：
+//   实现三件（lib/panel/discovery/{service,filter,schema}.js）、装配点、两条 HTTP 路由、
+//   `resolveDiscoveryConfig`（唯一消费者 = 本批删除的装配点 ⇒ **零消费者**）随批删除，**不留兼容读面**：
+//   实测外部消费方为零、用户侧不可达、每进程白付 36 条目构造成本。
+// 键**保留**在 schema 与 CAPABILITY_REGISTRY 内（删键会连带改 10 键集合与热更未知能力键拒名单，扩面无收益）：
+//   enabled 缺省改为 **false**（能力已退役）；`nodes` 同留，供旧配置原样往返。
+//   显式 `enabled:true` 不再装配任何东西 ⇒ 装配侧留痕一条「能力已退役，配置被忽略」（不静默丢弃配置）。
 export const DISCOVERY_DEFAULTS = Object.freeze({
-    enabled: true,
+    enabled: false,
     nodes: {},
 });
-export function resolveDiscoveryConfig(config) {
-    const c = config?.capabilities?.discovery ?? {};
-    return {
-        // 等价默认合并：缺省 = DISCOVERY_DEFAULTS.enabled(true)，显式 enabled:false 才关（同 resolveWatchConfig 注释）
-        enabled: c.enabled !== false,
-        nodes: (c.nodes && typeof c.nodes === 'object' && !Array.isArray(c.nodes)) ? c.nodes : {},
-    };
-}
 // ── config.mcp：MCP 面（入口 A 宿主路由 `POST /mcp` / 入口 B 自建 loopback 监听）──
 // 【2026-11-09 · 批 `punky-mcp-l1-wiring` · 判据源 §3.4 + Leader 裁决 A-1/A-3】
 //   · **静态配置**：`mcp` 键**不在** `lib/hot/config-watch.js` 的 ALLOWED_TOP_KEYS 内 ⇒ 从 runtime.json

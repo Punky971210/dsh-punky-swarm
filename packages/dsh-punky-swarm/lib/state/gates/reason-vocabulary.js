@@ -15,7 +15,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 import { resolveArtifactIn } from '../batch-paths.js';
-import fs from 'node:fs';
+import { readArtifactText, PRE_STAT } from './artifact-read.js';
 const REASON_DECL_RE = /^reason:[ \t]*(\S[^\n]*)$/gm;
 /** 解析产物内的 `reason: <token>` 声明行（保序；`token` 取 trim 后原文，空则不计入）。 */
 export function detectReasonTokens(artifactsDir, paths) {
@@ -30,16 +30,10 @@ export function detectReasonTokens(artifactsDir, paths) {
         catch {
             continue;
         }
-        let content;
-        try {
-            const st = fs.statSync(abs);
-            if (st.isDirectory() || st.size === 0)
-                continue;
-            content = fs.readFileSync(abs, 'utf8');
-        }
-        catch {
+        const read = readArtifactText(abs, { preStat: PRE_STAT.DIR_OR_EMPTY });
+        if (!read.ok)
             continue;
-        }
+        const content = read.text;
         REASON_DECL_RE.lastIndex = 0;
         let m;
         while ((m = REASON_DECL_RE.exec(content)) !== null) {

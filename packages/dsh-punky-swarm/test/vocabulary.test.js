@@ -33,6 +33,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //   F. `validateVocabulary` 内部一致性：唯一性 / 字段缺失 / 枚举 / 未知 kind；`replacedBy` 悬空校验
 //      已于 2026-12-01 批 `punky-slim-exec-20261201`（D-05）随列一并删除 ⇒ F7 改为「已删列不再是校验面」
 //      的 absence 断言（填悬空引用亦不拒 —— 若该校验回生，F7 必红）。
+//      `deprecatedIn` 列（形状 / 版本格式 / `enabled:false` 一致性）已于 2026-12-01 批
+//      `punky-slim-boundary-20261201`（P-08）删除 ⇒ B4 / F6 同改 absence 锁（校验回生即红）。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -83,16 +85,16 @@ function seedVocab(entries, metaOverride = {}) {
 
 const ENTRY_ACTIVE = {
   id: 'reason-no-such-token', code: 'no_such_token', label: '新增用例码', kind: 'reason',
-  enabled: true, since: '0.4.4', deprecatedIn: null,
+  enabled: true, since: '0.4.4',
 };
 const ENTRY_RETIRED = {
   id: 'reason-legacy-token', code: 'legacy_token', label: '已停用码', kind: 'reason',
-  enabled: false, since: '0.3.0', deprecatedIn: '0.4.4',
+  enabled: false, since: '0.3.0',
   note: '停用而非删除：既有产物仍解析通过',
 };
 const ENTRY_GATE = {
   id: 'gate-token-unknown', code: 'GATE_TOKEN_UNKNOWN', label: '未登记 token', kind: 'gate',
-  enabled: true, since: '0.4.4', deprecatedIn: null,
+  enabled: true, since: '0.4.4',
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -202,11 +204,23 @@ test('B3 schema 不过（bogus kind）⇒ ok:false 且 problems 指明条目', (
   assert.ok(d.problems.some((p) => p.includes('bogus')));
 });
 
-test('B4 `entries` 缺字段（无 deprecatedIn）⇒ ok:false', () => {
-  const bad = { ...ENTRY_ACTIVE };
-  delete bad.deprecatedIn;
-  const { root } = seedVocab([bad]);
-  assert.equal(loadVocabulary({ root }).ok, false);
+test('B4 已删列（P-08）：`deprecatedIn` 不再是校验面 —— 缺席 / null / 非法值 42 均 ok:true（校验回生即红）', () => {
+  // 【2026-12-01 · 批 `punky-slim-boundary-20261201` / lane `e4-p08` · P-08】该列已从词表删除：形状校验、版本
+  //   格式校验、以及「enabled:false ⇒ 必须有停用版本」一致性校验一并删除。原用例判「缺该字段 ⇒ ok:false」，
+  //   现翻成 absence 锁（照 D-05 对 `replacedBy` 的 F7 形态）：该列的任何取值都不再参与判定。
+  //   P-08 取证理由：该列唯一可达效应是「填错 ⇒ 整表 schema 不过 ⇒ 读端 fail-closed 返回空表」，而空表在
+  //   命令门 C3 走 fail-open 放行 ⇒ 误填让门更松，属纯负价值；且 `entries` 已是空表，列与校验皆空转。
+  for (const v of [undefined, null, 42]) {
+    const e = { ...ENTRY_ACTIVE };
+    if (v === undefined) delete e.deprecatedIn; else e.deprecatedIn = v;
+    const { root } = seedVocab([e]);
+    const d = loadVocabulary({ root });
+    assert.equal(d.ok, true,
+      `deprecatedIn=${JSON.stringify(v)} 不得再被拒（列已删）：problems=` + JSON.stringify(d.problems));
+  }
+  // 对照：其余形状判据仍在役（防「整个 validateVocabulary 被削掉」被本条读成假绿）
+  const { root } = seedVocab([{ ...ENTRY_ACTIVE, since: 'v0.4' }]);
+  assert.equal(loadVocabulary({ root }).ok, false, '对照：since 形态判据须仍在役（整表校验不得被削掉）');
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -387,8 +401,13 @@ test('F5 kind ∉ 6 值枚举 ⇒ ok:false；enabled 非布尔 ⇒ ok:false', ()
   assert.equal(validateVocabulary(docOf([{ ...ENTRY_ACTIVE, enabled: 'true' }])).ok, false);
 });
 
-test('F6 enabled:false 但 deprecatedIn:null ⇒ ok:false（停用必须有停用版本）', () => {
-  assert.equal(validateVocabulary(docOf([{ ...ENTRY_ACTIVE, enabled: false, deprecatedIn: null }])).ok, false);
+test('F6 已删一致性判据（P-08）：enabled:false ＋ `deprecatedIn:null` ⇒ ok:true（停用版本要求已随列删除）', () => {
+  // 原判「enabled:false 必须有停用版本 ⇒ ok:false」。该列退役后一致性判据不存在，本用例翻为 absence 锁：
+  //   停用条目不再被要求填停用版本（回生即红）。停用语义本身仍由 D 段 `reasonTokenKnown` 的 restated 位把守。
+  assert.equal(validateVocabulary(docOf([{ ...ENTRY_ACTIVE, enabled: false, deprecatedIn: null }])).ok, true,
+    'enabled:false 不得再因缺停用版本被拒（一致性判据已随列删除）');
+  assert.equal(validateVocabulary(docOf([{ ...ENTRY_ACTIVE, enabled: false }])).ok, true,
+    'enabled:false 且该列完全缺席亦不得被拒');
 });
 
 test('F7 已删列（D-05）：`replacedBy` 不再是校验面 —— 填悬空引用亦判合规（校验回生即红）', () => {

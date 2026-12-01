@@ -26,7 +26,9 @@ import { AUDITLOG_DEFAULTS } from '../auditlog/config.js';
 
 export const CAPABILITY_REGISTRY = [
   { key: 'aip', path: ['aip'], default: { enabled: true }, consumers: ['tools/register.js catalog + api.js /tools 端点'] },
-  { key: 'discovery', path: ['capabilities', 'discovery'], default: DISCOVERY_DEFAULTS, consumers: ['index.js discovery 服务装配 + api.js /discover + /.well-known/aip 端点'] },
+  // discovery 键**已退役**（批 punky-slim-boundary-20261201 · P11）：实现三件 + 装配点 + 两条 HTTP 路由全删；
+  //   条目**保留**（删键会连带改 10 键集合与热更未知能力键拒名单），缺省翻 false、零消费者。
+  { key: 'discovery', path: ['capabilities', 'discovery'], default: DISCOVERY_DEFAULTS, consumers: ['（已退役）零消费者：原 index.js 装配 + api.js /discover、/.well-known/aip 两条路由均已删除；键保留、缺省 false'] },
   { key: 'verify', path: ['capabilities', 'verify'], default: VERIFY_DEFAULTS, consumers: ['index.js mountVerify 捕获 hook（只做证据捕获落台账）'] },
   { key: 'watch', path: ['capabilities', 'watch'], default: WATCH_DEFAULTS, consumers: ['index.js watchdog + watch/lane-heartbeat.js'] },
   { key: 'worktree', path: ['capabilities', 'worktree'], default: { enabled: true, mergeAgent: { enabled: false, model: null, timeoutMs: 600000 } }, consumers: ['tools/lane-tools.js 三工具注册'] },

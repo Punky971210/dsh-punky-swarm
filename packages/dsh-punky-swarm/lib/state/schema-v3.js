@@ -40,9 +40,6 @@ export function migrateV2toV3(batch) {
     if (next.chains == null || typeof next.chains !== 'object' || Array.isArray(next.chains)) {
         next.chains = chainsDefaults();
     }
-    if (next.archived == null || typeof next.archived !== 'boolean') {
-        next.archived = false;
-    }
     if (next.laneProgress != null && !isLaneProgress(next.laneProgress)) {
         delete next.laneProgress;
     }

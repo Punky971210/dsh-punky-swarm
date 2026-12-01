@@ -280,7 +280,7 @@ test('AC-pack2-5 负例：未登记 token 必拒 —— 判定单点 ＋ 命令�
   const okPkg = mkPkg();
   seedVocab(okPkg, [{
     id: 'reason-accept-fixture-ok', code: 'accept_fixture_ok', label: '夹具：已登记 token',
-    kind: 'reason', enabled: true, since: '0.5.3', deprecatedIn: null,
+    kind: 'reason', enabled: true, since: '0.5.3',
   }]);
   assert.equal(reasonTokenKnown('accept_fixture_ok', { root: okPkg, force: true }).known, true,
     '同夹具下已登记 token 须被判 known（阳性对照）');
@@ -291,7 +291,7 @@ test('AC-pack2-5 负例：未登记 token 必拒 —— 判定单点 ＋ 命令�
   writeTeam(pkg);
   seedVocab(pkg, [{
     id: 'reason-known-fixture', code: 'known_fixture_token', label: '夹具：已登记 reason',
-    kind: 'reason', enabled: true, since: '0.5.3', deprecatedIn: null,
+    kind: 'reason', enabled: true, since: '0.5.3',
   }]);
   assert.equal(loadVocabulary({ root: pkg, force: true }).ok, true, '夹具词表须 schema 自洽（否则 C3 走 fail-open，测出假绿）');
   const state = mkTmp('accept-p2-state-');
@@ -333,12 +333,14 @@ test('AC-pack2-7 退役锁 GREEN；词表∩退役锁可算且逐码有理由；
   } else if (inter.length > 0) {
     t.diagnostic('交集非空 ' + JSON.stringify(inter) + '，但报告不在场 ⇒ 逐码理由未核（不计通过，亦不判红）。');
   }
-  // 两枚幽灵/不可达码：登记（enabled:false ＋ deprecatedIn ＋ note）或明确不登记并给理由
+  // 两枚幽灵/不可达码：登记（enabled:false ＋ note）或明确不登记并给理由
+  // 【2026-12-01 · 批 `punky-slim-boundary-20261201`（P-08）】原判据含「`deprecatedIn` 须为非空字符串」——
+  //   该列已从词表删除 ⇒ 判据收为「`enabled:false` ＋ note 非空」。当前交付词表 `entries` 为空 ⇒ 本分支走
+  //   `t.diagnostic`（不判红），但保留旧条件会让下一读者以为该列还在。
   const report = reportOnDisk ? fs.readFileSync(reportPath, 'utf8') : '';
   for (const ghost of ['GATE_MANAGER_NOT_RAISED', 'GATE_EXIT_MISSING_PLAN']) {
     const entry = vocabEntries().find((e) => e.code === ghost) ?? null;
     const registered = entry !== null && entry.enabled === false
-      && typeof entry.deprecatedIn === 'string' && entry.deprecatedIn.length > 0
       && typeof entry.note === 'string' && entry.note.trim().length > 0;
     const documented = report.includes(ghost);
     if (!reportOnDisk && !registered) {
@@ -346,7 +348,7 @@ test('AC-pack2-7 退役锁 GREEN；词表∩退役锁可算且逐码有理由；
       continue;
     }
     assert.ok(registered || documented,
-      `${ghost} 须有显式归属：登记为 enabled:false＋deprecatedIn＋note，或在 exec/e2-vocab.md 明确说明不登记的理由`);
+      `${ghost} 须有显式归属：登记为 enabled:false＋note，或在 exec/e2-vocab.md 明确说明不登记的理由`);
   }
   process.stdout.write(`[AC-pack2-7] 退役锁=${retired.size} 码｜词表∩退役锁=${inter.length}：${JSON.stringify(inter)}｜报告在场=${reportOnDisk}\n`);
 });
@@ -366,7 +368,7 @@ test('AC-pack2-8 空表语义（**行为面**）：已登记表 known:true ／ �
   const root1 = mkPkg();
   const abs = seedVocab(root1, [{
     id: 'reason-sample-token', code: 'sample_reason_token', label: '夹具：样例 token',
-    kind: 'reason', enabled: true, since: '0.6.0', deprecatedIn: null,
+    kind: 'reason', enabled: true, since: '0.6.0',
   }]);
   // 态①（对照态）：同 schema/meta/sources，entries 含该条 ⇒ known:true（防「恒拒」把本判据变恒真）
   assert.equal(reasonTokenKnown('sample_reason_token', { root: root1, force: true }).known, true,

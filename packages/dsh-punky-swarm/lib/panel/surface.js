@@ -20,7 +20,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 // 归属划分（契约 §S-3，本文件是「panel 供装配体」那一半）：
 //   · **core 保生命周期**：`internal/service` 订阅、`mounted` 幂等、聚合释放的**调用时机**、
 //     `httpSurface` 端口状态机 —— 全部留在 `lib/index.js#bindHttpSurfaceDeferred`，不得出现第二份。
-//   · **panel 供装配体**（本文件）：`/api` 12 路由 + `/mcp` 入口 A + 发现服务 + `/config` 写通道 + SSE hub，
+//   · **panel 供装配体**（本文件）：`/api` 路由 + `/mcp` 入口 A + `/config` 写通道 + SSE hub，
 //     经 `panelSurface.build(deps)` 交 core 调用；装配出来的**一次性聚合释放器**也由本文件持有并交回。
 //
 // 依赖纪律（契约 §S-4.1）：本文件在墙内 ⇒ 对 core 只许「端口面（`corePort`/`hasCorePort`）+ PEER_LEAVES」。
@@ -29,11 +29,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 // 尺寸上限（契约 §S-1.4）：≤ 180 行 —— 超了说明有东西没搬对，不是「写长了」。
 
 import { createApi } from './api.js';
-import { createDiscoveryService } from './discovery/service.js';
 import { createStreamHub } from './stream.js';
 import { createRuntimeConfigService } from './webui/runtime-config.js';
 import { installMcpDataPlane } from './mcp/data-plane-server.js';
-import { resolveDiscoveryConfig } from '../schema.js';
 import { corePort, hasCorePort } from '../core-ports.js';
 
 const PANEL_ID = 'dsh-punky-swarm/panel';
@@ -97,14 +95,14 @@ export function createPanelSurfaceBuilder(ctx) {
       }
     }
 
-    // ② 发现服务（ADP）：capabilities.discovery.enabled（默认开）时装配。
-    //    `agentDescriptors` 的**回落分支留在 core**（含 `DEFAULT_ASSEMBLY`/`engineVersion`），本文件只消费结果。
-    const discoveryCfg = resolveDiscoveryConfig(config);
-    let discovery = null;
-    if (discoveryCfg.enabled) {
-      discovery = createDiscoveryService({ catalog, agentDescriptors, config: discoveryCfg });
-      ctx?.logger?.info?.('[dsh-punky-swarm] discovery capability enabled: POST /discover + /.well-known/aip mounted ('
-        + discovery.stats().entries + ' entries)');
+    // ② 发现服务（ADP）**已退役**（批 punky-slim-boundary-20261201 · P11）：服务构造与两条 HTTP 路由
+    //    （POST /discover + GET /.well-known/aip）整块删除。键 `capabilities.discovery` 保留在 schema
+    //    且缺省关 —— 显式 `enabled:true` 时**不再装配任何东西**，但保留一条留痕（不静默丢弃配置：
+    //    否则「我明明开了」会变成无声故障）。`agentDescriptors` 仍在冻结 7 键输入契约内，面板当前零消费
+    //    （其原唯一消费者 = 被删的 discovery 目录来源）。
+    if (config?.capabilities?.discovery?.enabled === true) {
+      ctx?.logger?.warn?.('[' + PANEL_ID + '] capabilities.discovery.enabled=true 已忽略：'
+        + 'discovery（ADP）能力已退役（POST /discover + /.well-known/aip 路由与实现已删除）');
     }
 
     // ③ SSE hub：**唯一**建造点（`api.js` 的回落建点只对「无装配夹具」生效，装配态恒经 deps 注入）。
@@ -112,7 +110,7 @@ export function createPanelSurfaceBuilder(ctx) {
 
     // ④ `/api` 十二路由：批状态/事件/门禁一律经 `store` 端口读面，判据三纯函数经 `store.project`（同一引用）。
     const apiDispose = createApi(ctx, {
-      store: corePort('store').read, root, catalog, agentCatalog, aipFormat, discovery, panelStream,
+      store: corePort('store').read, root, catalog, agentCatalog, aipFormat, panelStream,
       project: corePort('store').project,
       // 只读装配态读面（批 punky-fix-ag-20261129 / AG-02 · 规格 §2.3 / AC-7）：
       //   唯一数据源 = guard 端口的 `assemblyReport()`（= `mount()` 的真实返回）。

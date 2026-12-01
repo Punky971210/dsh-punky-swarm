@@ -59,7 +59,6 @@ export function buildBatch(cx) {
       lanes,
       chains: chainsDefaults(),
       handoffs: handoffsDefaults(),
-      archived: false,
       ...(assembly !== undefined ? { assembly } : {}),
       ...(channel !== undefined ? { channel } : {}),
       // 【Leader L-5 · 2026-11-10】N-6 批内真值：建批期把交接门**实际生效值**落到批 JSON，

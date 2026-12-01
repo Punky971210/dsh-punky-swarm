@@ -28,8 +28,6 @@ export const EVT_BATCH_FAILED_ESCALATE = 'batch.failed-escalate';
 export const EVT_BATCH_ABORT_DANGLING = 'batch.abort_dangling';
 //   载荷：`{ batchId }`（载荷键纪律：`type` 键承载事件名，载荷不得占用）。
 export const EVT_BATCH_SMOKE = 'batch.smoke';
-export const EVT_ARCHIVE_FAILED = 'archive.failed';
-export const EVT_ARCHIVE_DONE = 'archive.done';
 export const EVT_SYSTEM_RECOVERED = 'system.recovered';
 export const EVT_SYSTEM_RESTORED = 'system.restored';
 

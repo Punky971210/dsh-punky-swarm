@@ -170,7 +170,9 @@ const mountStartupPrelude = ({ ctx, config, root }) => {
 //   · `write`      = 写面（全部校验仍在 store 内：CAS / IMM / 交接完整性 / 写前拒 —— 端口只转发同一函数实例）
 //   · `checkpoint` = checkpoint 面（`updateLaneProgress` 与 write 面**同一引用**；`laneProgressOf` 复用
 //     `state/resume.js#laneProgressRead` 单点读取式，**禁**在别处重写 `batch?.laneProgress?.[lane]`）
-// 名单 = 现场实测的 `composeStore` 44 键（25 读 + 19 写）+ `dispose` = 45 键；漏一个即由下方覆盖自检点名。
+// 名单 = 现场实测的 `composeStore` 43 键（25 读 + 18 写）+ `dispose` = 44 键；漏一个即由下方覆盖自检点名。
+//   【批 `punky-slim-boundary-20261201` · lane `e5-b03`】写面由 19 键降为 18 键：`archive` 端口名随
+//   archive 机制退役一并删除（`state/store.js` 不再挂载 `archive` 门面）。
 const STORE_PORT_READ_NAMES = Object.freeze([
   'readBatch', 'readBatchResult', 'readBatchMap', 'isCorrupt', 'listBatches', 'listSessions', 'listAllBatches',
   'recentBatches', 'batchFile', 'sessionsDir', 'artifactsDirOf', 'gateStatus', 'gateStatusOfBatch',
@@ -182,7 +184,6 @@ const STORE_PORT_WRITE_NAMES = Object.freeze([
   'commitBatch', 'createBatch', 'setMember', 'setPhase', 'appendEvent', 'addPoolTasks', 'addTaskEdges',
   'recordHandoff', 'recordHandoffAccept', 'recordGovernanceRefusal', 'claimAsset', 'updateChains',
   'updateLaneProgress', 'writeGovernance', 'bumpExecCount', 'recoverBatches', 'recycleStalledLane', 'migrateLegacy',
-  'archive',
 ]);
 
 const createStorePort = ({ store, stateSubs, logger }) => {

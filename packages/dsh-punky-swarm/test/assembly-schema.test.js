@@ -80,12 +80,13 @@ test('registry paths match existing consumer key paths', () => {
   assert.deepEqual(byKey.trajectory, ['capabilities', 'trajectory']);
 });
 
-test('all registry defaults are ON by default except logs/topic (off — 默认关能力)', () => {
-  // 口径：8 键默认开（aip/discovery/verify/watch/worktree/injectBudget/trajectory/auditlog）+ 2 键默认关；
-  //   ACPs 面移除（2026-11-14）后 `identity` / `acps` 两键已随能力一起删除，此前的「4 键默认关」现为 2 键。
+test('all registry defaults are ON by default except logs/topic/discovery (off — 默认关能力)', () => {
+  // 口径：7 键默认开（aip/verify/watch/worktree/injectBudget/trajectory/auditlog）+ 3 键默认关；
+  //   ACPs 面移除（2026-11-14）后 `identity` / `acps` 两键已随能力一起删除，此前的「4 键默认关」现为 3 键。
   // logs 例外：日志导出默认关，patch 显式 logs.enabled:true 开启；
   // topic 例外：comms/topic.js 预留模块默认关，接线预留。
-  const OFF_KEYS = new Set(['logs', 'topic']);
+  // discovery 例外（批 punky-slim-boundary-20261201 · P11）：能力已退役，键保留、缺省翻关（见 lib/schema.js）。
+  const OFF_KEYS = new Set(['logs', 'topic', 'discovery']);
   for (const entry of CAPABILITY_REGISTRY) {
     if (OFF_KEYS.has(entry.key)) {
       assert.equal(entry.default.enabled, false, entry.key + ' default must be disabled (默认关)');
@@ -102,10 +103,11 @@ test('registry defaults align with lib/schema.js defaults', () => {
   assert.equal(byKey.verify, VERIFY_DEFAULTS);
   assert.equal(byKey.discovery, DISCOVERY_DEFAULTS);
   assert.equal(VERIFY_DEFAULTS.enabled, true);
-  assert.equal(DISCOVERY_DEFAULTS.enabled, true);
+  // discovery 已退役（批 punky-slim-boundary-20261201 · P11）：键保留、缺省翻关
+  assert.equal(DISCOVERY_DEFAULTS.enabled, false);
 });
 
-test('cordis.patch.yml aligns with registry defaults (all capabilities ON)', () => {
+test('cordis.patch.yml aligns with registry defaults (显式取值与缺省同源)', () => {
   for (const key of ['aip', 'trajectory', 'watch', 'worktree']) {
     const re = new RegExp(key + ':\n\\s+enabled: true');
     assert.match(patchYml, re, key + ' must be enabled: true in patch.yml');
@@ -114,9 +116,13 @@ test('cordis.patch.yml aligns with registry defaults (all capabilities ON)', () 
   if (patchYml.includes('verify:')) {
     assert.match(patchYml, /verify:\n\s+enabled: true/);
   }
-  // discovery 键后续追加；补键后本断言仍须绿（前瞻对齐）
+  // discovery 键（批 punky-slim-boundary-20261201 · P11 退役）：键保留、缺省 false ⇒ patch 段取值
+  //   **必须与 `DISCOVERY_DEFAULTS.enabled` 同值**（同源判据，不另写一份字面量：任一侧翻动而另一侧没跟上即红）。
   if (patchYml.includes('discovery:')) {
-    assert.match(patchYml, /discovery:\n\s+enabled: true/);
+    const m = patchYml.match(/discovery:\n\s+enabled: (true|false)/);
+    assert.ok(m, 'discovery 段须含 enabled: <bool>（键保留、值缺省不得省略）');
+    assert.equal(m[1] === 'true', DISCOVERY_DEFAULTS.enabled,
+      'patch.yml 的 discovery.enabled 须与 DISCOVERY_DEFAULTS.enabled 同值（当前 = ' + DISCOVERY_DEFAULTS.enabled + '）');
   }
   // mergeAgent 嵌套默认关（需宿主注入 spawner）
   assert.match(patchYml, /mergeAgent:\n\s+enabled: false/, 'mergeAgent must stay enabled: false in patch.yml');

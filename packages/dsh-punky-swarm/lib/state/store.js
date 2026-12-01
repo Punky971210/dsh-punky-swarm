@@ -27,7 +27,6 @@ import * as EVT from './event-types.js';
 import { createGates } from './gates.js';
 import { laneStateOf } from './lane-state.js';
 import { loadRules } from './machine-rules.js';
-import { createArchive } from './archive.js';
 import { createCorruptRegistry } from './corrupt-registry.js';
 import { isBatchTerminal } from '../schema.js';
 import { isAtLeastAsTight } from '../governance/policy.js';
@@ -227,7 +226,7 @@ function composeStore(cx) {
     batchSettled, batchAutoReleaseable,
     recoverBatches, recycleStalledLane, migrateLegacy, batchFile, artifactsDirOf,
     readGovernance, writeGovernance, bumpExecCount, stale, hasActiveBatch, governanceFile,
-    sessionsDir, gates, corruptRegistry, archive,
+    sessionsDir, gates, corruptRegistry,
   } = cx;
 
   const readBatchMap = (sessionId, ids) => {
@@ -278,7 +277,6 @@ function composeStore(cx) {
     teamAssetViewOf: gates.teamAssetViewOf,
     readGovernance, writeGovernance, bumpExecCount, stale, hasActiveBatch, governanceFile,
     corruptRegistry: { markBatchCorrupt: corruptRegistry.markBatchCorrupt, listCorruptBatches: corruptRegistry.listCorruptBatches, clearCorruptMark: corruptRegistry.clearCorruptMark, corruptFileOf: corruptRegistry.corruptFileOf },
-    archive: { archiveBatch: archive.archiveBatch, readManifest: archive.readManifest, listArchived: archive.listArchived },
   };
 }
 
@@ -322,9 +320,8 @@ export function createStore(root, { rules, logger, onStateChange, readConfig, re
   const corruptRegistry = createCorruptRegistry(root);
   const log = logger ?? console;
   const ratchet = rules ?? loadRules();
-  const archive = createArchive(root, { commitBatch });
 
-  const cx = { root, sessionsDir, legacyDir, gates, corruptRegistry, log, ratchet, archive,
+  const cx = { root, sessionsDir, legacyDir, gates, corruptRegistry, log, ratchet,
     onStateChange, atomicWrite, resolveGateEventTypes, appendGatePayloadEvents, commitBatch,
     revRaceHook };
   Object.assign(cx, buildPaths(cx));

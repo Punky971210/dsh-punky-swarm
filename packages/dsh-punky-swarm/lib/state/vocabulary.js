@@ -132,7 +132,7 @@ export function reasonTokenKnown(token, opts = {}) {
   return knownOf('reason', token, opts);
 }
 
-// ── 内部一致性自检（schema + 唯一性 + deprecatedIn/enabled 一致性）────────────
+// ── 内部一致性自检（schema + 唯一性）──────────────────────────────────────────
 
 const isPlainObject = (v) => v != null && typeof v === 'object' && !Array.isArray(v);
 const isNonBlankString = (v) => typeof v === 'string' && v.trim() !== '';
@@ -171,18 +171,12 @@ function checkEntryShape(e, at, problems) {
   if (typeof e.enabled !== 'boolean') problems.push(`${at}.enabled 必填（布尔）`);
   if (!isNonBlankString(e.since)) problems.push(`${at}.since 必填（非空字符串）`);
   else if (!VERSION_RE.test(e.since)) problems.push(`${at}.since 须为版本号：${e.since}`);
-  if (e.deprecatedIn !== null && !isNonBlankString(e.deprecatedIn)) problems.push(`${at}.deprecatedIn 必填（版本号或 null）`);
-  else if (typeof e.deprecatedIn === 'string' && !VERSION_RE.test(e.deprecatedIn)) problems.push(`${at}.deprecatedIn 须为版本号：${e.deprecatedIn}`);
   if (e.note !== undefined && !isNonBlankString(e.note)) problems.push(`${at}.note 若在场须非空`);
-  // 「停用而非删除」一致性：enabled:false ⇒ 必须有停用版本
-  if (e.enabled === false && e.deprecatedIn == null) {
-    problems.push(`${at} enabled:false 时 deprecatedIn 必须非 null（停用而非删除：登记停用版本）`);
-  }
   return true;
 }
 
 /**
- * 内部一致性自检（schema + 唯一性 + `deprecatedIn`/`enabled` 一致性）。
+ * 内部一致性自检（schema + 唯一性）。
  * **纯函数**：只看传入对象，不读盘、不写盘、不改缓存。
  * @param {any} doc
  * @returns {{ok: boolean, problems: string[]}}

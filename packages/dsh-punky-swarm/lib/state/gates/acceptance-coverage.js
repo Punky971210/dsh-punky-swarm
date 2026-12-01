@@ -66,6 +66,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import fs from 'node:fs';
 import path from 'node:path';
 import { taskOf, smokeOf } from './detect.js';
+import { readArtifactText } from './artifact-read.js';
 
 const GAP_LIST_DIR = 'audit';
 const GAP_LIST_PREFIX = 'gap-list.';
@@ -122,10 +123,11 @@ export function buildAcceptanceCoverage(cx) {
     }
     for (const name of [...names].sort()) {
       if (typeof name !== 'string' || !name.startsWith(GAP_LIST_PREFIX)) continue;
-      try {
-        files.push({ source: GAP_LIST_DIR + '/' + name, text: fs.readFileSync(path.join(gapDir, name), 'utf8') });
-      } catch (err) {
-        problems.push('audit/' + name + ' 不可读：' + String((err && err.message) || err));
+      const read = readArtifactText(path.join(gapDir, name));
+      if (read.ok) {
+        files.push({ source: GAP_LIST_DIR + '/' + name, text: read.text });
+      } else {
+        problems.push('audit/' + name + ' 不可读：' + String((read.error && read.error.message) || read.error));
       }
     }
     return { files, problems };

@@ -19,7 +19,7 @@ import { taskOf, smokeOf, contractMissingPayload } from './detect.js';
 import { sectionLineHit } from './presence.js';
 import { reasonVocabularyNote } from './reason-vocabulary.js';
 import { handoffGateEnabledOf } from '../handoff-gate.js';
-import fs from 'node:fs';
+import { readArtifactText } from './artifact-read.js';
 import { resolveArtifactIn } from '../batch-paths.js';
 export function buildEntry(cx) {
     const { artifactsDirOf, consumeArtifactsOf, consumeFieldNameOf, declaredArtifactsOf, flowsOf, handoffVerdictOf, presenceOfArtifact, readCfg, reasonVocabularyVerdict, resolveArtifact, standaloneVerdict, vocabOpts } = cx;
@@ -148,16 +148,24 @@ export function buildEntry(cx) {
             //   与同一门下方 `:163` 的文案「**行首恰为该串**，非 `###`、无编号前缀」**自相矛盾**。
             //   现改走 `presence.js:37-42` 的 `sectionLineHit`（行首锚 + 整行；**匹配器本体不改**）⇒ 判据与文案同源。
             for (const p of anchors) {
+                let abs;
                 try {
-                    if (sectionLineHit(fs.readFileSync(resolveArtifactIn(artifactsDirOf(sessionId, batchId), p), 'utf8'), criteriaSection)) {
-                        okAnchor = true;
-                        break;
-                    }
-                    problems.push(p + ' lacks "' + criteriaSection + '"');
+                    abs = resolveArtifactIn(artifactsDirOf(sessionId, batchId), p);
                 }
                 catch {
                     problems.push(p + ' unreadable');
+                    continue;
                 }
+                const read = readArtifactText(abs);
+                if (!read.ok) {
+                    problems.push(p + ' unreadable');
+                    continue;
+                }
+                if (sectionLineHit(read.text, criteriaSection)) {
+                    okAnchor = true;
+                    break;
+                }
+                problems.push(p + ' lacks "' + criteriaSection + '"');
             }
             if (!okAnchor) {
                 return reject({

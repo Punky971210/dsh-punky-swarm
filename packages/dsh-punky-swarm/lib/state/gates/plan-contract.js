@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import { flowOf, contractOf, sectionProblemsOf, ENGINE_BASELINE_PLAN_SECTIONS } from '../../assembly/flows.js';
 import { taskOf, smokeOf, contractMissingPayload, detectPendingMarker } from './detect.js';
 import { sectionLineHit, elementLineHit } from './presence.js';
-import fs from 'node:fs';
+import { readArtifactText, PRE_STAT } from './artifact-read.js';
 import { resolveArtifactIn } from '../batch-paths.js';
 export function buildPlanContract(cx) {
     const { artifactsDirOf, declaredArtifactsOf, flowsOf, presenceJudge, resolveArtifact } = cx;
@@ -72,14 +72,12 @@ export function buildPlanContract(cx) {
                 criteriaHit = true;
                 continue;
             }
-            let content = '';
-            try {
-                content = fs.readFileSync(abs, 'utf8');
-            }
-            catch {
+            const read = readArtifactText(abs);
+            if (!read.ok) {
                 problems.push(p + ' unreadable');
                 continue;
             }
+            const content = read.text;
             // R-1（批 `punky-gate-fix` / lane `e2-plan-tighten`；判据源 §修复 3 · AC-9）：
             //   六裸标题**全需**。修前为 `requiredSections.some(...)` ⇒ **六缺五也放行**（fail-open），
             //   且 `*spec.md` 另有一条 `content.includes(s)` 的**子串特权**分支（`### 概述` / ` ## 概述` /
@@ -148,16 +146,10 @@ export function buildPlanContract(cx) {
                 catch {
                     continue;
                 }
-                let content = '';
-                try {
-                    const st = fs.statSync(abs);
-                    if (st.isDirectory() || st.size === 0)
-                        continue;
-                    content = fs.readFileSync(abs, 'utf8');
-                }
-                catch {
+                const read = readArtifactText(abs, { preStat: PRE_STAT.DIR_OR_EMPTY });
+                if (!read.ok)
                     continue;
-                }
+                const content = read.text;
                 const pm = detectPendingMarker(content, markerLiteral);
                 if (pm.declared) {
                     return {

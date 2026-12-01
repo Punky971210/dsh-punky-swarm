@@ -69,16 +69,21 @@ export function headToken(seg) {
 
 // ── ④ 写告示表（宽/窄两套值面，各自独立、**禁合并**）· 2026-11-11 ─────────────────────────────
 //   两套值面服务**不同语义域**，宽窄差异是设计选择、不是漂移：
-//     · 宽表 `WRITE_HEADS_FILE_BAN`（44 项）= 工具面 file-write 禁令，判「这条命令是否会写盘」
+//     · 宽表 `WRITE_HEADS_FILE_BAN`（45 项）= 工具面 file-write 禁令，判「这条命令是否会写盘」
 //       ⇒ 宁可误拦，粒度粗；
-//     · 窄表 `WRITE_HEADS_COMMAND_GATE`（8 项）= 命令 gate 写判定，判「是否属破坏性写操作」
+//     · 窄表 `WRITE_HEADS_COMMAND_GATE`（13 项）= 命令 gate 写判定，判「是否属破坏性写操作」
 //       ⇒ 要精确，不把改属性 / 复制类命令一律拒。
-//   合并两表 ⇒ gate 面从 8 项跳到 44 项 = 混淆语义域（改一处会连带影响另一面），故**禁止合并**。
+//   合并两表 ⇒ gate 面从 13 项跳到 45 项 = 混淆语义域（改一处会连带影响另一面），故**禁止合并**。
 //   两侧各持一份、各自演进；消费者以 `import { … as <原符号名> }` 别名引用，判定体零改动。
-//   ⚠ `WRITE_CMDLET_RE` 同理宽/窄两份（12 类 vs 7 类正则），同样禁合并。
+//   ⚠ `WRITE_CMDLET_RE` 同理宽/窄两份（11 类 vs 8 类正则），同样禁合并。
+//   【2026-12-01 批 `punky-slim-boundary-20261201` / lane `e1-b01` · B01】**补漏，不是合并**：
+//     窄表原 8 项漏掉若干真破坏性写（删除 / 覆写类）⇒ 补 5 项；`find` 因「只读用法与写旗标同命令」
+//     不进 head 集合，改由 `lib/state/command-exec.js` 的 `WRITE_FIND_EXEC_RE` 做**参数感知**判定
+//     （与工具面 `lib/guard/tool-ban.js` 的 `FIND_WRITE_RE` 同口径：两侧各自独立演进）。
+//     `shred` 是唯一进宽表的新增项（守「窄 ⊆ 宽」不变量），宽表其余 44 项逐字未动。
 export const WRITE_CMDLET_RE_FILE_BAN = /(?<![\w-])(?:set|add|clear|new|remove|move|copy|rename|out|tee|export)-(?:content|item|itemproperty|file|object|csv|clixml|certificate|pfxcertificate)(?![\w-])/i;
 export const WRITE_CMDLET_RE_COMMAND_GATE = /(?<![\w-])(?:set-content|add-content|out-file|new-item|remove-item|move-item|copy-item|export-csv)(?![\w-])/i;
-// 宽表：工具面 file-write 禁令（44 项）
+// 宽表：工具面 file-write 禁令（45 项；B01 新增 `shred`，其余 44 项逐字未动）
 export const WRITE_HEADS_FILE_BAN = new Set([
     'rm', 'rmdir', 'rd', 'del', 'erase', 'mv', 'move', 'cp', 'copy', 'xcopy', 'robocopy',
     'mkdir', 'md', 'touch', 'tee', 'truncate', 'chmod', 'chown', 'chgrp', 'ln', 'dd',
@@ -87,8 +92,12 @@ export const WRITE_HEADS_FILE_BAN = new Set([
     'new-item', 'new-itemproperty', 'remove-item', 'remove-itemproperty',
     'move-item', 'copy-item', 'rename-item', 'set-acl',
     'out-file', 'tee-object', 'export-csv', 'export-clixml',
+    'shred',
 ]);
-// 窄表：命令 gate 写判定（8 项，**禁与宽表合并** —— 语义域不同）
+// 窄表：命令 gate 写判定（13 项，**禁与宽表合并** —— 语义域不同）
+//   B01 补入 5 项：`rmdir` / `rd`（目录删除，Windows 别名不并项）/ `dd`（覆写）/ `truncate`（截断）/ `shred`（覆写式删除）。
+//   `find` **不在本集合**：`find . -name x` 只读，段首 token 判法会误拦 ⇒ 写侧走 `-exec/-delete` 参数感知正则。
 export const WRITE_HEADS_COMMAND_GATE = new Set([
     'rm', 'mv', 'cp', 'del', 'mkdir', 'touch', 'tee', 'chmod',
+    'rmdir', 'rd', 'dd', 'truncate', 'shred',
 ]);
