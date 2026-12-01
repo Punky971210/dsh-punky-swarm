@@ -1386,7 +1386,9 @@ const SELFTEST_SAMPLES = [
   {
     id: 'SN-5',
     kind: 'negative',
-    file: 'scripts/check-vocab-counts.mjs',
+    // 【2026-12-01 · 批 punky-slim-retire-20261201 / P-09】本件已归档（git rename 100%，内容逐字未变），
+    //   故样本路径改指归档位；文本锚仍取原 :19-20，两份内容相同。
+    file: 'scripts/_archive/punky-slim-retire-20261201/check-vocab-counts.mjs',
     // 取 :19-20 逐字（:18 含 `scripts/evidence-guard.mjs:44`，那是真 F-line 站点，纳入会自相矛盾）
     text: [
       '//   本件**不写任何期望码数、不写词表条目数**，两侧集合全部运行期解析；缺口集非空时逐码打印',

@@ -55,7 +55,7 @@
 |---|---|---|---|---|
 | `baseline-snapshot.mjs` | 243 | 测试基线 CLI（`--check` 断言零漂移） | 手动 + test spawn | `test 依赖` |
 | `check-spec-accounting.mjs` | 149 | 规格记账门：plan 派下的规格检查在验收里**要么有读数、要么显式记未执行+原因** | `check-spec-accounting.test.js` | `test 依赖` |
-| `check-vocab-counts.mjs` | 266 | 词表计数两侧**运行期**核算（本件不写任何期望码数） | 3 个 test | `test 依赖` |
+| `check-vocab-counts.mjs` | 266 | ~~词表计数两侧**运行期**核算~~ **已归档**（2026-12-01 · P-09：72 条 `kind:'gate'` 词条与 `gateCodeKnown` 读者同批删除 ⇒ 判据对象消失，留着只会恒红或恒绿） | — | `已归档` → `_archive/punky-slim-retire-20261201/` |
 | `readings-consistency.mjs` | 665 | runner 与 guard 的用例数恒等式 | 2 个 test | `test 依赖` |
 | `replay-verify.mjs` | 228 | 事件重放校验 CLI 薄壳（唯一写盘点，裁决逻辑在纯函数） | `replay-verify.test.js` | `test 依赖` |
 | `selfcheck-install.mjs` | 205 | 安装三面**只读**自检 | 2 个 test | `test 依赖` |
@@ -67,7 +67,7 @@
 | 脚本 | 行 | 定位 | 消费者 | 状态 |
 |---|---|---|---|---|
 | `baseline-snapshot-core.mjs` | 470 | 测试基线核心（纯函数） | 9 个 test import | `库模块` |
-| `lib/source-face.mjs` | 147 | 源件扫描面单点（`lib/**` 哪些算源） | `check-vocab-counts` + 2 个 test | `库模块` |
+| `lib/source-face.mjs` | 147 | 源件扫描面单点（`lib/**` 哪些算源） | 2 个 test（原 `check-vocab-counts` 消费者已于 2026-12-01 归档） | `库模块` |
 | `smoke/lib/support.mjs` | 401 | 冒烟支持库 | `checks-{k,s,x}` | `库模块` |
 | `smoke/lib/checks-s.mjs` | 300 | 冒烟检查 S 组 | `host-smoke` | `库模块` |
 | `smoke/lib/checks-x.mjs` | 270 | 冒烟检查 X 组（H-13 删除处、H-14 修复处） | `host-smoke` | `库模块` |
