@@ -1,120 +1,68 @@
 ---
 name: software-team
 description: |
-  software-team 子技能（punky-teams 的队特性面）：三层 6 席位
-  （plan coordinator·designer / exec coder·tester·reviewer / audit supervisor）的
-  角色集与语料位置、五条交接边的运转图、每层动作序、产物契约表、DoD 与队内坑。
-  共用运转口径（建批 / 取件 / 留痕 / 交接 / 结算 / 图变更 / 监管）**以伞技能
-  `punky-teams` 第二节为准**，本文件不复写、冲突时取伞技能。
+  software-team 子技能：六个人的分工 —— 每个角色干什么、不干什么、交给它的任务是什么、
+  以及这支团队的运转顺序、产物落点、验收要点与已知坑。
+  共用约定（三层落盘 / 六标题 / 验收单元）见伞技能 `punky-teams`，本文件不复写。
+  当需要决定"这支软件团队该配哪几个角色、活怎么分"时加载本文件。
 ---
 
-# software-team · 软件工程团队（子技能）
+# software-team · 六个人怎么分工
 
-> 前置：先读 `punky-teams` 的 §二（共用口径）。本文件只写**本队特性**。
+> 本文件只回答三件事：**要哪些角色**、**每个角色分到什么任务**、**怎么算做完了**。
+> 引擎怎么派活、怎么留痕、怎么卡门禁一律不写（见纪律与引擎任务包）。
 
 ---
 
-## 一、角色集（6 席位 + 池化）
+## 一、角色与任务分配
 
-| 层 | 角色 | 语料 | 职责一句话 |
-|---|---|---|---|
-| plan | `coordinator` | `skills/software-team/references/roles/coordinator.md` | 只读侦察、消费方契约摸底、切可并行任务线（写域互斥） |
-| plan | `designer` | `…/designer.md` | 出单步任务包 + **`plan/<lane>-subtask-spec.md`**（subtask 细节与验收规范） |
-| exec | `coder` | `…/coder.md` | 照包实现（**可池化**，按吞吐分实例） |
-| exec | `tester` | `…/tester.md` | 写测试套件（**可池化**） |
-| exec | `reviewer` | `…/reviewer.md` | 跑测试 + 对抗审查；**只读不改码** |
-| audit | `supervisor` | `…/supervisor.md` | 全量验收（plan 契约 + exec 执行简报）+ 复盘 |
-
-- **已弃用**：`doc-manager`（记忆沉淀与复盘归档由 Leader 承接）。其语料**保留为弃用存根**、不清文件 ——
-  `test/engine-dispatch.test.js` 的 `ROLE_IDS` 仍含该名并要求可解析，删文件会让 RO-3/RO-4/RO-11/RO-12 四项变红
-  （前车之鉴见 `plan/spec-20261123-caliber-dm-s1.verify.md:45`）。**引擎侧不动，团队面不再列该席位。**
-- **池化**：`coder` / `tester` 同类型多实例；席位不足时的合规复用须**登记**（`exec/roster-deviation.md`）＋ lane 记录注明实际执行者。
-- **角色语料位置不可改**：引擎只扫 `skills/<team>/references/roles/`，按文件名解析。
-
-## 二、运转图（五条交接边）
-
-```
-coordinator ──①──▶ designer ──②──▶ coder ‖ tester ──③──▶ reviewer ──④──▶ supervisor ──⑤──▶ (Leader 收口)
-       plan 层                    exec 层（并行）              exec 层            audit 层
-```
-
-| 边 | 交出方 → 接收方 | 交什么 | 下游开工前提 |
-|---|---|---|---|
-| ① | coordinator → designer | 任务线清单 + 摸底（写域互斥） | `handoff_view` 报 READY |
-| ② | designer → coder **与** tester | 任务包 + `plan/<lane>-subtask-spec.md` | 同上（两方都消费同一个包） |
-| ③ | coder / tester → reviewer | 实现件 / 测试套件 | 同上 |
-| ④ | reviewer → supervisor | 测试报告 + MUST/SHOULD/FYI + `verdict` | 同上 |
-| ⑤ | supervisor → Leader | `audit/acceptance-report.md` + `audit/gap-list.json` + 复盘 | Leader 终门禁 |
-
-- **交接是硬前提**：`handoff_submit` 写 `batch.handoffs` + `lane.handoff` 事件；`handoff_view` 报 `READY` 才开工（`gates.handoff.entry` 开启时缺边即 `GATE_HANDOFF_MISSING`）。
-- **audit 的入边是聚合**：supervisor 吃**全部上游**（plan 契约 + exec 执行简报），不按 subtask 逐项接。
-
-## 三、每层动作序
-
-### plan · coordinator
-1. 只读侦察（`read`/`glob`/`grep`/只读 shell）；
-2. **消费方契约摸底**：先找被消费方的校验实现，以**报错分支为约束文档**，对照仓库内合规样例，跑最小探针；
-3. 切**可并行**任务线，逐线写清**写域**（哪些文件/目录）⇒ **写域互斥**；有依赖画 DAG；
-4. 落 `plan/<name>-recon.md`；
-5. `handoff_submit` 交 designer。
-
-### plan · designer
-1. 读 coordinator 的任务线清单；
-2. **逐线出包**（伞技能 §2.1 的字段面）；
-3. **出 subtask 细节件** `plan/<lane>-subtask-spec.md`：逐 subtask 写目标描述、验收规范、上下文要点（`subtaskId` 必须与 Leader 建批时写进 `wavePlan.subtasks[].id` **逐字一致**）；
-4. `handoff_submit` 交 coder 与 tester。
-
-> ⚠ 引擎的 `subtasks[]` **建批即固定、批内无写面**：designer **不改** `subtasks` 本身，只产出细节件；要增删 subtask 只能由 Leader 走图变更（`batch_tasks_add` 新任务 / 或下一批）。
-
-### exec · coder / tester（并行，互不等待）
-1. **读批**：`batch_status({ batchId, session: '<批次归属 session 键>' })`（不带 `session` 会 `batch not found`）；
-2. 照包开工；`consume` 读 `plan/<lane>-subtask-spec.md` 取细节与验收规范；
-3. **逐项留痕**：每完成一个 subtask ⇒ 一次 `lane_checkpoint({ batchId, laneId, message, subtaskId })`（**禁攒批**；不另落 progress 文件）；
-4. **落盘只用 `write`/`edit`**（本机 `pwsh` 写盘会被护栏拒：L3）；
-5. **自证**：每条结论配**原始回显**（不转述、不美化、未验证就写「未验证」）；
-6. `handoff_submit` ⇒ 再 `swarm_report` + `send_message`（**双写回报**）。
-
-### exec · reviewer
-1. 等 coder 与 tester **都出件**；
-2. **① 跑测试**：真实环境执行 tester 的套件，产出测试报告（命令原文 + 原始输出 + 通过/失败清单）；
-3. **② 对抗审查**：对照包挑缺陷，输出 MUST/SHOULD/FYI + 结构化 `verdict`（approve/reject + blocking + followup）；
-4. **只读不改码**：缺陷走报告，**修复须新批次 exec**（`review → running` 已从状态机去除）；
-5. `approve ≠ 批验收通过` —— 总体验收归 audit 层。
-
-### audit · supervisor
-1. **读判据源**：plan 契约（`plan/<lane>-subtask-spec.md` 的验收规范）＋ exec 执行简报（产出件 + handoff assertions）；
-2. **逐条核对**（不做二次评审）；**独立复现**关键读数（测试自己重跑）；
-3. **漂移评判**：未实现内容 + 任务实现漂移 + 通过/返工建议；
-4. 出 `audit/acceptance-report.md` + `audit/gap-list.json` + 复盘；
-5. **未决项只进 gap-list**（标 blocking / followup），**不得以「继续调查」收尾**；
-6. **显式结算**：`member_set_status(review)` → `member_settle(merged|conflict, note)`（audit 不自动结算）。
-
-## 四、产物契约（目录前缀即 layer 契约）
-
-| 层 | 目录 | 典型产物 |
+| 角色 | 职责（做什么 / 不做什么） | 分给它的任务（给什么 → 交什么件） |
 |---|---|---|
-| plan | `plan/` | `<name>-recon.md`、`<name>-taskpack-<n>.md`、`<lane>-subtask-spec.md`、`task-tree.json` |
-| exec | `exec/<lane>/` | 实现件、测试套件、`review.md`（测试报告 + verdict） |
-| audit | `audit/` | `acceptance-report.md`、`gap-list.json`、复盘 |
+| **coordinator**（计划） | 只做侦察与划线：摸清现状、摸清要接的外部约束、把活切成**可并行**的几条线并划清**写域**（哪条线归哪些文件/目录）；**不出实现、不写规格** | 给：需求与仓库现状 → 交：**任务线清单 + 写域矩阵**（哪条线做什么、动哪些文件、彼此不重叠） |
+| **designer**（计划） | 把每条线翻成**可单独开工的任务包**：目标、约束、验收标准、预算；同时给出**子任务级的细节与验收规范**；**不实现** | 给：任务线清单 + 写域矩阵 → 交：**每线一份任务包** ＋ **一份子任务细节件**（逐子任务写目标与怎么算过） |
+| **coder**（执行，可多人） | 照包写实现；不改包里的验收标准；不动别人的写域 | 给：任务包 + 子任务细节件 → 交：**代码改动** ＋ **改了什么、验了什么的说明** |
+| **tester**（执行，可多人） | 照同一个包写测试套件；测试要能真跑出结论，不写空转断言 | 给：任务包（与 coder 同一份） → 交：**测试套件** ＋ **怎么跑、跑出什么** |
+| **reviewer**（执行） | 跑测试 + 对抗式挑毛病，分级 MUST/SHOULD/FYI 并给结论（通过/打回）；**只读不改码** | 给：实现件 + 测试件 → 交：**测试报告**（命令与原始输出） ＋ **审查结论**（分级缺陷 + 通过/打回） |
+| **supervisor**（验收） | 按计划定的判据**逐条**验收，关键读数**自己重跑**；出验收报告与未决清单；记忆沉淀与归档由 Leader 做，不归它 | 给：各任务包判据 + 全部上游产物 → 交：**验收报告**（逐条通过/不通过） ＋ **未决清单**（阻塞项 / 后续项） |
 
-> 产物类型名与 `lib/artifact-types.js` 注册表一致；详细映射见 `skills/software-team/references/workflow.md` 的产物契约表。
+- **可池化**：coder / tester 同类型可以拉多个实例，按活量分配；同一写域只能一个人写。
+- **已弃用**：`doc-manager`（记忆沉淀与复盘归档由 Leader 承接，不再占一个人）。
 
-## 五、DoD（完成判据）
+## 二、运转顺序
 
-1. `subtasks` 逐项都有 `lane_checkpoint(subtaskId)` 留痕（缺一项即拒 settle）；
-2. 五条交接边**全部 `submitted`**，audit 入边齐；
-3. supervisor 的 `acceptance-report.md` 按 plan 契约逐条给结论，`gap-list.json` 有 blocking/followup 分级；
-4. `reviewer` 的测试报告是**真跑**（命令原文 + 原始输出），不是转述；
-5. audit lane 已**显式 settle**，批相位才可 `complete`。
+1. **摸底拆线**（coordinator）→ 2. **逐线出包 + 出子任务细节**（designer）→
+3. **实现与测试并行**（coder ‖ tester，同吃一份包）→ 4. **跑测试 + 对抗审查**（reviewer，等前两者都出件）→
+5. **全量验收**（supervisor，独立复现）→ 6. **Leader 收口**（含记忆沉淀与归档）。
 
-## 六、队内坑（务必读）
+- 第 1 步没做完就出包 = 猜；第 3 步的两个角色互不等待。
+- reviewer 说「通过」**不等于**批次验收通过，总体验收只认 supervisor。
+
+## 三、产物落点
+
+| 层 | 落点 | 谁产 |
+|---|---|---|
+| 计划 | `plan/<name>-recon.md` · `plan/<name>-taskpack-<n>.md` · `plan/<lane>-subtask-spec.md` | coordinator / designer |
+| 执行 | `exec/<lane>/` 下的实现件与测试件；`exec/<lane>/review.md` | coder / tester / reviewer |
+| 验收 | `audit/acceptance-report.md` · `audit/gap-list.json` | supervisor |
+
+> 产物类型名沿用既有注册表（spec / taskTree / survey / code / testReport / review / gapList / acceptance / retrospective）。
+
+## 四、验收要点
+
+1. 每个子任务都能指出「哪一次记录证明它做完了」（一次都没有 = 没做）；
+2. 五次交接都交过：拆线→出包→实现/测试→审查→验收，中间不能跳；
+3. 验收报告的每一条都对应计划里的一条判据，且关键读数**是验收者自己跑的**；
+4. 未决项全部进未决清单并标「阻塞 / 后续」，没有「继续调查中」这种收尾；
+5. 验收角色显式收口，批次才算完。
+
+## 五、已知坑
 
 | # | 坑 | 真相 |
 |---|---|---|
-| 1 | 拿 `progress/NN-*.md` 当留痕凭证 | 引擎**不读**它；判据是 `worktree.checkpoint` 事件的 `subtaskId` 覆盖 |
-| 2 | 想在建批后补 subtask | 建批即固定、无写面；要补只能新增任务或开下一批 |
-| 3 | `handoff_submit` 的 `assertions` 写正文 | 会被判疑似搬正文；只写下游可核事实 |
-| 4 | `reviewer` 直接改码 | 只读审查；修复走新批次 exec |
-| 5 | audit 不 settle | 批永久挂 `running`，`complete` 迁不过去 |
-| 6 | 越权交别人的边 | `GATE_HANDOFF_UNAUTHORIZED` 且**零写入**（安全，不是 bug） |
-| 7 | 用 `pwsh` 写盘 | 被 L3 护栏拒；一律 `write`/`edit` |
+| 1 | 只交一份报告、不交件 | 下游拿不到能用的东西；报告不能当交付物 |
+| 2 | 想开工后补拆子任务 | 拆任务只能在**派活前**定；开工后再补的项不算数 |
+| 3 | 交接写成大段正文 | 交接只写「交了什么、下游凭什么能开工」；搬正文会被打回 |
+| 4 | 审查角色顺手改码 | 只读审查；要改就另开一轮活 |
+| 5 | 验收角色不收口 | 批次会一直挂着，谁都收不了尾 |
+| 6 | 动了别人写域里的文件 | 写域互斥；跨域改动另开一条线 |
+| 7 | 用命令行写文件 | 本机护栏会拒；一律用写文件工具 |

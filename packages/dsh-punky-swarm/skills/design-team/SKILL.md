@@ -61,7 +61,7 @@ triggers:
 | exec ⚡ | `producer` | 实跑生产（**新批次**派发，consume audit 产物） | `exec/production/*` ＋ `exec/production-report.md` |
 | audit 🛡️ | `workflow-auditor` | 审核工作流：工具使用是否合理、实操是否符合设计目的（只读不改） | `audit/workflow-review.md` ＋ `audit/gap-list.json` |
 
-> 与基础计划角色（`coordinator` / `designer`）的关系：本团队 **plan 层牵头 = `design-planner`**（团队自定义角色，建批时引擎按 `GATE_ROLE_INVALID` 告警、不阻断），细拆由 plan 层 lane 自履；`coordinator` / `designer` 属引擎基础角色，仅作 lane 层选型备选（其定义见 `references/roles/coordinator.md`、`references/roles/designer.md`）。角色是否被本团队认可**以本文件为准**。
+> 与基础计划角色（`coordinator` / `designer`）的关系：本团队 **plan 层牵头 = `design-planner`**（由本指引定义，语料见 `references/roles/`），细拆由 plan 层 lane 自履；`coordinator` / `designer` 属引擎基础角色，仅作 lane 层选型备选（其定义见 `references/roles/coordinator.md`、`references/roles/designer.md`）。角色是否被本团队认可**以本文件为准**。
 
 ## 三层职责与产物契约
 
@@ -115,6 +115,8 @@ triggers:
 ## 设计硬口径（保留，原 Layer A A5 的非 ComfyUI 部分）
 
 - **商用许可档**：仅可用「可商用档」模型与素材。FLUX-dev 系衍生（非商用许可）与 NovelAI 系（专有/禁入）一律禁入，不得作为 ckpt 或素材来源。
+- **不下载模型**：模型档仅限已就位且经核对命中的那几个；任何动作不得触网下载模型或大文件；未就位即拒绝执行并上报，不触发下载。
+- **A1111 冻结**：本机 A1111 安装目录（不入包、不入库）不修改、不启动、不共享资产。
 - **双路径文字承载**（2026-09-13「文字走 CSS 层」已作废）：两条路径均**不把文字交给生成模型**，出图区留白。
   - **路径一「一步渲染」**：文字由**文字图层**（`text` 层，版式 JSON）承载；不产出独立矢量/栅格素材。
   - **路径二「素材分离」**：矢量类素材（图标/框/字形/文字）以 **SVG** 输出（落 `path` 层）；**底图保持 PNG**，不转格式；栅格中间素材为 RGBA PNG。
