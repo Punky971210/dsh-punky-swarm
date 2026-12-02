@@ -280,8 +280,14 @@ const GOLDEN_COMPOSE = Object.freeze({
   //   ⇒ `composeWorkerPrompt` +107 B ⇒ bytes 2543 → 2650、sha256 随变；lines 仍 40（未增删行）。
   //   取法：重采探针 `D:/AI_Workspace/DSH/DSH/tmp/probe-refreeze.mjs`（只读，连跑两次逐字相同）；
   //   对照：改动前 HEAD 上该件为绿，故本红确属本次改动的必然传导。
-  bytes: 2650,
-  sha256: '69121dcc310dbad61df96ad1e6e125c0357cb791550d6efd77a99f157c0b0818',
+  // 【2026-12-03 · 批 punky-info-hygiene-impl-20261203 · Leader 授权重冻（**冻结值同步，非放宽断言**）】：
+  //   T1-f 在 `lib/engine/dispatch-taskpack.js:276` 为任务包规则第 4 条加限定语「不复制正文（不搬产物正文原文）
+  //   ——**实质必留**：改了什么 / 验了什么 / 结论 ＋ 锚点」⇒ `composeWorkerPrompt` +102 B
+  //   ⇒ bytes 2650 → 2752、sha256 随变；lines 仍 40（未增删行）。**理由：T1-f 文案 +102B 为刻意增量，非行为回归。**
+  //   取法：重采探针 `…/artifacts/punky-info-hygiene-impl-20261203/exec/probes/golden-refreeze.mjs`（只读，两次调用逐字节相同，
+  //   且其实测 bytes=2752 与本文件失败消息的实测值逐数相同 ⇒ 夹具未走样）。
+  bytes: 2752,
+  sha256: '067fdd27a8f0f6f1eeb218c6407b2b0820778cd0803f74dc22ef7a5028a86684',
   // 【TR-A-07 · 2026-11-30】`lines` **保留但不再参与断言**：原先唯一下游（:485 的行数断言）已删除，
   //   因为「行数已由 sha256 蕴含」（同 sha ⇒ 同字节 ⇒ 同行数）。字段留作采集出处与人工复核读数 ——
   //   删掉它会连带丢掉「黄金基线共 40 行」这一历史事实（本文件末尾的采集说明也以它为佐证）。

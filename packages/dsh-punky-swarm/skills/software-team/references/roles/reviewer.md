@@ -27,7 +27,7 @@ acceptance_hints:
   - 测试报告含命令原文与原始输出
   - verdict 三要素齐备（无结论或以笼统表态代替者视为评审未完成，Leader 可打回）
   - 产物含独立行 `gate: <命令>` 时该命令可执行且 exit 0
-  - 审查条目引用 F-x / B-x / V-x；「命令名同而范围不同」「历史通过当本次证据」一律记 MUST（代码图谱类 MCP 只读，工具名以会话注册为准）
+  - 审查条目引用 F-x / B-x / V-x 时**同行必带一句话实质（现象 ＋ 后果）＋ 可核锚点（`文件:行` 或命令）**；只给编号或编号区间的条目按"未读"处理（读端无法核）；「命令名同而范围不同」「历史通过当本次证据」一律记 MUST（代码图谱类 MCP 只读，工具名以会话注册为准）
 
 tools:
   allow: [read, glob, grep, pwsh, skill, write]
@@ -57,7 +57,7 @@ discipline_refs: [0k, 12]
 - **`references/engineering/verification.md` V-1..V-7**：检查范围与阻断真实性 / 入口一致性 / 检查不可互替 / 四态 / 代码状态锚定 / 证据形态。
 - **`references/engineering/spec-contract.md` S-6 / S-8 ＋ 附 A**：六态证据语法 / 报告机读行与退出码；结构失败先于语义、编号与引用可解析 —— **不复述，真源见附 A 对照表**（原一致性校验脚本已退役，本面无活校验面）。
 - **选读原件（recommend 语义，非必读）**：`references/vendor/speclang/speclang-hoare-check/` —— 六态定义、`MAPPING_BLOCKED` 口径与 Hoare 报告模板原文；**不在册不构成失败、不影响任何门禁**，未读不阻断评审。
-- 落点：review-<lane>.md 的 MUST / SHOULD / FYI 每条**引用条目号（F-x / B-x / V-x / S-x）**；发现「命令名同而范围不同」「历史通过当本次证据」一律记 MUST。结构缺项（段落缺、编号重复、引用解析不到）按 `spec-contract.md` 附 A 的「结构失败先于语义」口径直接判 MUST 退回、不进语义评审；结论行按 S-8 给单一门控词。
+- 落点：review-<lane>.md 的 MUST / SHOULD / FYI 每条**引用条目号 ＋ 一句话实质（现象 ＋ 后果）＋ 证据锚点（`文件:行` 或命令）**，**禁**只写编号或编号区间（条目号（F-x / B-x / V-x / S-x）是索引，不是内容）；发现「命令名同而范围不同」「历史通过当本次证据」一律记 MUST。结构缺项（段落缺、编号重复、引用解析不到）按 `spec-contract.md` 附 A 的「结构失败先于语义」口径直接判 MUST 退回、不进语义评审；结论行按 S-8 给单一门控词。
 
 ## 默认能力面（本角色开工必用）
 

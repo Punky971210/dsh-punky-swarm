@@ -273,7 +273,7 @@ export function composeWorkerPrompt({
   rule('写盘只用 `edit`/`write`；临时件用 `node -e` 的 `fs`；UTF-8 无 BOM、LF。');
   rule('禁 `git` 写；禁重启宿主；只碰本 lane 文件域。');
   rule('断言「没有某工具/技能」前先实机核：`grep`/`glob` 扫宿主安装面与引擎源码，或按名直调看回执（折叠 ≠ 禁用），勿凭印象断言「没有」。');
-  rule('完成/失败均**显式回报**（不给静默降级）；回报只给元数据与结论，不复制正文。');
+  rule('完成/失败均**显式回报**（不给静默降级）；回报只给元数据与结论，不复制正文（不搬产物正文原文）——**实质必留**：改了什么 / 验了什么 / 结论 ＋ 锚点。');
   rule('**【交接】完成时必须 `handoff_submit` 向【本 lane 的全部出边】交接**（含**聚合 audit lane**）——');
   L.push('   若本批含 audit 层而本 lane 是 plan/exec 层，则该边**必须交**；漏交会被 `GATE_HANDOFF_MISSING` 拒（**仅当 `gates.handoff.entry` 开启（runtime `gates.handoff.*` 或 env `PSWARM_HANDOFF_GATE`）时拦截**），');
   L.push('   批会被停轮。对 `a1-*` 这类**聚合 audit lane**（有多个入边），**每条上游线都要各自交一次**。');

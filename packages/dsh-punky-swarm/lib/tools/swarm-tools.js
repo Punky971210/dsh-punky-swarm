@@ -30,8 +30,8 @@ export function buildSwarmTools(cx) {
   return [
     toolSpec({
       name: "swarm_report",
-      description: '成员 → Leader 回报（集群内部同步走本套件，不用通用通信）。身份 best-effort 解析，未绑定不拒：消息照发，解析到批次才落事件，回显 unbound/eventWritten/notice。参数最小化：类型 + 摘要 + 产物路径，不复制正文；留痕双写 swarm.report + Leader 通道。type=settle-request 兼触发自动结算（全绿 merged，否则 onFail 缺省 pause 停轮，不影响本次投递）；completed 只唤醒 Leader 不结算；progress 只留痕。',
-      parameters: {sourceRunId:{"type":"string","description":"来源 run（缺省取 agent.session.id），缺失即拒"},"type":{"type":"string","required":true,"enum":["progress","blocked","settle-request","completed"]},"summary":{"type":"string","required":true,"description":"一句话摘要（元数据，勿贴正文）"},"artifactPath":{"type":"string","description":"产物相对路径（可选）"},"batchId":{"type":"string","description":"可选：目标批次（仅在无 member.dispatch 绑定时自报归属；给得出则事件面也能落）"},"lane":{"type":"string","description":"可选：目标 lane（同上；缺省占位 (unbound)）"}},
+      description: '成员 → Leader 回报（集群内部同步走本套件，不用通用通信）。身份 best-effort 解析，未绑定不拒：消息照发，解析到批次才落事件，回显 unbound/eventWritten/notice。参数最小化：类型 + 摘要 + 产物路径，不复制正文（不搬产物正文原文；**摘要须含一句话实质 ＋ 锚点**）；留痕双写 swarm.report + Leader 通道。type=settle-request 兼触发自动结算（全绿 merged，否则 onFail 缺省 pause 停轮，不影响本次投递）；completed 只唤醒 Leader 不结算；progress 只留痕。',
+      parameters: {sourceRunId:{"type":"string","description":"来源 run（缺省取 agent.session.id），缺失即拒"},"type":{"type":"string","required":true,"enum":["progress","blocked","settle-request","completed"]},"summary":{"type":"string","required":true,"description":"一句话实质摘要（现象 / 结论 ＋ 锚点；勿贴产物正文）"},"artifactPath":{"type":"string","description":"产物相对路径（可选）"},"batchId":{"type":"string","description":"可选：目标批次（仅在无 member.dispatch 绑定时自报归属；给得出则事件面也能落）"},"lane":{"type":"string","description":"可选：目标 lane（同上；缺省占位 (unbound)）"}},
       output: {
         schema: {"type":"object","additionalProperties":false,"properties":{"batchId":{"type":"string","required":true},"lane":{"type":"string","required":true},"type":{"type":"string","required":true},"delivered":{"type":"boolean","required":true},"unbound":{"type":"boolean"},"eventWritten":{"type":"boolean"},"notice":{"type":"string"},"wake":{"type":"object","additionalProperties":true},"settle":{"type":"object","additionalProperties":true},"omissions":{"type":"array","items":{"type":"object","additionalProperties":true}}}},
         render: (_args, v) => TEXT_OUTPUT('swarm.report → Leader（' + v.batchId + '/' + v.lane + '，' + v.type + '）'
@@ -103,8 +103,8 @@ export function buildSwarmTools(cx) {
     }),
     toolSpec({
       name: "swarm_cc",
-      description: '成员 → 批 owner 抄送（异常 / 待裁决 / 长跑候选）。身份 best-effort 解析，未绑定不拒：消息照发，解析到批次才落事件，回显 unbound/eventWritten/notice。参数最小化，不复制正文；留痕双写 swarm.cc + owner 收件箱。',
-      parameters: {sourceRunId:{"type":"string","description":"来源 run（缺省取 agent.session.id），缺失即拒"},"type":{"type":"string","required":true,"enum":["anomaly","decision-request","longrun-candidate"]},"summary":{"type":"string","required":true,"description":"一句话摘要（元数据，勿贴正文）"},"artifactPath":{"type":"string","description":"产物相对路径（可选）"},"batchId":{"type":"string","description":"可选：目标批次（仅在无 member.dispatch 绑定时自报归属）"},"lane":{"type":"string","description":"可选：目标 lane（同上；缺省占位 (unbound)）"}},
+      description: '成员 → 批 owner 抄送（异常 / 待裁决 / 长跑候选）。身份 best-effort 解析，未绑定不拒：消息照发，解析到批次才落事件，回显 unbound/eventWritten/notice。参数最小化，不复制正文（不搬产物正文原文；**摘要须含一句话实质 ＋ 锚点**）；留痕双写 swarm.cc + owner 收件箱。',
+      parameters: {sourceRunId:{"type":"string","description":"来源 run（缺省取 agent.session.id），缺失即拒"},"type":{"type":"string","required":true,"enum":["anomaly","decision-request","longrun-candidate"]},"summary":{"type":"string","required":true,"description":"一句话实质摘要（现象 / 结论 ＋ 锚点；勿贴产物正文）"},"artifactPath":{"type":"string","description":"产物相对路径（可选）"},"batchId":{"type":"string","description":"可选：目标批次（仅在无 member.dispatch 绑定时自报归属）"},"lane":{"type":"string","description":"可选：目标 lane（同上；缺省占位 (unbound)）"}},
       output: {
         schema: {"type":"object","additionalProperties":false,"properties":{"batchId":{"type":"string","required":true},"lane":{"type":"string","required":true},"type":{"type":"string","required":true},"delivered":{"type":"boolean","required":true},"unbound":{"type":"boolean"},"eventWritten":{"type":"boolean"},"notice":{"type":"string"}}},
         render: (_args, v) => TEXT_OUTPUT('swarm.cc → owner（' + v.batchId + '/' + v.lane + '，' + v.type + '）' + (v.unbound ? ' [unbound: best-effort]' : '')),

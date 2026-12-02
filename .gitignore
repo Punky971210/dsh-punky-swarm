@@ -84,6 +84,12 @@ packages/dsh-punky-swarm/docs/**
 !packages/dsh-punky-swarm/docs/quality-remediation-plan-20261116.md
 !packages/dsh-punky-swarm/docs/maintenance-plan-20261116.md
 #
+# ⚠ 编号台账例外（2026-12-03，批 punky-info-hygiene-impl-20261203）：`label-ledger.md` 是「编号@短码 → 载体 →
+#   一句话实质」的**唯一跨批可解析面**。纪律 §0s 要求编号自证归属，而权威载体（各批 `audit/gap-list.md`）在
+#   批次产物根、不入任何仓 ⇒ 台账不入库即等于不存在，编号当场退回"只有编号没有实质"。
+#   ⇒ 必须入库：与 `frozen-surfaces.md` / `criteria-ledger.md` 同一档（判据可信度的真源，不随工作区清理丢失）。
+!packages/dsh-punky-swarm/docs/label-ledger.md
+#
 # ⚠ 例外 —— 以下文档**必须保留在仓库内**（故显式反取回）：
 #   test/integration-comfyui-glue.test.js 直接读盘它们做「声明文档防漂移」断言，
 #   移出会让 CI 直接红（实测：A2-1 missing declaration doc: docs/integrations/comfyui-glue.md）。
