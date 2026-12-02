@@ -136,7 +136,7 @@
 
 ## 四、当前资产比例（读数由 `scripts/asset-ratio.mjs` 产出）
 
-> **读数锚 `@06cbc97`**（`06cbc97`，2026-12-02 批 `punky-audit-fix-20261202` **收批重锚**；上一锚 `@e799098` 的读数见演化石，两锚间差额见下一行）。
+> **读数锚 `@a210d58`**（`a210d58`，2026-12-02 批 `punky-debt-fix-20261202` **收批重锚**：该批只在 `test/**` 新增 `test/helpers/patch-config.mjs`（+1 件 / +69 行，B-1 抽共享函数）⇒ `test/` 302→**303**、合计 332→**333**，比值 2.231→**2.233**、生产占比 31.0%→**30.9%**；`lib/`、`scripts/`、`.punky/` 三面**零变化**。上一锚 `@06cbc97` 的读数见演化石）。
 > **上锚 → 本锚差额（可复算，禁凭记忆）**：`git diff --numstat 5da4fa6 e799098 -- lib test scripts` ⇒ `lib/` **+1 件 / 净 +211 行**（`lib/panel/topic-assembly.js` 新增 **224** ＋ `lib/index.js` 净 **−39** ＋ `lib/panel/{api,index,stream,surface}.js` 净 **+18**（0／+5／+1／+12）＋ `lib/hot/config-watch.js` **+7** ＋ `lib/assembly/schema.js` **+2** ＋ `lib/comms/topic.js`→`lib/panel/topic.js` 与 `lib/comms/topic-runtime.js`→`lib/panel/topic-runtime.js` 两件 rename 净 0）；`test/` **净 +394 行**（20 文件改动、**零新增件**）；`scripts/` 面在役 `.js`/`.mjs` **净 0**（本批只改了本 README 与 `scripts/audit/fragility-registry.json` 这两个 `.md`/`.json`，不入本表口径）。
 > **`@e799098` → `@06cbc97` 差额（本批收批重锚，可复算）**：`git diff --numstat e799098 06cbc97 -- lib test scripts` ⇒ `lib/` **净 0**（`+0/−0` —— 本批产品代码零改动，即批级门 G-1）；`test/` **净 +500 行**（`+557/−57`，7 个文件全为判据面：`deps-direction` +204、`assembly-schema` +129/−50、`topic-wiring` +107/−1、`retired-locks` +75、`acceptance-waiver-event` +32/−2、`vocabulary` +7/−3、`accept-pack2-vocabulary` +3/−1；**零新增件**，与 `npm test` 用例 `2545→2558`（+13）逐条归因相符）；`scripts/` 面在役 `.js`/`.mjs` **净 0**（本批只改本 README 这个 `.md`，按下方口径不入本表）。
 > 复算：`node scripts/asset-ratio.mjs --json`（口径：排除 `_archive` / `out` / `node_modules`，行数按 `\n` 计数 + 末尾无换行时 +1）。
@@ -145,10 +145,10 @@
 | 面 | 文件 | 行数 | 相对 `lib/` |
 |---|---|---|---|
 | `lib/`（生产，`lib/**/*.js`） | **200** | **40471** | 1.000 |
-| `test/`（判据，含 helper） | **302**（278 `.test.js` + 24 helper） | **77383** | 1.912 |
+| `test/`（判据，含 helper） | **303**（278 `.test.js` + 25 helper） | **77452** | 1.914 |
 | `scripts/`（判据工具链，在役） | **30** | **12900** | 0.319 |
-| 判据合计 | **332** | **90283** | **2.231** |
-| 生产占全仓代码 | — | — | **31.0%** |
+| 判据合计 | **333** | **90352** | **2.233** |
+| 生产占全仓代码 | — | — | **30.9%** |
 
 **准入纪律（2026-12-02 批新增，与上面的锚点同源）**：**改 `lib/**` 或 `test/**`（新增 / 删除 / 移动文件，或使任一面行数变化）后，必须重跑 `node scripts/asset-ratio.mjs --json` 并重锚本表**（更新锚点 commit ＋ 上面 5 行读数）；未重锚即提交，本表立刻过时，并与 `docs/criteria-ledger.md` 的引用形成新的互斥读数（BL-2 的成因就是这个）。
 > ⚠ **并行 lane 期的例外（单点重锚，2026-12-02 批 `punky-audit-fix-20261202` R-4）**：同一批内若有多条 lane 并行改 `test/**`，**重锚只做一次** —— 由 **Leader 在全部 lane 合并后**以最终 HEAD 复算并重锚本表。**中途工作树的 `asset-ratio` 读数会暂时高于表值，那不是表错**，lane worker 不得据此各自重锚（多头重锚 = 造回第二份读数源）。核表时请按表锚对应的提交树比对（`git worktree add <tmp> <锚点commit>` 后在该树跑脚本），不要在混合了在途改动的工作树上比。
@@ -156,7 +156,7 @@
 口径注记：`lib/` 的 40471 行含 **76** 行冻结头（19 个弃用面文件 × **4** 行，@`e799098` 实核见下）——**是注释不是逻辑**。
 （上一版记「95 行 = 19 × 5」，实核为每文件 4 行 ⇒ 76 行；命令：对 19 个 `lib/**/*.js` 定位于 `【已弃用面 · 冻结中】` 并数紧随的连续 `//` 行。）
 
-**演化石（各时点值，均保留各自的锚，不可与上表现值混算）**：
+**演化石（各时点值，均保留各自的锚，不可与上表现值混算）**： → **30 / 12900 / 2.233**（2026-12-02 批 `punky-debt-fix-20261202` @`a210d58`：`scripts/` 面仍**一件未动**、`lib/` 净 0，比值再升全部来自 `test/` 新增 `test/helpers/patch-config.mjs` +1 件 / +69 行 —— 仍是**分母不动、分子涨**）。
 `scripts/` 37 文件 11140 行 / 判据 **2.443**（归档前） → 26 / 8908 / **2.348**（2026-11-16 首批清理，@`f47e843`）→ 24 / 8171 / **2.328**（B2+D5 归档，@`7e9d494`）→ 31 / 13130 / 2.154（@`e5beb63`）→ 31 / 13146 / 2.149（@`766042a`）→ 31 / 13039 / 2.224（@`5da4fa6`，2026-12-01 三批瘦身 + 技能收敛后重算）→ **30 / 12900 / 2.220**（@ 本批 `punky-criteria-trim-20261201`，归档 `dev/probe-writegate-assembly.mjs` 139 行）→ **30 / 12900 / 2.218**（@`e799098`，2026-12-02 本批 `punky-audit-fix-20261202` 重锚：`scripts/` 面**一件未动**，比值变化全部来自 `lib/` +211 行与 `test/` +394 行 —— **不是 scripts 变了**）→ **30 / 12900 / 2.231**（@`06cbc97`，同批**收批重锚**：`scripts/` 面仍**一件未动**，`lib/` 净 0，比值再升全部来自 `test/` 净 +500 行 —— 仍是**分母不动、分子涨**，且本批是**加判据**不是加测试冗余）。
 `lib/` 侧：194 / 35522（@`f47e843`） → 194 / 35500（@`7e9d494`） → 210 / 40899（@`e5beb63`） → 211 / 41140（@`766042a`） → **199 / 40260**（@`5da4fa6`，−12 文件 / −880 行：`archive`/`discovery×3`/`radius`/`denial`/`receipt`/`contract`/`liveness`/`audit-blind-review`/`types/contracts`/`gates/cx` 退役，新增 `gates/artifact-read.js`）→ **200 / 40471**（@`e799098`，+1 件 = 新增 `lib/panel/topic-assembly.js`；+211 行为 `topic.js` / `topic-runtime.js` 迁入 `lib/panel/` 同批的净增）。
 > ⚠ **判据比反而升高（2.149 → 2.224）**：本批削的是分母（生产 −880 行），分子只减 107 行（`scripts` −107、`test` 净 **+1,211**，来自 `retired-locks.test.js` 等防回生锁）。**行数瘦身成功不等于判据比改善**——判据精简是独立一批（用户裁 P-05）。
