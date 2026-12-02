@@ -132,14 +132,14 @@ mailbox 三件 SHALL 被 23 个 `lib/` 模块引用（口径 = `lib/**/*.js` 全
 ### Requirement: heartbeat 渗透面 26 件，其中 12 件在冻结面外
 
 `heartbeat` 概念 SHALL 渗透到 `lib/` 内共 **26** 个文件，其中 **12** 个 MUST NOT 在 `lib/watch/` 下：`lib/index.js` · `lib/state/batch-feed.js` · `lib/state/event-types.js` · `lib/schema.js` · `lib/assembly/schema.js` · `lib/panel/api.js` · `lib/panel/main.js` · `lib/panel/stream.js` · `lib/client.js` · `lib/mailbox-paths.js` · `lib/tools/intervention-throttle-guard.js` · `lib/tools/query-tools.js`。
-这 12 件 SHALL 均为**活代码**，其中 `lib/tools/intervention-throttle-guard.js`（`import '../watch/heartbeat/primitives.js'`）与 `lib/tools/query-tools.js`（`import '../watch/heartbeat/verdict.js'`）是**真实静态 import 方**；删 `lib/watch/` 时必须逐个处理，MUST NOT 假定「删目录即删能力」。
+这 12 件 SHALL 均为**活代码**，其中 `lib/tools/intervention-throttle-guard.js`（`import '../watch/heartbeat/primitives.js'`）与 `lib/tools/query-tools.js`（**同样** `import '../watch/heartbeat/primitives.js'`，`:35` 实测）是**真实静态 import 方**；删 `lib/watch/` 时必须逐个处理，MUST NOT 假定「删目录即删能力」。
 
 > **订正留痕（2026-12-02 · `a1-verify` 的 `G-1`）**：本 Requirement 初稿写「14 件 / 其中 9 件面外」，源自 `docs/frozen-surfaces.md` §2.1 的**文档登记读数**；实测机检口径为 **26 件 / 12 件面外**（`lib/**/*.js` 全文含 `heartbeat` 子串）。文档侧 14/9 已过期，但 `docs/frozen-surfaces.md` 属 `packages/dsh-punky-swarm/**`（本批 `C-3` 禁碰面）⇒ 该侧订正留后续批；**本节以机检现值为准**。原 9 条清单漏的 3 件里 2 件是真实 `import` 方，照原清单删 `lib/watch/` 会断链 —— 正是本 Requirement 要防的形态。
 
 #### Scenario: 删目录不等于删能力
 
 - **WHEN** 删除 `lib/watch/`
-- **THEN** 上述 **12** 个活代码文件 SHALL 被逐个处理（改引用 / 摘字段），其中 2 个是真实 import 方（	ools/intervention-throttle-guard.js / 	ools/query-tools.js）
+- **THEN** 上述 **12** 个活代码文件 SHALL 被逐个处理（改引用 / 摘字段），其中 2 个是真实 import 方（tools/intervention-throttle-guard.js / tools/query-tools.js）
 - **AND** 未处理即会导致装配断链，该后果 MUST NOT 被描述为「无影响」
 
 #### Scenario: 渗透面件数可复算
