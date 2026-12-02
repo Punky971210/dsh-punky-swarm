@@ -107,10 +107,13 @@ function patchConfigOf(yamlText) {
 
 // ── 注册表完整性（A1.1/A1.2）──
 
-test('CAPABILITY_REGISTRY registers all 10 capability keys（P1-01/03 新增 logs/topic；punky-auditlog-impl-m1 新增 auditlog；L2 注入预算新增 injectBudget；ACPs 面移除后删 acps/identity 两键）', () => {
+test('CAPABILITY_REGISTRY registers all 9 capability keys（P1-01/03 新增 logs；punky-auditlog-impl-m1 新增 auditlog；L2 注入预算新增 injectBudget；ACPs 面移除后删 acps/identity 两键；批 punky-topic-migrate-20261202 键随 topic 能力迁出面板行删除）', () => {
+  // 【批 punky-topic-migrate-20261202 · 用户裁决 B】`topic` 条目已从引擎能力注册表**删除**（能力整块扶正到
+  //   面板行 `lib/panel/**`，读点唯一 = `lib/panel/topic-assembly.js#readPanelTopicConfig`）。
+  //   键集 10 → 9：删掉的恰是 `topic`，无其它漂移 ⇒ 判据跟着真值改，不是放宽。
   assert.deepEqual(
     new Set(CAPABILITY_REGISTRY.map((e) => e.key)),
-    new Set(['aip', 'discovery', 'verify', 'watch', 'worktree', 'injectBudget', 'trajectory', 'logs', 'topic', 'auditlog']),
+    new Set(['aip', 'discovery', 'verify', 'watch', 'worktree', 'injectBudget', 'trajectory', 'logs', 'auditlog']),
   );
 });
 
@@ -132,13 +135,16 @@ test('registry paths match existing consumer key paths', () => {
   assert.deepEqual(byKey.trajectory, ['capabilities', 'trajectory']);
 });
 
-test('all registry defaults are ON by default except logs/topic/discovery (off — 默认关能力)', () => {
-  // 口径：7 键默认开（aip/verify/watch/worktree/injectBudget/trajectory/auditlog）+ 3 键默认关；
-  //   ACPs 面移除（2026-11-14）后 `identity` / `acps` 两键已随能力一起删除，此前的「4 键默认关」现为 3 键。
+test('all registry defaults are ON by default except logs/discovery (off — 默认关能力)', () => {
+  // 口径：7 键默认开（aip/verify/watch/worktree/injectBudget/trajectory/auditlog）+ **2 键**默认关；
+  //   ACPs 面移除（2026-11-14）后 `identity` / `acps` 两键已随能力一起删除。
   // logs 例外：日志导出默认关，patch 显式 logs.enabled:true 开启；
-  // topic 例外：comms/topic.js 预留模块默认关，接线预留。
+  // 【批 punky-topic-migrate-20261202】原第三项 `topic` 例外**真退役**：该键已随能力迁出本注册表
+  //   （缺省值唯一源迁 `lib/panel/topic-assembly.js#PANEL_TOPIC_DEFAULTS`，默认仍 `{enabled:false}`），
+  //   注册表里再无该条目 ⇒ 此处不再有「topic 默认关」这条例外；「默认关」的行为判据改由面板读点承判
+  //   （`test/hot-config.test.js` H9 / `test/topic-wiring.test.js` T1 断言 `readPanelTopicConfig` 缺省 false）。
   // discovery 例外（批 punky-slim-boundary-20261201 · P11）：能力已退役，键保留、缺省翻关（见 lib/schema.js）。
-  const OFF_KEYS = new Set(['logs', 'topic', 'discovery']);
+  const OFF_KEYS = new Set(['logs', 'discovery']);
   for (const entry of CAPABILITY_REGISTRY) {
     if (OFF_KEYS.has(entry.key)) {
       assert.equal(entry.default.enabled, false, entry.key + ' default must be disabled (默认关)');

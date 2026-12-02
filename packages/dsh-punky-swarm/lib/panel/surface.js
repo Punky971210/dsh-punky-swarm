@@ -61,9 +61,12 @@ export function createConfigReader(ctx) {
  * 造 `panelSurface.build`（由 `lib/panel/index.js` 的 apply 登记进端口）。
  *
  * @param {object} ctx panel 行自己的宿主上下文（closes over ⇒ 不进 `deps` 冻结面）
+ * @param {object|null} [panelTopic] SSE 状态推送能力的装配句柄（`./topic-assembly.js#installPanelTopic`
+ *   的产物；`ctx.effect` 缺席时该工厂返回 `null` ⇒ 本处一律 `?.` 调用，零行为）。hub 的**唯一**出生点
+ *   就在本函数内 ⇒ 触发源接线只能在这里接（批 punky-topic-migrate-20261202 的 R2 落点）。
  * @returns {(deps: object) => {dispose: () => void, panelStream: object|null, apiDispose: Function|null}}
  */
-export function createPanelSurfaceBuilder(ctx) {
+export function createPanelSurfaceBuilder(ctx, panelTopic = null) {
   const readConfig = createConfigReader(ctx);
   // `/mcp` 入口 A 的**唯一持有者**（契约 N-9 / D-05 / AC-16 语义搬入）：
   //   · `installed === false`（webServer 缺席的早退 no-op / 注册被拒）**不构成持有者** ⇒ 下次 build 仍要真装；
@@ -107,6 +110,12 @@ export function createPanelSurfaceBuilder(ctx) {
 
     // ③ SSE hub：**唯一**建造点（`api.js` 的回落建点只对「无装配夹具」生效，装配态恒经 deps 注入）。
     const panelStream = createStreamHub({ root, logger: ctx?.logger });
+    // ③-b SSE 触发源接线（批 punky-topic-migrate-20261202 · R2）：hub 在我们手里出生的这一刻接线 ⇒
+    //   与 hub 同生共死，天然覆盖「延迟装配 / 重挂 / 热更」三条路径（引擎行的延迟补接分支因此消除）。
+    //   `panelTopic === null`（无 `ctx.effect` / 单行夹具）⇒ 零行为。
+    try { panelTopic?.setHub(panelStream); } catch (e) {
+      ctx?.logger?.warn?.('[' + PANEL_ID + '] SSE 触发源接线失败: ' + String(e?.message ?? e));
+    }
 
     // ④ `/api` 十二路由：批状态/事件/门禁一律经 `store` 端口读面，判据三纯函数经 `store.project`（同一引用）。
     const apiDispose = createApi(ctx, {
@@ -140,6 +149,8 @@ export function createPanelSurfaceBuilder(ctx) {
       if (spent) return;
       spent = true;
       try { apiDispose?.(); } catch (e) { ctx?.logger?.warn?.('[' + PANEL_ID + '] /api dispose failed: ' + String(e?.message ?? e)); }
+      // topic 触发源的记账清理先于 hub 释放：hub.dispose() 已清掉自己的前缀订阅 ⇒ 这里**不**重复退订。
+      try { panelTopic?.clearHub(); } catch { /* 记账清理，零副作用 */ }
       try { panelStream?.dispose(); } catch (e) { ctx?.logger?.warn?.('[' + PANEL_ID + '] stream hub dispose failed: ' + String(e?.message ?? e)); }
       try { mcpDispose?.(); } catch (e) { ctx?.logger?.warn?.('[' + PANEL_ID + '] /mcp dispose failed: ' + String(e?.message ?? e)); }
       mcpRouteHolder = null; // 旧 webServer 实例已消失 ⇒ 下一轮必须自己真装（N-9）

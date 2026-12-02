@@ -15,8 +15,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 
-import { send as mailboxSend, readUnacked } from './mailbox.js';
-import { mailboxRootOf } from './mailbox-paths.js';
+import { send as mailboxSend, readUnacked } from '../comms/mailbox.js';
+import { mailboxRootOf } from '../comms/mailbox-paths.js';
 
 const registry = new Map(); // Map<topic, Set<handler>>
 const prefixRegistry = new Map(); // Map<prefix, Set<handler>>（前缀订阅，emitTopic 按 startsWith 分发）

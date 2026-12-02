@@ -32,6 +32,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { createConfigWatcher, validateOverlay, ALLOWED_TOP_KEYS } from '../lib/hot/config-watch.js';
 import { deepMerge, readCapability } from '../lib/assembly/schema.js';
+// 批 punky-topic-migrate-20261202：`capabilities.topic` 的**唯一读点**与装配工厂均已随能力迁入面板行。
+import { installPanelTopic, readPanelTopicConfig } from '../lib/panel/topic-assembly.js';
 import { writeRuntime } from './helpers/gate-fixture.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -198,15 +200,107 @@ test('H8b 文件缺失 bootstrap：运行中新建 runtime.json → 存在性轮
 });
 
 test('H9 deepMerge 导出复用：export 语义不变（readCapability 回归 + 覆盖合并）', () => {
-  // deepMerge 导出后内部 readCapability 行为不变（缺省合并 topic 默认关）
-  assert.equal(readCapability(staticConfig(), 'topic').enabled, false);
-  assert.equal(readCapability({ capabilities: { topic: { enabled: true } } }, 'topic').enabled, true);
+  // 【批 punky-topic-migrate-20261202 · 用户裁决 B】`topic` 键已迁出引擎能力注册表，其缺省值唯一源迁
+  //   `lib/panel/topic-assembly.js#PANEL_TOPIC_DEFAULTS` ⇒ 引擎侧注册表读点读该键现在**按设计**返回
+  //   `undefined`（不是缺陷、不是放宽）。处置 = 改指断言对象（C-8「改指对象」档），**不是删断言**：
+  //   · 「键已迁出注册表」本身成为一条**真退役断言**（下方第一条）；
+  //   · readCapability 的回归主体改指仍在注册表的键（trajectory / watch），断言语义不变；
+  //   · 「topic 默认关 / 显式开」的三态判据改由面板读点 `readPanelTopicConfig` 承判（判据对象换人不换语义）。
+  //   替代判据另行落在 `test/assembly-schema.test.js`（9 键注册表）与 `test/topic-wiring.test.js` T1。
+  assert.equal(readCapability(staticConfig(), 'topic'), undefined,
+    'topic 键已迁出注册表（真退役：注册表里再无该条目）');
+  assert.equal(readCapability(staticConfig(), 'trajectory').enabled, true, '注册表读点回归：既有键仍按 path 读出');
+  assert.equal(readCapability(staticConfig(), 'watch').enabled, true, '注册表读点回归：同上');
+  assert.equal(readCapability({ capabilities: { trajectory: { enabled: false } } }, 'trajectory').enabled, false,
+    '缺省合并仍生效（显式值覆盖注册表默认）');
+  // 面板读点三态（缺省 / 空对象 / 显式开）—— 与旧 readCapability 三态**同语义**
+  assert.equal(readPanelTopicConfig({}).enabled, false, '面板读点缺省 = 关（PANEL_TOPIC_DEFAULTS）');
+  assert.equal(readPanelTopicConfig({ capabilities: { topic: {} } }).enabled, false, '面板读点空对象 = 关');
+  assert.equal(readPanelTopicConfig({ capabilities: { topic: { enabled: true } } }).enabled, true, '面板读点显式开 = 开');
   // deepMerge 语义：对象递归合并、标量覆盖
   assert.deepEqual(deepMerge({ a: { b: 1, c: 2 } }, { a: { b: 9 } }), { a: { b: 9, c: 2 } });
   assert.deepEqual(deepMerge({ a: 1 }, { a: 2 }), { a: 2 });
-  // validateOverlay 允许键集
+  // validateOverlay 允许键集（`topic` 作为 panel 归属键仍在子键白名单内 ⇒ 合法，见 H10 与 governance-hotconfig）
   assert.ok(ALLOWED_TOP_KEYS.has('capabilities'));
   assert.ok(validateOverlay({ capabilities: { topic: { enabled: true } } }).ok);
   assert.equal(validateOverlay([]).ok, false, '数组 overlay 拒绝');
   assert.equal(validateOverlay(null).ok, false);
+});
+
+// ══════════════════════════════════════════════════════════════════════════════════════
+// H10 热更行为牙（批 punky-topic-migrate-20261202 · 补 R-3「H8 失去的行为牙」）
+//   背景：引擎行退出 topic 后，H5/H8 只剩 **plumbing**（overlay 被接受、onChange 携带新快照）；
+//     「配置一翻，topic 运行时真的启/停、hub 真的接/断」这条行为判据原在 `lib/index.js#applyConfigChange ③`，
+//     该段已删除 ⇒ 必须由**面板行装配工厂**承接，否则热更只剩假绿（R-3）。
+//   本用例驱动**真实链路**：真实 `createConfigWatcher`（`useWatcher:false` + `reload()`，与 fs.watch 后同一条
+//     mergeAndNotify 路径）→ 真实子键白名单/深合并 → `config` 端口订阅（多播形，与 `portApi.subscribe` 同构）
+//     → 真实 `installPanelTopic` 的 `reconcile()`。只有运行时工厂与 hub 用**计数替身**（可注入位，判据即计数）。
+// ══════════════════════════════════════════════════════════════════════════════════════
+test('H10 热更行为牙：runtime.json 翻 capabilities.topic ⇒ 面板侧 runtime start/stop 各 1 次、hub 接/断各 1 次', async () => {
+  const root = tmpRoot();
+  const cfg = staticConfig();                   // 静态 config：topic 缺省关
+  const subs = new Set();
+  // 与 `config` 端口同构：`read()` 读同一快照闭包，`subscribe(cb)` 多播并返回退订
+  const configPort = {
+    read: () => watcher.readSnapshot(),
+    subscribe: (cb) => { subs.add(cb); return () => subs.delete(cb); },
+  };
+  const watcher = createConfigWatcher({
+    root, config: cfg, useWatcher: false,
+    onChange: (c) => { for (const cb of subs) { try { cb(c); } catch { /* 隔离（端口同构） */ } } },
+  });
+  watcher.start();
+
+  // 计数面
+  const calls = { start: 0, stop: 0, attached: 0, detached: 0, published: 0 };
+  let running = false;
+  const fakeRuntime = () => ({
+    start() { calls.start += 1; running = true; },
+    stop() { calls.stop += 1; running = false; },
+    publishStateChange() {},
+    publishConfigChanged() { calls.published += 1; },
+    isStarted: () => running,
+  });
+  const fakeHub = {
+    attachTopic: () => { calls.attached += 1; return () => { calls.detached += 1; }; },
+  };
+  const ctx = { effect: () => {}, logger: null };
+  const assembly = installPanelTopic({
+    ctx,
+    readConfig: () => configPort.read(),
+    ports: { store: null, config: configPort },   // store 无关本判据；config 走注入的同构端口
+    createRuntime: fakeRuntime,
+  });
+  assert.ok(assembly, '装配工厂在场（ctx.effect 可用）');
+
+  // ① 缺省关：hub 出生点接线亦不接（零路径）
+  assert.equal(assembly.setHub(fakeHub), false, '能力关 ⇒ setHub 不接线');
+  assert.deepEqual({ ...calls }, { start: 0, stop: 0, attached: 0, detached: 0, published: 0 },
+    '缺省关：零启动、零接线、零镜像（AC-12 行为面）');
+  assert.equal(assembly.state().started, false);
+
+  // ② 热更翻 true：运行时真启动 + hub 真接线（恰 1 次）
+  writeRuntime(root, { capabilities: { topic: { enabled: true } } });
+  await watcher.reload();
+  assert.equal(calls.start, 1, '翻 true ⇒ runtime.start() 恰 1 次');
+  assert.equal(calls.attached, 1, '翻 true ⇒ hub.attachTopic() 恰 1 次');
+  assert.equal(assembly.state().started, true, '运行期状态面：started=true');
+  assert.equal(assembly.state().attached, true, '运行期状态面：attached=true');
+
+  // ③ 热更翻 false：退订 + 停（各恰 1 次），并镜像发布一次 swarm.config.changed
+  writeRuntime(root, { capabilities: { topic: { enabled: false } } });
+  await watcher.reload();
+  assert.equal(calls.detached, 1, '翻 false ⇒ 接线退订恰 1 次（对称）');
+  assert.equal(calls.stop, 1, '翻 false ⇒ runtime.stop() 恰 1 次');
+  assert.equal(calls.published, 1, '运行中翻开关 ⇒ publishConfigChanged 镜像恰 1 次（R5）');
+  assert.equal(assembly.state().started, false, '运行期状态面：started=false');
+  assert.equal(assembly.state().attached, false, '运行期状态面：attached=false');
+
+  // ④ 释放幂等：dispose 后端口退订生效（再 reload 不再动运行时）
+  assembly.dispose();
+  writeRuntime(root, { capabilities: { topic: { enabled: true } } });
+  await watcher.reload();
+  assert.equal(calls.start, 1, 'dispose 后配置再翻也不启动（无人订阅 = 零行为）');
+  assert.doesNotThrow(() => assembly.dispose(), '重复 dispose 幂等');
+  watcher.dispose();
 });

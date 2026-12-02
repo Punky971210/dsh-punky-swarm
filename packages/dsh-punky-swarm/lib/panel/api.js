@@ -66,8 +66,8 @@ export function createApi(ctx, deps) {
   const register = (route) => { const m = createHttpPort(ctx).mountRoute({ method: route.method, path: route.path, match: route.match, handler: route.handler }); if (m.mounted) disposers.push(m.dispose); };
 
   // SSE hub：随 webServer 挂载（无独立配置键；降级回轮询即运行时自适配开关）。
-  // 装配点（index.js 层）预留时经 deps.panelStream 注入复用（含 topic 触发源 attachTopic 接线）；
-  // 缺省自建（fs.watch 单通道先行交付），自建者负责 dispose。
+  // 装配态由 `lib/panel/surface.js#build` 经 deps 注入复用（topic 触发源的 attachTopic 接线已在那个
+  //   出生点由 `./topic-assembly.js` 完成 —— 批 punky-topic-migrate-20261202）；缺省自建，自建者负责 dispose。
   const panelStream = deps.panelStream || createStreamHub({ root, logger: ctx.logger });
   if (!deps.panelStream) disposers.push(() => { try { panelStream.dispose(); } catch {} });
 

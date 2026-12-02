@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 
 // topic 接线单测
-//   T1 topic 默认关：readCapability 缺省 {enabled:false}；未装配 onStateChange 的 store 零行为变化（无发布无落盘）
+//   T1 topic 默认关：面板读点 readPanelTopicConfig 缺省 {enabled:false}；未装配 onStateChange 的 store 零行为变化（无发布无落盘）
 //   T2 发布接线：topic 运行时 start → publishStateChange → 订阅方收到 swarm.<type>.<sid>.<bid> + mailbox broadcast 落盘
 //   T3 readTopic 精确过滤（命名规范点分倒置可过滤）
 //   T4 未 start 零发布（不落盘不抛错）
@@ -30,9 +30,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createStore } from '../lib/state/store.js';
-import { readCapability } from '../lib/assembly/schema.js';
-import { createTopicRuntime } from '../lib/comms/topic-runtime.js';
-import { subscribeTopic, emitTopic } from '../lib/comms/topic.js';
+// 批 punky-topic-migrate-20261202（§S-2 T-5）：`capabilities` 段该子键的读点随能力迁入面板行，
+//   引擎能力注册表已无该键（按注册表读点读它现在返回 undefined）⇒ 判据对象换人、判据语义不变。
+import { readPanelTopicConfig } from '../lib/panel/topic-assembly.js';
+// 批 punky-topic-migrate-20261202：两件 topic 模块归位面板行（`lib/comms/**` → `lib/panel/**`）。
+import { createTopicRuntime } from '../lib/panel/topic-runtime.js';
+import { subscribeTopic, emitTopic } from '../lib/panel/topic.js';
 import { readUnacked } from '../lib/comms/mailbox.js';
 import { runLane } from './helpers/gate-fixture.mjs';
 
@@ -75,10 +78,11 @@ function mailboxRootOf(sessionId, batchId) {
   return path.join(root, 'sessions', sessionId, 'mailbox', batchId);
 }
 
-test('T1 topic 默认关：readCapability 缺省 {enabled:false}；无 onStateChange 装配 → 零行为变化', () => {
-  assert.equal(readCapability({}, 'topic').enabled, false);
-  assert.equal(readCapability({ capabilities: { topic: {} } }, 'topic').enabled, false);
-  assert.equal(readCapability({ capabilities: { topic: { enabled: true } } }, 'topic').enabled, true);
+test('T1 topic 默认关：readPanelTopicConfig 缺省 {enabled:false}；无 onStateChange 装配 → 零行为变化', () => {
+  // §S-2 T-5：三态判据（缺省 / 空对象 / 显式开）逐条保留，断言对象由 readCapability 改指面板读点。
+  assert.equal(readPanelTopicConfig({}).enabled, false);
+  assert.equal(readPanelTopicConfig({ capabilities: { topic: {} } }).enabled, false);
+  assert.equal(readPanelTopicConfig({ capabilities: { topic: { enabled: true } } }).enabled, true);
   // 未装配钩子的 store：迁移照常、无发布异常
   const store = createStore(root);
   const bid = makeBatch(store, 't1', ['x']);

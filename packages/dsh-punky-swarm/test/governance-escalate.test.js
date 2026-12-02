@@ -126,8 +126,9 @@ import { EVT_BATCH_PHASE, EVT_BATCH_GOVERNANCE_ESCALATE, EVT_BATCH_FAILED_ESCALA
 import { applyPatchRows as apply } from './helpers/panel-row.mjs';
 import { eventStreamFileOf } from '../lib/governance/receipt-store.js';
 import { resolveGovernanceConfig } from '../lib/governance/config.js';
-import { createTopicRuntime } from '../lib/comms/topic-runtime.js';
-import { subscribeTopic } from '../lib/comms/topic.js';
+// 批 punky-topic-migrate-20261202：两件 topic 模块归位面板行（`lib/comms/**` → `lib/panel/**`）；T19 全链语义不变。
+import { createTopicRuntime } from '../lib/panel/topic-runtime.js';
+import { subscribeTopic } from '../lib/panel/topic.js';
 import { writeRuntime, assemblyCtxHostFull } from './helpers/gate-fixture.mjs';
 
 // G7 下沉（2026-09-22）：seedBatch 并入 helpers/governance-fixture.mjs（与 preset-config 同形单轴差）；别名导入保持调用点零改动。

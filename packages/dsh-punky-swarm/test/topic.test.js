@@ -20,7 +20,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { subscribeTopic, emitTopic, readTopic, subscribeTopicPrefix } from '../lib/comms/topic.js';
+// 批 punky-topic-migrate-20261202：topic 能力整件归位面板行（`lib/comms/` 下该模块 → `lib/panel/`），
+// 用例体零改（导出面逐名不变：subscribeTopic / emitTopic / readTopic / subscribeTopicPrefix）。
+import { subscribeTopic, emitTopic, readTopic, subscribeTopicPrefix } from '../lib/panel/topic.js';
 import { readUnacked, ack } from '../lib/comms/mailbox.js';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'punky-topic-'));

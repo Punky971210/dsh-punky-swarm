@@ -19,7 +19,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import { watch } from 'node:fs';
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { subscribeTopicPrefix } from '../comms/topic.js';
+import { subscribeTopicPrefix } from './topic.js';
 // 【P0 端口化 · X-7】批次文件读面的单入口：生产 = `corePort('batchFeed')`（由 core 装配根登记，
 //   唯一实现 = `lib/state/batch-feed.js`）；端口缺席（纯 hub 夹具 / api.js 回落建点）⇒ 同一实现就地构造。
 //   ⇒ 本文件不再自建批路径、不再自 parse —— 「第二读者」收口在此。
@@ -289,7 +289,8 @@ export function createStreamHub({ root, logger, heartbeatMs = HEARTBEAT_MS, debo
     return { ok: true };
   }
 
-  // topic 触发源接线：由装配点（index.js 层）调用——
+  // topic 触发源接线：由 hub 的**出生点**（`lib/panel/surface.js#build`，经 `./topic-assembly.js` 的
+  //   `setHub`）调用 —— 批 punky-topic-migrate-20261202 起接线与 hub 同生共死，不再有引擎行的延迟补接。
   // 订阅 `swarm.` 前缀（swarm.<type>.<sid>.<bid>），按 payload/主题名提取会话与批次路由推送
   function attachTopic(prefix = 'swarm.', handler) {
     if (disposed) return () => {};

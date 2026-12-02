@@ -23,8 +23,16 @@ License, or (at your option) any later version.
 //     （`@deepseek-ai/dsh-tools` 未装 ⇒ `apply()` 抛 `HOST_SDK_UNBOUND`）⇒ 未覆盖。
 //     缺口编号 **GAP-B-01**。预置保留（零使用是已知事实，不是遗漏）：`apply` 导入、`mkCtx` / `serviceEvent` /
 //     `serviceAppear` / `serviceGone` 三个引擎级投递替身。
-//   · AC-7 topic 接线（延迟装配后 `attachTopic('swarm.')` 补接；判据位 `lib/index.js#syncHttpSurfaceConsumers`）
-//     ——同样需 `apply()` ⇒ 未覆盖。缺口编号 **GAP-B-02**。预置保留：`emitTopic` 导入 + `fakeSseRes` 替身。
+//   · AC-7 topic 接线 —— **缺口 GAP-B-02 已关闭（真退役，批 `punky-topic-migrate-20261202`）**：
+//     原缺口 = 「延迟装配后需由 `lib/index.js#syncHttpSurfaceConsumers` 补接 `attachTopic('swarm.')`，
+//     而驱动它必须跑 `apply()`」。该批把 topic 装配整块扶正到面板行（`lib/panel/topic-assembly.js`），
+//     接线改在 hub 的**唯一出生点** `lib/panel/surface.js#build` 内经 `setHub` 完成 ⇒ 与 hub 同生共死，
+//     天然覆盖「延迟装配 / 重挂 / 热更」三条路径，引擎行补接分支整段删除 ⇒ 「补接漏了即静默丢线」的
+//     缺陷面不再存在，缺口消失。
+//     替代判据（本件不再覆盖该面，改由下列两件承担）：`test/topic-attach.test.js` M1-A1/A2/A3
+//     （装配级链路 / 零接线 / 退订对称）+ `test/stream.test.js` S7/S8（attach 语义：前缀隔离 / 双解析 / 退订幂等）。
+//     预置件处置：`emitTopic` 导入随缺口关闭**删除**（零使用，登记为真退役）；`fakeSseRes` 替身保留为
+//     未使用预备件（既有件、非本批引入、不属判据面 ⇒ 不删，避免越界改动）。
 //   · AC-8 能力读数：纯函数面（AC-8a）已覆盖；「装配 / 释放两次刷新的**留痕**」面属 `apply()` 段 ⇒ GAP-B-01。
 //
 // ── 覆盖分档（2026-11-29 补体收口；此前本件 194 行只有 AC-8a 一条纯函数用例）──────────────────
@@ -52,11 +60,9 @@ import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
 // 【L1 拆分后】`apply` 语义升级为「宿主真实装配形态」= engine 行 → panel 行两行齐备（见 helper 头注）：
 //   只 apply engine 行拿不到 `/api` 与 `/mcp`（core 按契约 §S-2.4 步骤 1 fail-loud）。
-//   ⚠ 本环境**不可执行**（宿主 SDK 未装 ⇒ HOST_SDK_UNBOUND）⇒ 为 GAP-B-01/02 预置保留。
+//   ⚠ 本环境**不可执行**（宿主 SDK 未装 ⇒ HOST_SDK_UNBOUND）⇒ 为 GAP-B-01 预置保留（GAP-B-02 已关闭）。
 import { applyEngineAndPanel as apply } from './helpers/panel-row.mjs';
 import { MCP_PATH } from '../lib/panel/mcp/data-plane-server.js';
-// 为 AC-7（GAP-B-02）预置保留：延迟装配后的 topic 补接线判据一旦可驱动即用它。
-import { emitTopic } from '../lib/comms/topic.js';
 import { refreshFaceReading } from '../lib/host-face-reading.js';
 import { createPanelSurfaceBuilder } from '../lib/panel/surface.js';
 import { hasCorePort, registerCorePort } from '../lib/core-ports.js';

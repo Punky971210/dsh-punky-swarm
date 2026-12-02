@@ -109,11 +109,18 @@ export function ratchetHotGuard({ next, lastJson, loadRulesFn = loadRules }) {
   return { json, changed: true, valid, message };
 }
 
-// capabilities 子键白名单（注册表 path[0]==='capabilities' 的既有键）——
-// 拒绝 capabilities.<未知> 幽灵配置（discovery/verify/watch/worktree/budget/trajectory/logs/topic）
-const ALLOWED_CAPS_KEYS = new Set(
-  CAPABILITY_REGISTRY.filter((e) => e.path[0] === 'capabilities').map((e) => e.path[1]),
-);
+// capabilities 子键白名单 = **注册表派生集 ∪ panel 归属键集**。
+//   注册表派生：`CAPABILITY_REGISTRY` 中 path[0]==='capabilities' 的既有键（未知子键一律拒，防幽灵配置）。
+//   panel 归属键（批 punky-topic-migrate-20261202 · H-1）：该子键的**实现与读点**已随用户裁决 B 迁入面板行
+//   （`lib/panel/topic-assembly.js`），引擎能力注册表里已无它 —— 但**键名许可**必须留在这里，
+//   否则 `runtime.json` 写它会被逐键拒成 `unknown capabilities key` ⇒ 面板侧读点恒 false ⇒ 开关静默失效
+//   （正是 `test/auto-settle.test.js` 的 RK-2 反例形态）。
+//   纪律：本处**只保留键名**，不含任何该能力的行为；白名单仍是**纯函数依赖**（不做运行期可注册的登记面）。
+const PANEL_OWNED_CAPS_KEYS = new Set(['topic']);
+const ALLOWED_CAPS_KEYS = new Set([
+  ...CAPABILITY_REGISTRY.filter((e) => e.path[0] === 'capabilities').map((e) => e.path[1]),
+  ...PANEL_OWNED_CAPS_KEYS,
+]);
 
 // 覆盖层校验（纯函数，单测面）：返回 { ok, errors }
 export function validateOverlay(overlay) {

@@ -41,7 +41,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // 【L1 拆分后】`apply` 语义升级为「宿主真实装配形态」= engine 行 → panel 行两行齐备（见 helper 头注）：
-//   `rt.apiDispose` / `rt.panelStream` 由 panel 的 `build()` 回填（只 apply engine 行时 HTTP 面按契约 fail-loud 不装，两个字段不写）。
+//   `rt.apiDispose` 由 panel 的 `build()` 回填（只 apply engine 行时 HTTP 面按契约 fail-loud 不装，该字段不写）。
+//   【批 `punky-topic-migrate-20261202`】`rt.panelStream` 已随 topic 装配扶正面板行而**删除**（`rt` 不再持有
+//   面板行产物，越界零残留）⇒ 本注释不再提它，冻结集见下方 `RT_FIELDS_16` 与 `WRITE_SETS.dispose`。
 import { applyEngineAndPanel as apply } from './helpers/panel-row.mjs';
 import { createStore } from '../lib/state/store.js';
 import { writeRuntime, assemblyCtxEffect } from './helpers/gate-fixture.mjs';
@@ -53,36 +55,44 @@ const INDEX_SRC = fs.readFileSync(INDEX_JS, 'utf8');
 const CONFIG_PATH = '/api/dsh-punky-swarm/config';
 const TRUSTED_HEADERS = { host: '127.0.0.1:3080', 'sec-fetch-site': 'same-origin', origin: 'http://127.0.0.1:3080' };
 
-// ── rt 冻结字段集（plan/scope.md §3.1，19 项；集合相等判据）────────────────────────────
+// ── rt 冻结字段集（plan/scope.md §3.1；集合相等判据）────────────────────────────
 //   原 20 项；ACPs 面整体移除（2026-11-14）连带删掉 `acpsEndpoint` 字段 ⇒ 19 项（判据本身不放宽）。
-const RT_FIELDS_19 = [
+//   【批 `punky-topic-migrate-20261202` · 用户裁决 A/B 落地】topic/SSE 能力整块扶正到面板行
+//   （`lib/panel/topic-assembly.js`），引擎行 `rt` 退出该能力面 ⇒ 三字段**真删除**、19 → **16**：
+//     · `topicRuntime`   —— 运行时归面板行（面板 `apply` 内经 `ctx.effect` 释放）
+//     · `topicAttachUn`  —— hub 前缀订阅句柄归面板行的装配记账（`setHub`/`clearHub`）
+//     · `panelStream`    —— 面板行产物不再挂在引擎 `rt` 上（D-2-b：越界零残留）
+//   这不是「放宽」：字段是真减了，判据跟着改正是它**守对了**（冻结集存在的意义就是跟实现同步）。
+const RT_FIELDS_16 = [
   'hotConfig', 'watchTimer', 'sweepTimer', 'heartbeat', 'heartbeatRef',
-  'watchInstalledCfg', 'apiDispose', 'trajectory', 'topicRuntime', 'topicAttachUn',
-  'panelStream', 'verifyMount', 'governanceHook', 'governanceInstalledCfg',
+  'watchInstalledCfg', 'apiDispose', 'trajectory', 'verifyMount',
+  'governanceHook', 'governanceInstalledCfg',
   'dispatchReg', 'autoSettle', 'autoSettleEnabled', 'laneWake',
   'lastRatchetJson',
 ];
 
-// 【2026-10-31 遗留收口 · 冻结滞后修正】**装配写集** = 上表 19 项 + `capabilities`（共 20）。
+// 【2026-10-31 遗留收口 · 冻结滞后修正】**装配写集** = 上表 16 项 + `capabilities`（共 17）。
 //
 // 为什么两个常量而不是改上表：上表服务的是**两条不同判据** ——
 //   · `T-1 ①` = `createRuntimeState` 的 **base 字面量键集**（`capabilities` 不在 base 里，运行期才赋值）；
 //   · `T-2b/T-3b/T-4b` = **装配完成后**实际写到的字段集（含 `capabilities`）。
-//   把上表改成 20 会让 `T-1 ①` 直接红（base 字面量确实只有 19 个键）。
+//   把上表改大/改小会让 `T-1 ①` 直接红（base 字面量确实只有 16 个键）。
 //
 // 由来（既有欠债，非本轮引入）：G1 declare 批在 `lib/index.js` 装配末尾新增
 //   `rt.capabilities = capabilityReport(...)` 作为「缺能力可见」的**主回显面**
 //   （该批的 AC-5 / C6b / C7 用例都断言它在场），但**未同步更新本文件的冻结数**
-//   ⇒ 全文 `rt.*` 赋值实测 35 处（当时本表 20 个字段贡献 34 处）与冻结 34 不符、装配写集实测 21 项与冻结 20 不符。
+//   ⇒ 当时全文 `rt.*` 赋值实测 35 处（当时本表 20 个字段贡献 34 处）与冻结 34 不符、装配写集实测 21 项与冻结 20 不符。
 //   逐字段核对（`grep -oE "rt\.[a-zA-Z]+ =" lib/index.js | sort | uniq -c`）确认**多出的唯一非 base 字段就是
 //   `capabilities`**，无其他漂移 ⇒ 属**冻结滞后**，不是新增缺陷。修正方式 = 冻结数跟上实现，判据本身不放宽。
-const RT_FIELDS_ASSEMBLED_20 = [...RT_FIELDS_19, 'capabilities'];
+const RT_FIELDS_ASSEMBLED_17 = [...RT_FIELDS_16, 'capabilities'];
 
 // ── 八写集冻结集（p1 §3.2 可判核心 + dispose；②③④ 见 T-3 的 log-level 段）───────────
+//   【批 `punky-topic-migrate-20261202`】dispose 写集 4 → **2**：`topicAttachUn` / `panelStream` 两字段真删除
+//   ⇒ 释放面只剩 `watchTimer` / `sweepTimer` 两项置空（hub / 运行时的释放已归面板行 `ctx.effect`）。
 const WRITE_SETS = {
   '⑤ governance': ['governanceHook', 'governanceInstalledCfg'],
   '⑥ autoSettle': ['autoSettle', 'laneWake', 'autoSettleEnabled'],
-  'dispose': ['watchTimer', 'sweepTimer', 'topicAttachUn', 'panelStream'],
+  'dispose': ['watchTimer', 'sweepTimer'],
 };
 
 function freshRoot() {
@@ -145,8 +155,8 @@ const takeSeq = (ctx) => (ctx.rtWriteLog ?? []).splice(0);
 // T-1 L1 静态写集（AC-2 / AC-3；源码面，不跑运行期）
 //   阳性对照：字段集非空 + 每个扫描窗口内 `rt.*` 写点计数 > 0（否则「集合相等」在没扫到任何东西时也成立）。
 // ══════════════════════════════════════════════════════════════════════════════════════
-test('T-1 L1 静态写集：rt 字段集恰 20、八写集与冻结集集合相等、apply 内旧 let 残留 0', () => {
-  // ① `createRuntimeState` 的 base 字面量键集 == 19 项冻结集
+test('T-1 L1 静态写集：rt 字段集恰 16、八写集与冻结集集合相等、apply 内旧 let 残留 0', () => {
+  // ① `createRuntimeState` 的 base 字面量键集 == 16 项冻结集
   const baseStart = INDEX_SRC.indexOf('const createRuntimeState = (onWrite) => {');
   assert.ok(baseStart > 0, '阳性前置：createRuntimeState 定义须在场');
   const baseSeg = INDEX_SRC.slice(baseStart, baseStart + 1200);
@@ -154,9 +164,9 @@ test('T-1 L1 静态写集：rt 字段集恰 20、八写集与冻结集集合相�
   const keys = [...baseObj.matchAll(/([A-Za-z_$][\w$]*)\s*:\s*null/g)].map((m) => m[1]);
   // 已删断言（D 夹具自证/冗余）：邻近 :141 的更强断言已覆盖同一职能 —— 原文 "assert.ok(keys.length > 0, '阳性前置：base 字面量须能扫出键（否则「集合相等」空转）');"
   // 【删计数】原 `keys.length === 20` 与下一行**集合相等完全冗余**（同集合必同规模）。
-  //   更强断言 = 下一行 `deepEqual(keys.sort(), RT_FIELDS_19.sort())`：集合身份相等且能点名差集。
+  //   更强断言 = 下一行 `deepEqual(keys.sort(), RT_FIELDS_16.sort())`：集合身份相等且能点名差集。
   //   ⇒ 删计数不削弱鉴别力：漏一字段仍由下一行红（态② 已实跑取证）。
-  assert.deepEqual([...keys].sort(), [...RT_FIELDS_19].sort(), 'rt 字段集须与冻结 19 项集合相等');
+  assert.deepEqual([...keys].sort(), [...RT_FIELDS_16].sort(), 'rt 字段集须与冻结 16 项集合相等');
 
   // ② seam 四要素（d1 §5 接口约定硬要求）
   // P4-b 不可改造（在位 Leader 裁定）：期望值来自**源码形态**（"唯一实现/单点定义"契约），匹配结果只有次数、无身份面；无处可取 identity ⇒ 归 P4-b。
@@ -174,7 +184,7 @@ test('T-1 L1 静态写集：rt 字段集恰 20、八写集与冻结集集合相�
   // ③ apply 内旧 `let <句柄>` 残留 == 0（AC-2；B-4 的兜底）
   const applyStart = INDEX_SRC.indexOf('export const apply = (ctx, config = {}) => {');
   const applySrc = INDEX_SRC.slice(applyStart);
-  const HANDLES = RT_FIELDS_19.filter((f) => f !== 'hotConfig' && f !== 'heartbeatRef'); // heartbeatRef 不是 let 句柄
+  const HANDLES = RT_FIELDS_16.filter((f) => f !== 'hotConfig' && f !== 'heartbeatRef'); // heartbeatRef 不是 let 句柄
   const residual = HANDLES.filter((h) => new RegExp('let\\s+' + h + '\\b').test(applySrc));
   assert.deepEqual(residual, [], 'apply 内旧 let 句柄残留须为 0（实测 ' + JSON.stringify(residual) + '）');
 
@@ -200,7 +210,7 @@ test('T-1 L1 静态写集：rt 字段集恰 20、八写集与冻结集集合相�
   const relWrites = uniq(writesIn(rel));
   assert.ok(relWrites.length > 0, '阳性前置：releaseAll 内须扫出写点');
   assert.deepEqual(relWrites, [...WRITE_SETS.dispose].sort(),
-    'dispose 静态写集须 == 4 项置空（实测 ' + JSON.stringify(relWrites) + '）');
+    'dispose 静态写集须 == 2 项置空（实测 ' + JSON.stringify(relWrites) + '）');
 
   const remount = fnBody('const mountRemounters = (');
   const remountWrites = uniq(writesIn(remount));
@@ -213,9 +223,10 @@ test('T-1 L1 静态写集：rt 字段集恰 20、八写集与冻结集集合相�
   const hot = fnBody('const mountHotConfigRuntime = (');
   const hotWrites = uniq(writesIn(hot));
   assert.ok(hotWrites.length > 0, '阳性前置：mountHotConfigRuntime 内须扫出写点');
+  // ⓪②③④：③（topic 启/停）整段已归面板行 ⇒ 写集 6 → 4（`topicAttachUn` / `topicRuntime` 两字段真删除）
   assert.deepEqual(hotWrites,
-    ['hotConfig', 'lastRatchetJson', 'topicAttachUn', 'topicRuntime', 'trajectory', 'verifyMount'].sort(),
-    '⓪②③④ 静态写集须 == 6 项（实测 ' + JSON.stringify(hotWrites) + '）');
+    ['hotConfig', 'lastRatchetJson', 'trajectory', 'verifyMount'].sort(),
+    '⓪②④ 静态写集须 == 4 项（实测 ' + JSON.stringify(hotWrites) + '）');
 
   // ⑤ 全文写点面：**绑功能**（字段集语义），不再锚固定条数
   //   【F06 收口 · 2026-11-29】原判据 = `assert.equal(allWrites, 38)` + 逐批手改数字的注释链
@@ -228,7 +239,7 @@ test('T-1 L1 静态写集：rt 字段集恰 20、八写集与冻结集集合相�
   //     （「死字段」不在此处判：`heartbeatRef` 由 base 字面量一次性建位、无装配写点，属既有形态；
   //       它由 T-1 ① 的「base 键集 ≡ 冻结 19 项」覆盖，硬塞进本条会变成假红。）
   const writeFields = [...new Set([...INDEX_SRC.matchAll(/\brt\.([A-Za-z_$][\w$]*)\s*=/g)].map((m) => m[1]))].sort();
-  assert.deepEqual(writeFields.filter((f) => !RT_FIELDS_ASSEMBLED_20.includes(f)), [],
+  assert.deepEqual(writeFields.filter((f) => !RT_FIELDS_ASSEMBLED_17.includes(f)), [],
     '写点字段必须是已冻结字段（出现集合外字段 = 第二个 rt 真源）。实测 = ' + JSON.stringify(writeFields));
   assert.ok(writeFields.includes('capabilities'),
     '装配面字段 `capabilities` 必须有写点（它是「装配完成后写到的字段」这一面的代表点）');

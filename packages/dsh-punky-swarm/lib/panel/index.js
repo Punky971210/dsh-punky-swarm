@@ -32,6 +32,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 // 整块 pending；本行对宿主能力的全部需求经 `corePort` / `createHttpPort(ctx)` 端口层取得（与 engine 行同法）。
 
 import { createPanelSurfaceBuilder, createConfigReader } from './surface.js';
+import { installPanelTopic } from './topic-assembly.js';
 import { createMcpHandler, MCP_PATH } from './mcp/data-plane-server.js';
 import { installMcpLoopback } from './mcp/loopback-listener.js';
 import { resolveMcpLoopbackConfig } from '../schema.js';
@@ -44,10 +45,14 @@ export const inject = [];
 export const apply = (ctx, config = {}) => {
   const readConfig = createConfigReader(ctx);
 
+  // ⓪ SSE 状态推送能力装配（能力归本行，实现见 ./topic-assembly.js）：默认关 ⇒ 零路径；无 ctx.effect ⇒ 不建。
+  const panelTopic = installPanelTopic({ ctx, readConfig });
+  if (panelTopic) ctx.effect(() => panelTopic.dispose, 'dsh-punky-swarm/panel: SSE 状态推送能力');
+
   // ① 登记装配体端口：**先摘后登**（同 `store`/`toolFace`/`presets` 口径）——
   //    同进程重建（热重载 / 多夹具）第二次 apply 否则抛 `DUPLICATE_CORE_PORT`。
-  //    ⚠ 本键**不**写进 `rt`：`rt` 字段集被 `test/w7f-rt-write-surface.test.js` 冻结 19 项。
-  const portImpl = { id: 'dsh-punky-swarm/panel', build: createPanelSurfaceBuilder(ctx) };
+  //    ⚠ 本键**不**写进 `rt`：`rt` 字段集被 `test/w7f-rt-write-surface.test.js` 冻结 16 项。
+  const portImpl = { id: 'dsh-punky-swarm/panel', build: createPanelSurfaceBuilder(ctx, panelTopic) };
   unregisterCorePort('panelSurface');
   registerCorePort('panelSurface', portImpl);
 

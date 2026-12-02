@@ -95,8 +95,8 @@ import { appendRefusalEvent } from './governance/receipt-store.js';
 import * as mailbox from './comms/mailbox.js';
 // 热更新运行时（lib/hot/config-watch.js）：<root>/config/runtime.json watch → deepMerge 快照 → config.changed 广播
 import { createConfigWatcher, CONFIG_CHANGED_EVENT } from './hot/config-watch.js';
-// topic 运行时（lib/comms/topic-runtime.js）：装配面 start/stop（与 trajectory 桥同形）+ 状态事件发布接线
-import { createTopicRuntime } from './comms/topic-runtime.js';
+// 【迁移批 20261202】SSE 状态推送能力的装配面已整块迁入面板行（`lib/panel/` 下的装配工厂）：
+//   引擎行不再 import 该能力模块、不再持有其运行时 —— 越界双向消除（契约 §S-6 / AC-7）。
 // 接线：启动恢复经 resume 模块（恢复 running/review 而非一律 idle；config.resume.enabled 缺省关 →
 //   内部原样委托 store.recoverBatches()，零行为变化）
 import { recoverBatches as resumeRecoverBatches, resolveResumeConfig, laneProgressRead } from './state/resume.js';
@@ -228,27 +228,26 @@ const createStorePort = ({ store, stateSubs, logger }) => {
 };
 
 const createEngineStore = ({ ctx, config, root }) => {
-  // topic 发布钩子容器：store 状态事件 → topic 运行时（装配点写入 emit；默认关零路径）
-  const topicSink = { emit: null };
   // 【X-2】状态变更多播：`createStore` 的 `onStateChange` 入参**保持单函数**（`state/store.js` 签名冻结），
-  //   多播落在**实参处**，既有 topicSink 是第一个订阅方 ⇒ 单订阅方时行为与原实现逐字同效，
-  //   第二个订阅方（端口消费方）不再静默覆盖第一个。
+  //   多播落在**实参处** ⇒ N 个订阅方（端口消费方 / 各功能面）互不静默覆盖。
+  //   【迁移批 20261202】原先预置的第一个订阅方（状态事件发布钩子容器）已随该能力装配
+  //   迁入面板行（经 `corePort('store').onStateChange` 订阅）⇒ 本处
+  //   不再预置任何订阅方：零订阅即零行为（多播入参形态与语义不变）。
   const stateSubs = new Set();
-  stateSubs.add((ev) => { try { topicSink.emit?.(ev); } catch { /* 隔离：topic 发布失败不阻断状态机 */ } });
   const store = createStore(root, {
     rules: loadRules(config),
-    // topic 发布钩子（store 状态事件 → topic 运行时）：topic 默认关 → emit=null → 零行为变化；
-    // enabled 时装配点注入 emitTopic 发布（setMember/setPhase 调用点埋点，appendEvent 闭包不可外部 wrap）
+    // 状态事件多播落点：`createStore` 只收**单函数**，N 个订阅方经 `stateSubs` 逐个隔离分发
+    // （端口 `store.onStateChange(cb)` 返回退订函数，见上方 `createStorePort`）。
     onStateChange: (ev) => {
       for (const cb of stateSubs) {
-        try { cb(ev); } catch { /* 隔离：单个订阅方失败不阻断其余（与既有 topic 隔离同口径） */ }
+        try { cb(ev); } catch { /* 隔离：单个订阅方失败不阻断其余 */ }
       }
     },
   });
   // 登记端口：只由 core 装配根写。同进程重建（热重载 / 多夹具）⇒ 先摘后登，不抛 DUPLICATE_CORE_PORT。
   unregisterCorePort('store');
   registerCorePort('store', createStorePort({ store, stateSubs, logger: ctx?.logger }));
-  return { store, topicSink };
+  return { store };
 };
 // ── P0 端口化 · X-3 · hooks 端口（键 `hooks`）──────────────────────────────────────────────────
 // 契约（`plan/port-spec.md` §X-3，冻结）：`tools/pre-execute` + `tools/post-execute` 的订阅**唯一入口**。
@@ -717,12 +716,10 @@ const bindHttpSurfaceDeferred = ({
     // D1 单一持有：三条路由面的 disposer 全部由这一个聚合函数持有，本处是它的**唯一**调用点之一
     //   （另一处 = `rt.apiDispose`，它指向同一个聚合函数，自带一次性守卫 ⇒ 不会重复摘路由）。
     aggregate();
-    // rt 读位回落到「未装配」态：否则热更 topic 通道会往**已释放**的 hub 上接线（attachTopic 在
-    //   disposed hub 上返回 no-op ⇒ topicAttachUn 被一个空函数占位 ⇒ 重挂后静默丢线）。
-    if (rt.topicAttachUn) { try { rt.topicAttachUn(); } catch { /* 已随 hub 释放 */ } rt.topicAttachUn = null; }
-    rt.panelStream = null;
     // 旧 webServer 实例已消失 ⇒ panel 侧聚合释放已把 `/mcp` 路由摘掉并清空持有者
     //   （`lib/panel/surface.js#createPanelSurfaceBuilder` 的 `mcpRouteHolder`）⇒ 下一轮必真装，不会双挂。
+    //   【迁移批 20261202】SSE hub 的触发源接线与 hub 本身同属面板行聚合释放
+    //   （面板行的 `clearHub()` + hub 自身的 `dispose()`）⇒ 引擎行无对应读位可清。
     syncConsumers?.();
     if (reason !== 'plugin unload') ctx.logger?.info?.('[dsh-punky-swarm] http surface released: ' + reason);
     publishSurfaceState(reason); // 【X-6】状态迁移多播（端口订阅者）
@@ -759,8 +756,9 @@ const bindHttpSurfaceDeferred = ({
     const dispose = surface.dispose;
     mounted = { dispose };
     rt.apiDispose = dispose;
-    rt.panelStream = surface.panelStream;
-    // ④ 装配后补接线：topic 接线（AC-7）与能力读数刷新（AC-8）只能在此刻求值（`rt` 读位刚回填）
+    // ④ 装配后读数刷新：能力读数（AC-8）只能在此刻求值（`rt` 读位刚回填）
+    //   【迁移批 20261202】原 AC-7 的补接线已随迁移消除：接线与 hub 同生共死
+    //   （`lib/panel/surface.js#build` 内 `setHub(hub)`）⇒ 延迟装配/重挂天然覆盖，无补接面。
     try { syncConsumers?.(); } catch (e) { ctx.logger?.warn?.('[dsh-punky-swarm] http surface: post-mount wiring failed: ' + String(e?.message ?? e)); }
     publishSurfaceState(reason); // 【X-6】状态迁移多播（端口订阅者）
     return true;
@@ -843,24 +841,6 @@ const installTrajectoryBridge = ({ ctx, config, store, dispatchIndex = null }) =
     }
   }
   return trajectory;
-};
-
-const installTopicRuntime = ({ ctx, config, root, topicSink, panelStream, topicAttachUn }) => {
-  // topic 运行时装配（默认关——readCapability 缺省合并 {enabled:false}；显式 capabilities.topic.enabled:true 开启）：
-  // enabled 时创建运行时（start/stop 与 trajectory 桥同形）+ 接线状态事件发布（store.setMember/setPhase 调用点埋点）；
-  // 关闭时零挂载零路径（config 短路同构）。trajectory 桥 broadcast 直走不变，topic.enabled 时仅镜像（并存不替换）。
-  // 热更新（config.changed）可实时启停本运行时（见下方 applyConfigChange）。
-  let topicRuntime = null;
-  if (readCapability(config, 'topic')?.enabled) {
-    topicRuntime = createTopicRuntime(ctx, { root, logger: ctx.logger });
-    topicRuntime.start();
-    topicSink.emit = (ev) => { try { topicRuntime.publishStateChange(ev); } catch { /* 隔离 */ } };
-    // hub 触发源接线（attachTopic('swarm.')，幂等——已接线不重复订阅）——
-    // 订阅后 store.setMember/setPhase 状态事件（swarm.member.settled / swarm.batch.phase）经 hub 路由推送 SSE
-    if (panelStream && !topicAttachUn) topicAttachUn = panelStream.attachTopic('swarm.');
-    ctx.logger?.info?.('[dsh-punky-swarm] topic capability enabled: topic runtime started (swarm.<type>.<sid>.<bid>)');
-  }
-  return { topicRuntime, topicAttachUn };
 };
 const createRefusalEventBridge = ({ ctx, root, store, dispatchIndex, rebuildIndex, getGovernanceInstalledCfg }) => {
   // 工具调用级护栏（governance hook）：governance.hook.enabled 缺省 true——
@@ -1216,13 +1196,14 @@ const createWatchRemounter = ({ ctx, config, store, mailbox, root, heartbeatRef,
 };
 // ── d1 seam：`rt` 的唯一创建点（W7f）────────────────────────────────────────────────
 //   无 sink ⇒ 返回纯对象（生产零 Proxy/零 trap，与手写字面量同构）；注入 sink ⇒ Proxy set trap 记字段名，
-//   供测试断言「某分支只写了哪些字段」（单写 vs 双写可区分性 = L3）。字段集 **冻结 19 项**（p1 §3.1；
-//   原 20 项，ACPs 面移除后 `acpsEndpoint` 随之删除 ⇒ 19）。
+//   供测试断言「某分支只写了哪些字段」（单写 vs 双写可区分性 = L3）。字段集 **16 项**（p1 §3.1 的 19 项
+//   减去迁移批 20261202 删掉的三项——面板行产物持有位：SSE 状态推送能力的运行时、它的退订句柄、
+//   SSE hub 引用。该能力装配整块迁面板行 ⇒ `rt` 不再持有任何面板行产物，越界零残留 = D-2-b）。
 const createRuntimeState = (onWrite) => {
   const base = {
     hotConfig: null, watchTimer: null, sweepTimer: null, heartbeat: null, heartbeatRef: null,
-    watchInstalledCfg: null, apiDispose: null, trajectory: null, topicRuntime: null, topicAttachUn: null,
-    panelStream: null, verifyMount: null, governanceHook: null, governanceInstalledCfg: null,
+    watchInstalledCfg: null, apiDispose: null, trajectory: null, verifyMount: null,
+    governanceHook: null, governanceInstalledCfg: null,
     dispatchReg: null, autoSettle: null, autoSettleEnabled: null, laneWake: null,
     lastRatchetJson: null,
   };
@@ -1255,7 +1236,9 @@ const createReadConfig = ({ config, rt }) => () => {
 //   故以弱引用表把装配期的 store 交给释放面：零 rt 写点、零字段集变化，实例隔离（键是 rt 本身，不跨实例串）。
 const storeOfRt = new WeakMap();
 
-// 释放面（W7f #9）：读 rt 的 15 个资源字段 + flush；幂等（置 null 的 5 项二次调用零操作）。
+// 释放面（W7f #9）：读 rt 的资源字段 + flush；幂等（置 null 的 2 项二次调用零操作）。
+//   迁移批 20261202：SSE 状态推送能力 / hub 接线的释放已归面板行（该行 `dispose` 经 `ctx.effect`），
+//   本处不再有对应读位 ⇒ 置空写集 4 项收为 2 项（`watchTimer` / `sweepTimer`）。
 const releaseAll = (rt) => {
   rt.hotConfig?.dispose();
   if (rt.watchTimer) { clearInterval(rt.watchTimer); rt.watchTimer = null; }
@@ -1263,10 +1246,6 @@ const releaseAll = (rt) => {
   rt.heartbeat?.dispose();
   rt.apiDispose?.();
   rt.trajectory?.stop();
-  rt.topicRuntime?.stop();
-  // attachTopic 退订 + hub dispose（装配层创建者负责，api.js 注入时不重复 dispose）
-  if (rt.topicAttachUn) { rt.topicAttachUn(); rt.topicAttachUn = null; }
-  if (rt.panelStream) { rt.panelStream.dispose(); rt.panelStream = null; }
   rt.verifyMount?.dispose();
   rt.governanceHook?.dispose();
   rt.dispatchReg?.dispose?.(); // 派发登记点退订（幂等）
@@ -1349,10 +1328,12 @@ const createAutoSettleRemounter = ({ ctx, store, dispatchIndex, root, rt, instal
 // 触发源：<root>/config/runtime.json（fs.watch + 防抖 300ms + 原子读重试）→ deepMerge 快照 → config.changed 广播
 // 生效语义：只影响被覆盖键的后续读取；不写静态文件、不改变 cordis.patch.yml 读取结果；
 //   缺省 {} → 快照 = 静态 config 原样（零行为变化）；判定语义双套保留、热更新只做值传播
-// 生效范围：trajectory 桥 start/stop、watch watchdog 启停、topic 运行时启停、verify 挂载（可选）
+// 生效范围：trajectory 桥 start/stop、watch watchdog 启停、verify 挂载（可选）
 //   其余能力键为重启生效面（runtime.json 白名单见 lib/hot/config-watch.js#ALLOWED_TOP_KEYS）
-// 写集：⓪{lastRatchetJson} ②{trajectory} ③{topicRuntime, topicAttachUn} ④{verifyMount}（①⑤⑥ 在各自 remount 内）
-const mountHotConfigRuntime = ({ ctx, config, store, mailbox, root, rt, topicSink, remountWatchEngine, remountGovernanceHook, remountAutoSettle }) => {
+//   迁移批 20261202：SSE 状态推送能力的启/停已归面板行（该行经
+//   `corePort('config').subscribe` 重求值），本工厂不再持有其写点（写集 6 → 4）。
+// 写集：⓪{lastRatchetJson} ②{trajectory} ④{verifyMount}（①⑤⑥ 在各自 remount 内）
+const mountHotConfigRuntime = ({ ctx, config, store, mailbox, root, rt, remountWatchEngine, remountGovernanceHook, remountAutoSettle }) => {
   // ratchet 热更守卫的基线：与 createStore 注入所用的同一份 config 对齐（装配期生效的棘轮表）
   rt.lastRatchetJson = JSON.stringify(config?.ratchet ?? null);
   const applyConfigChange = (change) => {
@@ -1380,23 +1361,7 @@ const mountHotConfigRuntime = ({ ctx, config, store, mailbox, root, rt, topicSin
       rt.trajectory.stop(); rt.trajectory = null;
       ctx.logger?.info?.('[dsh-punky-swarm] hot config: trajectory bridge stopped');
     }
-    // ③ topic 运行时：readCapability 缺省关 → enabled 翻转 → 启/停（状态事件发布钩子随动 + hub attachTopic 对称退订）
-    const topicCfg = readCapability(next, 'topic');
-    if (topicCfg?.enabled && !rt.topicRuntime) {
-      rt.topicRuntime = createTopicRuntime(ctx, { root, logger: ctx.logger });
-      rt.topicRuntime.start();
-      topicSink.emit = (ev) => { try { rt.topicRuntime.publishStateChange(ev); } catch { /* 隔离 */ } };
-      if (rt.panelStream && !rt.topicAttachUn) rt.topicAttachUn = rt.panelStream.attachTopic('swarm.');
-      ctx.logger?.info?.('[dsh-punky-swarm] hot config: topic runtime started');
-    } else if (!topicCfg?.enabled && rt.topicRuntime) {
-      rt.topicRuntime.stop(); rt.topicRuntime = null;
-      topicSink.emit = null;
-      if (rt.topicAttachUn) { rt.topicAttachUn(); rt.topicAttachUn = null; }
-      ctx.logger?.info?.('[dsh-punky-swarm] hot config: topic runtime stopped');
-    } else {
-      ctx.logger?.debug?.('[dsh-punky-swarm] hot config: topic runtime 无变化（期望态 == 现值）');
-    }
-    // ④ verify 挂载（可选）：enabled 翻转 → dispose + 以新快照重挂（inert 与 installed 双态幂等）
+    // ③ verify 挂载（可选）：enabled 翻转 → dispose + 以新快照重挂（inert 与 installed 双态幂等）
     const vc = resolveVerifyConfig(next);
     if (vc.enabled !== rt.verifyMount.installed) {
       rt.verifyMount.dispose?.();
@@ -1412,9 +1377,8 @@ const mountHotConfigRuntime = ({ ctx, config, store, mailbox, root, rt, topicSin
     onChange: (change) => {
       // ① 进程内广播（cordis 总线事件，宿主可用时；SSE hub/未来订阅方经 ctx.on 订阅）
       try { ctx.emit?.(CONFIG_CHANGED_EVENT, change); } catch { /* 宿主事件缺失静默 */ }
-      // ② topic 镜像（可选）：topic.enabled 时同步 emitTopic('swarm.config.changed')，仅进程内分发
-      if (rt.topicRuntime) { try { rt.topicRuntime.publishConfigChanged(change); } catch { /* 隔离 */ } }
-      // ③ 就地启停
+      // ② 就地启停（迁移批 20261202：原「配置变更镜像发布」一项已随配置面迁面板行，
+      //   由面板行的 config 订阅回调自行发布 `swarm.config.changed`）
       applyConfigChange(change);
     },
     logger: ctx.logger,
@@ -1458,7 +1422,7 @@ export const apply = (ctx, config = {}) => {
     throw err;
   }
   const auditMount = mountStartupPrelude({ ctx, config, root });
-  const { store, topicSink } = createEngineStore({ ctx, config, root });
+  const { store } = createEngineStore({ ctx, config, root });
   // ── P0 端口化 · X-7 · 批次文件读面端口（键 `batchFeed`）────────────────────────────────────
   //   读者收口：`panel/stream.js`（SSE 摘要 `eventCount`）与 `watch/heartbeat/scan.js`（512B phase 预筛 + 全文）
   //   一律经本端口读盘 ⇒ 全仓只有**一份**读实现（`lib/state/batch-feed.js`），路径单一真源 = `store.batchFile`。
@@ -1540,26 +1504,21 @@ export const apply = (ctx, config = {}) => {
   const rebuildDispatchIndex = createDispatchIndexRebuilder({ store, dispatchIndex });
   rebuildDispatchIndex(); // 启动重建（幂等；装配期一次）
   rt.trajectory = installTrajectoryBridge({ ctx, config, store, dispatchIndex });
-  ({ topicRuntime: rt.topicRuntime, topicAttachUn: rt.topicAttachUn } = installTopicRuntime({ ctx, config, root, topicSink, panelStream: rt.panelStream, topicAttachUn: rt.topicAttachUn }));
-  // ── HTTP 面（方案 A · 延迟绑定）：装配点**后移到 topic 运行时之后**─────────────────────────
-  //   顺序依据（对判据源 S2.1 的**唯一**调整，理由可判）：AC-7 的补接线回调要读 `rt.topicRuntime`，
-  //   而后者在本行才由 `installTopicRuntime` 写入 ⇒ 若仍按旧位置（`installWatchdog` 之后）调用延迟入口，
-  //   则 webServer 已就绪的那种宿主里 probe 会在 topicRuntime 就绪**之前**装配完成，topic 接线仍会丢一次。
+  // ── HTTP 面（方案 A · 延迟绑定）──────────────────────────────────────────────────────────
+  //   位置说明（不得随手重排，装配根约束①「顺序承载语义」）：本行仍是 HTTP 面延迟入口的调用点；
+  //   迁移前这里排在「SSE 发布能力装配块」之后（旧理由 = 补接线回调要读该能力运行时），
+  //   迁移后该装配块整块移出本文件、补接线回调亦已取消 ⇒ 旧理由消失，但**位置本身不动**
+  //   （`F1` 的装配顺序约束仍有效：新挂载面必须具名工厂、不得借「看起来更整齐」重排既有调用）。
   //   其余装配面无顺序依赖：本段的产物（路由 / hub）只有 HTTP 请求时才被消费，且 `presets` /
   //   `applied` 等全部是惰性 getter（见 `lib/panel/surface.js` 内注释）。
-  //   ⚠ 与旧 `installWebSurface` 的返回值语义**不完全等价**：`rt.apiDispose` / `rt.panelStream` 由延迟入口
+  //   ⚠ 与旧 `installWebSurface` 的返回值语义**不完全等价**：`rt.apiDispose` 由延迟入口
   //    在装配完成时回填（可能晚于本行）⇒ 任何消费方一律**读时求值**，禁在本同步段缓存布尔/引用。
   const syncHttpSurfaceConsumers = () => {
-    // AC-7：`installTopicRuntime` 在 `panelStream === null` 时跳过 `attachTopic('swarm.')`
-    //   （`if (panelStream && !topicAttachUn)`，:436）⇒ 延迟装配后必须补接，否则 topic 事件**静默丢线且不报错**。
-    //   与热更通道（`applyConfigChange ③`）逐字同式，幂等：已接线不重复订阅。
-    if (rt.topicRuntime && rt.panelStream && !rt.topicAttachUn) {
-      rt.topicAttachUn = rt.panelStream.attachTopic('swarm.');
-      ctx.logger?.info?.('[dsh-punky-swarm] http surface: topic wiring attached（延迟装配后补接线）');
-    }
     // AC-8：`rt.capabilities` 的 `host[].httpSurface` 是 apply 时刻快照（`ports.httpSurface` 只求值一次）
     //   ⇒ 装配/释放后就地刷新该面读数 + 派生 `unavailable`。刷新逻辑是纯函数（`lib/host-face-reading.js`），
     //   独立成模块以便单测直接驱动（`lib/capabilities.js` 的导出面被 C7 用例冻结，禁增删）。
+    //   （迁移前的另一项职责——延迟装配后补接 SSE 触发源——已随该能力迁入 panel 行而消除：
+    //    接线发生在 hub 出生的同一处（`lib/panel/surface.js#build`）⇒ 覆盖延迟装配与重挂，无需二次补接。）
     const refreshed = refreshFaceReading(rt.capabilities, 'httpSurface', createHttpPort(ctx).available === true);
     if (refreshed) {
       ctx.logger?.info?.('[dsh-punky-swarm] http surface: capability reading refreshed (httpSurface.available='
@@ -1605,7 +1564,7 @@ export const apply = (ctx, config = {}) => {
   rt.governanceHook = hook;
   const { remountGovernanceHook, remountWatchEngine } = mountRemounters({ ctx, config, store, root, mailbox, refusalEventBridge, presetTable, presetBanTable, governanceWarn, rt });
   const remountAutoSettle = createAutoSettleRemounter({ ctx, store, dispatchIndex, root, rt, installLaneWake });
-  mountHotConfigRuntime({ ctx, config, store, mailbox, root, rt, topicSink, remountWatchEngine, remountGovernanceHook, remountAutoSettle });
+  mountHotConfigRuntime({ ctx, config, store, mailbox, root, rt, remountWatchEngine, remountGovernanceHook, remountAutoSettle });
 
   const agentPortForCapability = createAgentPort(ctx);
   // 内核端口在位事实（**不是**宿主能力）：
@@ -1647,7 +1606,9 @@ export const apply = (ctx, config = {}) => {
   assertRequired(rt.capabilities);
 
   // 释放顺序：延迟入口先释放（`/api` → hub → `/mcp`）并退订 `internal/service`；`releaseAll` 随后
-  //   收其余资源。延迟入口释放后已把 `rt.apiDispose` / `rt.panelStream` / `rt.topicAttachUn` 置空
-  //   ⇒ `releaseAll` 对这三项为零操作（`releaseAll` 的置空写集不变，仍恰 5 项）。
+  //   收其余资源。延迟入口释放后已把 `rt.apiDispose` 置空 ⇒ `releaseAll` 对它是零操作
+  //   （`releaseAll` 的置空写集 = `watchTimer` / `sweepTimer` 2 项）。
+  //   迁移批 20261202：SSE 触发源接线与 hub 的释放同属面板行聚合释放（`ctx.effect` 那条），
+  //   `rt` 侧已无对应读位（本文件零字段残留）。
   return () => { httpSurface.close(); releaseAll(rt); };
 };

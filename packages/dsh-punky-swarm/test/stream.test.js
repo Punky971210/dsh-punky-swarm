@@ -28,7 +28,8 @@ import { fileURLToPath } from 'node:url';
 import { createStreamHub, hasShortNameSegment } from '../lib/panel/stream.js';
 import { createApi } from '../lib/panel/api.js';
 import { createStore } from '../lib/state/store.js';
-import { emitTopic } from '../lib/comms/topic.js';
+// 批 punky-topic-migrate-20261202：topic 模块整件归位面板行（`lib/comms/` → `lib/panel/`）。
+import { emitTopic } from '../lib/panel/topic.js';
 
 function FakeRes() {
   this.frames = [];

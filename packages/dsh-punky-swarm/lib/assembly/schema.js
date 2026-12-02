@@ -27,7 +27,7 @@ import { AUDITLOG_DEFAULTS } from '../auditlog/config.js';
 export const CAPABILITY_REGISTRY = [
   { key: 'aip', path: ['aip'], default: { enabled: true }, consumers: ['tools/register.js catalog + api.js /tools 端点'] },
   // discovery 键**已退役**（批 punky-slim-boundary-20261201 · P11）：实现三件 + 装配点 + 两条 HTTP 路由全删；
-  //   条目**保留**（删键会连带改 10 键集合与热更未知能力键拒名单），缺省翻 false、零消费者。
+  //   条目**保留**（删键会连带改注册表键集与热更未知能力键拒名单），缺省翻 false、零消费者。
   { key: 'discovery', path: ['capabilities', 'discovery'], default: DISCOVERY_DEFAULTS, consumers: ['（已退役）零消费者：原 index.js 装配 + api.js /discover、/.well-known/aip 两条路由均已删除；键保留、缺省 false'] },
   { key: 'verify', path: ['capabilities', 'verify'], default: VERIFY_DEFAULTS, consumers: ['index.js mountVerify 捕获 hook（只做证据捕获落台账）'] },
   { key: 'watch', path: ['capabilities', 'watch'], default: WATCH_DEFAULTS, consumers: ['index.js watchdog + watch/lane-heartbeat.js'] },
@@ -42,8 +42,10 @@ export const CAPABILITY_REGISTRY = [
   // logs 键：日志导出工具注册开关——默认关（与 cordis.patch.yml 显式 logs.enabled:true 相合）；
   //   消费点经 readCapability(config,'logs') 缺省读取，显式 enabled:false 可关。
   { key: 'logs', path: ['capabilities', 'logs'], default: { enabled: false }, consumers: ['tools/log-tools.js log_export 注册'] },
-  // topic 键：comms/topic.js 预留模块开关——默认关；接线（trajectory 桥广播改经本模块等）预留。
-  { key: 'topic', path: ['capabilities', 'topic'], default: { enabled: false }, consumers: ['comms/topic.js（预留）'] },
+  // 【批 punky-topic-migrate-20261202 · 用户裁决 B】原 `topic` 键已**删出本注册表**：该能力的实现、读点
+  //   与缺省值整块迁入面板行（`lib/panel/topic-assembly.js#readPanelTopicConfig` + `PANEL_TOPIC_DEFAULTS`），
+  //   配置路径仍保留 `capabilities` 段的 `topic` 子键（不新增顶层键），热更许可由 `lib/hot/config-watch.js` 的
+  //   `PANEL_OWNED_CAPS_KEYS` 承接 ⇒ 引擎能力表里不再有它（本表 = **9 键**）。
   // auditlog 键：审计日志 sink（默认开）；env PUNKY_AUDITLOG 逐键覆盖；消费 lib/index.js mountAuditLog + lib/auditlog/**
   //   默认值 **单点** = AUDITLOG_DEFAULTS（lib/auditlog/config.js）——本表只引用、不复制数值。
   //   【D-16-②】新增键 pruneStray（默认 false）：stray（分卷名不认的常规文件，如 `.bak`）计入总量上限、
