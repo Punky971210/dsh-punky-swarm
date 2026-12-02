@@ -496,7 +496,7 @@
 ## §4 黑板通信
 
 - 跨上下文用成员**回报通道**（`swarm_report` 成员→Leader 广播、`swarm_cc` 成员→Leader 收件箱）：`inbox` = 派发指令、`outbox` = 成员回执、`broadcast` = 广播（三层语义保留，但 **`mailbox_send` / `mailbox_read` / `mailbox_ack` 三工具已于 G3 B1 删除**，无工具入口）。**成员→Leader 的回执入口 = `swarm_report`**（引擎套件、在册；`swarm_cc` 为同一 Leader 的**抄送**入口，走 `inbox`）——**G-05 订正**：旧文写的 `report` 在**本部署不存在**（宿主安装面无 `subagent-report` 包；成员回执的现役通道就是 `swarm_report`）。**成员回执不动 `outbox`**（无消费者）。
-- **只写元数据，不复制正文**。
+- **只写元数据，不复制正文**（**本条限通信载荷**：身份 / 坐标 / 产物路径；**结论与依据的实质必须写**——一句实质 ＋ 可核锚点，见 §0y。**本条不豁免实质**）。
 - **集群内部同步只有套件通道（防回生）**：成员→Leader 的**广播**通道用 `swarm_report`、**收件箱**通道用 `swarm_cc`，事件面落 `swarm.report` / `swarm.cc`；**禁**另起第二通道转述同一批集群内部同步（`mailbox_*` 三件已删、无工具入口；通用通信工具**不得**当第二通道用）。
 
 ## §0m 派发套件（2026-09-16 落地：**派发收进引擎**）
@@ -507,7 +507,7 @@
 - **引擎自派**：`lane_dispatch` 置 `running` 后由引擎在工具流水线内调 `ctx.subagents.startContinuable`（`exec.agent` 作 parent）⇒ ① **按次收窄成员工具面**（`toolFilter.deny` 套件外治理工具）——**准确表述 = 「按次收窄，收窄面以实测为准」**，**禁**写「deny 名单 ⇒ 成员会话里不出现」这类全称断言（2026-09-24 实测：治理与派发面已不见，但 `send_message` / `interrupt_agent` / `list_agents` / `wait_agent` 四件仍可见且可达）；② `label=punky-swarm:<batchId>:<lane>`（**第二绑定键**，可从子会话事件反解析）；③ 成功后**引擎直写** `member.dispatch`（**唯一写路径**，不依赖事后观察）。逐条实测读数见 `CHANGELOG.md`。
 - **能力位前置**：provider 不支持 `toolFilter`/`depthLimit`，或未配 `config.dispatch.provider` ⇒ **拒派**（不以弱换强）；宿主无 `ctx.subagents` ⇒ 降级为「**仅发句柄**」并显式说明（不静默）。
 - **门禁（软启用；M-03 订正：`enforce` 分支已无对象，2026-09-24）**：`config.dispatch.gate` 缺省 `'warn'`（C 档无句柄派发**只留痕不拦**，防自锁）；**`'enforce'` 不再可产拒态**——拒态码 `GATE_SUBAGENT_OUTSIDE_LANES（**已删，`lib/**` 零命中**）` **已退役**（`lib/**` 内**零命中**；退役码锁 `test/retired-codes-lock.test.js` 登记，事由「gate-lite 第二批 · B：官方 profile 已 disable 宿主派发工具」）⇒ 切 `enforce` 是**无判据的操作面**（历史注记，不构成现役约束）。**B 档单步子代理不受限**；A 档由既有门禁 3 拒。
-- **成员侧通信**：`swarm_report`（→Leader 广播）/`swarm_cc`（→Leader 收件箱）为**套件通信入口**；身份由 `member.dispatch` **best-effort 反查绑定**——**未绑定不再拒**（gate-lite Q-G2 · 2026-09-17 用户裁决「删除这一项」：官方 Team 成员天然无 lane 绑定属**常态**，原 `GATE_SWARM_UNBOUND_REPORT（**已删，`lib/**` 零命中**）` 硬门已删）；未绑定时消息照发（批次键 `(unbound)`）、事件按「批次可否解析」如实落/不落，回显 `unbound` / `eventWritten` / `notice`；参数只给「类型 + 摘要 + 产物路径」，**不复制正文**。
+- **成员侧通信**：`swarm_report`（→Leader 广播）/`swarm_cc`（→Leader 收件箱）为**套件通信入口**；身份由 `member.dispatch` **best-effort 反查绑定**——**未绑定不再拒**（gate-lite Q-G2 · 2026-09-17 用户裁决「删除这一项」：官方 Team 成员天然无 lane 绑定属**常态**，原 `GATE_SWARM_UNBOUND_REPORT（**已删，`lib/**` 零命中**）` 硬门已删）；未绑定时消息照发（批次键 `(unbound)`）、事件按「批次可否解析」如实落/不落，回显 `unbound` / `eventWritten` / `notice`；参数只给「类型 + 摘要 + 产物路径」，**不复制正文**；但**参数最小化不含结论**——`summary` 须是「一句话实质（现象 ＋ 后果）＋ 可核锚点」，**本条不豁免实质**（§0y）。
 - **绑定缺口观测**：心跳档族新增 `lane.binding_gap`（running 无 dispatch / 句柄超 TTL 未消费），**只标记不处置**；**不新增 mailbox box**（三个既有 box 的计数契约不可挪用：inbox=追问、broadcast=长跑候选、outbox=lane 活动信号）。
 - **任务包书写规范（D-8，2026-09-16）**：**不要**在 lane 的 `cmd` 里手写 `[role=…]`/`[skills=…]` 前缀——**引擎会自动注入**；手写会出现重复前缀（实测已见 `"[role=designer] [role=designer] …"`），污染任务包与审计面。leader 补充要点走 `lane_dispatch` 的 `prompt`，不重复写契约（角色/层/consume/produce/outputs 由引擎从 wavePlan 注入）。
 - **成员侧口径（D-7 订正，2026-09-24）**：被收窄的工具在成员侧**准确表述 = 「按次收窄，收窄面以实测为准」**——① 旧文「`tools_search`/`tools_schema` 走**目录面**仍能查到全量定义」**不成立**：该两件在本部署**不存在**（宿主安装面零文件命中，见 §0l），故**无目录面**可走；② 验证某工具在成员侧是否可用，用 **实调回执形态**判（`unknown global tools` = 不可用；领域错误 = 可用，见 §0l 表第 ③ 行）；③ 验收断言**不得**写「工具不存在 / 不可见」这类全称命题（2026-09-24 实测已见 4 件 S2 家族工具仍在成员会话可见且可达）。
@@ -586,7 +586,7 @@
 ## §8 输出偏好
 
 - 总结用「**对比表 + 清单 + 摘要**」三层结构。
-- 对用户**只报治理结论与关键状态**，不报冗长中间过程。
+- 对用户**报结论 ＋ 一句话实质 ＋ 可核锚点**（`文件:行` 或命令）；不报冗长中间过程，但**不得只给编号**（`AG-04` / `F-1` 这类裸号无实质按未读处理，见 §0y）。
 
 ## §9 消费方契约摸底先行
 
