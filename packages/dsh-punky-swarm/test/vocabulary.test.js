@@ -122,9 +122,13 @@ test('A3 交付物 `entries` 形状（**空表已合法**：gate 词条与 `gate
   // 【2026-12-01 · 批 `punky-slim-retire-20261201` / P-09 · **推翻 2026-10-24 Q-D 改判**】
   //   原裁决：「底料按 `GateErrorCode` union 填真值，空表 = 全拒态，不是交付态 ⇒ 交付物必须非空」。
   //   本批用户裁决删除 72 条 `kind:'gate'` 词条 + `gateCodeKnown` 导出（零生产消费），
-  //   ⇒ **底料的唯一读者消失**，「空表 ⇒ 全拒」这个后果不再可达（`reasonTokenKnown` 走 kind:'reason'，
-  //   与 gate 词条无关；`reasonTokens` 本就为 0）。故本批起 **entries 允许为空**：
-  //   无读者的底料不构成交付物义务。仍保留形状校验 —— 将来若重新填充，必为全表唯一且 kind:gate。
+  //   ⇒ **底料的唯一读者消失**，无读者的底料不构成交付物义务。故本批起 **entries 允许为空**。
+  //   ⚠ 但「允许空表」**不是**「空表放行」：若真为空，运行期**一律全拒**（全部 token 未登记 ⇒ 逐条拒）。
+  //     语义声明在 `lib/state/vocabulary.js:217`（`entries` 为非数组才拒、空表合法，但语义 = 全部 token
+  //     未登记 ⇒ 全拒，不是放行）与 `validateVocabulary`；判定单点在 `lib/state/vocabulary.js:114-123`
+  //     的 `knownOf()`：`entries=[]` ⇒ 循环零次 ⇒ `{known:false}` ⇒ 逐条拒。
+  //     行为面承判 = 本件 `S-④② 空表（极端形态）` ＋ `test/accept-pack2-vocabulary.test.js:381` 的 `AC-pack2-8`。
+  //   仍保留形状校验 —— 将来若重新填充，必为全表唯一且 kind:gate。
   //   ⚠ 仍**不断言具体条目数**（历史教训：写死会让合法新增误红）。
   const ids = new Set();
   const codes = new Set();

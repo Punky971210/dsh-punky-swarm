@@ -314,3 +314,207 @@ test('D-5 变异：把比对逻辑改成恒 0 违规 ⇒ D-4① 的构造必须�
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// ══ D-6..D-9：`PEER_LEAVES` 机器棘轮 ══════════════════════════════════════════════════════════
+//
+// 批 `punky-audit-fix-20261202`（lane `e5-topic`；闭合 `punky-topic-migrate-20261202` 的 `A1-MUST-3`）。
+//
+// 缺口的形态（实测）：`PEER_LEAVES` —— 墙内**允许跨墙引用**的 core 冻结叶子清单 —— 此前**只存在于注释**
+//   （`lib/guard/wiring.js:22`、`lib/governance/receipt-model.js:10`、`lib/panel/surface.js:26`、
+//   `lib/panel/mcp/data-plane-server.js:20`），`test/` 侧**零命中**。注释不随代码走：谁都可以加一条跨墙
+//   import 而不被任何判据发现，注释里的清单与真实边集可以长期漂移。
+// ⇒ 本棘轮把注释**升格为可机核的边集**：`lib/panel/**` 每一处**跨墙相对 import** 的 (file, leaf) 边
+//   **双向相等**于下表显式清单（`added` = 实测有白名单无 ⇒ 判红；`stale` = 白名单有实测无 ⇒ 也判红）。
+//   方法学与 D-1/D-3 同源：**白名单只许减不许增**，新增边须显式提交理由。
+//
+// 口径（为什么不写成计数字面量）：判据的判据对象是**边的身份**（哪个文件的哪个墙外叶子），不是条数 ——
+//   条数相等但边全换过的白名单完全可能，那样的「相等」等于没判。
+
+const PANEL = path.join(LIB, 'panel');
+
+/**
+ * 抽出一个文件里**全部相对 import**（含副作用 `import './x.js'`）的说明符。
+ * 注释 / 字符串里的同形文本不计（复用 `maskedSpans` ⇒ 与 D-1 同一条「只判 import 语句」口径）。
+ * @returns {Array<{target:string, line:number}>}
+ */
+export function relImportsOf(src) {
+  const original = String(src ?? '');
+  const spans = maskedSpans(original);
+  const lines = original.split('\n');
+  const lineStart = (n) => { let off = 0; for (let k = 0; k < n; k += 1) off += lines[k].length + 1; return off; };
+  const out = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    if (!/^\s*import\b/.test(lines[i])) continue;
+    if (inAnySpan(spans, lineStart(i))) continue;
+    let text = '';
+    let j = i;
+    for (; j < lines.length && j < i + 60; j += 1) {
+      text += lines[j] + '\n';
+      if (/\bfrom\s*(['"])[^'"]*\1/.test(text)) break;                             // 带 from 子句
+      if (/^\s*import\s*(['"])[^'"]*\1\s*;?\s*$/.test(lines[j])) break;            // 副作用 import
+    }
+    const withFrom = text.match(/^\s*import\s+[\s\S]*?\bfrom\s*(['"])([^'"]*)\1/);
+    const sideEffect = text.match(/^\s*import\s*(['"])([^'"]*)\1/);
+    const m = withFrom ?? sideEffect;
+    if (!m) { i = j; continue; }
+    out.push({ target: m[2], line: i + 1 });
+    i = j;
+  }
+  return out;
+}
+
+/**
+ * 一个 panel 文件的**跨墙边**：只认相对说明符，且解析后逃出 `panel/**` 的那些。
+ * `leaf` = 目标在 `lib/` 下的相对 posix 路径（`../state/x.js` ⇒ `state/x.js`），即 PEER_LEAVES 的键形态。
+ */
+export function panelCrossWallEdgesOf(src, fileRelFromPanel) {
+  const file = String(fileRelFromPanel ?? '').split(path.sep).join('/');
+  const out = [];
+  for (const { target } of relImportsOf(src)) {
+    if (!target.startsWith('.')) continue;              // 裸包名（node: / 三方）不属墙与 PEER_LEAVES 面
+    const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(file), target));
+    if (!resolved.startsWith('../')) continue;           // 同墙（panel/**）不是跨墙边
+    out.push({ file, leaf: resolved.slice(3) });
+  }
+  return out;
+}
+
+/** 扫一棵 `panel/` 树（**可指向临时目录** ⇒ 可达构造复用同一实现，不另建第二套判据）。 */
+export function scanPanelEdges(panelRoot) {
+  const found = [];
+  const walk = (dir) => {
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      const abs = path.join(dir, ent.name);
+      if (ent.isDirectory()) { walk(abs); continue; }
+      if (!/\.(js|mjs|ts)$/.test(ent.name)) continue;
+      found.push(...panelCrossWallEdgesOf(fs.readFileSync(abs, 'utf8'), path.relative(panelRoot, abs)));
+    }
+  };
+  walk(panelRoot);
+  return found;
+}
+
+const edgeKeyOf = (e) => e.file + ' -> ' + e.leaf;
+
+/** 边集**双向相等**：`added` = 新增跨墙边（判红）｜`stale` = 过期白名单（判红，防留白掩盖已消除的边）。 */
+export function diffEdges(found, whitelist) {
+  const foundKeys = new Set(found.map(edgeKeyOf));
+  const wlKeys = new Set(whitelist.map(edgeKeyOf));
+  const added = [...foundKeys].filter((k) => !wlKeys.has(k)).sort();
+  const stale = [...wlKeys].filter((k) => !foundKeys.has(k)).sort();
+  return { added, stale, ok: added.length === 0 && stale.length === 0 };
+}
+
+/**
+ * `PEER_LEAVES` 的**机器形态**：`lib/panel/**` 现存跨墙边逐条在册（每条 = 一个「墙内文件 → core 叶子」边）。
+ * 纪律：**只许减不许增**。新增一条边 = 墙内又多了个对外依赖 ⇒ 必须先论证它属「端口面」或「core 冻结叶子」，
+ *   并在此处登记理由（这正是此前只写在注释里、没人核的那件事）。删除边时**同步删表**（否则 `stale` 判红）。
+ */
+export const PANEL_LEAVES = [
+  // ── 端口层：契约 §S-4.1 明列的墙内唯一合法跨墙面 ─────────────────────────────────────────
+  { file: 'api.js', leaf: 'core-ports.js', reason: '端口层（契约 §S-4.1）：墙内取 core 的单点，`corePort`/`hasCorePort` 的唯一来源' },
+  { file: 'index.js', leaf: 'core-ports.js', reason: '同上：薄入口登记 `panelSurface` 端口 + 催挂 `httpSurface` 都要它' },
+  { file: 'surface.js', leaf: 'core-ports.js', reason: '同上：装配体取 `config`/`store` 端口' },
+  { file: 'topic-assembly.js', leaf: 'core-ports.js', reason: '同上：R3/R4 接线前先 `hasCorePort` 判在场（端口缺席则不订阅）' },
+  // ── 事件 / 状态 / schema 叶子：无状态纯读，墙上不受限 ─────────────────────────────────────
+  { file: 'api.js', leaf: 'state/event-types.js', reason: '事件类型常量**单点**（禁墙内自建第二份字面量，§P-6 同精神）' },
+  { file: 'stream.js', leaf: 'state/batch-feed.js', reason: 'SSE 增量读面的唯一实现（事件索引导航），墙内不自建第二份' },
+  { file: 'index.js', leaf: 'schema.js', reason: '入口 B 的 loopback 配置解析 `resolveMcpLoopbackConfig` 唯一定义在 core schema' },
+  // ── mailbox（topic 面 B 档债务：经 `panel/topic.js` 转手，mailbox 实现零改动）──────────────
+  { file: 'api.js', leaf: 'comms/mailbox.js', reason: 'B 档债务（契约 §S-4.1）：mailbox 读取面经 `panel/topic.js` 转手，实现零改动' },
+  { file: 'topic.js', leaf: 'comms/mailbox.js', reason: '同上：topic 发布落 mailbox broadcast（`send` 唯一调用点）' },
+  { file: 'topic.js', leaf: 'comms/mailbox-paths.js', reason: '同上：mailbox 落点路径单点（禁墙内重算 path 拼法）' },
+  // ── 墙外共享叶子（mcp / webui 的「墙外共享叶子一律 ../../」口径）──────────────────────────
+  { file: 'mcp/data-plane-server.js', leaf: 'engine/suite.js', reason: '常驻工具名清单 `RESIDENT_TOOL_NAMES` 是引擎侧单点（墙内复制即漂移）' },
+  { file: 'mcp/data-plane-server.js', leaf: 'governance/host-tools.js', reason: '宿主工具交集豁免清单 `HOST_INTERSECT_EXEMPT` 是治理面单点' },
+  { file: 'webui/runtime-config.js', leaf: 'governance/preset-loader.js', reason: '预设装载器（配置校验口径单点，墙内不得另立一套）' },
+  { file: 'webui/runtime-config.js', leaf: 'hot/config-watch.js', reason: '热更监视装配（watch 能力读数唯一来源）' },
+  // ── provider 直构点：A1 类（可改未改，与 D-2 白名单同一批条目同源）─────────────────────────
+  { file: 'api.js', leaf: 'provider-dsh/tools-http.js', reason: 'A1：`createHttpPort` 直构点（同 D-2 白名单 `panel/api.js:createHttpPort`；本模块有 deps 注入面，可改注入优先，本批不改）' },
+  { file: 'mcp/data-plane-server.js', leaf: 'provider-dsh/tools-http.js', reason: 'A1：同上（`createToolsPort`/`createHttpPort` 的同一模块直构点，同 D-2 白名单两条）' },
+];
+
+// ── D-6：白名单结构可审计（3 字段 + 路径形态 + reason 非空）─────────────────────────────────
+test('D-6 PANEL_LEAVES 每条 3 字段、file 在 panel 内、leaf 是 lib 相对 posix、reason 非空', () => {
+  const seen = new Set();
+  for (const e of PANEL_LEAVES) {
+    assert.deepEqual(Object.keys(e).sort(), ['file', 'leaf', 'reason'],
+      '条目字段须恰为 {file, leaf, reason}；实际=' + JSON.stringify(e));
+    assert.equal(typeof e.reason === 'string' && e.reason.length >= 8, true,
+      'reason 须非空且可读（禁「不知道就加白名单」）；实际=' + JSON.stringify(e.reason));
+    for (const k of ['file', 'leaf']) {
+      assert.equal(e[k].includes('\\'), false, k + ' 须用 posix 分隔（可审计、跨平台一致）；实际=' + e[k]);
+      assert.equal(e[k].startsWith('/') || e[k].includes('..'), false, k + ' 不得是绝对路径 / 含 `..`；实际=' + e[k]);
+    }
+    assert.equal(e.leaf.startsWith('panel/'), false, 'leaf 必须是**墙外**目标（同墙相对路径不是跨墙边）；实际=' + e.leaf);
+    const key = edgeKeyOf(e);
+    assert.equal(seen.has(key), false, '同一条边不得重复登记：' + key);
+    seen.add(key);
+  }
+  assert.equal(PANEL_LEAVES.length > 0, true, '夹具前提：白名单非空（否则双向相等会因两侧皆空而假绿）');
+});
+
+// ── D-7：实测边集 ≡ 白名单边集（本判据的主体）────────────────────────────────────────────────
+test('D-7 lib/panel/** 跨墙边集 ≡ PANEL_LEAVES（双向相等）：既无新增跨墙边，也无过期白名单', () => {
+  const found = scanPanelEdges(PANEL);
+  assert.equal(found.length > 0, true, '夹具前提：实测面非空（否则双向相等会因两侧皆空而假绿）');
+  const { added, stale, ok } = diffEdges(found, PANEL_LEAVES);
+  assert.deepEqual(added, [],
+    '**新增跨墙边**：以下 `panel/文件 -> core 叶子` 在实测里存在但 PANEL_LEAVES 未登记 —— '
+    + '墙内新增对外依赖须显式提交理由（只许减不许增）：' + JSON.stringify(added));
+  assert.deepEqual(stale, [],
+    '**过期白名单**：以下边已不在实测面里 —— 必须删除，不得靠留白名单掩盖已消除的依赖方向：' + JSON.stringify(stale));
+  assert.equal(ok, true, '双向相等必须成立；added=' + JSON.stringify(added) + ' stale=' + JSON.stringify(stale));
+});
+
+// ── D-8：可达构造 —— 白名单外的跨墙边 ⇒ 必红；同墙 / 注释里的同形文本 ⇒ 不得误报 ──────────────
+test('D-8 可达构造：白名单外的跨墙 import ⇒ 判据必红；同墙 import 与注释里的同形文本 ⇒ 不得误报', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'punky-panel-edges-'));
+  try {
+    fs.mkdirSync(path.join(dir, 'mcp'), { recursive: true });
+    // ① 白名单外的跨墙边（新增一条 `panel/mcp/x.js -> governance/kernel.js`）⇒ 必红
+    fs.writeFileSync(path.join(dir, 'mcp', 'newcomer.js'),
+      "import { createGovernanceKernel } from '../../governance/kernel.js';\nexport const x = 1;\n", 'utf8');
+    const found = scanPanelEdges(dir);
+    assert.deepEqual(found.map(edgeKeyOf), ['mcp/newcomer.js -> governance/kernel.js'],
+      '夹具前提：临时树恰命中 1 条跨墙边；实际=' + JSON.stringify(found.map(edgeKeyOf)));
+    const { added, ok } = diffEdges(found, PANEL_LEAVES);
+    assert.equal(ok, false, '白名单外的跨墙边 ⇒ **必须判红**');
+    assert.deepEqual(added, ['mcp/newcomer.js -> governance/kernel.js'], '须点名 file -> leaf；实际=' + JSON.stringify(added));
+
+    // ② 同墙（`./` / `../` 但不逃出 panel/）与注释/字符串里的同形文本 ⇒ **不得**计入实测面
+    fs.writeFileSync(path.join(dir, 'mcp', 'samewall.js'),
+      "import { a } from '../api.js';\n"
+      + "// import { b } from '../../governance/kernel.js';\n"
+      + "/* import { c } from '../../../lib/engine/suite.js'; */\n"
+      + "export const s = \"import { d } from '../../governance/config.js'\";\n", 'utf8');
+    assert.deepEqual(panelCrossWallEdgesOf(fs.readFileSync(path.join(dir, 'mcp', 'samewall.js'), 'utf8'), 'mcp/samewall.js'), [],
+      '同墙 `../api.js` 与注释/字符串里的跨墙同形文本**都不得**被计入跨墙边（防「一律判红」式误报）');
+    // 反向对照：真跨墙 import 必须被计入（否则上面的「不误报」可以用「恒不识别」蒙过去）
+    assert.deepEqual(
+      panelCrossWallEdgesOf("import { e } from '../../governance/config.js';\n", 'mcp/real.js').map((e) => e.leaf),
+      ['governance/config.js'], '真跨墙 import 必须被识别（反假绿）');
+    // ③ 副作用 import（无 from 子句）同属判据对象
+    assert.deepEqual(
+      panelCrossWallEdgesOf("import '../../governance/kernel.js';\n", 'mcp/side.js').map((e) => e.leaf),
+      ['governance/kernel.js'], '副作用 import 也是跨墙边（漏判即盲区）');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ── D-9：变异 —— 把边集比对改成恒真 ⇒ D-8 的构造必须失去判别力（证判据有牙）──────────────────
+test('D-9 变异：比对逻辑改成恒真 ⇒ D-8 的构造必须失去判别力（必红）', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'punky-panel-mut-'));
+  try {
+    fs.mkdirSync(path.join(dir, 'api.js'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'api.js', 'ghost.js'),
+      "import { k } from '../../governance/kernel.js';\n", 'utf8');
+    const found = scanPanelEdges(dir);
+    const mutated = () => ({ added: [], stale: [], ok: true });          // 变异体：判据被架空
+    assert.equal(mutated(found, PANEL_LEAVES).ok, true, '变异体在同一输入下报绿');
+    assert.equal(diffEdges(found, PANEL_LEAVES).ok, false, '真实比对在同输入下报红 ⇒ 结论必须不同（相同 ⇒ 判据无鉴别力）');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

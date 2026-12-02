@@ -547,3 +547,78 @@ test('P-07c 盲审骨架退役面守卫：模块不得回流 + 盲审登记面�
   const outsideWhitelist = ['audit-panelist', 'audit-aggregate', 'audit-critic'].filter((r) => !ROLE_WHITELIST.has(r));
   assert.deepEqual(outsideWhitelist, [], '盲审角色须仍在 wave_plan 角色白名单内：缺 ' + JSON.stringify(outsideWhitelist));
 });
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// G6 · 【2026-12-02 · 批 `punky-audit-fix-20261202` · lane `e3-locks`】退役件回生锁（缺口 BL-4）
+//   缺口形态：上面三处「模块不得回流」断言各锁一件（`lib/state/write-domain.js` :151 · `lib/verify/gate.js`
+//     :518 · `lib/assembly/audit-blind-review.js` :540），**都不覆盖**下列 13 件 ⇒ 这 13 件此前零回生锁：
+//     文件被谁「补回」，全仓没有任何一条判据会红。
+//   **为什么不能挂到 G3 的 `PRUNED`（:447）**：:464-467 已自述该表的判据面对「锚点文件不在场」的条目
+//     按「文件是否在场」过滤 ⇒ 已删文件的条目**零命中恒真**，挂上去只是假覆盖（本仓已记录的退化口）。
+//     故本组按 G5 形态直接断**文件在场性**：真值断言，不依赖任何扫描面、也不依赖条目是否命中。
+//   形态四件：① 清单 = 名单与探针的**唯一**真源（路径 / 原批次 / 退役面 / 在场性探针，四元同行）；
+//     ② 逐条 absence 断言（遍历清单，一表一件；红时文案点名路径、原批次与重建立项口径）；
+//     ③ 阴性对照 = 一个**在役**模块断言在场（防「路径拼错 ⇒ 13 条一起恒绿」）；
+//     ④ 行结构守卫（清单行坏 ⇒ 该件不可判）；单结构设计下**不存在**「表格加了条目、断言没跟上」的漂移方向。
+//   **重建口径**（写进失败文案）：这些模块的重建属**功能立项**（新批次 + 独立规格 + 用户裁决）；
+//     不得以「补回文件」或「先留着备用」形式回生 —— 文件在、无人引用，正是下一任会读成「可用能力」的半残形态。
+// ═══════════════════════════════════════════════════════════════════════════════
+
+/** 13 件退役模块清单 —— 名单与探针的唯一真源：`[相对包根路径, 删它的批次, 退役面, 在场性探针]`。
+ *  探针写成行内闭包而非另立一份断言清单：单结构 ⇒ 加条目不会「忘了配断言」；第 4 元缺失或不是函数
+ *  由下面行结构守卫当场判红（不静默降级成零覆盖）。探针用 `join(PKG_ROOT, '<rel>')` 字面拼绝对路径，
+ *  **不走任何目录扫描面**（这正是本组与 `PRUNED` 的分界：扫描面对已删文件零命中，恒真）。
+ *  路径逐字取自 `plan/fix-spec.md` §`e3-locks`（禁改路径、禁拆条、禁并条）；
+ *  「原批次」逐件按删除提交核过（`git log --diff-filter=D --format='%h %s' -- <path>`）：
+ *    · `punky-slim-retire-20261201`（ba528a6 · P-07a / P-07b / P-07c 三族）
+ *    · `punky-slim-boundary-20261201`（e535bcc · P11 discovery / B03 archive）
+ *    · `punky-slim-exec-20261201`（688aa51 · D-02 三个空壳模块） */
+const RETIRED_MODULES = [
+  ['lib/engine/radius.js', 'punky-slim-retire-20261201', 'P-07a 半径计数器', () => existsSync(join(PKG_ROOT, 'lib/engine/radius.js'))],
+  ['lib/guard/denial.js', 'punky-slim-retire-20261201', 'P-07a 拒态模块族', () => existsSync(join(PKG_ROOT, 'lib/guard/denial.js'))],
+  ['lib/state/receipt.js', 'punky-slim-retire-20261201', 'P-07b 幂等收据', () => existsSync(join(PKG_ROOT, 'lib/state/receipt.js'))],
+  ['lib/state/liveness.js', 'punky-slim-retire-20261201', 'P-07b 存活判定', () => existsSync(join(PKG_ROOT, 'lib/state/liveness.js'))],
+  ['lib/state/contract.js', 'punky-slim-retire-20261201', 'P-07b 契约版本链', () => existsSync(join(PKG_ROOT, 'lib/state/contract.js'))],
+  ['lib/assembly/audit-blind-review.js', 'punky-slim-retire-20261201', 'P-07c 盲审骨架示例', () => existsSync(join(PKG_ROOT, 'lib/assembly/audit-blind-review.js'))],
+  ['lib/state/archive.js', 'punky-slim-boundary-20261201', 'B03 complete 后自动归档', () => existsSync(join(PKG_ROOT, 'lib/state/archive.js'))],
+  ['lib/panel/discovery/service.js', 'punky-slim-boundary-20261201', 'P11 ADP discovery 服务', () => existsSync(join(PKG_ROOT, 'lib/panel/discovery/service.js'))],
+  ['lib/panel/discovery/filter.js', 'punky-slim-boundary-20261201', 'P11 ADP discovery 过滤', () => existsSync(join(PKG_ROOT, 'lib/panel/discovery/filter.js'))],
+  ['lib/panel/discovery/schema.js', 'punky-slim-boundary-20261201', 'P11 ADP discovery 形状', () => existsSync(join(PKG_ROOT, 'lib/panel/discovery/schema.js'))],
+  ['lib/guard/types.js', 'punky-slim-exec-20261201', 'D-02 空壳模块（仅许可证头 + 空导出）', () => existsSync(join(PKG_ROOT, 'lib/guard/types.js'))],
+  ['lib/state/gates/cx.js', 'punky-slim-exec-20261201', 'D-02 空壳模块（仅许可证头 + 空导出）', () => existsSync(join(PKG_ROOT, 'lib/state/gates/cx.js'))],
+  ['lib/types/contracts.js', 'punky-slim-exec-20261201', 'D-02 空壳模块（仅许可证头 + 空导出）', () => existsSync(join(PKG_ROOT, 'lib/types/contracts.js'))],
+];
+
+/** 阴性对照：一个**在役**模块（`lib/state/gates.js:52` 直接 import ⇒ 它不在场时引擎根本起不来）。
+ *  它承担「路径解析面没坏」的校准：`PKG_ROOT` 或拆分方式写错时它先红，13 条 absence 才不可能是假绿。 */
+const LIVE_CONTROL = 'lib/state/vocabulary.js';
+
+/** 统一失败文案：路径 / 原批次 / 退役面 / 重建口径（BL-4 要求「红的时候能定位」）。 */
+function absentMsg(rel, batch, why) {
+  return rel + ' 已整模块退役（原批次 ' + batch + '：' + why + '）——**重建须显式立项**'
+    + '（新批次 + 独立规格 + 用户裁决）；不得以「补回文件」或「先留着备用」形式回生。';
+}
+
+test('BL-4 退役件回生锁：13 件退役模块逐条不在场（表驱动 + 阴性对照）', () => {
+  // 失败条件：清单里任一路径重新在场 ⇒ 该件已回生。
+  // 阳性前置：清单不得为空（空表 = 本件恒真，等于没有这条锁）。
+  assert.equal(RETIRED_MODULES.length > 0, true, '退役清单为空 ⇒ 本件恒真（BL-4 锁面丢失）');
+
+  // 行结构守卫：四元齐备且第 4 元是函数 —— 坏行会静默零覆盖，故先判结构再断言
+  const malformed = RETIRED_MODULES
+    .filter((row) => !Array.isArray(row) || row.length !== 4 || typeof row[0] !== 'string'
+      || typeof row[1] !== 'string' || typeof row[2] !== 'string' || typeof row[3] !== 'function')
+    .map((row) => String(Array.isArray(row) ? row[0] : row));
+  assert.deepEqual(malformed, [], '清单行须为 [路径, 原批次, 退役面, 探针]（坏行 ⇒ 该件不可判）：' + JSON.stringify(malformed));
+
+  // ① 逐条 absence（一条一件；文案由本行派生 ⇒ 红时报出路径、原批次与重建立项口径）
+  for (const [rel, batch, why, probe] of RETIRED_MODULES) {
+    assert.equal(probe(), false, absentMsg(rel, batch, why));
+  }
+
+  // ② 阴性对照（在役件必须**在场**）：校准 `join(PKG_ROOT, …)` 这条路径解析面 ——
+  //    它会因 `PKG_ROOT` / 拆分写错而先红，故上面 13 条「不在场」不可能是路径拼错导致的假绿。
+  assert.equal(existsSync(join(PKG_ROOT, LIVE_CONTROL)), true,
+    LIVE_CONTROL + ' 须在场（阴性对照：路径解析零坏）；它不在场说明 PKG_ROOT 或路径写法错了，'
+    + '上面 13 条 absence 读数一并作废（需重核，不得读成「退役件更干净」）');
+});

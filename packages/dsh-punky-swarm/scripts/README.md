@@ -7,14 +7,14 @@
 
 ---
 
-## 一、台账（逐件登记 24 件 / 8,418 行 @e5beb63）
+## 一、台账（逐件登记 **23 件** / **8,188 行** @`e799098`；@`e5beb63` 时点为 24 件 / 8,418 行）
 
 > **两套口径必须分开说，不可混算**（2026-11-29 批 `punky-fix-ag-20261129` 重算，AG-01/AG-04）：
 > ① **本台账口径** = 下表**逐件登记**的脚本：**24 件 / 8,418 行**（行数按 §四 唯一口径逐件复算并求和）。
 > ② **`asset-ratio.mjs` 口径** = `scripts/**` 全部 `.js`/`.mjs`（排除 `_archive`/`out`）：**30 件 / 12,900 行**（本批 `punky-criteria-trim-20261201` 归档后实测；@`e5beb63` 时点为 **31 件 / 13,130 行**）。
 > 差额 **7 件 / 4,712 行** = 未逐件登记的 3 件 test-chain 段脚本（`check-memory-caliber.mjs` 411 · `check-provider-caps.mjs` 349 · `check-skill-frontmatter.mjs` 558）
 > ＋ `dev/` 4 件（`baseline-capture.mjs` 1309 · `baseline-decide.mjs` 627 · `probe-clean-import.mjs` 354 · `test-chain.mjs` 1104）。
-> ⚠ 上述差额为 **@`e5beb63` 时点的历史分析**，勿与现值混算。本批归档的 `dev/probe-writegate-assembly.mjs`（139 行）**从未登记在本台账**（§1.1–§1.4、§三 均无该行），故 §一「逐件登记 24 件」不受归档影响；现行全文件口径见 §四 表（30 件 / 12,900 行）。
+> ⚠ 上述差额为 **@`e5beb63` 时点的历史分析**，勿与现值混算。批 `punky-criteria-trim-20261201` 归档的 `dev/probe-writegate-assembly.mjs`（139 行）**从未登记在本台账**（§1.1–§1.4、§三 均无该行）⇒ **那一次归档不改件数**；件数由 24 降为 **23** 是**本批**（`punky-audit-fix-20261202`）把 `check-vocab-counts.mjs` 移出 §1.2 才发生的（见 §三 `punky-slim-retire-20261201`）。现行全文件口径见 §四 表（30 件 / 12,900 行）。
 > 复算命令：`node scripts/asset-ratio.mjs --json`（口径真源）与
 > `Get-ChildItem scripts -Recurse -File | Where-Object { $_.Extension -in '.js','.mjs' -and $_.FullName -notmatch '\\_archive\\|\\out\\' }`（逐件列）。
 > 上一版记「26 个 / 8941 行」是**算术累加值与行列表不一致**的旧值（行列表当时只有 24 行），本批已按实测重算并对齐。
@@ -44,31 +44,30 @@
 | 脚本 | 行 | 定位 | 触发 | 状态 |
 |---|---|---|---|---|
 | `evidence-guard.mjs` | 710 | 用例覆盖完整性（目标集 ≡ 完成事件集） | **`npm test` 末尾钩子** | `自动化` |
-| `audit/fragility.mjs` | 1699 | 脆点扫描（四族）+ `--selftest` 判别力自证 + `--check` 门（blocking = 未登记的 P1） | `npm run fragility` / `fragility:check` / `fragility:selftest` | `有入口·需手动`（**门已接 CI 独立 step**，本地仍需手跑，见 §5.3） |
+| `audit/fragility.mjs` | 1716 | 脆点扫描（四族）+ `--selftest` 判别力自证 + `--check` 门（blocking = 未登记的 P1） | `npm run fragility` / `fragility:check` / `fragility:selftest` | `有入口·需手动`（**门已接 CI 独立 step**，本地仍需手跑，见 §5.3） |
 | `smoke/host-smoke.mjs` | 439 | 宿主级生效冒烟 | `npm run smoke:host` | `有入口·需手动` |
 | `arch-check.mjs` | 276 | 架构越界门（`.punky/arch.yml` 白名单外新增跨域依赖即拒，棘轮口径） | 手动 | `手动·常设` |
 
 > `arch-check.mjs` 例外说明：它是唯一「有完整 fail-closed 设计但**用户裁定不进 CI**」的门——理由是插件结构尚未定型，架构白名单还会大改。改 `lib/` 的跨域依赖后必须手跑一次。
 
-### 1.2 test 依赖（8 个）
+### 1.2 test 依赖（7 个）
 
 | 脚本 | 行 | 定位 | 触发 | 状态 |
 |---|---|---|---|---|
 | `baseline-snapshot.mjs` | 243 | 测试基线 CLI（`--check` 断言零漂移） | 手动 + test spawn | `test 依赖` |
 | `check-spec-accounting.mjs` | 149 | 规格记账门：plan 派下的规格检查在验收里**要么有读数、要么显式记未执行+原因** | `check-spec-accounting.test.js` | `test 依赖` |
-| `check-vocab-counts.mjs` | 266 | ~~词表计数两侧**运行期**核算~~ **已归档**（2026-12-01 · P-09：72 条 `kind:'gate'` 词条与 `gateCodeKnown` 读者同批删除 ⇒ 判据对象消失，留着只会恒红或恒绿） | — | `已归档` → `_archive/punky-slim-retire-20261201/` |
 | `readings-consistency.mjs` | 665 | runner 与 guard 的用例数恒等式 | 2 个 test | `test 依赖` |
 | `replay-verify.mjs` | 228 | 事件重放校验 CLI 薄壳（唯一写盘点，裁决逻辑在纯函数） | `replay-verify.test.js` | `test 依赖` |
-| `selfcheck-install.mjs` | 205 | 安装三面**只读**自检 | 2 个 test | `test 依赖` |
-| `smoke-install.mjs` | 585 | 安装冒烟 | `install-smoke-contract.test.js` | `test 依赖` |
+| `selfcheck-install.mjs` | 207 | 安装三面**只读**自检 | 2 个 test | `test 依赖` |
+| `smoke-install.mjs` | 586 | 安装冒烟 | `install-smoke-contract.test.js` | `test 依赖` |
 | `audit/dup-similarity.mjs` | 231 | 测试夹具重复度（同函数名顶层定义两两比函数体） | 2 个 test | `test 依赖` |
 
 ### 1.3 库模块（7 个，不是入口，改它们要想清消费者）
 
 | 脚本 | 行 | 定位 | 消费者 | 状态 |
 |---|---|---|---|---|
-| `baseline-snapshot-core.mjs` | 470 | 测试基线核心（纯函数） | 9 个 test import | `库模块` |
-| `lib/source-face.mjs` | 147 | 源件扫描面单点（`lib/**` 哪些算源） | 2 个 test（原 `check-vocab-counts` 消费者已于 2026-12-01 归档） | `库模块` |
+| `baseline-snapshot-core.mjs` | 484 | 测试基线核心（纯函数） | 9 个 test import | `库模块` |
+| `lib/source-face.mjs` | 147 | 源件扫描面单点（`lib/**` 哪些算源） | 2 个 test（**原词表计数脚本**的消费者已于 2026-12-01 归档，见 §三 `punky-slim-retire-20261201`） | `库模块` |
 | `smoke/lib/support.mjs` | 401 | 冒烟支持库 | `checks-{k,s,x}` | `库模块` |
 | `smoke/lib/checks-s.mjs` | 300 | 冒烟检查 S 组 | `host-smoke` | `库模块` |
 | `smoke/lib/checks-x.mjs` | 270 | 冒烟检查 X 组（H-13 删除处、H-14 修复处） | `host-smoke` | `库模块` |
@@ -80,7 +79,7 @@
 
 | 脚本 | 行 | 定位 | 何时跑 | 状态 |
 |---|---|---|---|---|
-| `asset-ratio.mjs` | 111 | **判据资产 vs 生产资产的非阻断读数**（只报数，不设阈值、不阻断、不落盘） | 想看「这仓有多少代码在检查另外多少代码」时；趋势观察用 | `手动·常设` |
+| `asset-ratio.mjs` | 113 | **判据资产 vs 生产资产的非阻断读数**（只报数，不设阈值、不阻断、不落盘） | 想看「这仓有多少代码在检查另外多少代码」时；趋势观察用 | `手动·常设` |
 | `assemble-panel.mjs` | 126 | 把 `lib/panel/*.js` 19 段拼装成 `lib/client.js` bundle | **改任何 panel 段之后必须跑**（`panel-render.test.js` 的 T-S1 断言段↔bundle 逐字节一致） | `手动·常设` |
 | `speclang-validate.mjs` | 166 | SpecLang 机械校验器的 **node 薄壳**（定位 rb 原件、找 ruby、透传参数与退出码；**薄壳不是第二校验器**） | 校验 SpecLang 规范文件时 | `手动·常设` |
 | `id-anchor-count.mjs` | 177 | id 锚定计数**模板**（整行锚定 `^\s*- id: <id>\s*$`，**禁子串匹配**——前缀同族 id 会假阳） | 需要数某 id 在名单里出现几次时，照此改 | `模板` |
@@ -131,39 +130,44 @@
 | `scripts-cleanup-20261116` | 12 | 2356 | `scripts/audit/` 零入口审计工具链 + 自述一次性工具 |
 | `scripts-cleanup-20261116b` | 2 | 739 | **判据可信度台账清理批**：`neighbor-scan.mjs`（无可复跑时机、与 baseline 棘轮疑似重叠）+ `tool-face-audit.mjs`（自述无复跑时机、零消费方）。依据 `docs/criteria-ledger.md` B2/D5 + 用户 2026-11-16 裁决 |
 | `punky-criteria-trim-20261201` | 1 | 139 | `dev/probe-writegate-assembly.mjs`（`AC-WC-14` 装配态探针）**已归档** → `_archive/punky-criteria-trim-20261201/`。理由：**零接线**（八消费面全零命中：无 `npm` script / 无 test 引用 / 无文档入口 / **本台账从未登记过它**）＋ 判据面已由 `test/governance-assembly-mount.test.js` 的 `AC-WC-6/AC-WC-7 disabled 档`（随 `npm test` 自动跑、带唯一变量对照组）承接 ⇒ 保留只增维护面。归档件 README 载明替代判据与复跑命令 |
+| `punky-slim-retire-20261201` | 1 | 266 | `check-vocab-counts.mjs`（词表计数两侧**运行期**核算）**已归档** → `_archive/punky-slim-retire-20261201/`。理由：2026-12-01 · P-09：72 条 `kind:'gate'` 词条与 `gateCodeKnown` 读者同批删除 ⇒ **判据对象消失**，留着只会恒红或恒绿 |
 
 ---
 
 ## 四、当前资产比例（读数由 `scripts/asset-ratio.mjs` 产出）
 
-> **读数锚 `@5da4fa6`**（`5da4fa6bd5f7fcf22321af3f2bf09a1690ec2de1`，2026-12-01 三批瘦身 `punky-slim-*` 收口 + 团队技能收敛后重算；上一锚 `@766042a` 见演化石）。
-> **本批 `punky-criteria-trim-20261201` 归档 1 件 139 行后已重算**（`scripts` 31 → **30** 件、13,039 → **12,900** 行）：本表三个面读数均为**归档后实测值**，非上锚原值。
+> **读数锚 `@e799098`**（`e799098de5ab7d82b57167c4ae999838a0df1dbb`，2026-12-02 批 `punky-audit-fix-20261202` 重锚；上一锚 `@5da4fa6` 的读数见演化石）。
+> **上锚 → 本锚差额（可复算，禁凭记忆）**：`git diff --numstat 5da4fa6 e799098 -- lib test scripts` ⇒ `lib/` **+1 件 / 净 +211 行**（`lib/panel/topic-assembly.js` 新增 **224** ＋ `lib/index.js` 净 **−39** ＋ `lib/panel/{api,index,stream,surface}.js` 净 **+18**（0／+5／+1／+12）＋ `lib/hot/config-watch.js` **+7** ＋ `lib/assembly/schema.js` **+2** ＋ `lib/comms/topic.js`→`lib/panel/topic.js` 与 `lib/comms/topic-runtime.js`→`lib/panel/topic-runtime.js` 两件 rename 净 0）；`test/` **净 +394 行**（20 文件改动、**零新增件**）；`scripts/` 面在役 `.js`/`.mjs` **净 0**（本批只改了本 README 与 `scripts/audit/fragility-registry.json` 这两个 `.md`/`.json`，不入本表口径）。
 > 复算：`node scripts/asset-ratio.mjs --json`（口径：排除 `_archive` / `out` / `node_modules`，行数按 `\n` 计数 + 末尾无换行时 +1）。
-> ⚠ **该锚值不再随文档改动漂移**：`asset-ratio` 只收 `lib/**/*.js` 与 `test/`、`scripts/` 下的 `.js`/`.mjs`，**`.md` 不计入** ⇒ 改 `scripts/README.md`、`docs/**`、`reports/**` 都不会推动本表数字。
+> ⚠ **该锚值不再随文档改动漂移**：`asset-ratio` 只收 `lib/**/*.js` 与 `test/`、`scripts/` 下的 `.js`/`.mjs`，**`.md` / `.json` 不计入** ⇒ 改 `scripts/README.md`、`docs/**`、`reports/**` 都不会推动本表数字。
 
 | 面 | 文件 | 行数 | 相对 `lib/` |
 |---|---|---|---|
-| `lib/`（生产，`lib/**/*.js`） | **199** | **40260** | 1.000 |
-| `test/`（判据，含 helper） | **302**（278 `.test.js` + 24 helper） | **76489** | 1.900 |
-| `scripts/`（判据工具链，在役） | **30** | **12900** | 0.320 |
-| 判据合计 | **332** | **89389** | **2.220** |
+| `lib/`（生产，`lib/**/*.js`） | **200** | **40471** | 1.000 |
+| `test/`（判据，含 helper） | **302**（278 `.test.js` + 24 helper） | **76883** | 1.900 |
+| `scripts/`（判据工具链，在役） | **30** | **12900** | 0.319 |
+| 判据合计 | **332** | **89783** | **2.218** |
 | 生产占全仓代码 | — | — | **31.1%** |
 
-口径注记：`lib/` 的 41140 行含 **76** 行冻结头（19 个弃用面文件 × **4** 行，实核见下）——**是注释不是逻辑**。
+**准入纪律（2026-12-02 批新增，与上面的锚点同源）**：**改 `lib/**` 或 `test/**`（新增 / 删除 / 移动文件，或使任一面行数变化）后，必须重跑 `node scripts/asset-ratio.mjs --json` 并重锚本表**（更新锚点 commit ＋ 上面 5 行读数）；未重锚即提交，本表立刻过时，并与 `docs/criteria-ledger.md` 的引用形成新的互斥读数（BL-2 的成因就是这个）。
+> ⚠ **并行 lane 期的例外（单点重锚，2026-12-02 批 `punky-audit-fix-20261202` R-4）**：同一批内若有多条 lane 并行改 `test/**`，**重锚只做一次** —— 由 **Leader 在全部 lane 合并后**以最终 HEAD 复算并重锚本表。**中途工作树的 `asset-ratio` 读数会暂时高于表值，那不是表错**，lane worker 不得据此各自重锚（多头重锚 = 造回第二份读数源）。核表时请按表锚对应的提交树比对（`git worktree add <tmp> <锚点commit>` 后在该树跑脚本），不要在混合了在途改动的工作树上比。
+
+口径注记：`lib/` 的 40471 行含 **76** 行冻结头（19 个弃用面文件 × **4** 行，@`e799098` 实核见下）——**是注释不是逻辑**。
 （上一版记「95 行 = 19 × 5」，实核为每文件 4 行 ⇒ 76 行；命令：对 19 个 `lib/**/*.js` 定位于 `【已弃用面 · 冻结中】` 并数紧随的连续 `//` 行。）
 
 **演化石（各时点值，均保留各自的锚，不可与上表现值混算）**：
-`scripts/` 37 文件 11140 行 / 判据 **2.443**（归档前） → 26 / 8908 / **2.348**（2026-11-16 首批清理，@`f47e843`）→ 24 / 8171 / **2.328**（B2+D5 归档，@`7e9d494`）→ 31 / 13130 / 2.154（@`e5beb63`）→ 31 / 13146 / 2.149（@`766042a`）→ 31 / 13039 / 2.224（@`5da4fa6`，2026-12-01 三批瘦身 + 技能收敛后重算）→ **30 / 12900 / 2.220**（@ 本批 `punky-criteria-trim-20261201`，归档 `dev/probe-writegate-assembly.mjs` 139 行）。
-`lib/` 侧：194 / 35522（@`f47e843`） → 194 / 35500（@`7e9d494`） → 210 / 40899（@`e5beb63`） → 211 / 41140（@`766042a`） → **199 / 40260**（@`5da4fa6`，−12 文件 / −880 行：`archive`/`discovery×3`/`radius`/`denial`/`receipt`/`contract`/`liveness`/`audit-blind-review`/`types/contracts`/`gates/cx` 退役，新增 `gates/artifact-read.js`）。
+`scripts/` 37 文件 11140 行 / 判据 **2.443**（归档前） → 26 / 8908 / **2.348**（2026-11-16 首批清理，@`f47e843`）→ 24 / 8171 / **2.328**（B2+D5 归档，@`7e9d494`）→ 31 / 13130 / 2.154（@`e5beb63`）→ 31 / 13146 / 2.149（@`766042a`）→ 31 / 13039 / 2.224（@`5da4fa6`，2026-12-01 三批瘦身 + 技能收敛后重算）→ **30 / 12900 / 2.220**（@ 本批 `punky-criteria-trim-20261201`，归档 `dev/probe-writegate-assembly.mjs` 139 行）→ **30 / 12900 / 2.218**（@`e799098`，2026-12-02 本批 `punky-audit-fix-20261202` 重锚：`scripts/` 面**一件未动**，比值变化全部来自 `lib/` +211 行与 `test/` +394 行 —— **不是 scripts 变了**）。
+`lib/` 侧：194 / 35522（@`f47e843`） → 194 / 35500（@`7e9d494`） → 210 / 40899（@`e5beb63`） → 211 / 41140（@`766042a`） → **199 / 40260**（@`5da4fa6`，−12 文件 / −880 行：`archive`/`discovery×3`/`radius`/`denial`/`receipt`/`contract`/`liveness`/`audit-blind-review`/`types/contracts`/`gates/cx` 退役，新增 `gates/artifact-read.js`）→ **200 / 40471**（@`e799098`，+1 件 = 新增 `lib/panel/topic-assembly.js`；+211 行为 `topic.js` / `topic-runtime.js` 迁入 `lib/panel/` 同批的净增）。
 > ⚠ **判据比反而升高（2.149 → 2.224）**：本批削的是分母（生产 −880 行），分子只减 107 行（`scripts` −107、`test` 净 **+1,211**，来自 `retired-locks.test.js` 等防回生锁）。**行数瘦身成功不等于判据比改善**——判据精简是独立一批（用户裁 P-05）。
 
 **本表是唯一读数真源**；其它文档引用本仓规模时须与本表一致，口径不得改宽（改宽即等于换了一把尺子）。
-⚠ 与「§一 台账 24 件」的差额不是错误：台账只逐件登记有入口/库模块/手动工具的脚本，§四 是 `asset-ratio.mjs` 的全文件口径（31 件），两者**不可混算**。
+⚠ 与「§一 台账 23 件」的差额不是错误：台账只逐件登记有入口/库模块/手动工具的脚本，§四 是 `asset-ratio.mjs` 的全文件口径（30 件），两者**不可混算**。
 
-> **上表 = `@766042a` 的提交值**，本批定稿后复算：`git status --porcelain` 对本批改动集为 0 行（工作树另有一个未跟踪文件
-> `reports/laneid-slash-defect-20261129.md`，属**另一会话** `session-05cae8b7` 的批次 `poster-skills-20261129`，非本批产物，故未提交）。
-> 该提交已含本批全部代码改动（`lib/guard/assembly-state.js`、`test/governance-assembly-mount.test.js`、两个脚本的护栏注释 +16 行）。
-> 其后仅有文档改动，而 `asset-ratio` 不计 `.md` ⇒ 上表数字在后续文档提交下**仍成立**，无须再冻结。
+> **历史归属（`@766042a` 那一批，保留作证据，已不是本表现值的锚）**：该批定稿后复算 `git status --porcelain` 对本批改动集为 0 行（工作树另有一个未跟踪文件
+> `reports/laneid-slash-defect-20261129.md`，属**另一会话** `session-05cae8b7` 的批次 `poster-skills-20261129`，非该批产物，故未提交）。
+> 该提交已含该批全部代码改动（`lib/guard/assembly-state.js`、`test/governance-assembly-mount.test.js`、两个脚本的护栏注释 +16 行）。
+> 其后仅有文档改动，而 `asset-ratio` 不计 `.md` ⇒ 该批上表数字在后续文档提交下**仍成立**，无须再冻结。
+> **本批（`@e799098`，2026-12-02）**：上表已按实测重锚到本批 HEAD；本批是**纯文档修复批**（`scripts/README.md`、`docs/**`、`reports/**` 有改动，`lib/**` / `test/**` 零改动），而 `asset-ratio` 不计 `.md`/`.json` ⇒ **改文档不会推动上表数字**。需要重锚的唯一情形见上方「准入纪律」。
 
 ---
 

@@ -16,10 +16,10 @@
 
 ```
 割掉这块能力  ←─  mailbox 替代方案落地      ←─  新监控架构设计就绪
-（删代码）        （21 个 lib 模块要迁移）      （尚未开始，用户主导）
+（删代码）        （23 个 lib 模块要迁移）      （尚未开始，用户主导）
 ```
 
-跳过中间任何一层去删，都会撞在 21 个引用模块上。
+跳过中间任何一层去删，都会撞在 23 个引用模块上。
 
 **冻结的目的不是「留着以后再说」，是停止继续投资。** 在此之前它们的实际状态是「无人认领但持续吸走注意力」——改 `lib/` 里任何与心跳相关的逻辑，都得先读懂这 1,941 行；每次跑测试，12 个测试文件在维护一个已裁定弃用的能力；而没有任何标记说明「这里不要再投入了」。冻结把这个状态**显式化**。
 
@@ -95,15 +95,15 @@
 |---|---|
 | 文件 | `lib/comms/mailbox.js`(202) · `lib/comms/mailbox-paths.js`(23) · `lib/mailbox-paths.js`(43) |
 | 裁定 | 同 2026-11-15 |
-| 装配现状 | **被 22 个 `lib/` 模块引用**（@`e5beb63` 实测；上一版记 21）——这是 watch 删除的**硬前置**，顺序不可颠倒 |
+| 装配现状 | **被 23 个 `lib/` 模块引用**（@`e799098` 实测；上一版记 22）——这是 watch 删除的**硬前置**，顺序不可颠倒 |
 | 测试覆盖 | ~24 个测试文件 |
 | 禁令 | 同上 |
-| 删除前置 | ① 新监控架构就绪 ② **mailbox 替代方案落地** ③ 22 个引用模块迁移完成 |
+| 删除前置 | ① 新监控架构就绪 ② **mailbox 替代方案落地** ③ 23 个引用模块迁移完成 |
 
-引用方全清单（**22 个**，不含自身 3 个；口径 = `lib/**/*.js` 全文含 `mailbox` 子串的文件，命令见本节末）：`lib/client.js` · `lib/index.js` · `lib/assembly/schema.js` · `lib/bridge/trajectory.js` · `lib/engine/dispatch.js` · `lib/engine/dispatch-taskpack.js` · `lib/panel/topic.js` · `lib/guard/write-path-guard.js` · `lib/hot/config-watch.js` · `lib/panel/api.js` · `lib/panel/batch-detail.js` · `lib/panel/locales.js` · `lib/panel/main.js` · `lib/panel/stream.js` · `lib/state/event-types.js` · `lib/tools/register.js` · `lib/tools/swarm-comms.js` · `lib/watch/lane-heartbeat.js` · `lib/watch/heartbeat/activity.js` · `lib/watch/heartbeat/context.js` · `lib/watch/heartbeat/longrun.js` · `lib/watch/heartbeat/stalled.js`
+引用方全清单（**23 个**，不含自身 3 个；口径 = `lib/**/*.js` 全文含 `mailbox` 子串的文件，命令见本节末）：`lib/client.js` · `lib/index.js` · `lib/assembly/schema.js` · `lib/bridge/trajectory.js` · `lib/engine/dispatch.js` · `lib/engine/dispatch-taskpack.js` · `lib/panel/topic.js` · `lib/panel/topic-assembly.js` · `lib/guard/write-path-guard.js` · `lib/hot/config-watch.js` · `lib/panel/api.js` · `lib/panel/batch-detail.js` · `lib/panel/locales.js` · `lib/panel/main.js` · `lib/panel/stream.js` · `lib/state/event-types.js` · `lib/tools/register.js` · `lib/tools/swarm-comms.js` · `lib/watch/lane-heartbeat.js` · `lib/watch/heartbeat/activity.js` · `lib/watch/heartbeat/context.js` · `lib/watch/heartbeat/longrun.js` · `lib/watch/heartbeat/stalled.js`
 
-> 复算：`Get-ChildItem lib -Recurse -File -Filter *.js | Where-Object { (Get-Content -Encoding UTF8 $_.FullName -Raw) -match 'mailbox' }` ⇒ **25 个文件**；减去自身 3 件 ⇒ **22 个引用方**。
-> （本批新增了 `lib/panel/topic.js`（迁自 `lib/comms/topic.js`）与 `lib/guard/write-path-guard.js` 两条——上一版清单漏列。）
+> 复算：`Get-ChildItem lib -Recurse -File -Filter *.js | Where-Object { (Get-Content -Encoding UTF8 $_.FullName -Raw) -match 'mailbox' }` ⇒ **26 个文件**；减去自身 3 件 ⇒ **23 个引用方**。
+> （上一版清单漏列的两条：`lib/panel/topic.js` 是 **rename 迁入**（`R096`，自 `lib/comms/topic.js`，提交 `6b499b2`）—— 上一版把它当作「新件」，实为 rename；`lib/guard/write-path-guard.js` 为**真新件**（`git log --diff-filter=A` ⇒ `5bd0d4f`，无 rename 前身）。此外本批复算再补 `lib/panel/topic-assembly.js` 一条 —— 它随同一次迁移落地（`6b499b2` 新建文件），旧清单与旧计数均未含它。）
 
 ### 2.3 aip（2 文件 / **199 行** @`e5beb63`）
 

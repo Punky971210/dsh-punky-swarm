@@ -24,6 +24,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //   T6 store 集成：onStateChange 接线 publishStateChange → setMember/setPhase 发布（member.settled/batch.phase）
 //   T7 failed-escalate：连续 3 次 failed → batch.phase 事件一并发布
 //   T8 启停幂等（重复 start/stop 无异常）
+//   T10 AC-12 第三子句承判：缺省 config 下 `topic runtime started` 日志行数 == 0（对照组：显式开 ⇒ 命中非空）
+//   T11 AC-13 第一/二子句承判：dispose() 后 store/config 订阅回调被调次数 == 0（对照组：dispose 前各 1）
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -32,7 +34,9 @@ import path from 'node:path';
 import { createStore } from '../lib/state/store.js';
 // 批 punky-topic-migrate-20261202（§S-2 T-5）：`capabilities` 段该子键的读点随能力迁入面板行，
 //   引擎能力注册表已无该键（按注册表读点读它现在返回 undefined）⇒ 判据对象换人、判据语义不变。
-import { readPanelTopicConfig } from '../lib/panel/topic-assembly.js';
+// 批 punky-audit-fix-20261202（lane e5-topic）：装配工厂一并取件 —— AC-12 第三子句 / AC-13 第一二子句的
+//   承判对象是 `installPanelTopic` 的**装配行为**（日志面 / 退订面），不是读点本身。
+import { readPanelTopicConfig, installPanelTopic } from '../lib/panel/topic-assembly.js';
 // 批 punky-topic-migrate-20261202：两件 topic 模块归位面板行（`lib/comms/**` → `lib/panel/**`）。
 import { createTopicRuntime } from '../lib/panel/topic-runtime.js';
 import { subscribeTopic, emitTopic } from '../lib/panel/topic.js';
@@ -249,4 +253,106 @@ test('T9 topicOf 命名规范：swarm.<type>.<sid>.<bid>（点分倒置，前缀
   emitTopic('swarm.batch.phase.s2.b2', { x: 1 });
   assert.deepEqual(seen, [{ x: 1 }]);
   unsub();
+});
+
+// ══ A1-MUST-1 / A1-MUST-2 的承判用例（批 punky-audit-fix-20261202 · lane e5-topic）════════════════
+// 上游 `punky-topic-migrate-20261202` 的 gap-list 把这两条登记为「不阻断该批，须在下一批闭合」：
+//   · A1-MUST-1 → AC-12 第三子句「缺省 config 下含 `topic runtime started` 的日志行数 == 0」**无用例承判**
+//     （实测 `Select-String test/*.test.js -Pattern 'topic runtime started'` = 0 命中）；
+//   · A1-MUST-2 → AC-13 第一/二子句「`dispose()` 后 store 状态事件回调 == 0 次、`config` 订阅回调 == 0 次」
+//     **无用例承判**，且 `lib/panel/topic-assembly.js:177` 的 `if (!runtime) return;` 会把订阅泄漏短路成零帧。
+// 两条都按「**实现改错即变红**」写：每组各带一个对照组，证明「0」不是因为日志面/接线面根本没接上。
+
+/** 日志收集器：装配体把同一个 logger 传给运行时工厂，故本收集器同时看到装配日志与 `start()` 日志。 */
+function makeLogCollector() {
+  const lines = [];
+  const at = (level) => (msg) => lines.push({ level, msg: String(msg) });
+  return {
+    logger: { debug: at('debug'), info: at('info'), warn: at('warn'), error: at('error') },
+    started: () => lines.filter((l) => l.msg.includes('topic runtime started')),
+  };
+}
+
+/** 端口替身：Set 扇出 + **逐回调**计次（退订失效 ⇒ 计数继续增长，与「零帧」可区分）。 */
+function makeFanoutPort() {
+  const subs = new Set();
+  let hits = 0;
+  return {
+    subs,
+    hits: () => hits,
+    subscribe(cb) { subs.add(cb); return () => { subs.delete(cb); }; },
+    notify(payload) { for (const cb of [...subs]) { hits += 1; cb(payload); } },
+  };
+}
+
+/** 端口缺席的**显式**装配面：`ports[name] === null` ⇒ `portOf` 直接回 null，不吃宿主真实端口。 */
+const NO_PORTS = { store: null, config: null };
+
+test('T10 AC-12 第三子句：缺省 config ⇒ `topic runtime started` 日志行数 == 0（对照组：显式开 ⇒ 命中非空）', () => {
+  // ── 对照组 A：缺省 config（`{}`）—— 本子句的取值面 ────────────────────────────────────────
+  const off = makeLogCollector();
+  const hOff = installPanelTopic({ ctx: { effect() {}, logger: off.logger }, readConfig: () => ({}), ports: NO_PORTS });
+  assert.ok(hOff, '夹具前提：ctx.effect 在场 ⇒ 装配句柄非空（否则工厂早退会让本用例恒绿）');
+  assert.equal(readPanelTopicConfig({}).enabled, false, '夹具前提：缺省配置读点判关');
+  assert.equal(hOff.state().started, false, '夹具前提：缺省 config 下不建运行时（零路径）');
+  assert.equal(off.started().length, 0,
+    '缺省 config 下不得出现 `topic runtime started`（行数须 == 0）；实际=' + JSON.stringify(off.started()));
+  hOff.dispose();
+
+  // ── 对照组 B（反假绿）：同一夹具显式开 ⇒ 必须有命中行 ───────────────────────────────────────
+  //   若「== 0」是因为日志面压根没接上（收集器/工厂断链），本对照会一起为 0 ⇒ 当场暴露恒真。
+  //   （实测显式开时命中的是**两行**：运行时 `start()` 的 `topic runtime started` 与装配句柄的
+  //   `topic capability enabled: topic runtime started (…)` ⇒ 本对照只断「非空」，不锁行数形态。）
+  const on = makeLogCollector();
+  const hOn = installPanelTopic({
+    ctx: { effect() {}, logger: on.logger },
+    readConfig: () => ({ capabilities: { topic: { enabled: true } }, root }),
+    ports: NO_PORTS,
+  });
+  assert.equal(hOn.state().started, true, '对照组：显式开 ⇒ 运行时已 start');
+  assert.equal(on.started().length > 0, true,
+    '对照组：显式开须至少 1 行含 `topic runtime started`（证明日志面活着，`== 0` 不是恒真）；实际='
+    + JSON.stringify(on.started()));
+  hOn.dispose();
+});
+
+test('T11 AC-13 第一/二子句：dispose() 后 store 状态事件回调 0 次、config 订阅回调 0 次（对照组：dispose 前各 1 次）', () => {
+  const storePort = makeFanoutPort();
+  const configPort = makeFanoutPort();
+  const log = makeLogCollector();
+  const h = installPanelTopic({
+    ctx: { effect() {}, logger: log.logger },
+    readConfig: () => ({ capabilities: { topic: { enabled: true } }, root }),
+    ports: {
+      store: { onStateChange: (cb) => storePort.subscribe(cb) },
+      config: { subscribe: (cb) => configPort.subscribe(cb) },
+    },
+  });
+  assert.ok(h, '夹具前提：ctx.effect 在场 ⇒ 装配句柄非空');
+  // 关键前提：运行时**在**。否则 `if (!runtime) return;` 会把订阅泄漏短路成「回调看起来没被调」⇒ 本用例恒绿。
+  assert.equal(h.state().started, true,
+    '夹具前提：显式开 ⇒ 运行时在（否则 store 回调的 `if (!runtime) return;` 会短路成零帧，判据失效）');
+
+  const stateEv = { type: 'member.settled', sessionId: S, batchId: B, lane: 'x', from: 'a', to: 'b' };
+  const cfgEv = { key: 'capabilities', value: { topic: { enabled: true } }, config: {} };
+  storePort.notify(stateEv);
+  configPort.notify(cfgEv);
+  assert.equal(storePort.hits(), 1, '对照组：dispose 前 store 状态事件回调须被调 1 次；实际=' + storePort.hits());
+  assert.equal(configPort.hits(), 1, '对照组：dispose 前 config 订阅回调须被调 1 次；实际=' + configPort.hits());
+
+  h.dispose();
+
+  const storeBefore = storePort.hits();
+  const configBefore = configPort.hits();
+  storePort.notify(stateEv);
+  configPort.notify(cfgEv);
+  assert.equal(storePort.hits() - storeBefore, 0,
+    'dispose() 后 store 状态事件回调被调次数须 == 0（`dispose` 里 `storeUn()` 不执行即红）；实际增量='
+    + (storePort.hits() - storeBefore));
+  assert.equal(configPort.hits() - configBefore, 0,
+    'dispose() 后 config 订阅回调被调次数须 == 0（`dispose` 里 `configUn()` 不执行即红）；实际增量='
+    + (configPort.hits() - configBefore));
+  // 结构旁证：退订须真的从端口订阅面移除（不只是回调内部 return）
+  assert.deepEqual([storePort.subs.size, configPort.subs.size], [0, 0],
+    '两端口订阅集在 dispose 后须为空；实际=' + JSON.stringify([storePort.subs.size, configPort.subs.size]));
 });

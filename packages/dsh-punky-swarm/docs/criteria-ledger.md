@@ -73,7 +73,7 @@
 |---|---|---|---|---|---|---|---|
 | C1 | 基线 CLI | `baseline-snapshot.mjs` 243 + `-core.mjs` 470（逐文件 `(Get-Content -Encoding UTF8 <f>).Count`，@`e5beb63`） | 有（见 A3） | `npm test` 红 | 是 | 数量断言 | 保留 |
 | C2 | 规格记账门 | `check-spec-accounting.mjs` 149（同上命令法，@`e5beb63`） | 未核 | `npm test` 红 | 是（核对 plan 派下的规格检查是否在验收里有读数或显式记未执行） | 文档检查 | 保留 |
-| C3 | 词表计数 | `scripts/check-vocab-counts.mjs` **266** 行（`(Get-Content -Encoding UTF8 scripts/check-vocab-counts.mjs).Count`，@`766042a`） | 未核 | `npm test` 红（3 个 test） | **是，且是本仓自指判据的范本**：两侧**运行期**核算，本件不写任何期望码数 | 自指判据 | 保留。这条是「不写期望值」的正面样本 |
+| C3 | 词表计数 | ~~`scripts/check-vocab-counts.mjs` **266** 行（@`766042a`）~~ → **已归档（2026-12-01 · P-09）** → `scripts/_archive/punky-slim-retire-20261201/`，`Test-Path` = `False` | **已归档，判据对象消失**：72 条 `kind:'gate'` 词条与 `gateCodeKnown` 读者同批删除 ⇒ 两侧核算的**对象已不存在**，留着只会恒红或恒绿 | 无人读（登记在册但已不在盘） | **不成立**（无对象可断言，原「两侧运行期核算」的自指特性随之消失） | 自指判据（已退役） | **不再保留**。「不写期望值」的在役范本改指 A2 `evidence-guard`（`scripts/evidence-guard.mjs`，A/B 两侧运行期计算，`Test-Path` = `True`） |
 | C4 | 读数一致性 | `scripts/readings-consistency.mjs` **665** 行（`(Get-Content -Encoding UTF8 scripts/readings-consistency.mjs).Count`，@`766042a`） | 未核 | `npm test` 红（2 个 test） | 是（runner 与 guard 的用例数恒等式） | 数量断言 | 保留 |
 | C5 | 事件重放校验 | `scripts/replay-verify.mjs` **228** 行（`(Get-Content -Encoding UTF8 scripts/replay-verify.mjs).Count`，@`766042a`） | 未核 | `npm test` 红 | 是（裁决逻辑在纯函数，CLI 是薄壳） | 行为断言 | 保留 |
 | C6 | 安装三面自检 | `scripts/selfcheck-install.mjs` **205** 行（`(Get-Content -Encoding UTF8 scripts/selfcheck-install.mjs).Count`，@`766042a`） | **有**：CI 专门 `Seed real-home fixture` 作前置，注释写明「不预置 ⇒ 守卫空转」 | `npm test` 红 | 是 | 结构断言 | 保留。这条的对照组设计值得抄：**为了让守卫非空转而预置前置**，比「无前置就跳过」强 |
@@ -98,7 +98,7 @@
 | E2 | **源码文本断言** | 测试文件读 `lib/` 源码当数据；fragility F-path 命中 **85** 站点 / 已登记 **76**（2026-11-28 在**基准提交 `1a8b736` 树**实测 `node scripts/audit/fragility.mjs`；⚠ 站点数随「新增读源码断言」即时增长，复算一律取命令现值、勿追写快照；旧值「90 站点 / 已登记 80」系 2026-11-16 提交 `04a5733` 整树重扫读数，**非笔误**；原记「**51** 个测试文件」无可复现口径，已按「删数保语义」去掉该数） | fragility `--selftest` 有；存量断言本身无自证 | `npm test` 红 | **风险最高的一类**。判别规则（用户裁决 Q1）：**能写出等价行为断言 ⇒ 属实现绑定，可清或改行为断言；写不出 ⇒ 属架构约束，保留** | 逐条按上述规则清；已清 5 处（`cf639a5`），保留 4 处改写点 |
 | E3 | **数量断言** | F-list **47** 站点（登记 4）· F-count **4** 站点（全登记）· 具名期望表多处于 `test/`（2026-11-28 实测，同上命令） | 部分有 | `npm test` 红 | **风险次高**。本仓三次误判均出在此族：全局 `logger.warn` 条数当判据被无关 warn 打穿 / `grep -c` 数数三例实证不可满足 / 注释里的 `GATE_*` 码数量与代码不符 | **不绑定功能的数量断言不建**；已建的列候选 |
 | E4 | **文档检查断言** | `test/integration-comfyui-glue.test.js`（文档防漂移）+ `check-spec-accounting` | 未核 | `npm test` 红 | 是（显式设计的防漂移，不是「测文档」） | 保留。**只允许防漂移用途**；「测试件检验文档内容」不在册 |
-| E5 | **自指判据** | `check-vocab-counts` / `evidence-guard` 的 A≡B / `panel-render` T-S1 | **有**（E5 全部带自证） | `npm test` 红 | 是（运行期核算，无写死期望） | 保留。这是本仓判据质量的高水位，新判据应对齐 |
+| E5 | **自指判据** | `check-vocab-counts`（**已归档**，见 §1.3 C3）/ `evidence-guard` 的 A≡B / `panel-render` T-S1 | **有**（E5 在役项全部带自证） | `npm test` 红 | 是（运行期核算，无写死期望） | 保留。这是本仓判据质量的高水位，新判据应对齐 |
 | E6 | **fragility 登记面** | `fragility-registry.json`（**不锚精确条数**：随登记增删而变；2026-11-28 当场实测 **41 条** = `F-path` 35 / `F-count` 3 / `F-list` 2 / `F-line` 1，批 `punky-followup-pool-20261128` 删除了 4 条已腐化登记；匹配键 `file#family`） | **有**：`--selftest` 13/13 正 · 5/5 负 · 7/7 干扰 | CI 红 | 是。⚠ **匹配口径已于 2026-11-16 改 `file#family`**（原 `file#hitSha8`）：`hitSha8` 降为记录位 + `sha8Drifted` 标记；同键多条打 `registryConflict` 不静默 | 保留。维护：改被登记行后不必重登记（口径已放宽），但 `registryConflict` 出现时须处理 |
 
 ---
@@ -169,34 +169,28 @@ npm test                                      # ⇒ 见下方「用例四项」
 > **取值口径（必须连这句一起引用）**：四项取自 **`@766042a` 的干净树**（`git status --porcelain` = **0 行** ⇒ 读数**就是**该 commit 读数，即 `AC-10′` 的**形态甲**）；命令 `npm test`（六段，`READOUT.exitCode` = 0）。
 > 历史：上一版记 `2565 / pass 2560 / fail 0 / skipped 1 / todo 4`（「`e5beb63` ＋ 同批 `e2-wiring` 未提交改动」的工作树时点）。**归因订正（BG-05，2026-11-29 现算）**：原记的「含段 2 `evidence-guard` exit 1」**不是真红**，而是**跨 lane 竞态快照** —— 段 1 跑完时并行 lane 的新测试文件尚未创建，段 2 撞上该 lane 的 TDD RED 窗口，`A\B` 因此差一条记录；同一树同批复跑即 `exit 0`。另「需把新文件登记进 `evidence-guard`」属**伪需求**：该脚本的 `files[]` 由 `listTargetFiles(dir)` **运行期枚举**（现算 284 条、含 `test/governance-assembly-mount.test.js`），并不存在人工登记表。再上一版记 `2510 / pass 2502 / fail 0 / skipped 4`（@`f47e843`）。两者均为**历史读数**，已由本表取代。
 
-### 4.2 规模与比例（`node scripts/asset-ratio.mjs --json`，@`766042a`）
+### 4.2 规模与比例（**只留引用，不复制读数**）
 
-| 面 | 文件 | 行数 | 相对 `lib/` |
-|---|---|---|---|
-| `lib/`（生产，`lib/**/*.js`） | **211** | **41140** | 1.000 |
-| `test/`（判据，含 23 个 helper） | **307** | **75278** | 1.830 |
-| `scripts/`（在役，排除 `_archive`/`out`） | **31** | **13146** | 0.320 |
-| 判据合计 | **338** | **88424** | **2.149** |
-| 生产占比 | — | — | **31.8%** |
+> **读数唯一真源 = `scripts/README.md` §四 的资产比例表**（BL-2：本台账原在此另立一份独立规模表，两份读数互斥且都比 HEAD 旧 —— 2026-12-02 批 `punky-audit-fix-20261202` 已删表体，改为引用）。
+> **现值一律现跑**：`node scripts/asset-ratio.mjs --json`（在包根执行；行数口径见 §4.4）。该表带锚点 commit 与复算命令，**本台账不再复写数字** —— 同一事实写两处，就必然再长出第三个互相矛盾的读数。
+> 用户 2026-12-01 已裁 `Q-P05-1`：**不设比例阈值** ⇒ 这条读数不设目标值、不阻断、不进 CI，只用于回答「这仓有多少代码在检查另外多少代码」。
 
-> **历史（`@e5beb63`，保留为对照、不是现值）**：`210 / 40899` · `306 / 74963` · `31 / 13130` · `337 / 88093` · `2.154` · `31.7%`。
-> **差额逐项归因到 `e5beb63..766042a` 的提交集**（`git diff --numstat e5beb63 766042a -- lib test scripts`）：
-> `lib` **+241** = 新增 `lib/guard/assembly-state.js` 153 ＋ `lib/guard/{index,wiring,write-path-guard}.js` 净 +42 ＋ `lib/panel/{api,surface}.js` 净 +46（文件 210→211）；
-> `test` **+315** = 新增 `test/governance-assembly-mount.test.js`（文件 306→307）；
-> `scripts` **+16** = `scripts/asset-ratio.mjs` 净 +2 ＋ `scripts/baseline-snapshot-core.mjs` 净 +14（文件数不变 31）。
-> ⇒ 上表即 `@766042a` 的真值：上述改动**已全部随该 commit 提交**（`git status --porcelain` = 0 行），不存在「未提交件」这一层读数。
+**演化石（历史，非现值；每段自带 `@commit`，不可与现值混算）**：
 
-### 4.3 历史读数（`@f47e843`，**保留为对照，不是现值**）
+- `@f47e843`（台账建立基线）：`lib/` 194 / 35500 / 1.000 · `test/` 294（273 `.test.js` + 21 helper）/ 74458 / 2.097 · `scripts/` 26 / 8908 / 0.251 · 判据合计 320 / 83366 / **2.348** · 生产占比 29.9%。
+- `@e5beb63`：`lib/` 210 / 40899 · `test/` 306 / 74963 · `scripts/` 31 / 13130 · 判据合计 337 / 88093 / **2.154** · 31.7%。
+- `@766042a` 及其之后（`@5da4fa6` → 批 `punky-criteria-trim-20261201` → 现值 `@e799098`）的完整演化链**只维护在 `scripts/README.md` §四 的演化石**：本台账从 `@766042a` 这一档起不再复写，避免与真源互斥。
 
-表头原写「当前读数（实测于 `f47e843`）」——本批改标为**历史读数**：该表 5 行在 `@f47e843` 上逐格吻合（AG-06 已核），故**保留表、改标签、附现值**（不删表）。
+**`e5beb63..766042a` 的差额归因（历史证据，保留原文口径）**：`git diff --numstat e5beb63 766042a -- lib test scripts` ⇒
+`lib` **+241** = 新增 `lib/guard/assembly-state.js` 153 ＋ `lib/guard/{index,wiring,write-path-guard}.js` 净 +42 ＋ `lib/panel/{api,surface}.js` 净 +46（文件 210→211）；
+`test` **+315** = 新增 `test/governance-assembly-mount.test.js`（文件 306→307）；
+`scripts` **+16** = `scripts/asset-ratio.mjs` 净 +2 ＋ `scripts/baseline-snapshot-core.mjs` 净 +14（文件数不变 31）。
+⇒ 上述改动**已全部随 `@766042a` 提交**（该时点 `git status --porcelain` = 0 行），不存在「未提交件」这一层读数。
 
-| 面 | 文件 | 行数 | 相对 `lib/` |
-|---|---|---|---|
-| `lib/`（生产） | 194 | 35500 | 1.000 |
-| `test/`（判据） | 294（273 `.test.js` + 21 helper） | 74458 | 2.097 |
-| `scripts/`（在役） | 26 | 8908 | 0.251 |
-| 判据合计 | 320 | 83366 | **2.348** |
-| 生产占比 | — | — | **29.9%** |
+### 4.3 历史读数（`@f47e843`）—— **已并入 §4.2 的演化石**
+
+> 本处原有一张 5 行的 `@f47e843` 规模表（表头先是「当前读数」、后改标「历史读数」）。BL-2 要求**读数只留一份真源**，故**表改为单行演化石**（见 §4.2 第一条），**信息一条未减**：5 个面的文件数 / 行数 / 相对比与生产占比全部保留在那一行里。
+> 保留本节位置是为了让按「§4.3」导航的读者能找到它；**不要再把表加回来** —— 加回来就等于又造一个读数源。
 
 ### 4.4 行数口径（唯一，禁用写法见下）
 

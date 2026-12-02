@@ -63,6 +63,16 @@ const EXEC = { agent: { session: { id: SID } } };
 const CODE = 'GATE_ACCEPTANCE_UNCOVERED';
 const PRIMS = { declaredSubtasksDetailOf };
 
+// ── 裸字面量检测的**引号面**（批 punky-audit-fix-20261202 · lane `e5-topic` · FU-9）─────────────
+// W-1 自述「引号样式不限」，但原字符类实为 `['"]` —— **反引号是盲区**：把常量值写成模板串（用反引号包裹、
+// 无插值）时不被检出（改前实测 = 漏检）。FU-9 要求把口径对齐：要么明确排除反引号，要么纳入。
+// 取「纳入」：模板串裸写同样是「不引用常量」的写法，漏检会让单点纪律在反引号下失守 ⇒ 字符类补入反引号，
+// 由 W-1b 逐式反假绿（三种样式各一构造，全部须检出）。
+const QUOTE_STYLES = ['\'', '"', '`'];
+/** 从常量值派生裸字面量正则：值改了判据自动跟随，不产生第二份字面量。 */
+const bareLiteralReOf = (value) => new RegExp('[' + QUOTE_STYLES.join('') + ']'
+  + String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[' + QUOTE_STYLES.join('') + ']');
+
 // ══ W-1 常量面：两个语义不同的登记项 ══════════════════════════════════════════════════════════
 test('W-1 事件类型登记：`acceptance.waiver` 与 `human.decision` 是两个独立常量（单点在 event-types.js）', () => {
   assert.equal(EVT.EVT_ACCEPTANCE_WAIVER, 'acceptance.waiver', '豁免事件的 type 值须稳定（改值即静默断链）');
@@ -76,10 +86,30 @@ test('W-1 事件类型登记：`acceptance.waiver` 与 `human.decision` 是两�
   //   不再有第二份字面量）；② 常量引用检查改为**词边界正则**（空白/换行/注释重排不影响）。
   //   残留静态面的理由（如实声明）：`是否引用了常量` 不是运行期可观察事实 —— 值相同时行为完全一致；
   //   值漂移面由 W-2 的行为断言兜住（`ofType(..., EVT.EVT_ACCEPTANCE_WAIVER)` 落空即红，含零 human.decision 反向判据）。
-  const bareLiteralRe = new RegExp('[\'"]' + EVT.EVT_ACCEPTANCE_WAIVER.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[\'"]');
+  const bareLiteralRe = bareLiteralReOf(EVT.EVT_ACCEPTANCE_WAIVER);
   assert.equal(bareLiteralRe.test(src), false,
-    '`member-gates.js` 不得出现裸字面量 \'' + EVT.EVT_ACCEPTANCE_WAIVER + '\'（须经 EVT.EVT_ACCEPTANCE_WAIVER；引号样式不限）');
+    '`member-gates.js` 不得出现裸字面量 \'' + EVT.EVT_ACCEPTANCE_WAIVER
+    + '\'（须经 EVT.EVT_ACCEPTANCE_WAIVER；引号样式不限 = 单/双/反引号三式皆在检测面内）');
   assert.match(src, /\bEVT\.EVT_ACCEPTANCE_WAIVER\b/, '豁免分支须引用常量 EVT.EVT_ACCEPTANCE_WAIVER');
+});
+
+// ══ W-1b 引号面（FU-9）：三种引号样式各一构造，全部须检出 ═══════════════════════════════════════
+test('W-1b 裸字面量检测覆盖单/双/反引号三种写法（反引号曾是盲区）；常量引用形态不得误报', () => {
+  const re = bareLiteralReOf(EVT.EVT_ACCEPTANCE_WAIVER);
+  // ⚠ 本循环的样式清单**写死在断言内**（不引用实现侧的 `QUOTE_STYLES`）：
+  //   若从实现常量取样式，实现把反引号收窄掉时判据会跟着收窄 ⇒ 自指假绿（已实测踩到）。
+  for (const q of ['\'', '"', '`']) {
+    const sample = 'const t = ' + q + EVT.EVT_ACCEPTANCE_WAIVER + q + ';';
+    assert.equal(re.test(sample), true,
+      '引号样式 ' + JSON.stringify(q) + '：裸字面量必须被检出（改前反引号实测漏检 ⇒ 本断言即该盲区的对照）；'
+      + '实际样本=' + JSON.stringify(sample));
+  }
+  // 反向对照：常量引用形态（无引号）不得误报 —— 否则「引号样式不限」会退化成「一律判红」，W-1 也就失去鉴别力
+  assert.equal(re.test('const t = EVT.EVT_ACCEPTANCE_WAIVER;'), false,
+    '常量引用形态（无引号包裹）不得被误判为裸字面量');
+  // 判据面自证：实现侧的引号集合必须就是这三式（防实现与断言漂移；少一式即红）
+  assert.deepEqual([...QUOTE_STYLES].sort(), ['"', '\'', '`'].sort(),
+    'detector 的引号集合须恰为 单/双/反引号 三式；实际=' + JSON.stringify(QUOTE_STYLES));
 });
 
 // ══ W-2 链路面（核心）：waiver 放行落独立事件、零 human.decision ═════════════════════════════════

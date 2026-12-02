@@ -20,6 +20,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { parse as parseYaml } from 'yaml';
 import {
   CAPABILITY_REGISTRY,
   EXCLUSIONS,
@@ -54,55 +55,38 @@ const catalog = { has: (name) => SKILL_NAMES.has(name) };
 const patchYml = readFileSync(join(__dirname, '..', 'cordis.patch.yml'), 'utf8').replace(/\r\n/g, '\n');
 
 /**
- * 按缩进树解析 `cordis.patch.yml` 引擎行的 `config:` 子树（**不引 YAML 依赖**：契约面只取断言需要的标量）。
- * 手法与 `test/governance-config.test.js` 的 `hookSubtreeOf` 同源：空行/注释跳过、`key:` 起子对象、
- * `key: <标量>` 存值（`[a, b]` 收成数组）——⇒ 断言面对**解析后的取值**，不锁缩进/注释/引号/键序。
+ * 取 `cordis.patch.yml` 引擎行的 `config:` 子树 —— **真 YAML 解析器**（`yaml`，只进 `devDependencies`）。
+ *
+ * 【批 punky-audit-fix-20261202 · lane e4-yaml · BL-5】原自研缩进解析把 `key: |` / `key: >` 当普通标量
+ * 赋值、**不推进缩进栈** ⇒ 块标量正文行会被当作邻键赋值：`aip.enabled: false` 在前、`note: |` 正文写
+ * `enabled: true` 在后 ⇒ 解析出 `aip.enabled === true`（断言 PASS），而更早的文本正则
+ * `/aip:\n\s+enabled: true/` 在该文本上**不命中**（旧红）⇒ 换尺子换来的是**净退化**。折叠标量 `>` 同构。
+ * 真解析器下块标量正文不参与键解析，同族四盲区（块序列 / 内联嵌套数组 / `null` / 引号内 `#`）一并消失。
+ *
+ * 解析口径：整文件解析 → **顶层 patch 列表**（根序列项 ∪ 其 `insert:` 列表项；`config` / `plugins` 等
+ * 子树不参与导航）里 `id === 'dsh-punky-swarm'` 的那一项 → `.config`。**不得**按「首个 `- id:`」抓取：
+ * `cordis.patch.yml` 有嵌套 `- id:`（`agent-preset` 的 `config.plugins[*]` 等）。
  */
 function patchConfigOf(yamlText) {
-  const lines = yamlText.split('\n');
-  const indentOf = (s) => s.length - s.replace(/^[ \t]+/, '').length;
-  const isBlankOrComment = (s) => s.trim().length === 0 || s.trim().startsWith('#');
-  const clean = (s) => s.replace(/[ \t]+#.*$/, '').replace(/[ \t]+$/, '');
-  const scalarOf = (t0) => {
-    const t = t0.trim();
-    if (t === 'true') return true;
-    if (t === 'false') return false;
-    if (/^-?\d+$/.test(t)) return Number(t);
-    const arr = /^\[(.*)\]$/.exec(t);
-    if (arr) {
-      const inner = arr[1].trim();
-      return inner.length === 0 ? [] : inner.split(',').map((s) => scalarOf(s));
+  // 仓库层有自定义标签（`disabled: !!js process.platform === 'win32'`），本文件零消费 ⇒ 静音其 warning
+  const doc = parseYaml(yamlText, { logLevel: 'silent' });
+  const topEntries = [];
+  const collect = (node) => {
+    if (Array.isArray(node)) {
+      for (const item of node) collect(item);
+      return;
     }
-    return t;
+    if (!node || typeof node !== 'object') return;
+    topEntries.push(node);
+    if (Array.isArray(node.insert)) for (const item of node.insert) collect(item);
   };
-  const rowIdx = lines.findIndex((l) => /^[ \t]*- id: dsh-punky-swarm[ \t]*$/.test(l));
-  if (rowIdx < 0) throw new Error('cordis.patch.yml 未找到 `- id: dsh-punky-swarm` 引擎行');
-  let cfgIdx = -1;
-  for (let i = rowIdx + 1; i < lines.length; i++) {
-    if (/^[ \t]*- id: /.test(lines[i])) break; // 出本列表项即停
-    if (/^[ \t]*config:[ \t]*$/.test(lines[i])) { cfgIdx = i; break; }
+  collect(doc);
+  const row = topEntries.find((e) => e.id === 'dsh-punky-swarm');
+  if (!row) throw new Error('cordis.patch.yml 未找到 `id: dsh-punky-swarm` 引擎行');
+  if (!row.config || typeof row.config !== 'object' || Array.isArray(row.config)) {
+    throw new Error('cordis.patch.yml 引擎行缺 config: 子树');
   }
-  if (cfgIdx < 0) throw new Error('cordis.patch.yml 引擎行缺 config: 子树');
-  const rootIndent = indentOf(lines[cfgIdx]);
-  const root = {};
-  const stack = [{ indent: rootIndent, node: root }];
-  for (let i = cfgIdx + 1; i < lines.length; i++) {
-    const raw = lines[i];
-    if (isBlankOrComment(raw)) continue;
-    const indent = indentOf(raw);
-    if (indent <= rootIndent) break;
-    const m = /^([A-Za-z0-9_.-]+):[ \t]*(.*)$/.exec(clean(raw).trim());
-    if (!m) continue;
-    while (stack.length > 1 && indent <= stack[stack.length - 1].indent) stack.pop();
-    const parent = stack[stack.length - 1].node;
-    if (m[2].length === 0) {
-      parent[m[1]] = {};
-      stack.push({ indent, node: parent[m[1]] });
-    } else {
-      parent[m[1]] = scalarOf(m[2]);
-    }
-  }
-  return root;
+  return row.config;
 }
 
 // ── 注册表完整性（A1.1/A1.2）──
@@ -182,16 +166,111 @@ test('cordis.patch.yml aligns with registry defaults (显式取值与缺省同�
     'verify.enabled must be true in patch.yml（解析取值=' + JSON.stringify(cfg.capabilities?.verify) + '）');
   // discovery 键（批 punky-slim-boundary-20261201 · P11 退役）：键保留、缺省 false ⇒ patch 段取值
   //   **必须与 `DISCOVERY_DEFAULTS.enabled` 同值**（同源判据，不另写一份字面量：任一侧翻动而另一侧没跟上即红）。
-  if (patchYml.includes('discovery:')) {
-    const m = patchYml.match(/discovery:\n\s+enabled: (true|false)/);
-    assert.ok(m, 'discovery 段须含 enabled: <bool>（键保留、值缺省不得省略）');
-    assert.equal(m[1] === 'true', DISCOVERY_DEFAULTS.enabled,
-      'patch.yml 的 discovery.enabled 须与 DISCOVERY_DEFAULTS.enabled 同值（当前 = ' + DISCOVERY_DEFAULTS.enabled + '）');
-  }
+  //   【批 punky-audit-fix-20261202 · lane e4-yaml · BL-5】原为 `patchYml.match(/discovery:\n\s+enabled: (true|false)/)`
+  //   —— 同一例内两把尺子并存（本例其余断的是解析取值），旧文本尺子可被绕过 ⇒ 改为读解析值。
+  //   连带去掉「整文件无 `discovery:` 才跳过」的弱守卫：键保留是既有裁决，读不到即红才有牙。
+  assert.equal(cfg.capabilities?.discovery?.enabled, DISCOVERY_DEFAULTS.enabled,
+    'discovery.enabled 须与 DISCOVERY_DEFAULTS.enabled 同值（当前 = ' + DISCOVERY_DEFAULTS.enabled
+    + '；解析取值=' + JSON.stringify(cfg.capabilities?.discovery) + '）');
   // mergeAgent 嵌套默认关（需宿主注入 spawner）
   assert.equal(cfg.capabilities?.worktree?.mergeAgent?.enabled, false,
     'mergeAgent must stay enabled: false in patch.yml（解析取值='
     + JSON.stringify(cfg.capabilities?.worktree?.mergeAgent) + '）');
+  // 真实 `model: null`（BL-5 同族盲区 ③ 的真实实例）：真解析器给 `null`，旧自研实现给字符串 `"null"`
+  assert.equal(cfg.capabilities?.worktree?.mergeAgent?.model, null,
+    'null 标量须解析为 null 而非字符串 "null"（解析取值='
+    + JSON.stringify(cfg.capabilities?.worktree?.mergeAgent?.model) + '）');
+});
+
+// ── patchConfigOf 解析语义（批 punky-audit-fix-20261202 · lane e4-yaml · BL-5 换真 YAML 解析器）──
+//   下面 5 例锁的是**解析器本身**：块标量不覆盖邻键（旧实现假绿路径）、真值两例仍可区分（判据有牙）、
+//   同族 4 盲区、以及按顶层 patch 列表导航（不吃嵌套 `- id:`）。夹具形态与 `cordis.patch.yml` 同构：
+//   根序列项 `- insert:` → 列表项 `id: dsh-punky-swarm` → `config:` 子树（正文统一缩进 8 格）。
+
+/** 把 `config:` 正文（0 缩进书写）包成最小引擎行 YAML 文本 */
+function engineRowYaml(configBody) {
+  const body = configBody
+    .replace(/\s+$/, '')
+    .split('\n')
+    .map((line) => (line.trim() === '' ? '' : '        ' + line))
+    .join('\n');
+  return ['- insert:', '    - id: dsh-punky-swarm', '      name: dsh-punky-swarm', '      config:', body, ''].join('\n');
+}
+
+// 导航夹具：嵌套同名 `- id: dsh-punky-swarm` 诱饵在前（真实文件里 `- id:` 亦有多层嵌套），真引擎行在后
+const NESTED_ID_DECOY = [
+  '- insert:',
+  '    - id: dsh-punky-guard',
+  '      name: dsh-punky-guard',
+  '      config:',
+  '        plugins:',
+  '          - id: dsh-punky-swarm',
+  '            name: decoy',
+  '            config:',
+  '              aip:',
+  '                enabled: true',
+  '    - id: dsh-punky-swarm',
+  '      name: dsh-punky-swarm',
+  '      config:',
+  '        aip:',
+  '          enabled: false',
+  '',
+].join('\n');
+
+test('patchConfigOf: 块标量 `|` 正文不得覆盖邻键（BL-5 假绿回归，旧实现给 true）', () => {
+  // 构造：`aip.enabled: false` 在前，`note: |` 正文写 `enabled: true` 在后。
+  // 旧自研缩进解析 ⇒ `aip.enabled === true`（断言 PASS）且旧文本正则 `/aip:\n\s+enabled: true/` 不命中 ⇒ 旧红/新绿。
+  const cfg = patchConfigOf(engineRowYaml(['aip:', '  enabled: false', '  note: |', '    enabled: true'].join('\n')));
+  assert.equal(cfg.aip?.note, 'enabled: true\n', '块标量正文须成为 note 的值（旧实现把 note 解析成字面量 "|"，正文整体丢失）');
+  assert.equal(cfg.aip?.enabled, false, '`aip.enabled: false` 不得被块标量正文里的同名行覆盖');
+});
+
+test('patchConfigOf: 折叠标量 `>` 同构（旧实现同样假绿）', () => {
+  const cfg = patchConfigOf(engineRowYaml(['aip:', '  enabled: false', '  note: >', '    enabled: true'].join('\n')));
+  assert.equal(cfg.aip?.note, 'enabled: true\n');
+  assert.equal(cfg.aip?.enabled, false, '折叠标量正文同样不得覆盖邻键');
+});
+
+test('patchConfigOf: 真 true / 真 false 两例仍可区分（判据不得改成恒真）', () => {
+  const readEnabled = (literal) => patchConfigOf(engineRowYaml(['aip:', '  enabled: ' + literal].join('\n'))).aip?.enabled;
+  assert.equal(readEnabled('true'), true);
+  assert.equal(readEnabled('false'), false);
+  // 与本文件 `cfg.aip?.enabled === true` 同形断言：真 true 通过、真 false 必红 ⇒ 换尺子后判据仍有牙
+  const sameAsPatchAssertion = (value) => assert.equal(value, true);
+  assert.doesNotThrow(() => sameAsPatchAssertion(readEnabled('true')));
+  assert.throws(() => sameAsPatchAssertion(readEnabled('false')), assert.AssertionError);
+});
+
+test('patchConfigOf: 同族 4 盲区（块序列 / 内联嵌套数组 / null / 引号内 #）', () => {
+  const cfg = patchConfigOf(
+    engineRowYaml(
+      [
+        'modes:',
+        '  gate:',
+        '    - punky-preset',
+        '    - jiufeng',
+        'capabilities:',
+        '  worktree:',
+        '    mergeAgent:',
+        '      model: null',
+        '      tags: [a, [b, c]]',
+        "      note: 'a #b'",
+        '      quoted: "c #d"',
+      ].join('\n'),
+    ),
+  );
+  const mg = cfg.capabilities?.worktree?.mergeAgent;
+  assert.deepEqual(cfg.modes?.gate, ['punky-preset', 'jiufeng'], '块序列须解析为数组（旧实现给 {}）');
+  assert.deepEqual(mg?.tags, ['a', ['b', 'c']], '内联嵌套数组不得按 `,` 硬切（旧实现给 ["a","[b","c]"]）');
+  assert.equal(mg?.model, null, '`null` 须解析为 null 而非字符串 "null"（旧实现给 "null"）');
+  assert.equal(mg?.note, 'a #b', "引号内 `#` 不得被当注释剥掉（旧实现给 \"'a\"）");
+  assert.equal(mg?.quoted, 'c #d', '双引号内 `#` 同理（旧实现给 \'"c"）');
+});
+
+test('patchConfigOf: 顶层 patch 列表导航（嵌套同名 `- id:` 不得被当作引擎行）', () => {
+  const cfg = patchConfigOf(NESTED_ID_DECOY);
+  assert.equal(cfg.aip?.enabled, false,
+    '须取顶层 `id: dsh-punky-swarm` 那一项；旧实现按「首个 - id:」抓到嵌套诱饵 ⇒ 给 true');
 });
 
 test('EXCLUSIONS is an empty reserved table (no natural mutex today)', () => {
