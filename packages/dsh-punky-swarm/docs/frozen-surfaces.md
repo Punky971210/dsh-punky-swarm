@@ -100,10 +100,10 @@
 | 禁令 | 同上 |
 | 删除前置 | ① 新监控架构就绪 ② **mailbox 替代方案落地** ③ 22 个引用模块迁移完成 |
 
-引用方全清单（**22 个**，不含自身 3 个；口径 = `lib/**/*.js` 全文含 `mailbox` 子串的文件，命令见本节末）：`lib/client.js` · `lib/index.js` · `lib/assembly/schema.js` · `lib/bridge/trajectory.js` · `lib/engine/dispatch.js` · `lib/engine/dispatch-taskpack.js` · `lib/comms/topic.js` · `lib/guard/write-path-guard.js` · `lib/hot/config-watch.js` · `lib/panel/api.js` · `lib/panel/batch-detail.js` · `lib/panel/locales.js` · `lib/panel/main.js` · `lib/panel/stream.js` · `lib/state/event-types.js` · `lib/tools/register.js` · `lib/tools/swarm-comms.js` · `lib/watch/lane-heartbeat.js` · `lib/watch/heartbeat/activity.js` · `lib/watch/heartbeat/context.js` · `lib/watch/heartbeat/longrun.js` · `lib/watch/heartbeat/stalled.js`
+引用方全清单（**22 个**，不含自身 3 个；口径 = `lib/**/*.js` 全文含 `mailbox` 子串的文件，命令见本节末）：`lib/client.js` · `lib/index.js` · `lib/assembly/schema.js` · `lib/bridge/trajectory.js` · `lib/engine/dispatch.js` · `lib/engine/dispatch-taskpack.js` · `lib/panel/topic.js` · `lib/guard/write-path-guard.js` · `lib/hot/config-watch.js` · `lib/panel/api.js` · `lib/panel/batch-detail.js` · `lib/panel/locales.js` · `lib/panel/main.js` · `lib/panel/stream.js` · `lib/state/event-types.js` · `lib/tools/register.js` · `lib/tools/swarm-comms.js` · `lib/watch/lane-heartbeat.js` · `lib/watch/heartbeat/activity.js` · `lib/watch/heartbeat/context.js` · `lib/watch/heartbeat/longrun.js` · `lib/watch/heartbeat/stalled.js`
 
 > 复算：`Get-ChildItem lib -Recurse -File -Filter *.js | Where-Object { (Get-Content -Encoding UTF8 $_.FullName -Raw) -match 'mailbox' }` ⇒ **25 个文件**；减去自身 3 件 ⇒ **22 个引用方**。
-> （本批新增了 `lib/comms/topic.js` 与 `lib/guard/write-path-guard.js` 两条——上一版清单漏列。）
+> （本批新增了 `lib/panel/topic.js`（迁自 `lib/comms/topic.js`）与 `lib/guard/write-path-guard.js` 两条——上一版清单漏列。）
 
 ### 2.3 aip（2 文件 / **199 行** @`e5beb63`）
 
@@ -125,7 +125,7 @@
 
 ## 三、冻结面与在役面的分界（`lib/comms/` 易误判）
 
-`lib/comms/` 6 个文件里只有 2 个属冻结面：
+`lib/comms/` 4 个文件里只有 2 个属冻结面：
 
 | 文件 | 行（@`e5beb63`） | 状态 |
 |---|---|---|
@@ -133,8 +133,13 @@
 | `mailbox-paths.js` | 23 | ❄ **冻结** |
 | `aip-format.js` | 111 | ✅ 在役（AIP 消息格式） |
 | `inject-budget.js` | 127 | ✅ 在役（注入预算） |
-| `topic-runtime.js` | 61 | ✅ 在役 |
-| `topic.js` | 98 | ✅ 在役 |
+
+> **`topic.js` / `topic-runtime.js` 已迁出**（批 `punky-topic-migrate-20261202`，提交 `6b499b2`）：
+> 两件归入 `lib/panel/`，装配责任由引擎行移至 panel 行 —— `lib/index.js` 不再装配 topic，
+> `lib/panel/topic-assembly.js` 的 `installPanelTopic` 接管。迁移后 `lib/comms/` 由 6 件减为 4 件，
+> 本表原 `topic-runtime.js | 61` 与 `topic.js | 98` 两行随之删除。相关判据：
+> `test/topic{,-attach,-wiring}.test.js` 已改指 `lib/panel/`，`capabilities.topic` 键路径保留但归属
+> 迁入 panel 配置面（`lib/panel/topic-assembly.js:59` 为唯一读点）。
 
 `lib/mailbox-paths.js`（**43 行** @`e5beb63`，lib 根）属冻结面——它是 mailbox 落盘根的单一派生点。
 
