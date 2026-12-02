@@ -20,7 +20,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { parse as parseYaml } from 'yaml';
+import { patchConfigOf } from './helpers/patch-config.mjs';
 import {
   CAPABILITY_REGISTRY,
   EXCLUSIONS,
@@ -54,40 +54,10 @@ const catalog = { has: (name) => SKILL_NAMES.has(name) };
 
 const patchYml = readFileSync(join(__dirname, '..', 'cordis.patch.yml'), 'utf8').replace(/\r\n/g, '\n');
 
-/**
- * 取 `cordis.patch.yml` 引擎行的 `config:` 子树 —— **真 YAML 解析器**（`yaml`，只进 `devDependencies`）。
- *
- * 【批 punky-audit-fix-20261202 · lane e4-yaml · BL-5】原自研缩进解析把 `key: |` / `key: >` 当普通标量
- * 赋值、**不推进缩进栈** ⇒ 块标量正文行会被当作邻键赋值：`aip.enabled: false` 在前、`note: |` 正文写
- * `enabled: true` 在后 ⇒ 解析出 `aip.enabled === true`（断言 PASS），而更早的文本正则
- * `/aip:\n\s+enabled: true/` 在该文本上**不命中**（旧红）⇒ 换尺子换来的是**净退化**。折叠标量 `>` 同构。
- * 真解析器下块标量正文不参与键解析，同族四盲区（块序列 / 内联嵌套数组 / `null` / 引号内 `#`）一并消失。
- *
- * 解析口径：整文件解析 → **顶层 patch 列表**（根序列项 ∪ 其 `insert:` 列表项；`config` / `plugins` 等
- * 子树不参与导航）里 `id === 'dsh-punky-swarm'` 的那一项 → `.config`。**不得**按「首个 `- id:`」抓取：
- * `cordis.patch.yml` 有嵌套 `- id:`（`agent-preset` 的 `config.plugins[*]` 等）。
- */
-function patchConfigOf(yamlText) {
-  // 仓库层有自定义标签（`disabled: !!js process.platform === 'win32'`），本文件零消费 ⇒ 静音其 warning
-  const doc = parseYaml(yamlText, { logLevel: 'silent' });
-  const topEntries = [];
-  const collect = (node) => {
-    if (Array.isArray(node)) {
-      for (const item of node) collect(item);
-      return;
-    }
-    if (!node || typeof node !== 'object') return;
-    topEntries.push(node);
-    if (Array.isArray(node.insert)) for (const item of node.insert) collect(item);
-  };
-  collect(doc);
-  const row = topEntries.find((e) => e.id === 'dsh-punky-swarm');
-  if (!row) throw new Error('cordis.patch.yml 未找到 `id: dsh-punky-swarm` 引擎行');
-  if (!row.config || typeof row.config !== 'object' || Array.isArray(row.config)) {
-    throw new Error('cordis.patch.yml 引擎行缺 config: 子树');
-  }
-  return row.config;
-}
+// `patchConfigOf` 已抽为共享单点 `test/helpers/patch-config.mjs`（批 punky-debt-fix-20261202 · lane e1-b1 · B-1）：
+//   本文件与 `test/governance-config.test.js` 曾各持一份**同族** patch 解析器（前者 BL-5 已换真 YAML 解析器、
+//   后者仍是修掉前的自研缩进树 ⇒ 可构造假绿）⇒ 现两处一律引用该件，**禁再复制一份**。
+//   解析口径与 BL-5 假绿成因的完整说明见该件 `patchConfigOf` 的 JSDoc；下方 5 例锁的就是那份共享实现。
 
 // ── 注册表完整性（A1.1/A1.2）──
 

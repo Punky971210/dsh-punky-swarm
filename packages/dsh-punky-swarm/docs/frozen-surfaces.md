@@ -73,7 +73,7 @@
 
 #### ⚠ 渗透点清单 —— 删本目录 ≠ 删 heartbeat 能力
 
-`heartbeat` 作为概念渗透到 `lib/` 内共 **14 个文件**，其中 **9 个不在 `lib/watch/` 下**：
+`heartbeat` 作为概念渗透到 `lib/` 内共 **26 个文件**，其中 **12 个不在 `lib/watch/` 下**（面内 14 = 26 − 12）：
 
 | 文件 | 为什么相关 |
 |---|---|
@@ -86,8 +86,31 @@
 | `lib/panel/stream.js` | SSE 推送心跳帧 |
 | `lib/client.js` | panel bundle（段产出副本） |
 | `lib/mailbox-paths.js` | 心跳落盘路径 |
+| `lib/state/event-types.js` | 心跳事件类型登记（`:75` 注释引用 `` `watch/heartbeat#laneEventActivity` ``，非 import） |
+| `lib/tools/intervention-throttle-guard.js` | **真实静态 import 方**：`:66` `import { stintRunningSinceOf } from '../watch/heartbeat/primitives.js';`、`:67` `import { lastCheckpointTsOf } from '../watch/heartbeat/verdict.js';` |
+| `lib/tools/query-tools.js` | **真实静态 import 方**：`:35` `import { stintRunningSinceOf } from '../watch/heartbeat/primitives.js';` |
 
-这 9 个文件**不在冻结范围**（它们是活代码，只是含心跳相关字段/调用）。删 `lib/watch/` 时必须逐个处理它们，否则装配断链。
+这 12 个文件**不在冻结范围**（它们是活代码，只是含心跳相关字段/调用）。删 `lib/watch/` 时必须逐个处理它们，否则装配断链 —— 其中 **2 个是真实静态 `import` 方**（见上表标注），删面内件会在 **ESM 链接期**炸，且炸点离改动点很远（`lib/tools/` 面）。
+
+**两处真实静态 `import` 的原文（逐条可 grep，锚 = `文件:行`）**：
+
+```js
+// lib/tools/intervention-throttle-guard.js:66
+import { stintRunningSinceOf } from '../watch/heartbeat/primitives.js';
+// lib/tools/intervention-throttle-guard.js:67
+import { lastCheckpointTsOf } from '../watch/heartbeat/verdict.js';
+// lib/tools/query-tools.js:35
+import { stintRunningSinceOf } from '../watch/heartbeat/primitives.js';
+```
+
+> **订正留痕（2026-12-02 · 批 `punky-debt-fix-20261202` / lane `e2-docs`）**：
+> 本小节原记「渗透面 14 件、其中 9 件面外」，2026-12-02 机检复算订正为「**26 件 / 12 件面外**」。
+> 复算口径（`lib/**/*.js` 全文含 `heartbeat` 子串）：`Get-ChildItem lib -Recurse -File -Filter *.js | Where-Object { (Get-Content -Encoding UTF8 $_.FullName -Raw) -match 'heartbeat' }` ⇒ `Count = 26`；再去掉 `lib/watch/` 前缀 ⇒ `12`。
+> **原读数为何错**：那个 14 不是算出来的，是从 `### 2.1` 标题行的**冻结面件数**借来的（`lib/watch/heartbeat/` 13 + `lib/watch/lane-heartbeat.js` 1），被误当成**渗透面**总数 —— 两个「14」同数不同物、恰好重合，于是只把当时枚举到的 9 条记成「面外 9 件」便收工。
+> 这组读数**自身即自相矛盾**：面外 9 件 ＋ 面内 14 件 ≥ 23 ＞ 14 ⇒「渗透面 14」在算术上不可能成立；写成 `26 = 14 ＋ 12` 后才自洽。**故这不是口径差，是取数错位。**
+> **不得再借**：本文件内「14」有两种含义 —— `### 2.1` 标题行的 14 ＝ **面内件数**（本批未改，仍为 14）；**渗透面总数 ＝ 26**。凡引用数字须指明是哪一面。
+> **同源对账**：`openspec/specs/frozen-surfaces/spec.md` 的 `Requirement: heartbeat 渗透面 26 件，其中 12 件在冻结面外` 已按 26 / 12 定稿，本处与其**逐值一致**（两侧互斥即新患）。
+> **残留不一致（本批禁改，登记 followup）**：14 个冻结文件的 4 行短头（`lib/watch/**` 内每件第 3 行）仍写「heartbeat 渗透到 `lib/` 内 14 个文件，9 个不在本目录」—— 该面属 `C-1` 禁改面（`lib/**`），须由后续批以 `FROZEN-FIX:` 通道订正；短头本身已指明「⇒ `docs/frozen-surfaces.md`」为真源，故先改真源侧不损其指针语义。
 
 ### 2.2 mailbox（3 文件 / **268 行** @`e5beb63`）
 

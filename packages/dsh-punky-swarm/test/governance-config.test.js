@@ -24,6 +24,11 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolveGovernanceConfig, GOVERNANCE_DEFAULTS } from '../lib/governance/config.js';
 import { createGovernanceKernel } from '../lib/guard/kernel.js';
+// `cordis.patch.yml` 解析的共享单点（批 punky-debt-fix-20261202 · lane e1-b1 · B-1）：
+//   本文件原有自研缩进树 `yamlScalarOf` + `hookSubtreeOf` 是 `test/assembly-schema.test.js#patchConfigOf`
+//   的**同族复制**（后者 BL-5 已换真 YAML 解析器，前者未换 ⇒ 块标量正文可覆盖邻键 ⇒ 可构造假绿）
+//   ⇒ 两份实现已整函数删除，一律引用本件；**禁再复制一份**。
+import { hookSubtreeOf } from './helpers/patch-config.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const patchYml = readFileSync(join(__dirname, '..', 'cordis.patch.yml'), 'utf8').replace(/\r\n/g, '\n');
@@ -82,8 +87,10 @@ test('I2-4 cordis.patch.yml 对齐断言：governance.hook 键 → enabled:true�
   // 【批 punky-criteria-trim-20261201 · lane e1-text · F1 改造站点 `:82`/`:83`/`:84`/`:86`】
   //   原形态 = 四条 `assert.match(patchYml, /…/)`：锁的是**源码文本形态**（缩进/注释/引号/行内注释
   //   位置任一重排即假红；`rules: []` 正则更是全文件首个 `rules: []` 就命中，不证明它落在 hook 子树）。
-  //   ⇒ 改为用同文件既有的 `hookSubtreeOf`（缩进树解析，`:118` 起，AC-FIX-03 已确立的「解析后断结构」手法）
-  //   断言**字段取值**：语义等价（取值/结构不对仍红），形态无关，且判定面收窄到 hook 子树（比原正则更准）。
+  //   ⇒ 改为解析后断言 `governance.hook` 子树（AC-FIX-03 已确立的「解析后断结构」手法）的**字段取值**：
+  //   语义等价（取值/结构不对仍红），形态无关，且判定面收窄到 hook 子树（比原正则更准）。
+  //   【B-1 之后】解析器不再是本文件自持的缩进树，而是共享单点 `test/helpers/patch-config.mjs#hookSubtreeOf`
+  //   （真 YAML 解析器，同 `assembly-schema.test.js` 的 `patchConfigOf`）⇒ 「同文件既有」的旧说法已作废。
   const hook = hookSubtreeOf(patchYml);
   assert.equal(hook.enabled, true, 'governance.hook.enabled must default true（实际=' + JSON.stringify(hook.enabled) + '）');
   assert.deepEqual(hook.rules, [], 'rules empty by default (零拦截)（实际=' + JSON.stringify(hook.rules) + '）');
@@ -109,57 +116,13 @@ test('I2-5 兜底值域校验（P0 死配置修复）：defaults.deny 合法拒�
 // ── AC-FIX-03（AG-01 出厂可见）──────────────────────────────────────────────────────────────
 //   断言口径 = **解析后的结构**，不是整文件文本正则：`Select-String 'throttle'` 命中只证明字符串在文件里，
 //   不证明旋钮落在 `governance.hook` 这一层（这条正是 AC-19 假绿的成因）。
-//   为免引入 YAML 依赖（撞 AC-20 的依赖台账面），此处用缩进树解析，只取本断言需要的标量。
-function yamlScalarOf(text) {
-  const t = text.trim();
-  if (t === 'true') return true;
-  if (t === 'false') return false;
-  if (/^-?\d+$/.test(t)) return Number(t);
-  if (/^\[(.*)\]$/.test(t)) {
-    const inner = t.slice(1, -1).trim();
-    return inner.length === 0 ? [] : inner.split(',').map((s) => yamlScalarOf(s));
-  }
-  return t;
-}
-
-/** 取 `governance.hook` 子树（按缩进层级解析），返回嵌套对象（仅含本断言需要的映射/标量）。 */
-function hookSubtreeOf(yamlText) {
-  const lines = yamlText.split('\n');
-  const indentOf = (s) => s.length - s.replace(/^\s+/, '').length;
-  const isBlankOrComment = (s) => s.trim().length === 0 || s.trim().startsWith('#');
-  const clean = (s) => s.replace(/\s+#.*$/, '').replace(/\s+$/, '');
-  const govIdx = lines.findIndex((l) => /^\s*governance:\s*$/.test(l));
-  if (govIdx < 0) throw new Error('cordis.patch.yml 未找到顶层 governance: 行');
-  const govIndent = indentOf(lines[govIdx]);
-  let hookIdx = -1;
-  for (let i = govIdx + 1; i < lines.length; i++) {
-    if (isBlankOrComment(lines[i])) continue;
-    if (indentOf(lines[i]) <= govIndent) break;
-    if (/^\s*hook:\s*$/.test(lines[i])) { hookIdx = i; break; }
-  }
-  if (hookIdx < 0) throw new Error('cordis.patch.yml 的 governance 子树内未找到 hook: 行');
-  const hookIndent = indentOf(lines[hookIdx]);
-  const root = {};
-  const stack = [{ indent: hookIndent, node: root }];
-  for (let i = hookIdx + 1; i < lines.length; i++) {
-    const raw = lines[i];
-    if (isBlankOrComment(raw)) continue;
-    const indent = indentOf(raw);
-    if (indent <= hookIndent) break;
-    const m = /^([A-Za-z0-9_.-]+):\s*(.*)$/.exec(clean(raw).trim());
-    if (!m) continue;
-    while (stack.length > 1 && indent <= stack[stack.length - 1].indent) stack.pop();
-    const parent = stack[stack.length - 1].node;
-    const [, key, valueText] = m;
-    if (valueText.length === 0) {
-      parent[key] = {};
-      stack.push({ indent, node: parent[key] });
-    } else {
-      parent[key] = yamlScalarOf(valueText);
-    }
-  }
-  return root;
-}
+//
+//   【批 punky-debt-fix-20261202 · lane e1-b1 · B-1】本处原有自研缩进树 `yamlScalarOf` + `hookSubtreeOf`
+//   两份实现已**整函数删除**，改引用共享单点 `test/helpers/patch-config.mjs`。删除理由（可构造假绿）：
+//   旧实现的标量分支不推进缩进栈 ⇒ `key: |` / `key: >` 的**正文行**被当作邻键赋值
+//   （真 `hook.enabled: false` 在前、`note: |` 正文写 `enabled: true` 在后 ⇒ 旧实现解析出 `true` ⇒ 断言 PASS，
+//   而真 YAML 读 `false`）。共享件的真解析器下块标量正文不参与键解析 ⇒ 该假绿路径消失。
+//   ⚠ 该件的 `hookSubtreeOf` 是 **fail-closed**：`governance` / `hook` 缺席即抛错，不静默返回 `{}`。
 
 test('AC-FIX-03 cordis.patch.yml 的 governance.hook 子树含 throttle 且与 GOVERNANCE_DEFAULTS.throttle 逐键相等（AG-01 出厂可见）', () => {
   const hook = hookSubtreeOf(patchYml);
@@ -167,4 +130,43 @@ test('AC-FIX-03 cordis.patch.yml 的 governance.hook 子树含 throttle 且与 G
     'governance.hook 子树必须含 throttle 块（否则用户照出厂配置打不开 enforce）；实际 hook 键=' + JSON.stringify(Object.keys(hook)));
   assert.deepEqual(hook.throttle, { ...GOVERNANCE_DEFAULTS.throttle },
     '出厂 throttle 三键须与 GOVERNANCE_DEFAULTS.throttle 逐键相等；实际=' + JSON.stringify(hook.throttle));
+});
+
+test('hookSubtreeOf: 块标量 `|` / 折叠标量 `>` 正文不得覆盖 governance.hook 邻键（B-1 假绿回归，旧实现给 true）', () => {
+  // 【批 punky-debt-fix-20261202 · lane e1-b1 · B-1】本用例锁的是共享件的**导航路径 `config.governance.hook`**，
+  //   与 `test/assembly-schema.test.js` 的 5 条 BL-5 用例（锁 `patchConfigOf` 本体）互补：
+  //   共享实现只保证那 5 例覆盖到同一份解析代码，**但 `governance.hook` 这条导航是新增的、未被块标量用例覆盖**
+  //   ⇒ 不补本用例，「共享了」不等于「导航面有牙」（判据源 §3.1.4 原话）。
+  // 构造：真键 `enabled: false` 在前，块标量正文写 `enabled: true` 在后 —— 即 B-1 的原始假绿形态。
+  // 旧手写缩进树：标量分支不推进缩进栈 ⇒ 正文行被当作邻键赋值 ⇒ `hook.enabled === true`（断言 PASS / 假绿）。
+  // 期望：`hook.enabled === false`，且 `hook.throttle` 逐键在场（导航未退化：块标量之后的兄弟块没被吞）。
+  const rowOf = (body) => [
+    '- insert:',
+    '    - id: dsh-punky-swarm',
+    '      name: dsh-punky-swarm',
+    '      config:',
+    ...body.map((line) => '        ' + line),
+    '',
+  ].join('\n');
+  for (const marker of ['|', '>']) {
+    const label = marker === '|' ? '块标量' : '折叠标量';
+    const hook = hookSubtreeOf(rowOf([
+      'governance:',
+      '  hook:',
+      '    enabled: false',
+      '    note: ' + marker,
+      '      enabled: true',
+      '    throttle:',
+      '      enforce: true',
+    ]));
+    assert.equal(hook.enabled, false,
+      label + ' `' + marker + '` 正文不得覆盖 hook.enabled（旧实现给 true；实际='
+      + JSON.stringify(hook.enabled) + '）');
+    assert.equal(hook.note, 'enabled: true\n',
+      label + '正文须成为 note 的值（旧实现把 note 解析成字面量 "' + marker + '"，正文整体丢失）；实际='
+      + JSON.stringify(hook.note));
+    // 导航未退化：块标量之后**同级**的兄弟块仍须逐键在场（否则「正文被吞」会连带吞掉后续键）
+    assert.deepEqual(hook.throttle, { enforce: true },
+      label + '之后的同级兄弟块 throttle 须逐键在场；实际=' + JSON.stringify(hook.throttle));
+  }
 });

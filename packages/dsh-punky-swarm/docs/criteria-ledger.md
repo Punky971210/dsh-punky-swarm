@@ -101,6 +101,249 @@
 | E5 | **自指判据** | `check-vocab-counts`（**已归档**，见 §1.3 C3）/ `evidence-guard` 的 A≡B / `panel-render` T-S1 | **有**（E5 在役项全部带自证） | `npm test` 红 | 是（运行期核算，无写死期望） | 保留。这是本仓判据质量的高水位，新判据应对齐 |
 | E6 | **fragility 登记面** | `fragility-registry.json`（**不锚精确条数**：随登记增删而变；2026-11-28 当场实测 **41 条** = `F-path` 35 / `F-count` 3 / `F-list` 2 / `F-line` 1，批 `punky-followup-pool-20261128` 删除了 4 条已腐化登记；匹配键 `file#family`） | **有**：`--selftest` 13/13 正 · 5/5 负 · 7/7 干扰 | CI 红 | 是。⚠ **匹配口径已于 2026-11-16 改 `file#family`**（原 `file#hitSha8`）：`hitSha8` 降为记录位 + `sha8Drifted` 标记；同键多条打 `registryConflict` 不静默 | 保留。维护：改被登记行后不必重登记（口径已放宽），但 `registryConflict` 出现时须处理 |
 
+### 1.6 口径订正：锚定形态与被测载体不匹配的两条无牙判据
+
+> **追加节（append-only，2026-12-02）**：来源 = 上游批 `punky-openspec-init-20261202` 的 `audit/gap-list.md:52-57`（`G-3`）。
+> 本批 `punky-debt-fix-20261202` / lane `e3-criteria` 落地：两条订正口径 ＋ 可复用探针（§1.6.5）＋ 对照组（§1.6.6）＋ 新纪律 `Q-PP-1`（§1.6.4）＋ followup `FU-NEW-1`（§1.6.1）。
+> **1.1~1.5 既有行一字未改**，本节**不重算**任何历史读数 —— 它只订正「这条判据该怎么核」。
+
+**判定原理（一句话）**：判据的锚定前缀必须与被测载体的**真实字形**同形。差一个字符不是「测错了」，是「**永远测不到**」——
+恒红者永不可能通过、恒真者永不可能失败，两者都是**零信息量**判据，而它们在台账里长得和「绿」一模一样。
+
+| 方向 | 形态 | 本仓实例 |
+|---|---|---|
+| **恒红**（永远 `False`） | 锚定前缀在载体上**根本不存在** | `D-F`（`AC-3①`，§1.6.1）、`P-4` / `H-7`（`AC-8②`，§1.6.2） |
+| **恒真**（永远 `True`） | 比较的一方恒为 `null` / 空集 | `D-C2`（拿「hash 不变」去断言**不存在的文件**，`null` 比较恒真；已由 `plan/global-baseline.json` 的 `findings.D-C2` 自订正为 `exists=false`） |
+
+#### 1.6.1 `D-F`（= `AC-3①`）端口键比对：锚定 `^\|` 打在 `//` 开头的头注上 ⇒ 恒红
+
+| 项 | 内容 |
+|---|---|
+| 原判据 | `plan/spec-4blocks.md` 的 `AC-3 层与依赖方向` 段 ①，读 `lib/core-ports.js` |
+| 被测载体（AG-05 双写） | `lib/core-ports.js:36-46` 的「**端口键清单（9 个，逐名冻结）**」**头注表**；每行**行首是 `//`**，键名在反引号内 |
+| 缺陷机理 | 原字形锚定「行首即竖线」，头注行首是 `//` ⇒ **结构性 0 命中**（不是写得少，是永远读不到） |
+| 实测（本批） | `PLAN_GLYPH_COUNT=0` ⇒ `IMPL_COUNT=0` ⇒ `EQUAL=False` **恒成立**：spec 那一侧写什么都不可能绿 |
+| 订正字形 | 见下方代码块（`NEW`），可达 |
+| 阳性读数（本批复跑） | `FIX_GLYPH_COUNT=9`；键集（字典序）= `batchFeed,config,guard,hooks,httpSurface,panelSurface,presets,store,toolFace` |
+| 对照组 | §1.6.6 的 `A1` / `A2` / `A3`（删一行 ⇒ 8；键改名 ⇒ 集合失配；去掉 `//` ⇒ 订正字形 0 / 原字形 9） |
+| 状态标注 | **过渡态**（可达但依赖排版）。目标形态 = `FU-NEW-1`（本条末）。**禁**把本节写成「已结构性修好」 |
+
+```text
+# 原字形（plan/spec-4blocks.md AC-3 段 ①；本批实测 0 命中 ⇒ 恒红）
+^\|\s*\d+\s*\|\s+`([a-zA-Z]+)`
+# 订正字形（本批实测 9/9 命中）
+^//\s*\|\s*\d+\s*\|\s*`([a-zA-Z]+)`
+# 头注表实形（lib/core-ports.js:38，行首是 `//`）
+//   | 1 | `config` | X-1 runtime.json 快照 | `lib/hot/config-watch.js#start`
+```
+
+**为什么不能走「`import` 读登记表」（本批实测：结构性不可达）** —— 这是最容易被下一个批重复踩的坑，三读数留证：
+
+```text
+CORE_PORTS_EXPORTS      = corePort,hasCorePort,registerCorePort,registerCorePorts,unregisterCorePort   # 无枚举器
+HAS_REGISTRY_ENUMERATOR = false                                                                        # 无 list/keys/entries/names 类导出
+EMPTY_ASSEMBLY_CALL     = PORT_NOT_READY (registered=[])                                               # 空装配一调即抛
+```
+
+两条独立理由：① 登记表 `REGISTRY` 是模块私有 `Map`（`lib/core-ports.js` 的 `const REGISTRY = new Map()`），
+`corePort(name)` 对未登记键 **fail-closed 抛错**（同文件的 `notReadyError()`）⇒ 外部既拿不到 `Map`、也拿不到「当时的键集合」；
+② **读数方向也错**：登记表装的是**运行期已登记**的键（空装配 = `[]`），而 `AC-3①` 要核的是**源码声明的 9 键** —— 两者不是同一份事实。
+
+**followup `FU-NEW-1`（本批禁做：`lib/**` 零改动）**：给 `lib/core-ports.js` 增一个**只读枚举导出** `listCorePorts()`
+（返回 `[...REGISTRY.keys()]`，不改 `Map` 语义），`AC-3①` 随即从「字形口径」改为**运行期键存在性断言**，
+即 §1.6.3 选型表第一行的目标形态。验收要点：`listCorePorts()` 的 9 键 ⊇ 源码声明 9 键，且**不依赖排版**。
+
+#### 1.6.2 `P-4` / `H-7`（= `AC-8②`）本项目段在场：锚定 `^##` 打在块标量缩进行上 ⇒ 恒红
+
+| 项 | 内容 |
+|---|---|
+| 原判据 | `plan/spec-4blocks.md` 的 `AC-8 零全局污染 + config 实例化 + 写域互斥` 段 ② |
+| 被测载体（AG-05 双写） | `openspec/config.yaml:24` 的 `context: \|` **块标量**；段标题在 `:35`，实形 = **2 空格缩进** ＋ `## 本项目｜punky-swarm 引擎仓实况（…）`。副锚 = `:21` 的顶层键 `schema: sdflow-spec-driven` |
+| 缺陷机理 | 块标量正文**必须**缩进 ⇒ 段标题**不可能**顶格 ⇒ 锚定 `^##` 结构性不可达（与「写得少」无关） |
+| 实测（本批） | 原字形 `^## 本项目` = **0**；放开缩进 `^\s*## 本项目` = **1**；无锚点 `## 本项目` = **1** |
+| 订正口径（**首选 · 结构化**） | `YAML.parse(openspec/config.yaml)` 读**解析值**：`doc.schema === 'sdflow-spec-driven'` ∧ `doc.context` 内 `## 本项目` 段计数 = 1 ∧ `doc.context` 内 `punky-edu` = 0 |
+| 阳性读数（本批复跑） | `B0_SCHEMA=sdflow-spec-driven`；`B0_SECTION_COUNT=1`；`B0_PUNKY_EDU=0`（`doc.context` 是 `string`，长 1909） |
+| 过渡态备选（只改字形、不起 node） | `^\s*## 本项目` —— 可达，但**只防缩进、防不住「标题被挪到块标量之外」**（假绿构造 = §1.6.6 `B2`）。**首选仍是解析口径** |
+| 依赖前提 | `yaml@2.9.1` 已在 `devDependencies` 且已装（`node_modules/yaml/package.json` 在场）⇒ **零新增依赖**。⚠ 探针**只能**放 `test/`、`scripts/` 或内联命令：`lib/**` 零 import `yaml` 是**发布完整性**硬约束（`yaml` 不在 `dependencies`，而 `files` 含 `scripts`） |
+| 对照组 | §1.6.6 的 `B1`~`B4` |
+
+```text
+# 原字形（plan/spec-4blocks.md AC-8 段 ②；本批实测 0 命中 ⇒ 恒红）
+^## 本项目
+# 过渡态字形（只放开缩进；防不住块标量外置，不够）
+^\s*## 本项目
+# 订正口径（首选）：读解析值，不读行首字形
+YAML.parse(config.yaml).context  内含 `## 本项目` 段 ×1  ∧  .schema === 'sdflow-spec-driven'
+```
+
+#### 1.6.3 口径选型表（**未来批照抄这张表，不要照抄某个具体正则**）
+
+| 要核什么 | 口径（照抄） | 反例（本仓已发生） |
+|---|---|---|
+| 登记表 / 键集合，且有**只读枚举导出** | `import()` 读导出对象，断言**键存在性 / 键集合** | 读源码文本数字形 |
+| 登记表**无**枚举导出（私有 `Map`，如本批 `core-ports`） | 字形口径 ＋ **必带「缺一行必红」对照组** ＋ 登记 followup 求枚举导出 | 假装 `import` 已经能读到；或写「已修」而无 followup |
+| YAML / JSON 的**键与段** | `YAML.parse` / `JSON.parse` 读**解析值**，断言键存在性或解析后子串计数 | 断言行首字形（缩进 / 块标量必破：`AC-8②`） |
+| 头注 / 注释里的**可读表**（无结构化面） | 字形口径，锚定**完整行首**（含注释符），并给「删一行必红」对照 | 只锚定 `^\|` / `^##` 这类**跳过了载体前缀**的锚 |
+| 运行期事实（行为） | 跑它，断言**可观察输出** | 读实现源码当证据（E2 族） |
+
+#### 1.6.4 新纪律 `Q-PP-1`（阳性前置）—— 治复发，不是治实例
+
+只修上面两条实例不治根：三例的共同成因是**「期望读数」与「判据」出自同一份没跑过的心智模型**。所以立纪律：
+
+> **`Q-PP-1`（阳性前置）**：写验收判据（`AC-*`）或新增任何判据时，「期望读数」**必须**先由一条**已跑出非 0 / 非空读数**的探针产出，再抄进判据。**禁**凭心智模型直接写期望值。
+
+可机检的四条（判断某条 AC 是否满足 `Q-PP-1`，缺一条即视为未满足）：
+
+| # | 要求 | 反例（本仓已发生） |
+|---|---|---|
+| 1 | 「期望读数」能追到**一条当场跑过的命令**（命令原文 ＋ 读数 ＋ 时点） | `AC-3①` 的 `IMPL_COUNT=9` 从未被跑出过一次 |
+| 2 | 该命令在**同树同点**跑出**非 0 / 非空**读数（全 0 或空 = 没测） | `AC-3①` 实测 0，却被读成「批前现值红」而非「判据坏」 |
+| 3 | 必须带**至少一条对照组**，且形态是「**构造坏数据 ⇒ 必红**」，不是「换个说法再断言一次」 | `AC-8②` 无「块标量外置」构造 ⇒ 假绿无人发现 |
+| 4 | 「目标文件尚不存在」**不算**阳性读数（它只能写在「批前现值」列） | `AC-8②` 的段标题在 `:35` 已存在，判据仍判 0 ⇒ 有文件 ≠ 有读数 |
+
+**适用面**：plan 层全部 `AC-*` ＋ exec 层新增判据。**同源追认**：`D-C2`（恒真方向）的教训 —— 对比式判据必须核**存在性**（`exists=false`），
+不得核「值不变」（`null` 比较恒真）。
+
+#### 1.6.5 可复用探针：**内联命令块**（本批裁决：不新建脚本文件）
+
+> 可复用性由「**复制即跑**」满足 —— 下面两块命令**原文粘贴**到 PowerShell 即可，不必理解代码；
+> 两块都自带 `Set-Location`，落 `D:\dsh\Punky-multi-agent-engine` 的任意目录下都能跑。
+> 命令形态遵守门禁 `L3-W01`（禁 `node <script>` 段首形态；管道输入走 `node --input-type=module -`，**不是**重定向）。
+
+**探针 A · `AC-3①` 端口键（字形口径；纯 PowerShell，不依赖 node / yaml）**
+
+```powershell
+Set-Location D:\dsh\Punky-multi-agent-engine\packages\dsh-punky-swarm
+# 订正字形（期望 9）
+$fix = (Select-String -Path lib\core-ports.js -Pattern '^//\s*\|\s*\d+\s*\|\s*`([a-zA-Z]+)`' -AllMatches |
+  ForEach-Object { $_.Matches } | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+"FIX_GLYPH_COUNT=$($fix.Count)"; "FIX_GLYPH_KEYS=$($fix -join ',')"
+# 原字形复算（期望恒 0 ⇒ 原判据恒红）
+$old = (Select-String -Path lib\core-ports.js -Pattern '^\|\s*\d+\s*\|\s+`([a-zA-Z]+)`' -AllMatches |
+  ForEach-Object { $_.Matches } | ForEach-Object { $_.Groups[1].Value })
+"PLAN_GLYPH_COUNT=$($old.Count)"
+```
+
+本仓真值（2026-12-02 本 lane 实跑）：
+
+```text
+FIX_GLYPH_COUNT=9
+FIX_GLYPH_KEYS=batchFeed,config,guard,hooks,httpSurface,panelSurface,presets,store,toolFace
+PLAN_GLYPH_COUNT=0
+```
+
+**探针 B · `AC-8②` 本项目段（解析口径；需 node ＋ `yaml`，已随 `devDependencies` 在场）**
+
+```powershell
+Set-Location D:\dsh\Punky-multi-agent-engine\packages\dsh-punky-swarm
+@'
+import { readFileSync } from 'node:fs';
+import { parse } from 'yaml';
+const cnt = (s, x) => s.split(x).length - 1;
+const raw = readFileSync('../../openspec/config.yaml', 'utf8');
+const doc = parse(raw);
+const ctx = typeof doc?.context === 'string' ? doc.context : '';
+console.log('PARSED_SCHEMA=' + doc?.schema);
+console.log('PARSED_CONTEXT_TYPE=' + typeof doc?.context + ' LEN=' + ctx.length);
+console.log('PARSED_CONTEXT_SECTION_COUNT=' + cnt(ctx, '## 本项目'));
+console.log('PARSED_CONTEXT_PUNKY_EDU_COUNT=' + cnt(ctx, 'punky-edu'));
+console.log('GLYPH_ANCHORED=' + (raw.match(/^## 本项目/gm) || []).length
+  + ' GLYPH_INDENTED=' + (raw.match(/^\s*## 本项目/gm) || []).length);
+'@ | node --input-type=module -
+```
+
+本仓真值（2026-12-02 本 lane 实跑）：
+
+```text
+PARSED_SCHEMA=sdflow-spec-driven
+PARSED_CONTEXT_TYPE=string LEN=1909
+PARSED_CONTEXT_SECTION_COUNT=1
+PARSED_CONTEXT_PUNKY_EDU_COUNT=0
+GLYPH_ANCHORED=0 GLYPH_INDENTED=1
+```
+
+> **判读规则**：`PARSED_CONTEXT_SECTION_COUNT` 才是 `AC-8②` 的读数；`GLYPH_*` 两个数只用于**证明原判据恒红**（`ANCHORED=0`）与
+> 「放开缩进只是缓解」（`INDENTED=1` 仍防不住 §1.6.6 `B2` 的外置假绿）。**禁**拿 `GLYPH_INDENTED=1` 当验收读数。
+
+##### 1.6.5.1 为什么**不**落成脚本文件（三条理由 ＋ 一个折中）
+
+| # | 理由 | 可核事实 |
+|---|---|---|
+| 1 | 新建脚本 = **零消费者判据**，正是本仓已诊断的头号病 | 本台账 §二 第三层（`B3 host-smoke` 常红无人修 / `B4 arch-check` 红了 5 天无人知）就是活样本 |
+| 2 | 它**防不住第四次** | 脚本只能钉住这 2 条实例；复发机制是「写 AC 时不做阳性前置」，只有 `Q-PP-1`（§1.6.4）治得住 |
+| 3 | 成本不是 0，是**三处联动** | 新脚本 ⇒ `scripts/` 30→31 件、+约 100 行 ⇒ ① `scripts/README.md` §一 台账加 1 行（准入规则 3）② 该文件 §四 读数变 ⇒ 批后需重锚 ③ `package.json` 的 `files` 已含 `scripts` ⇒ **发布面扩面** |
+
+**折中（本批采用）**：口径 ＋ 对照组写成**内联可粘贴命令块**（本节与 §1.6.6）⇒ 不新增文件、不新增台账行、不动发布面。
+
+##### 1.6.5.2 若日后推翻本节裁决（最小实现规格，成本即刻可知）
+
+`scripts/dev/probe-batch-ac.mjs`：`--ports=<lib/core-ports.js>` / `--config=<openspec/config.yaml>` / `--selftest`，
+三态 exit（`0` = 判据可满足且绿 / `1` = 判据不可满足（如恒 0 命中）/ `2` = UNKNOWN），同 `scripts/check-memory-caliber.mjs` 的 0/1/2 idiom，
+约 100 行；**落地时必须同批补**：`scripts/README.md` §一 台账 1 行 ＋ 该件 §四 读数重算 ＋ 一条 `test/` 消费用例（否则又是零消费者判据）。
+
+#### 1.6.6 对照组：构造坏数据 ⇒ **必红**（缺一组即视为本条无牙）
+
+> 七组全部是**内存构造**（不写盘、不改被测文件）：`A*` 改 `lib/core-ports.js` 的**文本副本**，`B*` 合成 YAML 串或读 `config.yaml` 解析值。
+> **期望：每一行都命中「必红读数」列**。哪一行没红 ⇒ 对应那半条判据仍是假绿，本节即作废。
+
+```powershell
+Set-Location D:\dsh\Punky-multi-agent-engine\packages\dsh-punky-swarm
+@'
+import { readFileSync } from 'node:fs';
+import { parse } from 'yaml';
+
+const NEW = /^\/\/\s*\|\s*\d+\s*\|\s*`([a-zA-Z]+)`/gm;
+const OLD = /^\|\s*\d+\s*\|\s+`([a-zA-Z]+)`/gm;
+const keys = (t, re) => [...t.matchAll(re)].map((m) => m[1]);
+const cnt = (s, x) => s.split(x).length - 1;
+const ctxOf = (d) => (typeof d?.context === 'string' ? d.context : '');
+const src = readFileSync('lib/core-ports.js', 'utf8');
+
+// A 组：core-ports（内存构造，不写盘）
+console.log('A1_DEL_ROW=' + keys(src.replace(/^\/\/\s*\|\s*9\s*\|.*$/m, ''), NEW).length);
+const a2 = keys(src.replace('`panelSurface`', '`panelSurfX`'), NEW);
+console.log('A2_RENAMED_HAS_ORIG=' + a2.includes('panelSurface') + ' A2_RENAMED_HAS_NEW=' + a2.includes('panelSurfX'));
+const a3 = src.replace(/^\/\/\s*(\|\s*\d+\s*\|)/gm, '$1');
+console.log('A3_UNCOMMENTED_NEW=' + keys(a3, NEW).length + ' A3_UNCOMMENTED_OLD=' + keys(a3, OLD).length);
+
+// B 组：config.yaml（真值 + 合成坏数据）
+const good = parse(readFileSync('../../openspec/config.yaml', 'utf8'));
+console.log('B0_SCHEMA=' + good?.schema + ' B0_SECTION_COUNT=' + cnt(ctxOf(good), '## 本项目'));
+console.log('B1_NO_SECTION=' + cnt(ctxOf(parse('schema: x\ncontext: |\n  ## 通用｜x\n  正文\n')), '## 本项目'));
+const b2raw = 'schema: x\n## 本项目｜假\ncontext: |\n  ## 通用｜x\n  正文\n';
+console.log('B2_OUTSIDE_GLYPH=' + (b2raw.match(/^## 本项目/gm) || []).length + ' B2_OUTSIDE_PARSED=' + cnt(ctxOf(parse(b2raw)), '## 本项目'));
+console.log('B3_DUP=' + cnt(ctxOf(parse('schema: x\ncontext: |\n  ## 本项目｜a\n  ## 本项目｜b\n')), '## 本项目'));
+const b4 = parse('schema: spec-driven\ncontext: |\n  ## 通用｜x\n');
+console.log('B4_BAD_SCHEMA_OK=' + (b4?.schema === 'sdflow-spec-driven'));
+'@ | node --input-type=module -
+```
+
+本仓实测（2026-12-02 本 lane，原文粘贴上面整块跑出）：
+
+```text
+A1_DEL_ROW=8
+A2_RENAMED_HAS_ORIG=false A2_RENAMED_HAS_NEW=true
+A3_UNCOMMENTED_NEW=0 A3_UNCOMMENTED_OLD=9
+B0_SCHEMA=sdflow-spec-driven B0_SECTION_COUNT=1
+B1_NO_SECTION=0
+B2_OUTSIDE_GLYPH=1 B2_OUTSIDE_PARSED=0
+B3_DUP=2
+B4_BAD_SCHEMA_OK=false
+```
+
+| 组 | 构造（坏数据） | 必红读数（期望） | 实测 | 它证明了什么 |
+|---|---|---|---|---|
+| `A1` | 从 `lib/core-ports.js` 文本副本删掉第 9 行（`guard`） | 9 → **8** | `8` | 订正字形**数得住行**，不是恒 9 |
+| `A2` | 把键 `` `panelSurface` `` 改名为 `` `panelSurfX` `` | 原名消失、新名出现 | `ORIG=false / NEW=true` | 与 spec 键集比对**会翻假**（`AC-3①` 的 `EQUAL` 有牙） |
+| `A3` | 把表行搬到行首（去掉 `//` 前缀） | 订正 **0** / 原字形 **9** | `NEW=0 / OLD=9` | 原字形只在**不存在的载体形态**上「有效」；订正字形是唯一对得上真实载体的那一个 |
+| `B1` | 合成 YAML：`context` 内删掉本项目段 | 段计数 **0** | `0` | 解析口径会红，不是恒 1 |
+| `B2` | 合成 YAML：`## 本项目` 写在**块标量之外**（顶格、`context:` 之外） | 字形 **1** / 解析 **0** | `GLYPH=1 / PARSED=0` | **字形口径假绿实例** —— 这就是首选解析口径、而非 `^\s*##` 的唯一理由 |
+| `B3` | 合成 YAML：本项目段**重复两次** | 计数 **2** | `2` | 判的是「段计数 = 1」，重复也会红（不是 `includes` 过就绿） |
+| `B4` | 合成 YAML：`schema:` 改回缺省 `spec-driven` | `SCHEMA_OK=false` | `false` | `schema` 值参与判定，不是只核段标题 |
+
+**结论（本节的作用）**：两条订正后的口径**均能跑出非 0 / 非空阳性读数**（§1.6.5 的 `9` 与 `B0_SECTION_COUNT=1`），
+且**七组坏数据全部必红** ⇒ 不再是恒 0 / 恒真。**这三件（口径 ＋ 探针 ＋ 对照组）合起来才满足 `Q-PP-1`**：任何一条不齐，就是又一次「期望读数出自没跑过的心智模型」。
+
 ---
 
 ## 二、三问合起来说明什么
@@ -126,6 +369,8 @@
 2. **读数口径改宽** —— `asset-ratio.mjs` 的口径（生产面只算 `lib/**/*.js`；行数按 `\n` 计数 + 末尾无换行时 +1；排除 `node_modules`/`.git`/`_archive`/`out`）一旦改动，本台账所有规模读数与 Q3 判定同时失效。**这是本仓已发生过一次的真实事故**：维护规划曾用「排除 `lib/panel/`」的口径而不写声明，与治理方案的口径差 5458 行。
 3. **自动化入口增删** —— 新增/删除 CI step、npm script、`npm test` 钩子。Q2 列整列依赖「入口态」，入口一变整列都要重判。
 4. **`fragility` 的 blocking 定义或 registry 匹配键变更** —— E6 与 E2 的处置列直接依赖它。
+5. **`lib/core-ports.js` 增出登记表枚举导出**（`listCorePorts()` 一类，见 §1.6.1 `FU-NEW-1`）—— `AC-3①` 的**字形口径是过渡态**；
+   枚举导出一旦存在，该条须立即改为**运行期键存在性断言**（§1.6.3 选型表第一行），并同步 §1.6.1 的「状态标注」。**留着字形口径不换 ⇒ 台账自身失效。**
 
 改本文件的人：**改之前先确认上面前三条没被碰过。**
 
