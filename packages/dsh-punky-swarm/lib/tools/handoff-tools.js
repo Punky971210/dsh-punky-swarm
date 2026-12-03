@@ -208,7 +208,7 @@ export function buildHandoffTools(cx) {
     }),
     toolSpec({
           name: "handoff_view",
-      description: "交接门（只读）：列出该 lane 的已声明入边（deps ∪ 经 handoff_accept 接受的入边），与 entry/出口门同源。每条回显上游 lane、状态（submitted/pending）、来源 source（deps/accept）、交付产物绝对路径 + 是否可读、上游 assertions；另给上游 produce∪outputs 清单。blocking 与 pending 分列。零写入。",
+      description: "交接门（只读）：列出该 lane 的已声明入边（deps ∪ 经 handoff_accept 接受的入边），与 entry/出口门同源。每条回显上游 lane、状态（submitted/pending）、来源 source（deps/accept）、交付产物绝对路径 + 是否可读、上游 assertions；另给上游 produce∪outputs 清单。blocking 与 pending 分列。**存量批回 `legacy:true` 表示门放行**（不是缺陷、不需补交）。零写入。",
       parameters: {"batchId":{"type":"string","required":true,"description":"批次 ID"},"lane":{"type":"string","required":true,"description":"下游 lane id"},"session":{"type":"string","description":"批次归属会话（缺省=当前执行会话）"}},
       output: {
         schema: {"type":"object","additionalProperties":false,"properties":{"batchId":{"type":"string","required":true},"lane":{"type":"string","required":true},"legacy":{"type":"boolean"},"ready":{"type":"boolean","required":true},"deps":{"type":"array","items":{"type":"string"}},"edges":{"type":"array","items":{"type":"object","additionalProperties":true}},"pending":{"type":"array","items":{"type":"string"}},"blocking":{"type":"array","items":{"type":"string"}},"omissions":{"type":"array","items":{"type":"object","additionalProperties":true}},"subtaskOutputs":{"type":"array","items":{"type":"object","additionalProperties":false,"properties":{"id":{"type":"string"},"outputs":{"type":"array","items":{"type":"string"}},"present":{"type":"array","items":{"type":"boolean"}}}}}}},
