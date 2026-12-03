@@ -51,7 +51,7 @@ import { isInsideRoot, isInsideRootResolved } from '../state/gates/presence.js';
 import { batchFilePathOf } from '../state/batch-paths.js';
 import { firstDispatchOfSession } from '../state/dispatch-events.js';
 import { corePort, hasCorePort } from '../core-ports.js';
-import { isChildSession } from '../engine/dispatch-mode.js';
+import { isChildSession } from '../dispatch-mode.js';
 import { createRefusalReceipt } from '../governance/receipt-model.js';
 import { writeRefusal, appendRefusalEvent } from '../governance/receipt-store.js';
 import {

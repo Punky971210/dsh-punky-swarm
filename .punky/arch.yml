@@ -5,7 +5,11 @@
 #   ② 上下文面：按 lane 涉及的文件裁剪本文件的 domains/allowed，注入 worker 任务包
 #
 # 口径 = **棘轮（ratchet）**：白名单**冻结当前实测现状**，只阻止「新增坏边」，不追溯历史。
-#   ⇒ 初始即 GREEN（零误报），工程上可落地；历史债务登记在 rules.debt，不阻断、只登记。
+#   ⇒ 基线建成时 GREEN（零误报）；此后**新增越界边由 arch-check 判定拦截**（exit≠0）。
+#     曾经的失效形态是「红了但没人跑」：本判据在 2026-12 之前既不在 `npm test`、也不在 CI ⇒ 红了数月无人知；
+#     本仓自 2026-12 起由 `ci.yml` 的 arch-check **独立 step** 执行（读者面），不是靠「补白名单让它变绿」。
+#   ⚠ `rules.debt`（`:143` 起）**仅供人读**：不参与 judge()、不注入任务包，且是 2026-11-16 的人工快照 ——
+#     与实测已有偏差（本批实测双向对 16 对 vs 表内 14 对）。要读数就现算，别把它当门禁账。
 #
 # ⚠ **注意与引擎的 `config.ratchet` 区分**（两者同名不同物，勿混）：
 #   本文件的 `mode: ratchet` = 架构依赖白名单的**检查模式**（只许收紧不许放宽）；
@@ -140,7 +144,33 @@ rules:
     - "tools -> provider-dsh"
     - "tools -> governance"
 
-  # 已知双向依赖（环）——**登记不阻断**，只作为"想拆环时从哪下手"的清单
+    # ── 2026-12 架构债批新增 4 对（基线 922b9e0 → 当前 HEAD）───────────────────────
+    # 背景：本批 `punky-arch-debt-20261203` 消红。`arch-check` 实测 4 个未授权域对 / 5 条边，全部在
+    #   922b9e0 冻结之后引入。其中 `guard -> engine` 的 `dispatch-mode` 那一半已按结构修法消失
+    #   （`lib/engine/dispatch-mode.js` 上移到 `lib/` 根，两端域对均已在册 ⇒ 本块不加该边），
+    #   剩 4 对是真实在役依赖。
+    # 判据：以下每一对都是**真实存在且方向可辩**的依赖，**不是放宽**：
+    #   · guard 是写通道执行面：`WRITE_PATH_POLICY` 的 engine 行必须派生自套件清单的 `write` 位
+    #     （`lib/guard/write-path-policy.js:37`，单源「禁手抄」），故 guard 读 engine 的 `SUITE_TOOLS`；
+    #   · provider-dsh 是宿主适配门面：按契约表取能力位读数（`lib/provider-dsh/agent.js:23`），
+    #     严格等于 `false` 的语义由契约表单点持有，**禁**为消边把读表上移（会与 `check-provider-caps` 的 `R-3` 相抵）；
+    #   · provider-dsh 把宿主 `Logger.format` 反注入 auditlog 渲染槽（`lib/provider-dsh/host-sdk.js:58`）——
+    #     方向由「auditlog 保持零 provider 依赖」（`89f15f8`）决定，反向即破设计目标；
+    #   · provider-dsh 读引擎身份表做「名字 → worker 会话 id」反查（`lib/provider-dsh/roster.js:27`）；
+    #     ⚠ 本对与既有的 `bridge -> provider-dsh`（`arch.yml:132`）构成**双向对（新环）**：候选处置
+    #     （拆 `identity-index` 为叶子域 / 经 `deps` 注入 resolver）均无仓内裁决 ⇒ 先接纳、环留待裁决，
+    #     见 `reports/arch-check-jump-audit-20261202.md:228-237`（`Q-1`）。
+    - "guard -> engine"
+    - "provider-dsh -> assembly"
+    - "provider-dsh -> auditlog"
+    - "provider-dsh -> bridge"
+
+  # 已知双向依赖（环）——**仅供人读的历史快照**：不参与判定、不注入任务包（见文件头 :8 的说明）。
+  #   本段**自本批起不再作为「新增双向对」的登记处**：新出现的双向对由人在 `rules.allowed` 的块注释里
+  #   点名并留待裁决（debt 零读者，写进来不会放行、也不会被任何门读到，登记在语义上是空操作）。
+  #   下表 14 对为 2026-11-16 快照，与实测双向对（16 对）**已有偏差**：缺 `bridge↔provider-dsh`、
+  #   `engine↔tools`、`engine↔provider-dsh`、`(lib-root)↔hot`；多 `state↔watch`（该方向已清零）。
+  #   复算命令（包根执行，只读）见 `exec/debt.md`；本段**不因本批改动而重算**（避免再产一次性快照）。
   debt:
     - pair: ["state", "watch"]
       counts: { "watch -> state": 11 }
@@ -176,8 +206,12 @@ rules:
 # ── 文件级例外（结构：{ file: 相对路径, to_domain: 目标域, reason: 理由, expires: 日期 }）──
 exceptions: []
 
-# ── 上下文注入参数（P2 用；按 lane 涉及文件裁剪本文件）────────────────────────────
+# ── 上下文注入参数（人读约定；**当前无读者**）──────────────────────────────────────
+#   ⚠ 实测：`lib/engine/arch-context.js` 只解析 `rules.allowed` / `domains`（`:21-60`），本段三键**无一被读** ——
+#     域数上限硬编码 `DEFAULT_MAX_DOMAINS = 4`（`:4`）、域简述恒输出（`:106-109`）。
+#     本批只删「零实现且语义误导」的那个 debt 注入开关（它承诺「debt 可注入」，而 debt 连解析都没有；
+#     删后本文件不得复写其键名 —— 残留核按子串计数，复写即假红，见 `D-1`）；
+#     另两键保留为人读约定，其「改成配置真生效」属另一批的口径题（登记为 `a1-verify` 的 followup，不在本批）。
 context:
   max_domains_per_lane: 4        # 单条 lane 最多注入几个域的约束，防上下文膨胀
-  include_debt: false            # 是否把 debt 一并注入（默认否，只给 allowed 与禁区）
   include_domains_desc: true     # 是否注入域简述

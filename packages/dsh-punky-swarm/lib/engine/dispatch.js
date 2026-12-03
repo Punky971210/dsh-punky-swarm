@@ -48,7 +48,7 @@ export {
   modeActiveFor,
   normalizeModeGate,
   presetOfSession,
-} from './dispatch-mode.js';
+} from '../dispatch-mode.js';
 export {
   checkpointsOf,
   preflightOf,

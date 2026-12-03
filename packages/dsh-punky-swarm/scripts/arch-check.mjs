@@ -49,7 +49,7 @@ const SPEC_RE = /(?:from\s+|import\s*\(\s*)['"]([^'"]+)['"]/g;
 
 // ── arch.yml 子集解析（只取本脚本需要的三样：mode / domains / rules.allowed）────────
 export function parseArch(text) {
-  const out = { mode: null, domains: [], allowed: new Set(), debtPairs: [], errors: [] };
+  const out = { mode: null, domains: [], allowed: new Set(), errors: [] };
   let section = null;   // 顶层段名
   let sub = null;       // 二级段名（rules.* / context.*）
   for (const raw of text.split(/\r?\n/)) {
@@ -78,7 +78,9 @@ export function parseArch(text) {
         if (v) out.allowed.add(v); else out.errors.push('empty allowed entry');
         continue;
       }
-      if (sub === 'debt' && t.startsWith('-')) continue;
+      // `rules.debt`（`arch.yml:143` 起）**仅供人读**：不解析、不参与 `judge()`。
+      //   原此处 `continue` 与 `parseArch` 里那个零消费者的空数组字段一起营造了「debt 已被解析」的假象；
+      //   本批把两者一并删除（删后本文件不得复写被删字段名 —— 残留核按子串计数，复写即假红，见 `D-1`）。
     }
     if (!indent0 && section === 'domains' && !t.startsWith('-')) {
       const m3 = t.match(/^("?)([^":]+)\1:\s*(.*)$/);

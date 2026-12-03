@@ -32,6 +32,12 @@ export const HOST_PORT_UNSUPPORTED = 'host-port-unsupported:';
 //   只在这一类错误上做**形态回落**；其他错误必须原样上抛（不吞、不改写）。
 const SPEC_SHAPE_MISMATCH = /Cannot read properties of undefined \(reading '(?:id|parent|request)'\)/;
 
+// 宿主对成员名的两类拒因（`NameRegistry.reserve`，`app.asar` 实测）：
+//   `INVALID_AGENT_NAME` → "agent name <x> is invalid; use 1-32 lower-case letters, …"
+//   `DUPLICATE_AGENT_NAME` → "agent name <x> is already used by another subagent you created; choose another name"
+//   ⇒ 命中只做「剥 name 重试一次」：**派发不许因成员名失败**（留痕不静默；成员回落到宿主默认 `agent-<序数>`）。
+const NAME_REJECTED = /agent name .*(is invalid|is already used)/;
+
 function formOf(rt) {
   if (!rt || typeof rt !== 'object') return null;
   if (typeof rt.startActivation === 'function') return 'activation';
@@ -162,6 +168,7 @@ export function createAgentPort(ctx, opts = {}) {
     const spawned = await port.spawn({
       provider: options?.provider,
       label: options?.label ?? spec?.taskPkg?.id,
+      name: options?.name,
       prompt: options?.prompt,
       parent: options?.parent,
       signal: options?.signal,
@@ -241,7 +248,7 @@ export function createAgentPort(ctx, opts = {}) {
     canNarrow(ask = {}) {
       return narrowingDecisionOf(ask).narrowable;
     },
-    async spawn({ provider, label, prompt, parent, signal, role, toolFace, persona, maxDepth, cwd } = {}) {
+    async spawn({ provider, label, name, prompt, parent, signal, role, toolFace, persona, maxDepth, cwd } = {}) {
       if (!available) throw new Error(HOST_PORT_UNSUPPORTED + ' ctx.subagents 无可用启动入口（既无 startActivation 也无 start）');
       if (typeof provider !== 'string' || provider.length === 0) {
         throw new Error(HOST_PORT_UNSUPPORTED + ' spawn 需要 provider（端口不猜 provider）');
@@ -286,16 +293,27 @@ export function createAgentPort(ctx, opts = {}) {
       //   `spec.parent` 为 undefined ⇒ 宿主读 `.id` 原生抛 TypeError（线上表现：`GATE_DISPATCH_FAILED: …reading 'id'`）。
       //   ⇒ 以**扁平**为主形态；仅当宿主报「形态不符」的读空错时才回落到嵌套（兼容旧 rc）。
       //   注意：扁平化同时修好了 `maxDepth` 被吞的问题（原嵌在 request 内 ⇒ 宿主读到 undefined ⇒ 深度限制静默失效）。
-      const flatSpec = { ...request, provider, label, signal: effectiveSignal, delivery };
-      const nestedSpec = { provider, label, request, signal: effectiveSignal, delivery };
+      // 成员名（宿主顶层 `name`，可选）：无 name 时整键不出现 ⇒ 宿主保持默认 `agent-<序数>`（旧行为，零回归）。
+      const withName = (spec) => (typeof name === 'string' && name.length > 0 ? { ...spec, name } : spec);
+      const flatSpec = withName({ ...request, provider, label, signal: effectiveSignal, delivery });
+      const nestedSpec = withName({ provider, label, request, signal: effectiveSignal, delivery });
       let run;
       try {
         run = await rt.startActivation(flatSpec);
       } catch (e) {
-        if (!SPEC_SHAPE_MISMATCH.test(String(e?.message ?? e))) throw e;
-        ctx?.logger?.warn?.('[dsh-punky-swarm] startActivation: 扁平 spec 被拒（'
-          + String(e?.message ?? e) + '）⇒ 回落 rc.1 嵌套形态重试一次');
-        run = await rt.startActivation(nestedSpec);
+        const msg = String(e?.message ?? e);
+        if (SPEC_SHAPE_MISMATCH.test(msg)) {
+          ctx?.logger?.warn?.('[dsh-punky-swarm] startActivation: 扁平 spec 被拒（'
+            + msg + '）⇒ 回落 rc.1 嵌套形态重试一次');
+          run = await rt.startActivation(nestedSpec);
+        } else if (typeof name === 'string' && name.length > 0 && NAME_REJECTED.test(msg)) {
+          // 成员名被宿主拒（非法 / 同父会话重名）⇒ 剥掉 name 重试一次：**派发不许因命名失败**。
+          //   留痕不静默；成员回落到宿主默认 `agent-<序数>`（旧行为），不影响任何门禁。
+          ctx?.logger?.warn?.('[dsh-punky-swarm] startActivation: 成员名被宿主拒（' + msg + '）'
+            + '⇒ 去掉 name 重试一次（成员名回落到宿主默认 agent-<序数>；name=' + JSON.stringify(name) + '）');
+          const { name: _dropped, ...withoutName } = flatSpec;
+          run = await rt.startActivation(withoutName);
+        } else throw e;
       }
       return { run, form, narrowVia, depthVia, preset };
     },

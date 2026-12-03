@@ -19,6 +19,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 // 派发面 · 派发执行：启动请求构造、spawn 错误映射、one-shot 追踪、`dispatchLaneCore`。
 
+import { createHash } from 'node:crypto';
 import { issueLaneHandle, consumeLaneHandle } from '../bridge/lane-handle.js';
 import { createAgentPort } from '../provider-dsh/agent.js';
 import { EVT_MEMBER_DISPATCH } from '../state/event-types.js';
@@ -34,6 +35,26 @@ import { ownerOfExec, labelOf, ownerSessionIdOfExec, dispatchIndexEntryOf } from
 import { composeWorkerPrompt, taskpackInputOf } from './dispatch-taskpack.js';
 // lane 级方言判决已随「任务包入参单点组装」移入 `taskpackInputOf`（与 G1/G2 门共用同一实现
 // `dialectOfLane`）；本文件**不得**再另写 `subtasks != null` 判据，也禁为方言再读一次批文件。
+
+// ── 成员名（宿主 `startActivation` 顶层 `name`）───────────────────────────────────────
+// 形态：`<lane-slug>-<sha256(batchId) 前 4 hex>`，例 `e1-debt-1346`。
+//   宿主契约（`@deepseek-ai/dsh-subagent` 的 `NameRegistry.reserve`，`app.asar` 实测）：
+//     · 合法名 = `/^[a-z][a-z0-9-]{0,31}$/u` 且 ≠ `lead`；不合法 ⇒ `INVALID_AGENT_NAME`；
+//     · 同父会话内重名 ⇒ `DUPLICATE_AGENT_NAME`；
+//     · **不传 name ⇒ 宿主按 `agent-<序数>` 命名**（本单点要修的病）。
+//   ⇒ 本函数只产宿主合法串（长度/字符集在本地就收口）；宿主校验仍以宿主为准。
+//   `label` **不动**：它是 `labelPartsOf` 的逆函数锚 + 既有测试锚
+//   （`test/identity-title-harvest.test.js:24-31`；`lib/engine/dispatch-bind.js:31-44`）。
+export function workerNameOf(batchId, lane) {
+  const raw = String(lane ?? '').toLowerCase();
+  let slug = raw.replace(/[^a-z0-9-]+/g, '-').replace(/-{2,}/g, '-').replace(/^-+|-+$/g, '');
+  if (slug === '') slug = 'lane';
+  if (!/^[a-z]/.test(slug)) slug = 'l' + slug;
+  // 27 + '-' + 4 = 32（宿主上限）；截断后可能留下尾连字符，再收一次
+  slug = slug.slice(0, 27).replace(/-+$/g, '') || 'lane';
+  const hash = createHash('sha256').update(String(batchId ?? '')).digest('hex').slice(0, 4);
+  return slug + '-' + hash;
+}
 
 export function buildStartRequest({
   batchId, lane, parent, prompt, denyTools = SUITE_DENY_TOOLS, extraDeny = [], persona, role, roleRoot, roleTeam,
@@ -52,6 +73,9 @@ export function buildStartRequest({
     : [];
   return {
     label: labelOf(batchId, lane),
+    // 成员名（宿主 `startActivation` 顶层 `name`）：`<lane>-<sha256(batchId)[0,4)>`。
+    //   `label` **不动** —— 它是 `labelPartsOf` 的逆函数锚 + 测试锚（见 `workerNameOf` 头注释）。
+    name: workerNameOf(batchId, lane),
     signal: signal ?? new AbortController().signal,
     parent,
     prompt: [{ type: 'text', text: prompt }],
@@ -229,6 +253,7 @@ export async function dispatchLaneCore({ ctx, store, root, liveConfig, exec, ses
           {
             provider,
             label: builtRequest.label,
+            name: builtRequest.name,
             prompt: builtRequest.prompt,
             parent: exec.agent,
             signal: builtRequest.signal,

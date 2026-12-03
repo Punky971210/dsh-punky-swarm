@@ -67,6 +67,15 @@ jobs:
       #     ③ 本地 `node_modules` 未装 typescript ⇒ 本地跑直接 exit 1。
       #   ⇒ 它是**假门**（零独有覆盖：语法错误本来就会被 `npm test` 在 import 阶段抓到），不是缺门。
       #   真要做类型门见 packages/dsh-punky-swarm/tsconfig.json 文件头的三步说明。
+      # 架构依赖棘轮（arch-check）：与 `fragility:check` **同形** —— 独立 step、**不挂 `npm test`**
+      #   （纯 node 只读扫描、约 1 秒、不依赖 node_modules；PR/push 拦一次足够，早失败省掉后面的全量测试）。
+      #   ⚠ 顺序纪律：**必须先消红再接**（本批 `a2-clear` 已把 exit 1 消到 0）——
+      #     带着 exit 1 接 CI = 从接上那天起每个提交都红，判定必然被临时绕过，绕过一次即永久失效。
+      #   真源 `.punky/arch.yml` 在**仓根**（不在包内）；脚本按自身位置向上 5 层找（`findArch`，`scripts/arch-check.mjs:34-44`）
+      #     ⇒ 在 `working-directory: packages/dsh-punky-swarm` 下执行即可命中，无需传 `--arch`。
+      - name: Check architecture deps (arch-check)
+        working-directory: packages/dsh-punky-swarm
+        run: node scripts/arch-check.mjs
       - name: Run tests
         working-directory: packages/dsh-punky-swarm
         run: npm test
