@@ -71,4 +71,4 @@
 
 ---
 
-> **独立完整性**：本文件**自含完整** —— 不引用、不依赖其他团队的宪法或校验脚本；本团队的角色名、层级与判据**均在本文件内定义**（角色清单见 `roles/`，逐字为 `coordinator` / `designer` / `producer` / `captioner` / `motion-designer` / `audio-engineer` / `supervisor`，共 **7** 个，无第 8 个）。
+> **独立完整性**：本文件**自含完整** —— 不引用、不依赖其他团队的宪法或校验脚本；本团队的角色名、层级与判据**均在本文件内定义**（角色清单见 `roles/`，逐字为 `style-designer` / `coordinator` / `designer` / `producer` / `captioner` / `motion-designer` / `audio-engineer` / `supervisor`，共 **8** 个）。
