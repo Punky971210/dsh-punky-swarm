@@ -37,7 +37,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //       **仅供内部使用**：它是 ③ 档反查键（`resolveIdentity`）与名册回填的目标值（`applyRosterRows`），
 //       **不得**作为成员对外标识展示 —— 对外一律用 `handle`（批 `punky-wave2-fixes-b-20261126` · lane `r1`）。
 //     · `batchId` / `lane`：批归属标签（**仅供留痕/回显**，不参与批归属判定）。
-//     · `handle`：成员**对外**的稳定标识，值 = `labelOf(batchId, lane)`（`engine/dispatch-bind.js`，
+//     · `handle`：成员**对外**的稳定标识，值 = `labelOf(batchId, lane)`（`lib/label-format.js`，
 //       `'punky-swarm:<batchId>:<lane>'`）。**单点派生**（`memberHandleOf`），禁在本文件另写拼接（R-5 单源纪律）。
 //       `batchId` / `lane` 缺一 ⇒ `null`（不造 `punky-swarm:null:null` 这类假句柄）。
 //       它**不替代** `lanes[].roster`：`roster` 是跨批对账的长期身份，`handle` 是本次派发的可读句柄。
@@ -54,15 +54,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //   ⇒ 唯一性只能在写侧建立；回填侧只需跳过死行（`applyRosterRows`）。
 //
 // ── 纪律 ────────────────────────────────────────────────────────────────────────────────
-//   · 零 I/O、零 ctx、零宿主服务名（R-1）：本文件**只** import 派发标签单点 `labelOf`
-//     （`engine/dispatch-bind.js`；纯函数、零 I/O、零 ctx，其传递闭包仅 `state/dispatch-events.js`）。
-//     句柄值**禁**在本文件另写一份拼接（R-5）。宿主服务名只许出现在 `lib/provider-dsh/**`。
+//   · 零 I/O、零 ctx、零宿主服务名（R-1）：本文件**只** import 同源叶子 `label-format.js` 的 `labelOf`
+//     （格式对单点同处；句柄值**禁**在本文件另写拼接，R-5）。宿主服务名只许出现在 `lib/provider-dsh/**`。
 //   · 行形状**只经** `identityEntryOf` 构造（C-1，对齐 `dispatch-bind.js:86#dispatchIndexEntryOf` 的单点纪律）。
 //   · `resolveIdentity` 是**纯函数**：读不到就 `null`（调用方 fail-open / 不登记，**禁猜**，S2-④）。
 //   · 重启语义如实声明（C-10）：这是**进程内内存态**，重启即空；`member.dispatch` 事件并不持久化 `title`，
 //     故 title 档重启后不可用（id 档由 `createDispatchIndexRebuilder` 覆盖主路径）—— 见 `plan/spec.md` §S6-1。
 
-import { labelOf } from '../engine/dispatch-bind.js';
+import { labelOf } from '../label-format.js';
 
 const asText = (v) => (typeof v === 'string' && v.length > 0 ? v : null);
 const asTrimmedText = (v) => {
@@ -80,7 +79,7 @@ const TEXT_TITLE_RE = /(?:started\s+)?(?:subagent|agent)\s+([A-Za-z0-9._-]+)/i;
  *
  * 为什么不是在本文件里拼 `'punky-swarm:' + batchId + ':' + lane`：那是第二份格式定义 ——
  *   格式一改就要改两处，且 `dispatch-register.js#rosterRowsOf` 的逆函数（`labelPartsOf`）只认
- *   `labelOf` 这一份（见 `engine/dispatch-bind.js:31-44` 的「禁第二份格式解析」纪律）。
+ *   `labelOf` 这一份（见 `lib/label-format.js:32-45` 的「禁第二份格式解析」纪律）。
  * `batchId` / `lane` 缺一 ⇒ `null`：句柄是**可读标识**，缺半边键时造出来的
  *   `punky-swarm:null:null` 只会让读者误以为它是真句柄（本仓「不造假身份」纪律，C-9）。
  * @param {unknown} batchId

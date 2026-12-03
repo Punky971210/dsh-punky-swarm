@@ -35,11 +35,11 @@
 | D-3@hygiene | punky-info-hygiene-20261203 | `plan/info-hygiene-spec.md` | 裁决 | 已核实 | 骨架收敛为唯一形态，由模板承载不靠门 | closed | 2026-12-03 |
 | D-4@hygiene | punky-info-hygiene-20261203 | `plan/info-hygiene-spec.md` | 裁决 | 已核实 | 先核实再排工：编号可解析 ＋ 后果可复现，核不到即假需求 | closed | 2026-12-03 |
 | R-1@hygiene | punky-info-hygiene-20261203 | `decisions/leader-decisions.md` | 裁决（撤回） | 已核实 | 「followup 证据门槛低于 blocking」已撤回（两档探针率实测反向） | dropped | 2026-12-03 |
-| F-1@hygiene | punky-info-hygiene-20261203 | `audit/gap-list.md:36` | followup | 已核实 | 判据源的结论条款建立在已撤回的 R-1 命题上，照原文施工会把病错定成「两档失衡」 | open | 2026-12-03 |
-| F-2@hygiene | punky-info-hygiene-20261203 | `audit/gap-list.md:43` | followup | 已核实 | e1 按整提交净额而非文件组净额复算，把可判的 +69 记成 UNKNOWN，致 D-3 被错降为 pass-with-gap | open | 2026-12-03 |
-| F-3@hygiene | punky-info-hygiene-20261203 | `audit/gap-list.md:50` | followup | 已核实 | needle 探针扫描面含本批产物根，报告一写出读数即自污染（AA-4 由 2 涨到 6），跨人复算不一致 | open | 2026-12-03 |
-| F-4@hygiene | punky-info-hygiene-20261203 | `audit/gap-list.md:57` | followup | 已核实 | e2 产物缺证据强度轴（PROVED / SEMI_PROVED）与独立 SUMMARY 行，按「约束每个 exec 产物」读法即欠 2 项 | open | 2026-12-03 |
-| F-5@hygiene | punky-info-hygiene-20261203 | `audit/gap-list.md:64` | followup | 已核实 | 语料总量读数不带时点即不可复算：gap-list 文件数 135→136、blocking 频次 39→40 的单文件漂移 | open | 2026-12-03 |
+| F-1@hygiene | punky-info-hygiene-20261203 | `audit/gap-list.md:36` | followup | 已核实 | 判据源的结论条款建立在已撤回的 R-1 命题上，照原文施工会把病错定成「两档失衡」 → 处置：`docs/criteria-ledger.md` §1.6.7① 立「写判据前须核命题未被上游撤回」@chfix | closed | 2026-12-04 |
+| F-2@hygiene | punky-info-hygiene-20261203 | `audit/gap-list.md:43` | followup | 已核实 | e1 按整提交净额而非文件组净额复算，把可判的 +69 记成 UNKNOWN，致 D-3 被错降为 pass-with-gap → 处置：§1.6.7② 立「净额须指明整提交 or 文件组」＋`+781` vs `+69` 反例@chfix | closed | 2026-12-04 |
+| F-3@hygiene | punky-info-hygiene-20261203 | `audit/gap-list.md:50` | followup | 已核实 | needle 探针扫描面含本批产物根，报告一写出读数即自污染（AA-4 由 2 涨到 6），跨人复算不一致 → 处置：`references/discipline.md` §0v 新增「四、扫描面不得含批次产物根」＋剔/不剔两读数@chfix | closed | 2026-12-04 |
+| F-4@hygiene | punky-info-hygiene-20261203 | `audit/gap-list.md:57` | followup | 已核实 | e2 产物缺证据强度轴（PROVED / SEMI_PROVED）与独立 SUMMARY 行，按「约束每个 exec 产物」读法即欠 2 项 → 处置：唯一骨架模板加 `^SUMMARY:` 机读行 ＋ 三值强度档（不加列）@chfix | closed | 2026-12-04 |
+| F-5@hygiene | punky-info-hygiene-20261203 | `audit/gap-list.md:64` | followup | 已核实 | 语料总量读数不带时点即不可复算：gap-list 文件数 135→136、blocking 频次 39→40 的单文件漂移 → 处置：§1.6.7③ 立「语料总量读数须带上界时间戳」@chfix | closed | 2026-12-04 |
 | F-6@hygiene | punky-info-hygiene-20261203 | `audit/gap-list.md:73` | followup | 已核实 | p2 把 4 个机械门＋静态检查当推荐主路径，与「去门化」裁决相抵，按它排工第一波就落新门码 | open | 2026-12-03 |
 | F-7@hygiene | punky-info-hygiene-20261203 | `audit/gap-list.md:80` | followup | 已核实 | p2 仍把已判假需求的 Q-4 / Q-5 列为活待裁，交接清单 6 条里 2 条失真 | open | 2026-12-03 |
 | F-8@hygiene | punky-info-hygiene-20261203 | `audit/gap-list.md:87` | followup | 已核实 | p2 十候选无一条指向已裁的模板与 reviewer 落点，按它排工会漏做实施批的必需改动 | open | 2026-12-03 |

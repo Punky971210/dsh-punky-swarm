@@ -157,9 +157,13 @@ rules:
     #   · provider-dsh 把宿主 `Logger.format` 反注入 auditlog 渲染槽（`lib/provider-dsh/host-sdk.js:58`）——
     #     方向由「auditlog 保持零 provider 依赖」（`89f15f8`）决定，反向即破设计目标；
     #   · provider-dsh 读引擎身份表做「名字 → worker 会话 id」反查（`lib/provider-dsh/roster.js:27`）；
-    #     ⚠ 本对与既有的 `bridge -> provider-dsh`（`arch.yml:132`）构成**双向对（新环）**：候选处置
-    #     （拆 `identity-index` 为叶子域 / 经 `deps` 注入 resolver）均无仓内裁决 ⇒ 先接纳、环留待裁决，
-    #     见 `reports/arch-check-jump-audit-20261202.md:228-237`（`Q-1`）。
+    #     ⚠ 本对与既有的 `bridge -> provider-dsh`（`arch.yml:132`）构成**双向对**。`provider-dsh -> bridge -> engine`
+    #     此前是**传递三角**（`roster.js:27` → `identity-index.js` → `dispatch-bind.js`）。**2026-12-04 按 `N-2` 已拆**：
+    #     句柄格式对（`LABEL_PREFIX` / `labelOf` / `labelPartsOf`）下沉 `lib/label-format.js`（`(lib-root)` 域、零依赖），
+    #     `identity-index` 不再 import `engine/**` ⇒ `bridge -> engine` 由 **3 条降 2 条**，**传递三角已断**。
+    #     `provider-dsh -> bridge` 与 `bridge -> provider-dsh` 的**双向对保留且结构必需**（roster 读身份表 /
+    #     dispatch-register 建 roster port）⇒ 本批**不删**该条目。复算命令 = `V-12`（`plan/fix-spec.md` 的域对探针）；
+    #     审计原始报告见 `reports/arch-check-jump-audit-20261202.md:228-237`（`Q-1`）。
     - "guard -> engine"
     - "provider-dsh -> assembly"
     - "provider-dsh -> auditlog"
