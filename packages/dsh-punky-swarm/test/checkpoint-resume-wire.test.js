@@ -40,10 +40,13 @@ import { RESUME_CLAUSE, normalizeCheckpoints } from '../lib/wave-plan.js';
 //   惰性导入把该风险**收窄到 R-4 一例**：另四条永不因工具层中间态失败。
 
 // ── E-CK6 冻结基线 ────────────────────────────────────────────────────────────────
-// 取法：**改动前**于干净树（HEAD `bf061aa`，`git status --porcelain` 空）用下方 `NEUTRAL` fixture
-//   实测 `composeWorkerPrompt` 返回值，`sha256(utf8)` = 下列常量（1905 B / 21 行）。
-// 复算（审计可独立复跑）：同一 fixture 重算必须**逐字符相等**。
-const BASELINE_HEAD = 'bf061aa';
+// 取法（**首次**）：改动前于干净树（HEAD `bf061aa`，`git status --porcelain` 空）用下方 `NEUTRAL` fixture
+//   实测 `composeWorkerPrompt` 返回值，`sha256(utf8)` 得首次常量（1905 B / 21 行）。
+//   ⚠ **1905 B 是首次值，不是当前值**：此后经三次 Leader 授权重冻（+115 → +107 → +102，见下方三处留痕），
+//   当前冻结值为 **2229 B / 21 行**（相对 `bf061aa` 累计 +324 B）。本文件的断言只证「相对**当前**冻结值
+//   未变」，**不证**「与 `bf061aa` 改前相同」—— 后者已不成立，勿据此反推。
+// 复算（审计可独立复跑）：同一 fixture 与**当前**常量重算必须**逐字符相等**。
+const BASELINE_HEAD = 'bf061aa'; // 首次基准 HEAD（**非**当前值基准；当前值见下方三次重冻留痕）
 // 【Leader L-6 · 2026-11-10】随 N-5 授权改动同步重冻（**冻结值同步，非放宽断言**）：
 //   批次 punky-gate-fix 的 e5 在 `lib/engine/dispatch-taskpack.js:183` 为交接门陈述加限定语
 //   ⇒ `composeWorkerPrompt` +115 B ⇒ 1905 → 2020 B、sha256 随变（行数仍 21）。
@@ -117,10 +120,10 @@ test('E-CK5 端到端：`checkpoints[]` + `resume: true` 并存 ⇒ 两段皆在
   assert.equal(atClause < atPreflight, true, '段序：条款必须在 `## 开工前必做` **之前**');
 });
 
-test('E-CK6 不回归：未声明 `checkpoints` 且 `resume !== true` ⇒ prompt 与改前**逐字节相同**', () => {
+test('E-CK6 不回归：未声明 `checkpoints` 且 `resume !== true` ⇒ prompt 与**当前冻结基线**逐字节相同', () => {
   const text = composeWorkerPrompt({ ...NEUTRAL });
   assert.equal(sha256(text), NEUTRAL_SHA256,
-    '零回归基线（HEAD ' + BASELINE_HEAD + ' 改前实测）必须逐字符相等；'
+    '零回归基线（**当前**冻结值，第 3 次重冻后；首次基准 HEAD ' + BASELINE_HEAD + ' 的 1905 B 已不是当前基准）必须逐字符相等；'
     + '若不相等 ⇒ 条件段的空行/文本泄漏进了缺省路径');
   assert.equal(Buffer.byteLength(text, 'utf8'), 2229, '字节数须与重冻后基线一致（2229 B；2026-12-03 T1-f 文案 +102 为刻意增量，非行为回归）');
 });

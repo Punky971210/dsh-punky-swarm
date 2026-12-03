@@ -105,6 +105,15 @@ export function scanEdges(repoRoot, libSub = 'lib') {
     }
   })(libRoot);
 
+  // 【ERR-01 修 · 2026-12-03 审核批】空扫描面不得判绿。
+  //   失效形态（实测）：`lib/` 存在但为空、或其中全被 `CODE_RE`/`SKIP_RE` 过滤掉 ⇒ `files=0 edges=0`
+  //   ⇒ `judge()` 得零 violations ⇒ 打 `[ok] 无新增跨域依赖` 并 **exit 0**。这把「没东西可核」
+  //   读成「没有越界」：`--root` 指错、包结构变动、依赖改用 `require` 写法，都会静默变绿。
+  //   fail-closed：返回 error，让上层按「lib 目录不存在」同待遇 exit 2（`:269`），不冒充绿。
+  if (files.length === 0) {
+    return { error: `lib 下未扫到任何可分析文件（${libRoot}）—— 空扫描面不得判绿` };
+  }
+
   const areaOf = (abs) => {
     const r = relative(libRoot, abs);
     if (r.startsWith('..')) return '(outside-lib)';
