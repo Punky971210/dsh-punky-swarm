@@ -43,9 +43,17 @@ export function findArch(start) {
   return null;
 }
 
-const CODE_RE = /\.(ts|js|mjs)$/;
-const SKIP_RE = /\.d\.ts$|\.map$/;
-const SPEC_RE = /(?:from\s+|import\s*\(\s*)['"]([^'"]+)['"]/g;
+// 【ERR-04 修 · 2026-12-03 审核批】扫描面补齐四种被静默跳过的形态（原实现恒漏，实测见下注释）：
+//   ① side-effect `import '../b/y.js'`（无 `from`）—— 原 `SPEC_RE` 只认 `from …` 与 `import(…)` ⇒ MISS
+//   ② CJS `require('../b/y.js')` —— 同上 ⇒ MISS
+//   ③ `.cjs` / `.mts` / `.cts` 文件 —— 原 `CODE_RE` 只认 `.ts|.js|.mjs` ⇒ SKIP（整个文件不读）
+//   ④ 相对解析时的候选扩展名同理（`:139` 起）
+//   漏这四种的病 = 假绿：依赖改用 `require` 写法或加一个 `.cjs` 文件后，`specifiers=0 crossEdges=0`
+//   仍打 `[ok]` 并 exit 0（与 `ERR-01` 的「扫不到文件也绿」同族）。本批按要求**扫宽**，可能与旧基线
+//   不符——若冒出白名单外的新边，一律如实报出逐条定性，**不许补白名单让它变绿**。
+const CODE_RE = /\.(ts|js|mjs|cjs|mts|cts)$/;
+const SKIP_RE = /\.d\.(?:ts|mts|cts)$|\.map$/;
+const SPEC_RE = /(?:from\s+|import\s*\(\s*|import\s+|require\s*\(\s*|require\s+)['"]([^'"]+)['"]/g;
 
 // ── arch.yml 子集解析（只取本脚本需要的三样：mode / domains / rules.allowed）────────
 export function parseArch(text) {
@@ -134,8 +142,9 @@ export function scanEdges(repoRoot, libSub = 'lib') {
       if (!spec.startsWith('.')) continue;
       const base = resolve(dirname(f), spec);
       let hit = null;
-      for (const c of [base, base + '.ts', base + '.js', base + '.mjs',
-                       join(base, 'index.ts'), join(base, 'index.js')]) {
+      for (const c of [base, base + '.ts', base + '.js', base + '.mjs', base + '.cjs', base + '.mts', base + '.cts',
+                       join(base, 'index.ts'), join(base, 'index.js'), join(base, 'index.mjs'),
+                       join(base, 'index.cjs'), join(base, 'index.mts'), join(base, 'index.cts')]) {
         try { if (statSync(c).isFile()) { hit = c; break; } } catch { /* next */ }
       }
       if (!hit) { unresolved.push({ file: relative(repoRoot, f), spec }); continue; }
