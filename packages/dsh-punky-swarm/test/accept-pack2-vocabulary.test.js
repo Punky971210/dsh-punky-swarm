@@ -47,7 +47,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 import { createGates } from '../lib/state/gates.js';
@@ -126,35 +125,6 @@ function documentedCodesOf(report) {
   for (const m of String(report).matchAll(/`([A-Z][A-Z0-9_]{2,})`/g)) out.add(m[1]);
   for (const m of String(report).matchAll(/(?:^|[^A-Za-z0-9_])([A-Z][A-Z0-9_]{2,})(?![A-Za-z0-9_])/g)) out.add(m[1]);
   return out;
-}
-
-/** 退役锁的 35 码（从用例文件 `test/retired-locks.test.js` 的 `const RETIRED_CODES = [ … ];` 原文提取；
- *  本件只读它、不改它。原 `test/retired-codes-lock.test.js` 已按批 `punky-slim-exec-20261201` D-08 并入该件）。 */
-function retiredCodes() {
-  const text = readRel('test/retired-locks.test.js');
-  const start = text.indexOf('const RETIRED_CODES = [');
-  assert.ok(start >= 0, 'retired-locks 内找不到 RETIRED_CODES');
-  const end = text.indexOf('];', start);
-  assert.ok(end > start, 'RETIRED_CODES 数组未闭合');
-  return new Set([...text.slice(start, end).matchAll(/['"]([A-Z][A-Z0-9_]*)['"]/g)].map((m) => m[1]));
-}
-
-/** 子进程 env：剥掉「本进程作为 `--test` 子上下文」时注入的变量，
- *  否则被 spawn 的 `node --test` 会改走 TAP 通道 ⇒ `ℹ tests/pass/fail` 摘要行读不到（实测踩过）。 */
-function childEnv() {
-  const env = { ...process.env };
-  for (const k of Object.keys(env)) if (k.startsWith('NODE_TEST_')) delete env[k];
-  return env;
-}
-
-function runNodeTest(files) {
-  const r = spawnSync(process.execPath, ['--test', ...files], { cwd: PKG_ROOT, encoding: 'utf8', env: childEnv() });
-  const out = (r.stdout ?? '') + (r.stderr ?? '');
-  const num = (label) => {
-    const m = new RegExp('^\\s*(?:ℹ|#)\\s*' + label + '\\s+(\\d+)\\s*$', 'm').exec(out);
-    return m ? Number(m[1]) : null;
-  };
-  return { status: r.status, out, tests: num('tests'), pass: num('pass'), fail: num('fail') };
 }
 
 // ── 夹具：临时包根（flows 声明根 + 词表根 = `createGates` 的两个 DI 缝）──────────
@@ -240,7 +210,7 @@ test('AC-pack2-1 `check-vocab-counts.mjs` 退役不变式：在役面与归档�
 //   不改成一条看似通过的空断言。
 //   ⚠ 代价（用户已决、知情接受）：自本批起**「发射码 ⊆ 词表」不再有任何机检守护** —— 新增 `GATE_*` 码
 //     既不会被要求登记，也不会因为未登记而被点名。面单点 `scripts/lib/source-face.mjs` 的车轮不打滑：
-//     它仍被 `test/ts-gate-face.test.js`（面集合相等）与 `test/retired-locks.test.js` 消费。
+//     它仍被 `test/ts-gate-face.test.js`（面集合相等）消费。
 // ═══════════════════════════════════════════════════════════════════════════════
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -324,36 +294,17 @@ test('AC-pack2-5 负例：未登记 token 必拒 —— 判定单点 ＋ 命令�
 // ═══════════════════════════════════════════════════════════════════════════════
 // AC-6 正例：存量 token 不被误拒 ＋ 两个词表测试文件全 pass
 // ═══════════════════════════════════════════════════════════════════════════════
-test('AC-pack2-7 退役锁 GREEN；词表∩退役锁可算且逐码有理由；两枚幽灵码各有显式归属', (t) => {
-  // 失败条件：锁用例回归（退役码回生）/ 交集非空却无理由（两本账）/ 幽灵码被悄悄漏掉（R-09、R-14 要求「禁悄悄漏掉」）。
-  const r = runNodeTest(['test/retired-locks.test.js']);
-  assert.equal(r.status, 0, '退役锁须仍 GREEN；尾部输出：\n' + r.out.slice(-800));
-  const retired = retiredCodes();
-  const codes = vocabCodes();
-  const inter = [...codes].filter((c) => retired.has(c)).sort();
+test('AC-pack2-7 两枚幽灵码各有显式归属（退役锁面已随批 punky-retire-tests-20261203 删除）', (t) => {
+  // 失败条件：幽灵码被悄悄漏掉（R-09、R-14 要求「禁悄悄漏掉」）。
   const reportPath = path.join(BATCH_ARTIFACTS, 'exec', 'e2-vocab.md');
   const reportOnDisk = fs.existsSync(reportPath);
   // 【2026-10-25 CI 修复】批次产物是**会话态**（`PUNKY_BATCH_ARTIFACTS`，默认指向某个本机 session 目录），
   //   干净检出 / CI runner 上不存在。原写法把「报告不在场」直接判红 ⇒ CI 必红（Linux CI 实测红）。
   //   正确处置：报告不在场 = 该环境**不可核**（不是不合格）⇒ 逐项留痕 + 只退掉「报告内容」类断言，
-  //   结构性断言（退役锁 GREEN、交集可算、幽灵码登记态）照常执行，不静默丢失守卫面。
+  //   结构性断言（幽灵码登记态）照常执行，不静默丢失守卫面。
   if (!reportOnDisk) {
     t.diagnostic('批次产物不在场（' + BATCH_ARTIFACTS + '）⇒ 「报告内逐码理由 / 幽灵码书面说明」类断言本环境不可核；'
-      + '结构性断言（锁 GREEN / 交集可算 / 登记态）仍已执行。用 PUNKY_BATCH_ARTIFACTS 指向该批产物可补核。');
-  }
-  if (inter.length > 0 && reportOnDisk) {
-    const report = fs.readFileSync(reportPath, 'utf8');
-    // 【批 punky-criteria-trim-20261201 · lane e1-text · F1 改造站点 `:331`（Leader 裁 Q-P05-2 = B：改造，
-    //   不整件退役）】原形态是逐码 `report.includes(c)` 全文子串匹配 —— 只判「字面出现过」，拿不到缺口
-    //   结构化读数。⇒ 改为**先解析报告结构（码集合）再断言集合差**：判据对象（逐码书面说明、禁口头说明）
-    //   与治理价值不变，失败时可点名缺哪几码。
-    const documented = documentedCodesOf(report);
-    const missing = inter.filter((c) => !documented.has(c));
-    assert.deepEqual(missing, [],
-      '交集码须在报告内逐码点名说明（禁口头说明）；缺=' + JSON.stringify(missing)
-      + '；报告已点名=' + JSON.stringify([...documented].sort()));
-  } else if (inter.length > 0) {
-    t.diagnostic('交集非空 ' + JSON.stringify(inter) + '，但报告不在场 ⇒ 逐码理由未核（不计通过，亦不判红）。');
+      + '结构性断言（幽灵码登记态）仍已执行。用 PUNKY_BATCH_ARTIFACTS 指向该批产物可补核。');
   }
   // 两枚幽灵/不可达码：登记（enabled:false ＋ note）或明确不登记并给理由
   // 【2026-12-01 · 批 `punky-slim-boundary-20261201`（P-08）】原判据含「`deprecatedIn` 须为非空字符串」——
@@ -374,7 +325,7 @@ test('AC-pack2-7 退役锁 GREEN；词表∩退役锁可算且逐码有理由；
     assert.ok(registered || documented,
       `${ghost} 须有显式归属：登记为 enabled:false＋note，或在 exec/e2-vocab.md 明确说明不登记的理由`);
   }
-  process.stdout.write(`[AC-pack2-7] 退役锁=${retired.size} 码｜词表∩退役锁=${inter.length}：${JSON.stringify(inter)}｜报告在场=${reportOnDisk}\n`);
+  process.stdout.write(`[AC-pack2-7] 幽灵码归属已裁（退役锁面已删）｜报告在场=${reportOnDisk}\n`);
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -449,6 +400,6 @@ test('AC-pack2-9 `test/` 内无「counts vs 数值」真值比对', () => {
 //   ⚠ 代价（已知并接受）：往后往仓里摆一个不属于任何已知面的新目录 / 新文件（例如新建 `tooling/`）
 //     **不再有任何机检提醒**，写域归属全靠 review / audit 人工把关。
 //   ⚠ 连带孤儿清理（均只被本例使用）：`FACE_RULES` / `FACE_ORDER` / `KNOWN_FACES` / `RELEASE_RE` /
-//     `classifyFace` / `REPO_ROOT`。`spawnSync` 仍被 `runNodeTest`（AC-pack2-7）使用，导入保留。
+//     `classifyFace` / `REPO_ROOT`。原「导入保留」句已失效：随退役锁面删除的子进程导入与两个辅助件（env 剥离 / 子进程跑测）不再在册（批 `punky-retire-tests-20261203`）。
 // ═══════════════════════════════════════════════════════════════════════════════
 

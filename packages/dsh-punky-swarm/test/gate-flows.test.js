@@ -416,7 +416,7 @@ test('complete 判据（2026-09-27 批 3 反转）：无声明 ⇒ 引擎基线�
 //   面已消失 = ① 团队资产 `flows.complete` **声明面**（T-1：装载器与码族整体删除；本批 `lib/**` 对该键零读端）；
 //             ② 该用例直接 `await import('../lib/assembly/team-asset.js')` 并断言 `lr.problems[].code/severity/message`
 //                —— **本体已删除**（A-5/A-6/A-9 实测 0 命中）⇒ ESM 缺符号、用例整条不可达；
-//             ③ `TEAM_ASSET_LAYER_UNKNOWN` 已入退役锁（`RETIRED_CODES` 30 项，A-10）。
+//             ③ `TEAM_ASSET_LAYER_UNKNOWN` 已随团队资产面删净（原 A-10 登记面已随退役码表一并删除）。
 //   ⇒ 「K-2 未知层 warning 级」四重锚（码面 / 严重级 / 文案 / 层被跳过）的被检**载体**不存在，
 //     按 D-6「面已消失者随删 + 归因」删除；其**存活语义**（未知层不再拒载 ⇒ 读端回落引擎基线 ⇒ skipped 放行）
 //     由上方重写后的 complete 用例（`jf.ok === true` 臂）等值承担 ⇒ 覆盖不丢。
