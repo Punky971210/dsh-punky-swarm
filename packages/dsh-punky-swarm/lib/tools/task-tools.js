@@ -82,7 +82,7 @@ export function buildTaskTools(cx) {
     }),
     toolSpec({
       name: "batch_tasks_add",
-      description: "向批次池内追加任务（图变更唯一写入口）：单次原子写完成归一化 + lanes/handoffs 播种 + plan.mutated 留痕，并重跑建批期分层与环检测（判据与 wave_plan 同源）。只增不改：既有任务一概不动；新任务 owner 缺省 null（在池内），须经 lane_dispatch 才出池。拆父任务语义不存在（plan 层摸底/拆分本身即独立任务）。非法输入抛普通错误（不带 GATE_ 前缀），批终态抛 GATE_BATCH_TERMINAL。",
+      description: "向批次池内追加任务（图变更唯一写入口）：单次原子写完成归一化 + lanes/handoffs 播种 + plan.mutated 留痕，并重跑建批期分层与环检测（判据与 wave_plan 同源）。只增不改：既有任务一概不动；新任务 owner 缺省 null（在池内），须经 lane_dispatch 才出池。非法输入抛普通错误（不带 GATE_ 前缀），批终态抛 GATE_BATCH_TERMINAL。",
       parameters: {sourceRunId:{"type":"string","description":"来源 run（缺省取 agent.session.id），缺失即拒"},"batchId":{"type":"string","required":true,"description":"批次 ID"},"tasks":{"type":"array","required":true,"items":{"type":"object","additionalProperties":true},"description":"追加的任务数组；每项须含唯一非空 id，可选 layer/role/cmd/deps/consume/produce/outputs；owner 缺省 null = 在池内"},"reason":{"type":"string","description":"追加理由（落 plan.mutated 留痕）"},"session":{"type":"string","description":"批次归属会话（缺省=当前执行会话）"}},
       output: {
         schema: {"type":"object","additionalProperties":false,"properties":{"batchId":{"type":"string"},"added":{"type":"array","items":{"type":"string"}},"planRevision":{"type":"integer"},"lanesCount":{"type":"integer"},"note":{"type":"string"}}},
@@ -111,7 +111,7 @@ export function buildTaskTools(cx) {
     }),
     toolSpec({
       name: "task_update",
-      description: "给池内任务加边（新增依赖，只增不删）：仅限未派发任务（owner == null 且 lane 仍 pending）；已派发/已启动任务冻结（换人走作废 + 池内新增替代 + gap-list）。新依赖须已声明在先、同层或上游层、且上游未结算。单次原子写：wavePlan 重归一化 + handoffs 补 pending + plan.mutated 留痕 + planRevision+1。删边不提供（属重算）。非法输入抛普通错误（不带 GATE_ 前缀），批终态抛 GATE_BATCH_TERMINAL。",
+      description: "给池内任务加边（新增依赖，只增不删）：仅限未派发任务（owner == null 且 lane 仍 pending）；已派发/已启动任务冻结（换人走作废 + 池内新增替代 + gap-list）。新依赖须已声明在先、同层或上游层、且上游未结算。单次原子写：wavePlan 重归一化 + handoffs 补 pending 留痕。删边不提供（属重算）。非法输入抛普通错误（不带 GATE_ 前缀），批终态抛 GATE_BATCH_TERMINAL。",
       parameters: {sourceRunId:{"type":"string","description":"来源 run（缺省取 agent.session.id），缺失即拒"},"batchId":{"type":"string","required":true,"description":"批次 ID"},"edges":{"type":"array","required":true,"items":{"type":"object","additionalProperties":true},"description":"加边数组，每项 { id, add: [上游任务 id, ...] }：id = 池内目标任务（须未派发），add = 新增依赖（须已存在、已声明在先、同层或上游、未结算）"},"reason":{"type":"string","description":"加边理由（落 plan.mutated 留痕）"},"session":{"type":"string","description":"批次归属会话（缺省=当前执行会话）"}},
       output: {
         schema: {"type":"object","additionalProperties":false,"properties":{"batchId":{"type":"string"},"edges":{"type":"array","items":{"type":"object","additionalProperties":true}},"planRevision":{"type":"integer"},"handoffsCount":{"type":"integer"},"note":{"type":"string"}}},

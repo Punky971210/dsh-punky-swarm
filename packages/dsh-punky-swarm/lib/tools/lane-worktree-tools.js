@@ -35,7 +35,7 @@ export function worktreeToolCreate(ctx, deps) {
   const { store, root, resolveBatchSession } = deps;
   return toolSpec({
     name: 'lane_worktree_create',
-    description: '为 lane 建 git worktree 物理隔离（集成分支 punky/orch 常驻 + lane 分支 punky/<laneId>，基线 orch HEAD；基线源只来自显式 repoRoot：给出 ⇒ orch 基线 = 该仓 HEAD（输出 baseline.kind=clone-shared），缺省 ⇒ 基线为空仓并标 baseline.kind=none + 恰 1 行 warn（不猜、不回落宿主会话 cwd / process.cwd），给出但不可用（非绝对 / 不在任何 git 仓）⇒ 抛错不退化）。幂等复用；残留先 remove --force + prune；git 身份缺失兜底 punky/punky@localhost。根 = <root>/sessions/<sessionId>/worktrees/<batchId>/<laneId>。仅 C 类批多 lane 同仓库时于 exec 派发前调用，返回路径作 worker 的 cwd。**调用契约：C 批 Leader 派发前必须显式传 repoRoot=<主仓根>**（如 D:/dsh/Punky-multi-agent-engine），否则 lane worktree 不含仓文件（isolated=false）。',
+    description: '为 lane 建 git worktree 物理隔离（集成分支 punky/orch 常驻 + lane 分支 punky/<laneId>，基线 orch HEAD；基线源只来自显式 repoRoot：给出 ⇒ 该仓 HEAD（baseline.kind=clone-shared），缺省 ⇒ 空仓并标 baseline.kind=none + 1 行 warn，不可用 ⇒ 抛错不退化）。幂等复用；残留先 remove --force + prune。根 = <root>/sessions/<sessionId>/worktrees/<batchId>/<laneId>。仅 C 类批多 lane 同仓库时于 exec 派发前调用，返回路径作 worker 的 cwd。**调用契约：C 批 Leader 派发前必须显式传 repoRoot=主仓根**，否则 lane worktree 不含仓文件（isolated=false）。',
     parameters: {
       sourceRunId: { type: 'string', description: '来源 run（缺省取 agent.session.id），缺失即拒' },
       batchId: { type: 'string', required: true, description: '批次 ID' },
@@ -281,7 +281,7 @@ export function worktreeToolCheckpointStatus(ctx, deps) {
   const { store, root, resolveBatchSession } = deps;
   return toolSpec({
     name: 'lane_checkpoint_status',
-    description: '只读查询该 lane 的 worktree.checkpoint 事件序列（ts/step/total），返回 checkpoint 历史与 latest 进度，不依赖 git 调用、零副作用。新 worker 续跑前用它跳过已完成步骤。优先序：有 worktree.checkpoint 事件时以事件为准（两者不一致时事件胜出，不做数值合并）；事件面为空时回落读取 laneProgress 断点指针（无 worktree 批的唯一来源），latestSource 标明来源。',
+    description: '只读查询该 lane 的 worktree.checkpoint 事件序列（ts/step/total），返回 checkpoint 历史与 latest 进度，不依赖 git 调用、零副作用。新 worker 续跑前用它跳过已完成步骤。优先序：有 worktree.checkpoint 事件时以事件为准（不做数值合并）；事件面为空才回落 laneProgress 断点指针，latestSource 标明来源。',
     parameters: {
       batchId: { type: 'string', required: true, description: '批次 ID' },
       laneId: { type: 'string', required: true, description: 'lane 任务 ID' },

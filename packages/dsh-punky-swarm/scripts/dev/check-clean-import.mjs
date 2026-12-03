@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 
 // ─────────────────────────────────────────────────────────────────────────────
-// scripts/dev/probe-clean-import.mjs —— 判据 B 的**空环境 import 探针**
+// scripts/dev/check-clean-import.mjs —— 判据 B 的**空环境 import 探针**
 //   （批 `punky-provider-facade` · lane `e3-guard`）
 //
 // 判据源：`plan/00-provider-facade.md` **AC-4**（判据 B）——
@@ -47,10 +47,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //   ④ 子进程 stderr **零** `ERR_MODULE_NOT_FOUND`（AC-4 原文）。
 //
 // 用法（两条都独立可重跑；已接进 `test/provider-facade-guard.test.js` ⇒ 随 `npm test` 的 tests 段自动跑）：
-//   node scripts/dev/probe-clean-import.mjs            # 默认：人读汇总 + 末行 JSON 读数
-//   node scripts/dev/probe-clean-import.mjs --json     # 只打末行 JSON 读数（脚本消费）
-//   node scripts/dev/probe-clean-import.mjs --child    # 子模式（父派生；人工直调亦可，会自检环境）
-//   node scripts/dev/probe-clean-import.mjs -h         # 用法
+//   node scripts/dev/check-clean-import.mjs            # 默认：人读汇总 + 末行 JSON 读数
+//   node scripts/dev/check-clean-import.mjs --json     # 只打末行 JSON 读数（脚本消费）
+//   node scripts/dev/check-clean-import.mjs --child    # 子模式（父派生；人工直调亦可，会自检环境）
+//   node scripts/dev/check-clean-import.mjs -h         # 用法
 // 退出码（承本仓三值口径，见 `scripts/evidence-guard.mjs` 与 `scripts/dev/test-chain.mjs` 的码表）：
 //   0 = 空环境前提**成立** 且 上述 ①–④ 全过
 //   1 = 判红：import 失败 / 关键导出缺席 / stderr 出现 `ERR_MODULE_NOT_FOUND`（真回归：静态加载面又长回宿主包）
@@ -66,7 +66,7 @@ import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const TAG = '[probe-clean-import]';
+const TAG = '[check-clean-import]';
 const SELF = fileURLToPath(import.meta.url);
 /** 包根：本文件位于 `<包根>/scripts/dev/` ⇒ 上溯两级（**禁**依赖 `process.cwd()`）。 */
 const PKG_ROOT = path.resolve(path.dirname(SELF), '..', '..');
@@ -113,7 +113,7 @@ function scrubbedEnv() {
   return { env, dropped };
 }
 
-/** 从子进程 stdout 里取最后一条 `[probe-clean-import] readout: {…}` 读数。 */
+/** 从子进程 stdout 里取最后一条 `[check-clean-import] readout: {…}` 读数。 */
 function readoutOf(stdout) {
   const marker = TAG + ' readout: ';
   const lines = String(stdout ?? '').split(/\r?\n/).filter((line) => line.startsWith(marker));
@@ -340,7 +340,7 @@ async function runChild({ jsonOnly }) {
 const argv = process.argv.slice(2);
 if (argv.includes('-h') || argv.includes('--help')) {
   process.stdout.write([
-    '用法: node scripts/dev/probe-clean-import.mjs [--json] [--child]',
+    '用法: node scripts/dev/check-clean-import.mjs [--json] [--child]',
     '  (无参)   父模式：洗环境起干净子进程，人读汇总 + 末行 JSON 读数',
     '  --json   只打末行 JSON 读数',
     '  --child  子模式：本进程即干净环境，真做 import（父派生；人工直调会自检环境）',

@@ -97,7 +97,7 @@ export function buildOwnsTools(cx) {
     return [
         toolSpec({
             name: 'owns_coverage',
-            description: '题二覆盖守卫的唯一写面与报告扫描口。三模式：① 落账（传 requiredCreated，把规格 impacted_files.created[] 机械抽取结果写进 batch.owns 台账并绑定规格 sha256）；② 报告扫描（都不传，用既有台账算 blocking/reportOnly/waived/deadWaiver/staleSource；会落一条 `owns.scan` 事件，非零写入——要真零写入请加 dryRun:true）；③ 清除（clearOwns:true，删 batch.owns 键回到 enabled:false 零感知态，这是唯一停用口）。三种模式**一律**过属主门（非本批属主且无派发绑定 ⇒ GATE_SESSION_UNAUTHORIZED，零写入）。dryRun:true ⇒ 零写入只回报告。互斥：clearOwns 与 requiredCreated 不得同传；requiredCreated:[] 必须带 noRequirementReason。判据：blocking = requiredCreated − waivedCreated − ∪lane.owns（必覆盖）；reportOnly = reportOnlyModified − waivedCreated − ∪lane.owns（只报不拦）；deadWaiver = waivedCreated − (requiredCreated ∪ reportOnlyModified)。engine: 前缀 = 引擎包根相对，裸路径 = 宿主仓相对。',
+            description: '覆盖守卫的唯一写面与报告扫描口。三模式：① 落账（传 requiredCreated，把规格 impacted_files.created[] 写进 batch.owns 台账并绑定规格 sha256）；② 报告扫描（都不传，用既有台账算 blocking/reportOnly/waived/deadWaiver/staleSource；会落一条 `owns.scan` 事件，非零写入——要真零写入请加 dryRun:true）；③ 清除（clearOwns:true，删 batch.owns 键，唯一停用口）。三种模式**一律**过属主门（非本批属主且无派发绑定 ⇒ GATE_SESSION_UNAUTHORIZED，零写入）。dryRun:true ⇒ 零写入只回报告。互斥：clearOwns 与 requiredCreated 不得同传；requiredCreated:[] 必须带 noRequirementReason。判据：blocking = requiredCreated − waivedCreated − ∪lane.owns（必覆盖）；reportOnly = reportOnlyModified − waivedCreated − ∪lane.owns（只报不拦）；deadWaiver = waivedCreated − (requiredCreated ∪ reportOnlyModified)。engine: 前缀 = 引擎包根相对，裸路径 = 宿主仓相对。',
             parameters: {
                 // 写族溯源位（`lib/tools/write-provenance-guard.js` 的 `WRITE_FAMILY` 判据）：
                 //   `suite.js` 里本工具 `write:true` ⇒ 参数面**必须**声明 `sourceRunId`（否则

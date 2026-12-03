@@ -13,7 +13,7 @@
 > ① **本台账口径** = 下表**逐件登记**的脚本：**24 件 / 8,418 行**（行数按 §四 唯一口径逐件复算并求和）。
 > ② **`asset-ratio.mjs` 口径** = `scripts/**` 全部 `.js`/`.mjs`（排除 `_archive`/`out`）：**30 件 / 12,900 行**（本批 `punky-criteria-trim-20261201` 归档后实测；@`e5beb63` 时点为 **31 件 / 13,130 行**）。
 > 差额 **7 件 / 4,712 行** = 未逐件登记的 3 件 test-chain 段脚本（`check-memory-caliber.mjs` 411 · `check-provider-caps.mjs` 349 · `check-skill-frontmatter.mjs` 558）
-> ＋ `dev/` 4 件（`baseline-capture.mjs` 1309 · `baseline-decide.mjs` 627 · `probe-clean-import.mjs` 354 · `test-chain.mjs` 1104）。
+> ＋ `dev/` 4 件（`baseline-capture.mjs` 1309 · `baseline-decide.mjs` 627 · `check-clean-import.mjs` 354 · `test-chain.mjs` 1104）。
 > ⚠ 上述差额为 **@`e5beb63` 时点的历史分析**，勿与现值混算。批 `punky-criteria-trim-20261201` 归档的 `dev/probe-writegate-assembly.mjs`（139 行）**从未登记在本台账**（§1.1–§1.4、§三 均无该行）⇒ **那一次归档不改件数**；件数由 24 降为 **23** 是**本批**（`punky-audit-fix-20261202`）把 `check-vocab-counts.mjs` 移出 §1.2 才发生的（见 §三 `punky-slim-retire-20261201`）。现行全文件口径见 §四 表（30 件 / 12,900 行）。
 > 复算命令：`node scripts/asset-ratio.mjs --json`（口径真源）与
 > `Get-ChildItem scripts -Recurse -File | Where-Object { $_.Extension -in '.js','.mjs' -and $_.FullName -notmatch '\\_archive\\|\\out\\' }`（逐件列）。
@@ -102,7 +102,7 @@
 > **替代判据（不丢证据）**：
 > · 宿主内在场性 / 注册面完整性 / spec 编译性 / 唤醒通路 —— 由**宿主内自检工具** `suite_selfcheck`
 >   （`lib/tools/selfcheck.js`）在真宿主进程内给四类读数 + `exitCode` 契约（0 全 pass / 1 有 fail / 2 有未测量）。
-> · 「裸检出可装载」—— 仍由 `dev/probe-clean-import.mjs` 判（它不依赖任何钩子，前提故意更严）。
+> · 「裸检出可装载」—— 仍由 `dev/check-clean-import.mjs` 判（它不依赖任何钩子，前提故意更严）。
 > · 测试进程内**不存在**宿主面（vendor 链已删、且不引入宿主桩）⇒ 测试面**不能**充当 AC-4/AC-5 的证据；
 >   那两项读数只能在真宿主会话内直调 `suite_selfcheck` 取得。
 

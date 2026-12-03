@@ -275,7 +275,7 @@ export function buildTaskpackTools(cx) {
   return [
     toolSpec({
       name: "taskpack_for",
-      description: "取某 lane 的**完整任务包**（D 档派发专用取件口）。从批次黑板读该 lane 的 role/cmd/契约/产物/检查点，调引擎自派路径的**同一渲染函数** `composeWorkerPrompt` 生成 ⇒ 与 C 档任务包逐字同源。返回 text（可直接作 `spawn_teammate` 的 prompt）与 fields（结构化核对用）。只读、零副作用。⚠ 若该 lane 尚无 `owner`/未派发，仍可取件（用于预演）；lane 不存在则报错。",
+      description: "取某 lane 的**完整任务包**（D 档派发专用取件口）。从批次黑板读该 lane 的 role/cmd/契约/产物/检查点，沿用引擎自派同一渲染函数生成。返回 text（可直接作 `spawn_teammate` 的 prompt）与 fields（结构化核对用）。只读、零副作用。⚠ 若该 lane 尚无 `owner`/未派发，仍可取件（用于预演）；lane 不存在则报错。",
       parameters: {
         "batchId": { "type": "string", "required": true, "description": "批次 ID" },
         "lane": { "type": "string", "required": true, "description": "lane id（须存在于该批 wavePlan）" },
@@ -360,7 +360,7 @@ export function buildRoleGuideTools(cx) { // eslint-disable-line no-unused-vars 
   return [
     toolSpec({
       name: "role_guide",
-      description: "取某个 role 的已渲染三段（职责 / 授权 / 交付要求），供 Leader 自写任务包时取件拼装，不得手抄；渲染色与引擎自派任务包内同一 role 三段逐字一致。role 缺失/非字符串/空串/纯空白或零命中一律报错，不静默返回空串。传 preflight ⇒ 返回值多出 preflight 字段（开工前必做四段，可直接粘进任务包）；不传则返回键集不变。只读、零副作用。",
+      description: "取某个 role 的已渲染三段（职责 / 授权 / 交付要求），供 Leader 自写任务包时取件拼装，不得手抄；与引擎自派同一 role 三段逐字一致。role 缺失/非字符串/空串/纯空白或零命中一律报错，不静默返回空串。传 preflight ⇒ 返回值多出 preflight 字段（开工前必做四段）；不传则返回键集不变。只读、零副作用。",
       parameters: {
         "role": {"type":"string","required":true,"description":"role id（如 coordinator / coder）；不得传对象"},
         "team": {"type":"string","description":"限定团队目录；缺省按既有团队序（software-team 优先，余按字典序）"},

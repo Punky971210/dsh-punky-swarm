@@ -51,7 +51,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //   PF-4b 更进一步：把**真 `lib/**` 整份复制**到夹具，未注入时须 0 处、注入 1 行后须**恰 1 处**判红。
 //   对照组在、真面为 0，两条都成立才允许判 R1/R2 成立。
 //
-// 判据 B 的运行期证据由 `scripts/dev/probe-clean-import.mjs` 给出（PF-5 真跑、PF-6 证它既不恒绿也不恒红、
+// 判据 B 的运行期证据由 `scripts/dev/check-clean-import.mjs` 给出（PF-5 真跑、PF-6 证它既不恒绿也不恒红、
 //   PF-7 证前提不成立时它判 2 而不冒充绿）：
 //   探针自己起**干净子进程**（洗 `PSWARM_*` / `NODE_OPTIONS` / 不带 `--import`），断言
 //   `lib/index.js` + 3 个工具模块 import 成功、且宿主两包在该环境**确实解析不到**（否则 exit 2 = 未测量）。
@@ -73,7 +73,7 @@ const PKG_ROOT = path.resolve(HERE, '..');
 /** 门面：`lib/**` 内**唯一**允许承载宿主包名的文件（R1 的唯一豁免点）。 */
 const FACADE_REL = 'lib/provider-dsh/host-sdk.js';
 /** 探针脚本（判据 B 的运行期证据；已在仓内，本文件只调用它）。 */
-const PROBE_REL = path.join('scripts', 'dev', 'probe-clean-import.mjs');
+const PROBE_REL = path.join('scripts', 'dev', 'check-clean-import.mjs');
 
 /** 宿主包族前缀（判据对象）。 */
 const HOST_SCOPE = '@deepseek-ai/';
@@ -177,7 +177,7 @@ function runProbe(pkgRoot) {
     timeout: 120000,
   });
   const stdout = String(res.stdout ?? '');
-  const marker = '[probe-clean-import] readout: ';
+  const marker = '[check-clean-import] readout: ';
   const line = stdout.split(/\r?\n/).filter((l) => l.startsWith(marker)).pop() ?? '';
   let summary = null;
   try {
