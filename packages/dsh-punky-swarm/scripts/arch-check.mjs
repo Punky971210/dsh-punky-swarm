@@ -78,7 +78,8 @@ export function parseArch(text) {
         if (v) out.allowed.add(v); else out.errors.push('empty allowed entry');
         continue;
       }
-      // `rules.debt`（`arch.yml:143` 起）**仅供人读**：不解析、不参与 `judge()`。
+      // `rules.debt`（`arch.yml` 末尾的 `debt:` 段）**仅供人读**：不解析、不参与 `judge()`。
+      //   锚用「段位置」不用行号：行号随任何一次编辑漂移（原写 `:143` 这个行号，debt 段早已不在那里）。
       //   原此处 `continue` 与 `parseArch` 里那个零消费者的空数组字段一起营造了「debt 已被解析」的假象；
       //   本批把两者一并删除（删后本文件不得复写被删字段名 —— 残留核按子串计数，复写即假红，见 `D-1`）。
     }

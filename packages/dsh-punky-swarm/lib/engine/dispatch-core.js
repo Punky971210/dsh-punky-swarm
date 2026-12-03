@@ -299,6 +299,16 @@ export async function dispatchLaneCore({ ctx, store, root, liveConfig, exec, ses
   trackOneShotRun(workerSessionId, start, (msg) => ctx?.logger?.warn?.('[dsh-punky-swarm] ' + msg));
   const ownerSessionId = ownerSessionIdOfExec(exec);
   const budgetKey = injectBudget?.enabled === false ? { budgetEnabled: false } : {};
+  // 【FU-2 留档 · 2026-12-03 裁决：本字段缺口**有意搁置**，不补】`member.dispatch` 载荷不带 `name`。
+  //   两条依据，均已在当次核实：
+  //     ① 不影响交接：`handoff_submit` / `lane_*` 全按 `lane id` 走，`dispatchIndex` 按 `workerSessionId` 绑，
+  //        成员名只作用于宿主 session 标题与 `list_agents` 展示 —— 无一处在判定链上。
+  //     ② 事件面**可复算**：name 是 `workerNameOf(batchId, lane)` 的纯函数输出
+  //        （`slug(lane)` + `sha256(batchId)` 前 4 hex，见本文件该函数），事件已有 `lane`、批文件给出 `batchId`
+  //        ⇒ 审计要 name 时现算一次即可；落字段只省一次复算，不产生新信息。
+  //   ⇒ 不加字段：加字段 = 事件 schema 扩面 + 存量批读面分叉，成本大于收益。
+  //     触发重评的条件（不是"以后再说"）：name 一旦成为**判定输入**（按名字做归属 / 权限 / 去重判据），
+  //     本注释即失效，那时必须落字段。
   store.appendEvent(sessionId, batchId, EVT_MEMBER_DISPATCH, ownerSessionId
     ? { lane, workerSessionId, ownerSessionId, ...budgetKey }
     : { lane, workerSessionId, ...budgetKey });
