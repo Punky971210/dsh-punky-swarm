@@ -134,6 +134,25 @@ export function hasCorePort(name) {
   return typeof name === 'string' && name.trim() !== '' && REGISTRY.has(name);
 }
 
+/**
+ * **只读枚举**：返回当前已登记的端口键（登记序）。
+ *
+ * 存在理由（`F-9` / 台账 `FU-NEW-1`）：本模块此前只有 5 个导出、`REGISTRY` 是模块私有 `Map`，
+ * 外部**无法**取到键集合 ⇒ 判据只能按源码字形数行（`^//\s*\|\s*\d+\s*\|\s*` 之类），
+ * 排版一变即假红/假绿（见 `docs/criteria-ledger.md` §1.6.1）。补本导出后，判据口径从
+ * 「读源码文本数字形」改为「`import()` 读导出对象断言键集合」（同文件 §1.6.3 选型表第一行）。
+ *
+ * 语义边界（**故意与 `corePort` 相反**）：
+ *   · 不抛 —— 空装配时返回 `[]` 而不是 `PORT_NOT_READY`（判据要能问「现在有哪些」，不是「读某个」）
+ *   · 只读 —— 返回**新数组**（`[...REGISTRY.keys()]`），调用方改它不影响 `REGISTRY`
+ *   · 不改 `Map` 语义 —— 不排序、不去重、保持登记序（顺序本身是装配序的可观察面）
+ *
+ * @returns {string[]} 已登记的端口键（登记序；空装配时为空数组）
+ */
+export function listCorePorts() {
+  return [...REGISTRY.keys()];
+}
+
 
 /** 摘除（幂等：未登记返回 false，不抛）。仅用于「接管」与「卸载」两个有名称的场景。 */
 export function unregisterCorePort(name) {
