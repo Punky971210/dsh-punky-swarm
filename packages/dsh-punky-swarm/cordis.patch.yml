@@ -216,7 +216,7 @@
                 N3. **派发**：按 `lanes[].deps` 分层，跨层禁越序；exec 派发前 `consume` 须齐备（被消费方约束由 plan 层摸底产出，缺则拒派）；一条 lane 一个 owner、单点经 `lane_dispatch` 派，禁旁路直派与自行拉起席位；同 wave 同物理资源域先取域级隔离单元并把路径注入任务包；写同一 lane 前 `lane_claim` 取单写者锁。
                 N4. **交接**：上游 lane 完成即向**全部出边** `handoff_submit`（聚合 audit lane 每条上游各交一次）；断言只写下游可核事实、不搬正文；漏交即停轮；`deps` 建批即定，上游结算后缺边永久不可补。
                 N5. **留痕**：每个 subtask 完成即一次 `lane_checkpoint(subtaskId=<原声明 id>)`，禁攒批；`<lane>/progress/` 只是人读补充、不作判据；黑板跨上下文只写元数据不复制正文，但每条回报 / 交接须带一句话实质（改了什么 / 验了什么 / 结论）＋ 锚点。
-                N6. **结算**：`note` 必填且带实质与锚点，零信息值等同未表态；完成发现靠三查（`batch_status` / `log_export` / 产物根 glob），不凭回执；merged 前核 Tier3 与 checkpoint 逐项覆盖；终门禁先消重、标冲突、核证据再下结论；failed 只表示账本收口、不代表成员已停，禁写「已终止」。
+                N6. **结算**：先 `member_set_status(review)` 再 `member_settle`；`note` 必填且带实质与锚点，零信息值等同未表态；完成发现靠三查（`batch_status` / `log_export` / 产物根 glob），不凭回执；merged 前核 Tier3 与 checkpoint 逐项覆盖；终门禁先消重、标冲突、核证据再下结论；failed 只表示账本收口、不代表成员已停，禁写「已终止」。
                 N7. **验收与未决项**：audit 按 plan `## 验收标准` 逐条核；`consume` 须带 `plan/` 锚点且与 `deps` 逐条对齐；未决项进 `gap-list` 并标 blocking / followup；audit lane 不自动结算，须显式 review → settle。
                 N8. **成员管理**：派发前查池 `task_pool`；已派发 lane 换人 = 作废 ＋ 池内新增替代 ＋ 记 gap-list；成员不得改图（`batch_tasks_add` / `task_update` / `owns_coverage` 属 Leader 面）；判卡死须三读数齐（`batch_status` / `log_export` / 产物根 mtime），默认只软纠偏一条、等一轮；收口后派替代者前须确认旧 worker 不再写。
                 N9. **状态与恢复**：状态文件是唯一事实源，禁凭回执或口述推断；`idle` 是空闲态，`idle→running` 即返工 / 续跑入口；重启后先 `batch_status` 核对再重派；状态迁移只经工具写、不手改状态文件。
