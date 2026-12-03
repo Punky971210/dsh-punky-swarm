@@ -17,7 +17,7 @@
 - `metrics.enabled: false`（`openspec/config.yaml:91`）⇒ 按 skill 门控，本轮**不落** `lens-metric` 与
   `ref-check` 锚；引用核的三态计数改以散文 + 表形式呈现（§4），不冒充机读锚。
 
-`<!-- sdflow:step1-broad-review v1 mode="subagent" -->`
+<!-- sdflow:step1-broad-review v1 mode="subagent" -->
 
 ## §1 Step1 · 自持 scope 审计
 
@@ -63,7 +63,11 @@ TG-28 developer-facing 交付面}`，交脚本做确定性交集：
 hit:[TG-26]｜依据模型判定:[TG-01,TG-15,TG-26,TG-28]
 ```
 
-`<!-- sdflow:hr-tg v1 hit="TG-26" declared="TG-01,TG-15,TG-26,TG-28" evidence="dispatch-core.js 的 appendEvent / dispatchIndex / identityIndex 写入序与 lane_claim 的 O_EXCL 锁、批 phase×member 状态机交叉，属并发与共享可变状态面" -->`
+<!-- sdflow:hr-tg v1 hit="TG-26" declared="TG-01,TG-15,TG-26,TG-28" evidence="dispatch-core.js 的 appendEvent / dispatchIndex / identityIndex 写入序、lane_claim 的 O_EXCL 锁、批 phase×member 状态机交叉 —— 属并发与共享可变状态面" -->
+
+<!-- sdflow:outside-voice v1 host="unknown" runner="none" reason_code="host-unknown" site="code-voice" findings="0" truncated="false" -->
+<!-- sdflow:outside-voice v1 host="unknown" runner="none" reason_code="host-unknown" site="hr-tg" findings="0" truncated="false" -->
+<!-- sdflow:declared-sites v1 declared="code-voice,hr-tg" -->
 
 命中即意味着应有一次跨模型第二意见 —— 本机无该通道，已在 §0 声明降级。
 
@@ -118,7 +122,38 @@ hit:[TG-26]｜依据模型判定:[TG-01,TG-15,TG-26,TG-28]
 
 ## §7 集成验证
 
-（本节读数在收批提交后由全量回归填入。）
+修复完成后在**干净树**（全部改动已提交）跑全量回归：
+
+```
+npm test  →  exit 0，六段全 GREEN
+  1 tests                            exit 0   失败名集 0 / TAP #fail 0 / 登记命中 0 / 新增红 0  (93.7s)
+  2 evidence-guard                   exit 0   GREEN  (105.4s)
+  3 check-memory-caliber             exit 0   GREEN
+  4 check-memory-caliber@--selftest  exit 0   GREEN
+  5 check-skill-frontmatter          exit 0   GREEN
+  6 check-provider-caps              exit 0   GREEN
+READOUT: failNames=[] / newRed=[] / registeredHit=[] / degraded=[] / exitCode=0
+```
+
+提交链：`07a20f8`（被审终点）→ `5aae81c`（批 B 的 `punky-teams` 指针）→ `41adf29`（本报告 §5 的
+Step4 修复 + change 四件套）→ `8c21ab7`（asset-ratio 单点重锚，`MP-15` 收口）。
+
+`MP-15` 的重锚读数（`@41adf29`，与 `scripts/README.md` 表值逐项相等）：`lib/ 200 / 40,524`、
+`test/ 302 / 76,771`、`scripts/ 30 / 12,912`、合计 `332 / 89,683`、比值 **2.213**、生产占比 **31.1%**；
+其中 `277` 个 `.test.js` ＋ `25` 个 helper ＝ `302` 已单独计数核实。
+
+**本报告自身通过机检**（不是自称合规）：
+
+```
+python …/tools/anchor_lint.py --report <本文件> --layer code-review \
+  --trigger-catalog openspec/workflow/trigger-catalog.md --root <仓根>
+→ {"result": "CLEAN"}   exit 0
+```
+
+三轮才清：初版把锚写成行内代码（反引号包裹）⇒ 4 条 `missing-anchor`；去掉反引号后 ⇒ 2 条
+`field="truncated" missing-field`（`outside-voice` 锚必带 `truncated ∈ {true,false}`）⇒ 补
+`truncated="false"` 后 CLEAN。这三次都是**格式**问题，不是内容问题；但如实记下来，因为
+「锚行写错格式 = 机检读不到 = 等于没落锚」正是本批要治的那类假合规。
 
 ## §8 未修项与质量声明
 
