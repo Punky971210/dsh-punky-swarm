@@ -17,7 +17,7 @@
  *   S2  Persona 行长度：`roles/*.md` 的 `## Persona…` 段正文（去空白）≤ 50 字符（CJK 计 1）
  *   S3  公共约束串未重复：`roles/*.md` 内命中 `constitution.md` 的公共约束条目 ⇒ 应为 0
  *   S4  指针句纪律：完整指针句命中 ≤ 0；压缩差异说明 ≤ 2 处
- *   S5  ⭐ 角色数与名单一致：`roles/*.md` 数 = 7 且文件名集合**逐字等于**七个名字
+ *   S5  ⭐ 角色名单一致：`roles/*.md` 文件名集合**逐字等于** `ROLE_NAMES` 列表（集合相等；**不设数量断言**）
  *   S6  ⭐ 宪法独立性：`constitution.md` 内 `software-team` / `check-v3-density` / `coder` / `tester` /
  *                   `reviewer` / `docManager` 命中数**均为 0**
  *   S7  ⭐ 三条裁定句在场 + 禁令词为零：① 三条**逐字**裁定句在场；② `SKILL.md` 内 `renderer` = 0、
@@ -160,8 +160,13 @@ function resolveLayout(root) {
  *     （否则后来者会自然把两栏同向处理：把「必须出现」的三句也一并「最小化」⇒ 直接造假红。）
  */
 
-/** §0.3 七个角色名 —— **逐字名单（按此顺序）**；S5 的比对目标 */
-const ROLE_NAMES = ['coordinator', 'designer', 'producer', 'captioner', 'motion-designer', 'audio-engineer', 'supervisor'];
+/** §0.3 角色名 —— **逐字名单（按 `punky-teams/references/teams/video-team.md` 角色表顺序）**；S5 的比对目标。
+ *
+ *  ⚠ **本表是列表，不是数量断言**（2026-12-04 裁决）：S5 判「集合相等」（missing 空 ∧ extra 空），
+ *  不判 `roleFiles.length === N`。理由：数量断言把易腐的字符数写死在判据里 —— 加一个角色就要改两处
+ *  （名单 + 数字），改漏一处即假红；而集合比对已隐含数量（两边都空集外无差 ⇒ 数目必等）。
+ *  ⇒ 今后**增删角色只改本列表**，不要再在判据里写 `=== <数字>`。 */
+const ROLE_NAMES = ['style-designer', 'coordinator', 'designer', 'producer', 'captioner', 'motion-designer', 'audio-engineer', 'supervisor'];
 
 /* ── 【REQUIRED 栏】权威在**用户裁定面 / 规格原文**，不在本表；本表只核「在场性」 ── */
 /** §0.2 三条用户裁定句（**逐字原文**）；S7-1 的在场判据 ⇒ 被检文件内必须逐字带上、不得改写标点 */
@@ -275,7 +280,10 @@ if (roleFiles === null) {
     : `超限：${over.join('，')}`);
 }
 
-/* ─────────── S5：角色数 = 7 且名单**逐字**一致（硬失败面） ─────────── */
+/* ─────────── S5：角色名单**逐字**一致（集合相等，硬失败面） ───────────
+ * 判据 = `missing 空 ∧ extra 空`（集合相等）。**不判 `roleFiles.length === N`**（2026-12-04 裁决）：
+ * 集合相等已隐含数量，再写死一个数字只会让「加角色」变成要改两处、改漏一处即假红。
+ * ⇒ 增删角色的唯一改动点 = 上方 `ROLE_NAMES` 列表。 */
 {
   const expected = [...ROLE_NAMES].sort();
   if (roleFiles === null) {
@@ -285,9 +293,9 @@ if (roleFiles === null) {
     const actualSorted = [...actual].sort();
     const missing = expected.filter((n) => !actualSorted.includes(n));
     const extra = actualSorted.filter((n) => !expected.includes(n));
-    const ok = roleFiles.length === 7 && missing.length === 0 && extra.length === 0;
+    const ok = missing.length === 0 && extra.length === 0;
     add('S5', ok ? PASS : FAIL,
-      `roles/*.md 数 = ${roleFiles.length}（要求 7）；`
+      `roles/*.md 名单与 ROLE_NAMES 集合比对（本判据不设数量断言）；`
       + `缺失 = ${missing.length ? missing.join(', ') : '（无）'}；`
       + `多余 = ${extra.length ? extra.join(', ') : '（无）'}；`
       + `实测名单 = ${actualSorted.join(', ') || '（无）'}`);
