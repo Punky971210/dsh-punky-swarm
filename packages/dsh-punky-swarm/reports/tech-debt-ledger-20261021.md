@@ -281,3 +281,21 @@
 > **判据（可重跑，本批实测）**：`Select-String reports/tech-debt-ledger-20261021.md -Pattern 'L3-W01'` ⇒ **≥1**；该命中行含 `cmd /c` 或 `git clean` ⇒ **≥1**；本件内**非** `AUDIT-FU-3` 前缀的同形裸号命中 ⇒ **0**。
 > **处置前提**：修的是门自身的识别面（守卫侧「写动作」判定口径，含 `cmd /c` 前缀与 `git clean -f` 两个绕法），属**独立小批**；本批只登记，**不改门**。
 > **不做的事**：① 不把本项并进任何判据精简批；② 不以「批量登记」代替修门（同 §五 的纪律提醒：计划外缺陷须先给「危害 × 概率」再由用户裁决）。
+
+## 十一、批 `punky-handoff-hardening-20261204` 的 followup 与留档（2026-12-04）
+
+> **来源**：本批 `audit/accept.md` 的 gap 清单（7 条，`blocking` = 0），另有 2 条本批产出的操作/留档项。
+> **编号纪律**：一律用 `HH-` 前缀。沿用 §十 的教训 —— 总账内**不复用裸号**（§七 有 `F3..F9`、§八 有 `R-1..R-10`、§十 有 `AUDIT-FU-3`，两份 `engine-known-issues` 又各有分段局部 `FU-*`）。
+> **读数口径（重要）**：本批的绿读数取自提交 **`f8053ac`** 时点 —— 当时 `npm test` 为 **6 段**（含 `check-skill-frontmatter`），读数 `tests 2591 / pass 2586 / fail 0 / skipped 1 / todo 4`、`evidence-guard` GREEN。其后并行会话把段表改为 **5 段**（去 `check-skill-frontmatter`）并删了两个团队夹具用例 ⇒ **不得把上述读数直接搬到当前 HEAD**，需要时按当时段表复跑。
+
+| 编号 | 内容 | 状态 / 复跑判据 |
+| --- | --- | --- |
+| `HH-FU-1` | 本批通过条件：提交后 `git status --porcelain lib/` 为空 ⇒ `npm test` 的 `fail=0`（销 `AC-X-4` 的 RESIDUAL-RED） | **已闭合**（`f8053ac` 后实测 `fail 0`、`evidence-guard` GREEN）。复跑：`git status --porcelain lib/` ⇒ 无输出，再跑 `npm test` |
+| `HH-FU-2` | 审计窗口内 HEAD 由 `f437060` 位移到 `1077ded`（并发 `skills/video-team/**` 提交）；已核零影响 | 环境事实，不闭合。复跑：`git diff --name-only 70b12b6..HEAD -- lib test baselines` ⇒ 无输出 |
+| `HH-FU-3` | 本批 `plan/spec.md` 首部记的基线 HEAD `70b12b6` 已过期（后续提交推进了 HEAD） | 文档陈旧；下次触碰该文件时改成「HEAD 由命令现取」的写法，不写死 |
+| `HH-FU-4` | spec 的判据公式 `pass + skipped === tests` **恒不成立**（实测 `2586+1 ≠ 2591`，差额 = `todo:4`） | 公式缺陷（本批 AC-X-4 的判据已按实测三拆处理）。修法：改成 `pass + fail + skipped + cancelled + todo === tests` |
+| `HH-FU-5` | `GATE_HANDOFF_ASSERTION_UNVERIFIABLE` 的 `reason` 比既有四档多一档 `claim-missing`，未在码表注释里单列 | 文档面；下次触碰 `handoff-assert-guard.js` 的 `REASON` 时补一行 |
+| `HH-FU-6` | `audit/gap-list.*` 同时是「验收 corpus」与「gap 容器」⇒ `AC-D-4` 的端到端判据有隐含前提（两批夹具必须无 blocking 条目以外的差异） | 语义已明（audit 报告已记）；若将来给 gap-list 加门禁，须先拆这两个用途 |
+| `HH-FU-7` | 对象断言（`{claim, verify}`）在真实工具面需**宿主重新注册工具**（新会话）才生效；当前证据为 engine-scope（单测端到端，真源保留对象） | 部署顺序约束。判据：新会话里 `handoff_submit` 传对象断言 ⇒ 不再报 `assertions[0] must be a string` |
+| `HH-B-1` | 批级交接拓扑视图（一次看全批 from→to / submitted|pending / 产物在场 / 断言条数） | **用户裁决 2026-12-04：「交接视图的功能增量有限，先留档再议」** ⇒ 不排期。原评估见 `D:\蟛蜞小记\评估_任务状态机与交接管道_20261204.md` §4-B |
+| `HH-OPS-1` | **`acceptance-cover:` 接住行必须行首、一条一行**。同行用 `·` 分隔必被 `GATE_ACCEPTANCE_UNCOVERED` 拒（本批 Leader 连拒两次才改对） | 按用户裁决**只登台账、不改纪律面**（`discipline.md §0k` 未动）。复跑：结算 note 里 `acceptance-cover: <subtaskId> -> …` 逐条成行 ⇒ 门通过 |
