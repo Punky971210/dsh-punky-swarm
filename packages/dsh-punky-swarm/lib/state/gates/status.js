@@ -107,6 +107,16 @@ export function buildStatus(cx) {
             completeSemantics: 'Q-7：complete = 执行完成且通过验收 ⇒ 仅 pass / skip 可 complete；fail / conflict 恒拒且带 escapeRoute{phase:"aborted"}（D-8 终态可退出）',
         };
     }
+    /**
+     * gap-list 读数的**取值点**（只展示、不参与任何判定；与 `vocabulary` 展示位同形）。
+     *   ⚠ **禁**写进上方 `const {...} = cx` 构建期解构：`buildStatus`（`gates.js:389`）早于
+     *   `buildAcceptanceCoverage`（`:400`）⇒ 解构会拿到 `undefined`（spec 裁定 R-3 / 约束 C-8）。
+     *   本函数只在**工具执行期**被调，此时 `assembleGates` 已把 `cx.gapViewOf` 并入。
+     *   槽位缺失（MCP 直连 / 局部构造）时回 `null` —— 与 `subtasksDeclared: null` 同一「读数不冒充」口径。
+     */
+    function gapViewForBatch(sessionId, batchId) {
+        return (typeof cx.gapViewOf === 'function') ? cx.gapViewOf(sessionId, batchId) : null;
+    }
     function gateStatus(sessionId, batchId, lane) {
         const batch = readBatch(sessionId, batchId);
         if (!batch) {
@@ -115,9 +125,11 @@ export function buildStatus(cx) {
             }
             throw new Error('batch not found: ' + batchId);
         }
-        return gateStatusOfLane(sessionId, batchId, batch, lane);
+        return gateStatusOfLane(sessionId, batchId, batch, lane, gapViewForBatch(sessionId, batchId));
     }
-    function gateStatusOfLane(sessionId, batchId, batch, lane) {
+    function gateStatusOfLane(sessionId, batchId, batch, lane, gapView) {
+        // 缺省（外部直调本函数）⇒ 自行取一次；批级入口（`gateStatusOfBatch`）显式透传 ⇒ 一次批投影只读一次（RK-8）
+        const gap = gapView === undefined ? gapViewForBatch(sessionId, batchId) : gapView;
         const t = taskOf(batch, lane);
         if (!t) {
             return {
@@ -127,6 +139,7 @@ export function buildStatus(cx) {
                 subtasksDeclared: null, subtasksCovered: null,
                 gateStrength: gateStrengthOf(batch),
                 vocabulary: vocabularyViewOf(vocabOpts),
+                gapList: gap,
             };
         }
         const missing = (field) => {
@@ -165,6 +178,7 @@ export function buildStatus(cx) {
             subtasksDeclared: counts.declared, subtasksCovered: counts.covered,
             gateStrength: gateStrengthOf(batch),
             vocabulary: vocabularyViewOf(vocabOpts),
+            gapList: gap,
         };
     }
     function gateStatusOfBatch(sessionId, batchId) {
@@ -175,8 +189,10 @@ export function buildStatus(cx) {
             throw new Error('batch not found: ' + batchId);
         }
         const view = {};
+        // 一次批投影只取一次 gap-list 读数，逐 lane 透传（禁逐 lane 重读：读放大，spec RK-8）
+        const gap = gapViewForBatch(sessionId, batchId);
         for (const lane of Object.keys(batch.lanes ?? {}))
-            view[lane] = gateStatusOfLane(sessionId, batchId, batch, lane);
+            view[lane] = gateStatusOfLane(sessionId, batchId, batch, lane, gap);
         return view;
     }
     function gateStatusMapOfBatch(sessionId, batchId) {

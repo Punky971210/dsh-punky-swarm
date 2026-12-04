@@ -22,6 +22,8 @@ import { assertModeActive, assertMemberActionTierC, readLiveConfig, lockPath, ow
 import { assertNotSentinelSessionArg, authorizeBatchWrite } from '../state/session-authority.js';
 import { dispatchBindingDecision } from '../verify/binding.js';
 import * as lock from '../lock.js';
+import * as EVT from '../state/event-types.js';
+import { lockHolderDigestOf, laneLockClaimPayload, laneLockReleasePayload } from '../state/store/events.js';
 import { TERMINAL_MEMBER_STATES, SETTABLE_MEMBER_STATES } from '../schema.js';
 import {
   dispatchLaneCore,
@@ -56,6 +58,16 @@ export function buildLaneTools(cx) {
           const reason = (typeof r.reason === 'string' && r.reason) ? r.reason : 'lane locked';
           return { ok: false, conflict: true, reason };
         }
+        // 锁事件**旁挂**（方案 C · C-3/C-4）：修前 `lane_claim` 成功分支一个事件都不落 ⇒
+        //   「谁在什么时候占了哪把锁」在事件日志里查不出来。append 失败**不得**让认领失败、
+        //   也不得改返回体（`{ok:true, token}` 键集从 `assertModeActive` 起就冻结）。
+        //   载荷只给 holder 摘要（sha256 前 12 位），**禁 token 明文**。
+        try {
+          store.appendEvent(sessionId, args.batchId, EVT.EVT_LANE_LOCK_CLAIM, laneLockClaimPayload({
+            lane: args.lane, batchId: args.batchId,
+            force: args.force === true, waitMs: args.waitMs ?? 0, holder: lockHolderDigestOf(r.token),
+          }));
+        } catch { /* 旁挂：事件失败不阻塞取锁主路径 */ }
         return { ok: true, token: r.token };
       },
     }),
@@ -72,7 +84,17 @@ export function buildLaneTools(cx) {
         assertNotSentinelSessionArg(args, 'lane_release');                        // D-03/RQ-5
         const sessionId = sessionOf(args, exec, resolveBatchSession);
         authorizeBatchWrite({ store, sessionId, batchId: args.batchId, exec, where: 'lane_release' }); // D-01
-        return lock.release(lockPath(root, sessionId, args.batchId, args.lane), args.token);
+        const r = lock.release(lockPath(root, sessionId, args.batchId, args.lane), args.token);
+        // 释放成功才落事件（失败分支的拒态与返回体**逐字不变**；`lib/lock.js` 零改动）。
+        // 旁挂口径同 `lane_claim`：append 失败不改返回体、不让释放失败。
+        if (r && r.ok === true) {
+          try {
+            store.appendEvent(sessionId, args.batchId, EVT.EVT_LANE_LOCK_RELEASE, laneLockReleasePayload({
+              lane: args.lane, batchId: args.batchId, holder: lockHolderDigestOf(args.token),
+            }));
+          } catch { /* 旁挂：事件失败不阻塞释放主路径 */ }
+        }
+        return r;
       },
     }),
     toolSpec({

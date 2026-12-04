@@ -112,6 +112,21 @@ export const EVT_GATE_TARGET_PASSED = 'gate.target.passed';
 export const EVT_LANE_HANDOFF = 'lane.handoff';
 export const EVT_LANE_HANDOFF_GAP = 'lane.handoff.gap';
 
+// ── 锁事件（批 `punky-handoff-hardening-20261204` · 方案 C）─────────────────────────────────────
+// 为什么需要它们（问题 P-2）：`lane_claim` / `lane_release` 与 `handoff_submit` 原先**一个事件都不落**，
+//   于是「交接顺手占了别人的锁」在事件日志里查不出来，只能靠产物根 `.locks/` 的文件在场与否反推，
+//   且与 TTL 回收混在一起不可分辨。
+// 命名沿用 `<域>.<动作>` 形态（与 `asset.claimed` / `worktree.created` 同族）。
+// 载荷纪律（**唯一载荷形态**在 `state/store/events.js` 的三个 builder 里）：
+//   · 只给 `holder` = `sha256(token)` 前 12 位**不可逆摘要**；**禁落 token 明文** ——
+//     事件日志是长期留痕面，明文 token 等于把释放凭据写进日志。token 只落交接真源 `contract.lockBorrow`。
+//   · 事件 append 一律**旁挂**：失败不得使 lane_claim / lane_release / handoff_submit 失败或改返回体。
+// 发射位：claim ← `tools/member-tools.js#lane_claim` 成功分支；release ← 同文件 `lane_release`；
+//   handoff-borrow ← `tools/handoff-tools.js#handoff_submit` 的 `borrowToLock:true` 成功分支。
+export const EVT_LANE_LOCK_CLAIM = 'lane.lock.claim';
+export const EVT_LANE_LOCK_RELEASE = 'lane.lock.release';
+export const EVT_LANE_LOCK_BORROW = 'lane.lock.handoff-borrow';
+
 export const EVT_SWARM_REPORT = 'swarm.report';
 export const EVT_SWARM_CC = 'swarm.cc';
 export const EVT_LANE_BINDING_GAP = 'lane.binding_gap';

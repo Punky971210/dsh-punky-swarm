@@ -21,6 +21,7 @@ import * as schema from '../../schema.js';
 import { laneHandoffGapPayload } from './events.js';
 import { workerLanesOf } from '../dispatch-events.js';
 import { isBatchOwner } from '../session-authority.js';
+import { assertionEntryOf } from '../assertion-entry.js';
 
 /** 交接记录的**唯一形态**（建批播种 / 计划变更补种 / 收件补边三处写点共用）。
  *  基础 9 键固定；收件通道只多 `source` / `acceptedBy` 两个显式可选键。 */
@@ -120,7 +121,12 @@ export function buildHandoffRecord(cx) {
     const rec = list.find((r) => r && r.from === from) ?? null;
     if (!rec) return fail(['交接入边 ' + from + '->' + to + ' 不在建批期声明中（下游 deps 未含该上游）'], ['edge:' + from + '->' + to]);
     const arts = Array.isArray(artifacts) ? artifacts.filter((p) => typeof p === 'string' && p.trim().length > 0) : [];
-    const asrt = Array.isArray(assertions) ? assertions.filter((a) => typeof a === 'string' && a.trim().length > 0) : [];
+    // 三处过滤点之一（另外两处：`tools/handoff-tools.js` 的入参过滤、`state/gates/helpers.js` 的结算侧判定）。
+    // 形态判定**只经** `state/assertion-entry.js`：`{claim, verify}` 对象必须一并放行，
+    // 否则此处会把对象滤空 ⇒ 下一行抛「contract.assertions 必填」⇒ 结构化断言实现完即不可用。
+    const asrt = Array.isArray(assertions)
+      ? assertions.filter((a) => (typeof a === 'string' ? a.trim().length > 0 : assertionEntryOf(a) !== null))
+      : [];
     const problems = [];
     const missing = [];
     if (arts.length === 0) { problems.push('artifacts 必填（至少一件上游交付产物）'); missing.push('artifacts'); }

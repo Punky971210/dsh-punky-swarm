@@ -93,6 +93,8 @@ function makeHarness({ config = {} } = {}) {
 
 const batchFileOf = (root, batchId) => path.join(root, 'sessions', SESSION, 'batches', batchId + '.json');
 const eventsOf = (store, batchId) => (store.readBatch(SESSION, batchId)?.events ?? []);
+/** 锁事件面（批 `punky-handoff-hardening-20261204`）：三类锁事件共用 `lane.lock.` 前缀 ⇒ 单点筛。 */
+const lockEventsOf = (h, batchId) => eventsOf(h.store, batchId).filter((e) => String(e.type ?? '').startsWith('lane.lock.'));
 
 /** 建批 + 武装（推进链/门禁的武装前提 = 相位 running）。 */
 async function mkBatch(h, batchId, { smoke } = {}) {
@@ -298,9 +300,12 @@ test('P1-H4 handoff_view：列出上游产物与断言，**路径可读**；未�
   } finally { fs.rmSync(h.root, { recursive: true, force: true }); fs.rmSync(h.teamsRoot, { recursive: true, force: true }); }
 });
 
-// ── H5：写权转移（交接提交 ⇒ from 释放 / to 获取；与 lane_claim 配对）──────────
+// ── H5：写权转移（批 `punky-handoff-hardening-20261204` · 方案 C：缺省**不占**下游锁）──────
+//   修前口径：交接提交**无条件** acquire 下游锁 ⇒ 交接顺手占掉别人的锁，且 token 丢弃、事件面零留痕。
+//   现口径：缺省只探测 + 回 hint（`toAcquire:'not-taken'`）；要借锁须显式 `borrowToLock:true`。
+//   本用例是 AC-C-1 的**对照面**：缺省读 `'not-taken'` 且下游仍可认领；显式读 `'borrowed'` 且下游被占。
 
-test('P1-H5 写权转移：交接提交后 to lane 可被本会话认领（from 的持有面回显在 lockTransfer）', async () => {
+test('P1-H5 交接提交缺省**不占**下游锁（回 hint，下游仍可认领）；显式 borrowToLock:true 才借锁', async () => {
   const h = makeHarness();
   try {
     await mkBatch(h, 'h5');
@@ -308,11 +313,30 @@ test('P1-H5 写权转移：交接提交后 to lane 可被本会话认领（from 
     const sub = await h.byName.handoff_submit.execute({ batchId: 'h5', from: 'p1', to: 'e1', artifacts: ['exec/e1.md'], assertions: ['ok'] }, SESS);
     assert.equal(sub.ok, true, JSON.stringify(sub));
     assert.equal(typeof sub.lockTransfer, 'object', '须回显写权转移面（与既有 lane_claim 配对耦合，不另造锁）');
-    assert.equal(sub.lockTransfer.toAcquire, 'acquired', '交接成立 ⇒ 下游 lane 写权可取：' + JSON.stringify(sub.lockTransfer));
-    // 与既有 lane_claim 配对：下游此时确已被本会话持有（再认领即冲突，证明「已获取」为事实）
-    const again = await h.byName.lane_claim.execute({ batchId: 'h5', lane: 'e1' }, SESS);
-    assert.equal(again.ok, false, '下游写权已由交接取得 ⇒ 再次认领冲突（证 not 空转）');
-    assert.equal(again.conflict, true);
+    assert.equal(sub.lockTransfer.toAcquire, 'not-taken',
+      '缺省**不取**下游锁（方案 C 分支①）：' + JSON.stringify(sub.lockTransfer));
+    assert.equal(typeof sub.lockTransfer.hint === 'string' && sub.lockTransfer.hint.length > 0, true,
+      '缺省分支必须回 hint（说明「要借锁请显式传 borrowToLock:true」），否则「显式」这一语义落空');
+    assert.equal(lockEventsOf(h, 'h5').length, 0, '缺省分支 ⇒ 零锁事件（不占锁就不该有借锁留痕）');
+    // 缺省不占 ⇒ 下游 lane 仍可由本会话正常认领（证明「不取」是事实，不是空转说法）
+    const claim = await h.byName.lane_claim.execute({ batchId: 'h5', lane: 'e1' }, SESS);
+    assert.equal(claim.ok, true, '缺省不占锁 ⇒ 下游写权仍可取：' + JSON.stringify(claim));
+
+    // ── 显式借锁：分支② ──────────────────────────────────────────────────────
+    await mkBatch(h, 'h5b');
+    seedArtifact(h, 'h5b', 'exec/e1.md');
+    const borrowed = await h.byName.handoff_submit.execute({
+      batchId: 'h5b', from: 'p1', to: 'e1', artifacts: ['exec/e1.md'], assertions: ['ok'], borrowToLock: true,
+    }, SESS);
+    assert.equal(borrowed.lockTransfer.toAcquire, 'borrowed', '显式借锁 ⇒ borrowed：' + JSON.stringify(borrowed.lockTransfer));
+    assert.equal(typeof borrowed.lockTransfer.lockBorrow?.token === 'string' && borrowed.lockTransfer.lockBorrow.token.length > 0, true,
+      '借锁成功须回显 token（释放凭据在调用方手里）');
+    // 借到了 ⇒ 再一次认领必冲突（证明「占锁」为事实，与分支①的 not-taken 形成对照）
+    const conflict = await h.byName.lane_claim.execute({ batchId: 'h5b', lane: 'e1' }, SESS);
+    assert.equal(conflict.ok, false, '显式借锁 ⇒ 下游已被占，再次认领冲突');
+    assert.equal(conflict.conflict, true);
+    assert.equal(lockEventsOf(h, 'h5b').some((e) => e.type === EVT.EVT_LANE_LOCK_BORROW), true,
+      '借锁须落 lane.lock.handoff-borrow：' + JSON.stringify(lockEventsOf(h, 'h5b').map((e) => e.type)));
   } finally { fs.rmSync(h.root, { recursive: true, force: true }); fs.rmSync(h.teamsRoot, { recursive: true, force: true }); }
 });
 
@@ -460,5 +484,110 @@ test('P1-H8d output.schema 一致性：handoff_view **ready 态**返回值满足
     const schema = h.byName.handoff_view.output?.schema;
     assert.deepEqual(schemaViolations(out, schema), [], 'ready 态返回值必须满足自身 output.schema');
     assert.equal(out.ready, true, '前置：本态应为 ready');
+  } finally { fs.rmSync(h.root, { recursive: true, force: true }); fs.rmSync(h.teamsRoot, { recursive: true, force: true }); }
+});
+
+// ═════════════════════════════════════════════════════════════════════════════
+// H9 锁事件可见性（批 `punky-handoff-hardening-20261204` · 方案 C · AC-C-3 / AC-C-4）
+//   修前：`lane_claim` / `lane_release` / `handoff_submit` 三处**一个锁事件都不落** ⇒
+//   「谁在何时占了哪把锁」只能靠产物根 `.locks/` 的文件在场反推（且与 TTL 回收不可分辨）。
+//   现口径：三类事件具名常量 + 三发射位；载荷只给 `holder` 摘要（sha256 前 12 位），**禁 token 明文**；
+//   事件 append 一律**旁挂**（失败不改主返回体、不让工具失败）。
+// ═════════════════════════════════════════════════════════════════════════════
+
+test('P1-H9a lane_claim 成功 ⇒ 落一条 lane.lock.claim，载荷含 lane/batchId/holder，且无 token 明文', async () => {
+  const h = makeHarness();
+  try {
+    await mkBatch(h, 'h9a');
+    const claim = await h.byName.lane_claim.execute({ batchId: 'h9a', lane: 'p1' }, SESS);
+    assert.equal(claim.ok, true, '前置：认领须成功');
+    const evs = lockEventsOf(h, 'h9a').filter((e) => e.type === EVT.EVT_LANE_LOCK_CLAIM);
+    assert.equal(evs.length, 1, '认领成功须落恰一条 claim 事件：' + JSON.stringify(lockEventsOf(h, 'h9a').map((e) => e.type)));
+    const ev = evs[0];
+    assert.equal(ev.lane, 'p1', 'AC-C-3：载荷须含 lane');
+    assert.equal(ev.batchId, 'h9a', '载荷须含 batchId');
+    assert.equal(typeof ev.holder === 'string' && ev.holder.length > 0, true, '载荷须含 holder 摘要');
+    assert.equal(ev.force, false, '载荷须含 force（本次非接管）');
+    assert.equal(ev.waitMs, 0, '载荷须含 waitMs');
+    // 负向对照：token 明文进事件 ⇒ 该断言红（事件日志是长期留痕面，明文 token 等于把释放凭据写进日志）
+    assert.equal(JSON.stringify(eventsOf(h.store, 'h9a')).includes(claim.token), false,
+      'token 明文不得出现在任何事件载荷里');
+  } finally { fs.rmSync(h.root, { recursive: true, force: true }); fs.rmSync(h.teamsRoot, { recursive: true, force: true }); }
+});
+
+test('P1-H9b lane_release 成功 ⇒ 落一条 lane.lock.release，holder 与 claim 一致', async () => {
+  const h = makeHarness();
+  try {
+    await mkBatch(h, 'h9b');
+    const claim = await h.byName.lane_claim.execute({ batchId: 'h9b', lane: 'p1' }, SESS);
+    const rel = await h.byName.lane_release.execute({ batchId: 'h9b', lane: 'p1', token: claim.token }, SESS);
+    assert.equal(rel.ok, true, '前置：释放须成功');
+    assert.deepEqual(Object.keys(rel).sort(), ['ok'], 'AC-C-5：lane_release 返回体键集不变');
+    const evs = lockEventsOf(h, 'h9b').filter((e) => e.type === EVT.EVT_LANE_LOCK_RELEASE);
+    assert.equal(evs.length, 1, '释放成功须落恰一条 release 事件');
+    assert.equal(evs[0].lane, 'p1');
+    assert.equal(evs[0].holder, lockEventsOf(h, 'h9b').find((e) => e.type === EVT.EVT_LANE_LOCK_CLAIM)?.holder,
+      '同一把锁的 claim / release 两条事件须靠 holder 摘要对得上（这正是摘要存在的目的）');
+  } finally { fs.rmSync(h.root, { recursive: true, force: true }); fs.rmSync(h.teamsRoot, { recursive: true, force: true }); }
+});
+
+test('P1-H9c 显式借锁 ⇒ 落 lane.lock.handoff-borrow，载荷含 lane/from/to/holder；contract.lockBorrow.token = acquire 返回 token', async () => {
+  const h = makeHarness();
+  try {
+    await mkBatch(h, 'h9c');
+    seedArtifact(h, 'h9c', 'exec/e1.md');
+    const sub = await h.byName.handoff_submit.execute({
+      batchId: 'h9c', from: 'p1', to: 'e1', artifacts: ['exec/e1.md'], assertions: ['ok'], borrowToLock: true,
+    }, SESS);
+    assert.equal(sub.lockTransfer.toAcquire, 'borrowed', JSON.stringify(sub.lockTransfer));
+    const evs = lockEventsOf(h, 'h9c').filter((e) => e.type === EVT.EVT_LANE_LOCK_BORROW);
+    assert.equal(evs.length, 1, '借锁成功须落恰一条 handoff-borrow 事件');
+    assert.equal(evs[0].from, 'p1');
+    assert.equal(evs[0].to, 'e1');
+    assert.equal(evs[0].lane, 'e1', 'AC-C-3：载荷须含 lane（= 下游 lane，便于三类锁事件同一维度聚合）');
+    assert.equal(typeof evs[0].holder === 'string' && evs[0].holder.length > 0, true);
+    // 交接真源：contract.lockBorrow 的 token 与 acquire 返回值逐字相同（AC-C-2）
+    const rec = h.store.readBatch(SESSION, 'h9c').handoffs.e1.find((r) => r.from === 'p1');
+    assert.equal(rec.contract.lockBorrow.token, sub.lockTransfer.lockBorrow.token, '真源 token 须与回显 token 一致');
+    assert.equal(typeof rec.contract.lockBorrow.ts === 'string' && rec.contract.lockBorrow.ts.length > 0, true, '须带 ISO 时间');
+    assert.equal(JSON.stringify(eventsOf(h.store, 'h9c')).includes(rec.contract.lockBorrow.token), false,
+      'RK-3：token 明文不得出现在事件载荷里（只给 holder 摘要）');
+  } finally { fs.rmSync(h.root, { recursive: true, force: true }); fs.rmSync(h.teamsRoot, { recursive: true, force: true }); }
+});
+
+test('P1-H9d 事件旁挂：appendEvent 抛错 ⇒ 三工具仍回各自成功形态，返回体键集逐字不变', async () => {
+  const h = makeHarness();
+  try {
+    // 对照组：未注入故障时的一次认领 / 释放 / 借锁提交
+    await mkBatch(h, 'h9d-ctl');
+    seedArtifact(h, 'h9d-ctl', 'exec/e1.md');
+    const ctlClaim = await h.byName.lane_claim.execute({ batchId: 'h9d-ctl', lane: 'p1' }, SESS);
+    const ctlSub = await h.byName.handoff_submit.execute({
+      batchId: 'h9d-ctl', from: 'p1', to: 'e1', artifacts: ['exec/e1.md'], assertions: ['ok'], borrowToLock: true,
+    }, SESS);
+
+    // 故障注入：事件 append 一律抛错（AC-C-4 的夹具形态）
+    const realAppend = h.store.appendEvent;
+    h.store.appendEvent = () => { throw new Error('fixture: append boom'); };
+    try {
+      await mkBatch(h, 'h9d-a');
+      seedArtifact(h, 'h9d-a', 'exec/e1.md');
+      const claim = await h.byName.lane_claim.execute({ batchId: 'h9d-a', lane: 'p1' }, SESS);
+      assert.equal(claim.ok, true, 'AC-C-4：事件失败不得让 lane_claim 失败：' + JSON.stringify(claim));
+      assert.deepEqual(Object.keys(claim).sort(), Object.keys(ctlClaim).sort(),
+        'lane_claim 返回体键集须不变（实得 ' + JSON.stringify(Object.keys(claim)) + '）');
+      const rel = await h.byName.lane_release.execute({ batchId: 'h9d-a', lane: 'p1', token: claim.token }, SESS);
+      assert.equal(rel.ok, true, 'AC-C-4：事件失败不得让 lane_release 失败');
+      assert.deepEqual(Object.keys(rel).sort(), ['ok'], 'lane_release 返回体键集须不变');
+      const sub = await h.byName.handoff_submit.execute({
+        batchId: 'h9d-a', from: 'p1', to: 'e1', artifacts: ['exec/e1.md'], assertions: ['ok'], borrowToLock: true,
+      }, SESS);
+      assert.equal(sub.ok, true, 'AC-C-4：事件失败不得让 handoff_submit 失败');
+      assert.equal(sub.lockTransfer.toAcquire, 'borrowed', '借锁本身仍成功（只是没留事件）');
+      assert.deepEqual(Object.keys(sub).sort(), Object.keys(ctlSub).sort(),
+        'handoff_submit 返回体键集须不变（实得 ' + JSON.stringify(Object.keys(sub)) + '）');
+    } finally {
+      h.store.appendEvent = realAppend;
+    }
   } finally { fs.rmSync(h.root, { recursive: true, force: true }); fs.rmSync(h.teamsRoot, { recursive: true, force: true }); }
 });

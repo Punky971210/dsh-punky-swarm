@@ -29,13 +29,17 @@ import { readCapability } from '../assembly/schema.js';
 import { applyInjectionBudget } from '../comms/inject-budget.js';
 import { laneHandoffGapPayload } from '../state/store.js';
 import { assertionVerdictOf, HANDOFF_ASSERTION_WARN_CODE } from './handoff-assert-guard.js';
+import { assertionEntryOf, assertionTextOf } from '../state/assertion-entry.js';
+import { lockHolderDigestOf, laneLockBorrowPayload } from '../state/store/events.js';
 import { HANDOFF_ASSERTION_STRICT_SINCE } from '../state/constants.js';
 
 function budgetAssertionsOf(assertions, thresholds) {
   const omissions = [];
   if (!Array.isArray(assertions) || assertions.length === 0) return { assertions, omissions };
+  // 归一**先于**预算：`comms/inject-budget.js:104` 对非字符串**原样返回**（不报错、不截断）⇒
+  // 直接把 `{claim, verify}` 交进去会让预算路径静默失效（omissions 恒 0，是「看起来没事」的假绿）。
   const perItem = assertions.map((a) => {
-    const r = applyInjectionBudget(a, { surface: 'handoff.assertion', thresholds, kind: 'perItem' });
+    const r = applyInjectionBudget(assertionTextOf(a), { surface: 'handoff.assertion', thresholds, kind: 'perItem' });
     omissions.push(...r.omissions);
     return r.text;
   });
@@ -122,14 +126,40 @@ function assertionGuardRejectionOf({ store, sessionId, batchId, batch, to, asser
     + '正文请落产物文件后以路径引用（读侧 handoff_view 的预算降级不能替代本契约）。');
 }
 
+/**
+ * 把显式借来的下游锁写进**交接真源** `batch.handoffs[to][*].contract.lockBorrow`（方案 C 的 C-2）。
+ *
+ * 为什么单独一次 commit 而不是并进 `recordHandoff`：借锁发生在交接真源已落盘**之后**（方案 C 的分支结构），
+ *   且「锁拿不到」不得反向把已成功的交接报成失败。并进去会逼出一个「先借锁后写盘」的倒序，失败时还得回滚锁。
+ * 为什么这次 commit 不会被写前守卫拒：`state/store.js#assertHandoffsIntegrity` 的签名只覆盖
+ *   「`to\0from\0status`」三元组（`:394-407`），`contract.lockBorrow` 不在签名内 ⇒ 不需要额外的
+ *   `lane.handoff` 留痕（那会让「借锁」看起来像第二次交接）。本函数只改 `contract`，不动 `status`。
+ *
+ * @throws {Error} 批不在场 / 该入边记录不在场（调用方按旁挂处理，不阻塞主返回体）
+ */
+function writeLockBorrowIntoHandoffRecord(store, sessionId, batchId, from, to, lockBorrow) {
+  const batch = store.readBatch(sessionId, batchId);
+  if (!batch) throw new Error('batch not found: ' + batchId);
+  const map = (batch.handoffs && typeof batch.handoffs === 'object' && !Array.isArray(batch.handoffs)) ? batch.handoffs : null;
+  const list = map && Array.isArray(map[to]) ? map[to] : null;
+  const rec = list ? (list.find((r) => r && r.from === from) ?? null) : null;
+  if (!rec) throw new Error('handoff record not found: ' + from + '->' + to);
+  const contract = (rec.contract && typeof rec.contract === 'object' && !Array.isArray(rec.contract))
+    ? rec.contract
+    : { consumedFrom: from, assertions: [] };
+  rec.contract = { ...contract, lockBorrow };
+  batch.updatedAt = new Date().toISOString();
+  store.commitBatch(sessionId, batchId, batch);
+}
+
 export function buildHandoffTools(cx) {
   const { ctx, store, root, deps = {} } = cx;
   const { resolveBatchSession } = deps;
   return [
     toolSpec({
           name: "handoff_submit",
-      description: "交接门：提交上游→下游交接（原子写 batch.handoffs + 事件 lane.handoff），是 DAG 下游开工的硬前提。入参 from（上游 lane）/to（下游 lane，须有建批期 deps 声明）/artifacts（相对批次产物根，逐个须在场，缺则拒并回显缺口）/assertions（非空）。提交成功即写入交接真源；from 侧锁**保持 held-by-token**（本工具不代持、不释放 —— 须持 token 经 lane_release 释放）；to 侧仅在无锁时尝试获取（不可用只落 hint，不阻塞交接）。同一入边已 submitted 时重交须显式 overwrite:true，否则拒 GATE_HANDOFF_OVERWRITE_UNDECLARED。失败必带 GATE_* 码（码表见 references/discipline.md），缺口同时落 lane.handoff.gap。断言只写下游可核事实、不搬正文；疑似正文（代码围栏 / 多行 / 超 perItemBytes 额度）新批拒 GATE_HANDOFF_ASSERTION_TOO_LONG 或 GATE_HANDOFF_ASSERTION_EMBEDDED_BODY，存量批只落 WARN_HANDOFF_ASSERTION_SUSPECT 告警。",
-      parameters: {sourceRunId:{"type":"string","description":"来源 run（缺省取 agent.session.id），缺失即拒"},"batchId":{"type":"string","required":true,"description":"批次 ID"},"from":{"type":"string","required":true,"description":"上游 lane id（该批内）"},"to":{"type":"string","required":true,"description":"下游 lane id（须有建批期 deps 声明）"},"artifacts":{"type":"array","required":true,"items":{"type":"string"},"description":"交付产物路径（相对批次产物根；逐个须在场）"},"assertions":{"type":"array","required":true,"items":{"type":"string"},"description":"下游可核断言（非空）"},"overwrite":{"type":"boolean","description":"该入边已 submitted 时重交须显式 true，否则拒 GATE_HANDOFF_OVERWRITE_UNDECLARED（缺省 false 即旧调用零破坏）"},"officialTaskId":{"type":"string","description":"官方任务板 task id（未启用：仅自填回填位，引擎不写不校验）"},"session":{"type":"string","description":"批次归属会话（缺省=当前执行会话）"}},
+      description: "交接门：提交上游→下游交接（原子写 batch.handoffs + 事件 lane.handoff），是 DAG 下游开工的硬前提。入参 from（上游 lane）/to（下游 lane，须有建批期 deps 声明）/artifacts（相对批次产物根，逐个须在场，缺则拒并回显缺口）/assertions（非空）。提交成功即写入交接真源；from 侧锁**保持 held-by-token**（本工具不代持、不释放 —— 须持 token 经 lane_release 释放）；to 侧锁**缺省不取**（只回 hint，不静默占锁）；要取须显式传 borrowToLock:true，成功则 {token, holder, ts} 落交接记录 contract.lockBorrow 并落 lane.lock.handoff-borrow 事件（仍不代持释放）。同一入边已 submitted 时重交须显式 overwrite:true，否则拒 GATE_HANDOFF_OVERWRITE_UNDECLARED。失败必带 GATE_* 码（码表见 references/discipline.md），缺口同时落 lane.handoff.gap。断言只写下游可核事实、不搬正文；疑似正文（代码围栏 / 多行 / 超 perItemBytes 额度）新批拒 GATE_HANDOFF_ASSERTION_TOO_LONG 或 GATE_HANDOFF_ASSERTION_EMBEDDED_BODY，存量批只落 WARN_HANDOFF_ASSERTION_SUSPECT 告警；对象形态断言（{claim, verify}）的 verify 须命中「文件:行」或「命令 ⇒ 期望读数」，新批拒 GATE_HANDOFF_ASSERTION_UNVERIFIABLE（存量批只告警）。",
+      parameters: {sourceRunId:{"type":"string","description":"来源 run（缺省取 agent.session.id），缺失即拒"},"batchId":{"type":"string","required":true,"description":"批次 ID"},"from":{"type":"string","required":true,"description":"上游 lane id（该批内）"},"to":{"type":"string","required":true,"description":"下游 lane id（须有建批期 deps 声明）"},"artifacts":{"type":"array","required":true,"items":{"type":"string"},"description":"交付产物路径（相对批次产物根；逐个须在场）"},"assertions":{"type":"array","required":true,"description":"下游可核断言（非空）。两种形态：① 字符串；② 对象 {claim: string, verify: string} —— 对象形态的 verify 必须含「文件:行」（如 lib/lock.js:117）或「命令 ⇒ 期望读数」（如 node --test … ⇒ 54 pass），否则新批拒 GATE_HANDOFF_ASSERTION_UNVERIFIABLE（存量批只落 WARN）；形态判定与归一在 lib/state/assertion-entry.js 单点，元素级无内容者被丢弃后按「空断言」拒"},"borrowToLock":{"type":"boolean","description":"显式借锁（缺省 false）：未传 ⇒ **不取下游锁**，只回 hint；传 true ⇒ 才 acquire 下游空闲锁，成功后把 {token, holder, ts} 写进交接记录 contract.lockBorrow 并落 lane.lock.handoff-borrow 事件。本工具**不代持释放**（释放仍须持 token 调 lane_release）"},"overwrite":{"type":"boolean","description":"该入边已 submitted 时重交须显式 true，否则拒 GATE_HANDOFF_OVERWRITE_UNDECLARED（缺省 false 即旧调用零破坏）"},"officialTaskId":{"type":"string","description":"官方任务板 task id（未启用：仅自填回填位，引擎不写不校验）"},"session":{"type":"string","description":"批次归属会话（缺省=当前执行会话）"}},
       output: {
         schema: {"type":"object","additionalProperties":false,"properties":{"ok":{"type":"boolean","required":true},"code":{"type":"string"},"from":{"type":"string"},"to":{"type":"string"},"artifacts":{"type":"array","items":{"type":"string"}},"assertions":{"type":"array","items":{"type":"string"}},"overwrite":{"type":"boolean"},"previousAssertions":{"type":"array","items":{"type":"string"}},"missing":{"type":"array","items":{"type":"string"}},"problems":{"type":"array","items":{"type":"string"}},"lockTransfer":{"type":"object","additionalProperties":true}}},
         render: (_args, value) => value.ok
@@ -141,7 +171,11 @@ export function buildHandoffTools(cx) {
         const b = store.readBatch(sessionId, args.batchId);
         if (!b) throw new Error('batch not found: ' + args.batchId);
         const artifacts = Array.isArray(args.artifacts) ? args.artifacts.filter((p) => typeof p === 'string' && p.trim().length > 0) : [];
-        const assertions = Array.isArray(args.assertions) ? args.assertions.filter((a) => typeof a === 'string' && a.trim().length > 0) : [];
+        // 三处过滤点之一（另外两处：`state/store/handoff.js` 的真源写入、`state/gates/helpers.js` 的结算侧）。
+        // 形态判定只经 `state/assertion-entry.js`：`{claim, verify}` 对象必须放行，否则工具入参阶段就被滤空。
+        const assertions = Array.isArray(args.assertions)
+          ? args.assertions.filter((a) => (typeof a === 'string' ? a.trim().length > 0 : assertionEntryOf(a) !== null))
+          : [];
         const dir = store.artifactsDirOf(sessionId, args.batchId);
         const missingArtifacts = artifacts.filter((p) => {
           let abs = null;
@@ -192,18 +226,57 @@ export function buildHandoffTools(cx) {
         }
         //   交接（真源写入）已成功落盘，不应被锁状态反向报成失败（否则「已落盘、调用方以为失败 ⇒ 重试」）。
         const lockTransfer = {};
+        const fromLockPath = lockPath(root, sessionId, args.batchId, args.from);
+        const toLockPath = lockPath(root, sessionId, args.batchId, args.to);
         try {
-          if (lock.isLocked(lockPath(root, sessionId, args.batchId, args.from))) {
+          if (lock.isLocked(fromLockPath)) {
             lockTransfer.fromRelease = 'held-by-token（需持有 token 经 lane_release 释放：本工具不发凭据，避免代持）';
           } else lockTransfer.fromRelease = 'no-lock';
         } catch (e) { lockTransfer.fromRelease = 'probe-failed: ' + String(e?.message ?? e); }
+        // ── 下游锁：**分支显式二选一**（方案 C）──────────────────────────────────────────────────────
+        //   修前：无条件取锁（waitMs:0）⇒ 缺省即静默占锁，且取锁返回的 token 出了作用域就丢
+        //   （只留一个布尔结论字面量）⇒「谁持有这把锁、谁能释放」在事件面完全不可见。
+        //   现口径：`toAcquire` ∈ {not-taken, borrowed, already-held, conflict, probe-failed: …}（闭集，无布尔字面量）。
+        //     ① 缺省（未传 `borrowToLock:true`）⇒ **不调用 acquire**，只探测 + 回 hint（零锁事件）；
+        //     ② 显式借锁 ⇒ 才 acquire；成功则把 `{token, holder, ts}` 写进交接真源 `contract.lockBorrow` 并回显，
+        //        同时落一条 `lane.lock.handoff-borrow`（载荷只给 holder 摘要）。
+        //   借锁**不代持释放**：释放仍须持 token 调 `lane_release`（与 from 侧同口径）。
         try {
-          if (!lock.isLocked(lockPath(root, sessionId, args.batchId, args.to))) {
-            const acq = await lock.acquire(lockPath(root, sessionId, args.batchId, args.to), { waitMs: 0 });
-            lockTransfer.toAcquire = acq.ok ? 'acquired' : 'conflict';
-          } else lockTransfer.toAcquire = 'already-held';
-        } catch (e) { lockTransfer.toAcquire = 'failed: ' + String(e?.message ?? e); }
-        return { ok: true, code: 'HANDOFF_OK', from: args.from, to: args.to, artifacts, assertions, overwrite: rOverwrite, previousAssertions: rPreviousAssertions, missing: [], problems: [], lockTransfer };
+          if (lock.isLocked(toLockPath)) {
+            lockTransfer.toAcquire = 'already-held';
+          } else if (args.borrowToLock !== true) {
+            lockTransfer.toAcquire = 'not-taken';
+            lockTransfer.hint = '下游锁空闲，但本工具**缺省不取锁**（交接不静默占锁，也不代持）。'
+              + '如需把 to 侧锁一并借入本次交接，请显式传 borrowToLock:true；'
+              + '否则请由下游自己调 lane_claim 取锁。';
+          } else {
+            const acq = await lock.acquire(toLockPath, { waitMs: 0 });
+            if (acq.ok) {
+              lockTransfer.toAcquire = 'borrowed';
+              const lockBorrow = { token: acq.token, holder: lockHolderDigestOf(acq.token), ts: new Date().toISOString() };
+              lockTransfer.lockBorrow = { token: lockBorrow.token, holder: lockBorrow.holder, ts: lockBorrow.ts };
+              // 真源写入旁挂：锁已拿到但记录没写上时，**不得**把已成功的交接反向报成失败（C-5 口径同源）。
+              try {
+                writeLockBorrowIntoHandoffRecord(store, sessionId, args.batchId, args.from, args.to, lockBorrow);
+              } catch (e) {
+                lockTransfer.lockBorrowRecord = 'probe-failed: ' + String(e?.message ?? e);
+              }
+              try {
+                store.appendEvent(sessionId, args.batchId, EVT.EVT_LANE_LOCK_BORROW,
+                  laneLockBorrowPayload({ from: args.from, to: args.to, batchId: args.batchId, holder: lockBorrow.holder }));
+              } catch { /* 旁挂：事件 append 失败不得让 handoff_submit 失败，返回体逐字不变 */ }
+            } else lockTransfer.toAcquire = 'conflict';
+          }
+        } catch (e) { lockTransfer.toAcquire = 'probe-failed: ' + String(e?.message ?? e); }
+        // 返回体里的 `assertions` 统一给**可读字符串**（output schema 的 items 是 string；真源仍是对象形态，
+        //   逐字保留 claim/verify —— 见 AC-A-1 的「`contract.assertions[0]` 为对象」判据）。
+        return {
+          ok: true, code: 'HANDOFF_OK', from: args.from, to: args.to, artifacts,
+          assertions: assertions.map(assertionTextOf),
+          overwrite: rOverwrite,
+          previousAssertions: (Array.isArray(rPreviousAssertions) ? rPreviousAssertions : []).map(assertionTextOf),
+          missing: [], problems: [], lockTransfer,
+        };
       },
     }),
     toolSpec({
@@ -222,7 +295,8 @@ export function buildHandoffTools(cx) {
               ? arts.map((a) => String(a.path) + (a.readable ? ' (readable)' : ' (MISSING)')).join(', ')
               : '（空）'));
             const asrt = e.assertions ?? [];
-            lines.push('    assertions: ' + (asrt.length ? asrt.join(' | ') : '（空）'));
+            // 回显面**必须先归一**：对象元素直接 `join` 会退化成 `[object Object]`（AC-A-5 的读数判据）。
+            lines.push('    assertions: ' + (asrt.length ? asrt.map(assertionTextOf).join(' | ') : '（空）'));
           }
           // subtask 产物展示行（G4=C：让下游在交接视图里看得见本 lane 声明的产物面）。
           //   键缺席 ⇒ 整行不渲染（未声明 subtasks 的 lane 保持既有回执逐字不变）。

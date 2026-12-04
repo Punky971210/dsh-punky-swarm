@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 
 
+import { createHash } from 'node:crypto';
 import * as EVT from '../event-types.js';
 
 
@@ -46,6 +47,46 @@ export function laneHandoffGapPayload({ lane = null, code, missing = [], problem
   if (callerRole) payload.callerRole = callerRole;
   if (legacy === true) payload.legacy = true;
   return payload;
+}
+
+// ── 锁事件（批 `punky-handoff-hardening-20261204` · 方案 C）────────────────────────────────────
+// 三类事件的**唯一载荷形态**（同 `laneHandoffGapPayload` 口径：禁各发射点自行拼装 ⇒ 键集不得漂移）。
+// ⚠ 载荷里**只给 holder 摘要，禁 token 明文**：事件日志是长期留痕面，明文 token 等于把释放凭据写进日志。
+//   `holder` 由 `lockHolderDigestOf` 给出（不可逆）；token 本身只落交接真源 `contract.lockBorrow`
+//   （那本就是权限内的写面，且需持 token 才能释放）。
+// ⚠ `type` 键承载事件名，载荷字段不得占用它（与全仓既有约定一致）。
+
+/**
+ * 锁持有者的**不可逆摘要**：`sha256(token)` 的十六进制前 12 位。
+ *
+ * 为什么截 12 位：审计面只需要「同一把锁的两条事件能否对上」，不需要抗碰撞强度；
+ *   12 hex = 48 bit，够区分同批内并存的少数几把锁，且短到能直接读。
+ * @param {unknown} token
+ * @returns {string|null} 非字符串 / 空串 ⇒ `null`（不抛：摘要失败不应让主路径失败）
+ */
+export function lockHolderDigestOf(token) {
+  if (typeof token !== 'string' || token.length === 0) return null;
+  try {
+    return createHash('sha256').update(token, 'utf8').digest('hex').slice(0, 12);
+  } catch {
+    return null;
+  }
+}
+
+/** `lane.lock.claim` 载荷：`{lane, batchId, force, waitMs, holder}`。 */
+export function laneLockClaimPayload({ lane = null, batchId = null, force = false, waitMs = 0, holder = null } = {}) {
+  return { lane, batchId, force: force === true, waitMs: Number.isFinite(waitMs) ? waitMs : 0, holder };
+}
+
+/** `lane.lock.release` 载荷：`{lane, batchId, holder}`。 */
+export function laneLockReleasePayload({ lane = null, batchId = null, holder = null } = {}) {
+  return { lane, batchId, holder };
+}
+
+/** `lane.lock.handoff-borrow` 载荷：`{from, to, batchId, holder}`；
+ *  `lane` 冗余填 `to`（下游锁的 lane），让三类锁事件在审计面有**同一个** lane 维度可聚合。 */
+export function laneLockBorrowPayload({ from = null, to = null, batchId = null, holder = null } = {}) {
+  return { lane: to, from, to, batchId, holder };
 }
 export function gateEscapeEvents(res, lane) {
   if (!res || typeof res !== 'object') return [];

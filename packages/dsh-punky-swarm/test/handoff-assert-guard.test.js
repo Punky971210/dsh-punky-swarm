@@ -347,3 +347,146 @@ test('C-1 能力位表项：injectBudget.consumers 点名本件（否则判据�
   }
 });
 
+// ═════════════════════════════════════════════════════════════════════════════
+// D. 结构化断言 `{claim, verify}`（批 `punky-handoff-hardening-20261204` · 方案 A）
+// ─────────────────────────────────────────────────────────────────────────────
+//   问题 P-1：判据原先全是**形态**判据，一条「已完成」在四条判据下全部放行。
+//   本组四条测点对应 AC-A-1..AC-A-5，每条都带**负向对照**（把判据写歪即可复现红）。
+//   ⚠ 可核性判据只作用于**对象形态**：存量字符串形态保持既有四判据（理由与三处依据见
+//     `lib/tools/handoff-assert-guard.js` 的 `ASSERTION_VERDICT.UNVERIFIABLE` 处注释）。
+// ═════════════════════════════════════════════════════════════════════════════
+
+test('V-0 新码字面量：GATE_HANDOFF_ASSERTION_UNVERIFIABLE 挂在 code: 位上（词表机检可见的两种形态之一）', () => {
+  assert.equal(ASSERTION_VERDICT.UNVERIFIABLE.code, 'GATE_HANDOFF_ASSERTION_UNVERIFIABLE',
+    '新码字面量须可被 grep 到（禁裸常量拼接，见本文件头 :52-57 的纪律）');
+});
+
+test('V-1（AC-A-2）对象形态四构造两两可区分：缺 verify / 非锚点 ⇒ 不可核；文件:行 / 命令⇒读数 ⇒ 可核', () => {
+  const unverifiable = [
+    { claim: '已完成' },                                   // verify 缺失
+    { claim: 'x', verify: '详见上文' },                     // verify 非空但不是锚点
+  ];
+  const verifiable = [
+    { claim: 'x', verify: 'lib/lock.js:117' },             // 文件:行
+    { claim: 'x', verify: 'node --test test/handoff-gate.test.js ⇒ 54 pass' }, // 命令 ⇒ 读数
+  ];
+  for (const item of unverifiable) {
+    const v = assertionVerdictOf([item], THRESHOLDS);
+    assert.equal(v.ok, false, '该构造判为可核 ⇒ 判据失效：' + JSON.stringify(item));
+    assert.equal(v.code, ASSERTION_VERDICT.UNVERIFIABLE.code, '不可核须取新码：' + JSON.stringify(v));
+    assert.equal(v.problems.some((p) => p.reason === 'unverifiable'), true,
+      'problems 须带 reason=unverifiable：' + JSON.stringify(v.problems));
+  }
+  for (const item of verifiable) {
+    const v = assertionVerdictOf([item], THRESHOLDS);
+    assert.deepEqual({ ok: v.ok, code: v.code }, { ok: true, code: null },
+      '可核构造须放行且不带码：' + JSON.stringify(item) + ' ⇒ ' + JSON.stringify(v));
+  }
+  // ── 负向对照（能红）────────────────────────────────────────────────────────
+  // ① 把判据写成「verify 非空即通过」⇒ '详见上文' 会被判可核，下面立刻红
+  assert.equal(assertionVerdictOf([{ claim: 'x', verify: '详见上文' }], THRESHOLDS).ok, false,
+    '负向对照：非锚点不得因「非空」而放行');
+  // ② 只认 `[^\s:]+:\d+` 而不核「冒号前须含路径分隔符或扩展名」⇒ `Step:3` 会被误判成锚点，红
+  assert.equal(assertionVerdictOf([{ claim: 'x', verify: 'Step:3' }], THRESHOLDS).ok, false,
+    '负向对照：`Step:3` 是普通文本，不得被当成「文件:行」锚点');
+});
+
+test('V-2（AC-A-3 strict 侧）新批不可核对象断言 ⇒ 抛新码 + 交接记录零变化 + 先落一条 gap 事件', async () => {
+  const h = makeHarness();
+  try {
+    await mkBatch(h, 'v2');
+    ageBatchTo(h, 'v2', '2099-01-01T00:00:00.000Z'); // 批龄晚于切点 ⇒ strict
+    seedArtifact(h, 'v2', 'exec/e1.md');
+    const before = JSON.stringify(h.store.readBatch(SESSION, 'v2').handoffs.e1);
+    const thrown = await submit(h, 'v2', [{ claim: 'x', verify: '详见上文' }]).then(() => null, (e) => e);
+    assert.ok(thrown, '不可核对象断言须被拒（fail-closed），实得「未抛」');
+    assert.match(String(thrown.message), new RegExp('^' + ASSERTION_VERDICT.UNVERIFIABLE.code),
+      '拒态须抛新码：' + String(thrown.message));
+    assert.equal(edgeStatusOf(h, 'v2'), 'pending', '拒态零写入：该边不得变 submitted');
+    assert.equal(JSON.stringify(h.store.readBatch(SESSION, 'v2').handoffs.e1), before,
+      '拒态零写入：handoffs 记录逐字不变（只有事件面追加了 gap 留痕）');
+    assert.equal(eventsOf(h, 'v2').some((e) => e.type === EVT.EVT_LANE_HANDOFF), false,
+      '拒态不得落 lane.handoff（零写入）');
+    const gaps = gapEventsOf(h, 'v2');
+    assert.equal(gaps.some((e) => e.code === ASSERTION_VERDICT.UNVERIFIABLE.code), true,
+      '拒态须**先**落 lane.handoff.gap（code = 新码，零静默）：' + JSON.stringify(gaps.map((e) => e.code)));
+  } finally { fs.rmSync(h.root, { recursive: true, force: true }); fs.rmSync(h.teamsRoot, { recursive: true, force: true }); }
+});
+
+test('V-3（AC-A-3 warn 侧）存量批同一份不可核对象断言 ⇒ ok:true + WARN 码 + 返回体键集不变', async () => {
+  const h = makeHarness();
+  try {
+    await mkBatch(h, 'v3');
+    ageBatchTo(h, 'v3', '2020-01-01T00:00:00.000Z'); // 批龄早于切点 ⇒ warn
+    seedArtifact(h, 'v3', 'exec/e1.md');
+    const out = await submit(h, 'v3', [{ claim: 'x', verify: '详见上文' }]);
+    assert.equal(out.ok, true, '存量批不得被新判据打断（回放安全）：' + JSON.stringify(out));
+    const gaps = gapEventsOf(h, 'v3');
+    assert.equal(gaps.some((e) => e.code === HANDOFF_ASSERTION_WARN_CODE), true,
+      'warn 态须复用既有告警码（禁新造 WARN_ 码）：' + JSON.stringify(gaps.map((e) => e.code)));
+    assert.equal(gaps.some((e) => e.code === ASSERTION_VERDICT.UNVERIFIABLE.code), false,
+      'warn 态不得混入拒态码');
+    // 返回体键集逐字不变：与合规**字符串**断言提交的键集相同（output schema additionalProperties:false）
+    await mkBatch(h, 'v3-control');
+    ageBatchTo(h, 'v3-control', '2020-01-01T00:00:00.000Z');
+    seedArtifact(h, 'v3-control', 'exec/e1.md');
+    const control = await submit(h, 'v3-control', ['合规断言一条']);
+    assert.deepEqual(Object.keys(out).sort(), Object.keys(control).sort(),
+      'warn 态返回体键集须与改前逐字相同（实得 ' + JSON.stringify(Object.keys(out)) + '）');
+    // ── 负向对照（能红）────────────────────────────────────────────────────
+    // 把 strict 判定改成「恒 strict」⇒ 本用例的 2020 批也会抛，下面一行立刻红
+    assert.equal(gapEventsOf(h, 'v3-control').length, 0, '合规断言 ⇒ 零新增事件（任意批龄）');
+  } finally { fs.rmSync(h.root, { recursive: true, force: true }); fs.rmSync(h.teamsRoot, { recursive: true, force: true }); }
+});
+
+test('V-4（AC-A-1 ＋ AC-A-4）对象断言端到端：真源 contract.assertions[0] 仍是对象、两键逐字保留，结算侧不判空', async () => {
+  const h = makeHarness();
+  try {
+    await mkBatch(h, 'v4');
+    ageBatchTo(h, 'v4', '2099-01-01T00:00:00.000Z');
+    seedArtifact(h, 'v4', 'exec/e1.md');
+    const payload = { claim: '下游开工前能拿到锁的完整返回形状', verify: 'lib/lock.js:117' };
+    const out = await submit(h, 'v4', [payload]);
+    assert.equal(out.ok, true, JSON.stringify(out));
+    const rec = h.store.readBatch(SESSION, 'v4').handoffs.e1.find((r) => r.from === 'p1');
+    assert.equal(typeof rec.contract.assertions[0], 'object', '真源须是对象（不得被转成字符串拼接）');
+    assert.deepEqual(rec.contract.assertions[0], payload, 'claim / verify 两键须逐字保留、不得丢键');
+    // 第三处过滤点（结算侧）：对象若被那里滤空 ⇒ 此处判「contract.assertions 为空」⇒ 入口/出口门误红
+    const vr = h.store.handoffRecordVerdict(SESSION, 'v4', 'exec', rec, 'p1', 'e1');
+    assert.deepEqual(vr.missing, [], '结算侧不得把对象断言判成空：' + JSON.stringify(vr.missing));
+    // ── 负向对照（能红）────────────────────────────────────────────────────
+    // 只改 guard 不改三处过滤点 ⇒ 真源写入抛「contract.assertions 必填」；上面 `out.ok` 与 rec 两读数即红。
+  } finally { fs.rmSync(h.root, { recursive: true, force: true }); fs.rmSync(h.teamsRoot, { recursive: true, force: true }); }
+});
+
+test('V-5（AC-A-5）读侧归一：回显为可读串（零 [object Object]），超长**对象**断言仍产 omissions', async () => {
+  const h = makeHarness();
+  try {
+    // 短对象：回显面
+    await mkBatch(h, 'v5');
+    ageBatchTo(h, 'v5', '2099-01-01T00:00:00.000Z');
+    seedArtifact(h, 'v5', 'exec/e1.md');
+    await submit(h, 'v5', [{ claim: 'claim-txt', verify: 'lib/lock.js:117' }]);
+    const view = await h.byName.handoff_view.execute({ batchId: 'v5', lane: 'e1' }, SESS);
+    const edge = view.edges.find((x) => x.from === 'p1');
+    assert.ok(edge, '读侧须列出该入边');
+    assert.equal(edge.assertions.some((a) => String(a).includes('[object Object]')), false,
+      '回显不得退化成 [object Object]：' + JSON.stringify(edge.assertions));
+    assert.equal(edge.assertions.some((a) => String(a).includes('lib/lock.js:117')), true,
+      '回显须保留 verify 内容：' + JSON.stringify(edge.assertions));
+
+    // 超长对象：预算路径（存量批放宽写侧，读侧仍须截断放行 + 产 omissions）
+    await mkBatch(h, 'v5b');
+    ageBatchTo(h, 'v5b', '2020-01-01T00:00:00.000Z');
+    seedArtifact(h, 'v5b', 'exec/e1.md');
+    await submit(h, 'v5b', [{ claim: 'A'.repeat(SPEC_ASSERTION_BYTES), verify: 'lib/lock.js:117' }]);
+    const view2 = await h.byName.handoff_view.execute({ batchId: 'v5b', lane: 'e1' }, SESS);
+    const edge2 = view2.edges.find((x) => x.from === 'p1');
+    assert.equal((view2.omissions ?? []).length > 0, true,
+      'AC-A-5：超长**对象**断言须仍在预算路径上被截断（不归一则 omissions 恒 0 ⇒ 静默失效）');
+    assert.equal(edge2.assertions.some((a) => String(a).includes('…[omitted')), true,
+      '读侧超限须**截断放行**并打省略标记：' + JSON.stringify(edge2.assertions));
+    assert.equal(edge2.assertions.some((a) => String(a).includes('[object Object]')), false);
+  } finally { fs.rmSync(h.root, { recursive: true, force: true }); fs.rmSync(h.teamsRoot, { recursive: true, force: true }); }
+});
+

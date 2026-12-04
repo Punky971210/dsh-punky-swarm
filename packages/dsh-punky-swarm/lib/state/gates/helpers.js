@@ -19,6 +19,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import { isAbsPath } from '../constants.js';
 import { sessionDirOf, artifactsDirOf as artifactsDirOfAt, batchFilePathOf } from '../batch-paths.js';
 import { flowOf, consumeFieldOf } from '../../assembly/flows.js';
+import { assertionEntryOf } from '../assertion-entry.js';
 import fs from 'node:fs';
 import path from 'node:path';
 export function buildHelpers(cx) {
@@ -207,7 +208,12 @@ export function buildHelpers(cx) {
             missing.push('contract.consumedFrom@' + from + '->' + to);
             problems.push('交接契约缺失或 `consumedFrom` 不指回该入边（期望 ' + from + '）');
         }
-        const asrt = cObj && Array.isArray(cObj.assertions) ? cObj.assertions.filter((x) => typeof x === 'string' && x.trim().length > 0) : [];
+        // 三处过滤点之三（结算侧）。语义仍是 plan §方案 A 的「归一后存在**至少一条**元素」——
+        //   **不新增**结算期拒码：可核性由写侧严格保证，结算期不补第二道拒（否则等于另开返工通道）。
+        //   但对象形态必须在此放行，否则写侧已接受的 `{claim, verify}` 会在入口/出口门被判「assertions 为空」⇒ 误红。
+        const asrt = cObj && Array.isArray(cObj.assertions)
+            ? cObj.assertions.filter((x) => (typeof x === 'string' ? x.trim().length > 0 : assertionEntryOf(x) !== null))
+            : [];
         if (asrt.length === 0) {
             missing.push('contract.assertions@' + from + '->' + to);
             problems.push('交接契约 `assertions` 为空（下游无可核断言可依）');
