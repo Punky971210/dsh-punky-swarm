@@ -168,8 +168,9 @@ export async function acquire(lockPath, { waitMs = 0, pollMs = 50, force = false
         //   补一条**带锁路径全文**的修复指引 —— 否则调用方只拿到一个 reason 字面量，无路可走。
         if (typeof warn === 'function') {
           warn('[dsh-punky-swarm] lane lock 不可解析（' + REASON_UNPARSEABLE + '）⇒ 拒接管、零删除：' + lockPath
-            + ' · 修复：先调 repairUnparseableLock(' + JSON.stringify(lockPath)
-            + ') 把残骸移存为 .broken-*（内容零丢失），再重试 acquire');
+            + ' · 修复：把该文件手工移存为 ' + JSON.stringify(lockPath + '.broken-<时间戳>')
+            + '（内容零丢失，勿直接删；Windows 文件名不能含 `:`，时间戳里的冒号换成 `-`），再重试 acquire'
+            + '。⚠ 2026-12-05 起**不再提供** `repairUnparseableLock`：该函数无任何调用方、也未注册为工具（审核批 e5-F04 / e4b-F01 / e8-F02 三镜同源），原指引指向了不可达实体');
         }
         return { ok: false, conflict: true, lockPath, reason: REASON_UNPARSEABLE };
       }
@@ -290,8 +291,9 @@ export function release(lockPath, token, { warn = null } = {}) {
     // 【B-03 提示面】返回体 `{ok:false, reason:'lock-unparseable'}` 逐字不变；只补带路径的修复指引。
     if (typeof warn === 'function') {
       warn('[dsh-punky-swarm] lane lock 不可解析（' + REASON_UNPARSEABLE + '）⇒ 拒释放、零删除：' + lockPath
-        + ' · 修复：先调 repairUnparseableLock(' + JSON.stringify(lockPath)
-        + ') 把残骸移存为 .broken-*（内容零丢失），再由持有者重试 release 或重新 acquire');
+        + ' · 修复：把该文件手工移存为 ' + JSON.stringify(lockPath + '.broken-<时间戳>')
+        + '（内容零丢失，勿直接删；Windows 文件名不能含 `:`，时间戳里的冒号换成 `-`），再由持有者重试 release 或重新 acquire'
+        + '。⚠ 2026-12-05 起**不再提供** `repairUnparseableLock`（无调用方、未注册为工具）');
     }
     return { ok: false, reason: REASON_UNPARSEABLE }; // 零删除
   }
@@ -307,30 +309,15 @@ export function release(lockPath, token, { warn = null } = {}) {
   return { ok: true };
 }
 
-// 【B-03 修复面】显式修复入口（**新增而非放宽**）：把**不可解析**的锁文件 `rename` 到
-//   `<lockPath>.broken-<ISO>`（内容零丢失），之后下一次 `acquire` 即可重建锁。
-//   纪律：**不自动调用** —— `acquire(force)` / `release` 对 unparseable 的拒绝与返回值逐字不变
-//   （`test/f2-lock-takeover.test.js:107`/`:118-125`、`test/f3-lane-claim-reason.test.js:90-100` 钉死），
-//   修复必须由调用方显式发起（或手工删文件）；本函数**幂等**：文件可解析（含 legacy 形态）⇒ 零副作用。
-export function repairUnparseableLock(lockPath, { warn = null } = {}) {
-  // 复用 acquire 的同一条形态单点（`:106-115`，其语义不动）：拒绝 `..` / `.` / NUL，拒绝路径零落盘。
-  //   本函数是全仓**第二条**会动 lockPath 的路径（rename），没有这道兜底就会变成「任意文件搬运」原语。
-  assertLockPathShape(lockPath);
-  let raw;
-  try {
-    raw = fs.readFileSync(lockPath, 'utf8');
-  } catch (e) {
-    if (e?.code === 'ENOENT') return { ok: false, reason: 'lock-missing' }; // 没有残骸可修
-    throw e;
-  }
-  if (lockRecordOrNull(raw) !== null) return { ok: false, reason: 'not-unparseable' }; // 幂等：可解析即不动
-  // ISO 时间戳含 `:`（Windows 文件名非法）⇒ 换成 `-`，仍可读且毫秒级唯一
-  const parked = lockPath + '.broken-' + new Date().toISOString().replace(/[:.]/g, '-');
-  fs.renameSync(lockPath, parked); // 移动而非删除：残骸内容逐字保留，供事后取证
-  const hint = '已移存不可解析锁到 ' + parked + '；下次 acquire 将重建';
-  if (typeof warn === 'function') warn('[dsh-punky-swarm] lane lock 修复：' + lockPath + ' ⇒ ' + parked);
-  return { ok: true, repaired: true, parked, hint };
-}
+// 【B-03 已撤除 · 2026-12-05】这里曾有 `export function repairUnparseableLock(lockPath, { warn })`
+//   （把不可解析锁 rename 到 `<lockPath>.broken-<ISO>`）。全仓 `Count-Ref` 实测 3 处**全在本文件**
+//   （定义 + 两处错误文案指引）、`test` 0 / `scripts` 0、也**未注册为 MCP 工具** ⇒ 用户按错误文案
+//   去调它时**无任何可达入口**，锁永久不可解（审核批 `e5-F04` ＋ `e4b-F01` ＋ `e8-F02` 三镜同源）。
+//   按用户 2026-12-05 裁决「分三档分批拆」删除，两处错误文案已改为**可直接执行的手工步骤**：
+//   把 `<lockPath>` 手工移存为 `<lockPath>.broken-<时间戳>`（内容零丢失；Windows 文件名不能含 `:`，
+//   时间戳冒号换 `-`），下一次 `acquire` 即重建锁。原「不自动调用」纪律不变 —— `acquire(force)` /
+//   `release` 对 unparseable 的拒绝与返回值逐字不变（`test/f2-lock-takeover.test.js:107`/`:118-125`、
+//   `test/f3-lane-claim-reason.test.js:90-100` 钉死）。
 
 export function isLocked(lockPath) {
   return fs.existsSync(lockPath);

@@ -90,9 +90,9 @@ export function buildComplete(cx) {
         const out = [];
         out.push({
             name: 'config.ratchet', at: 'config.ratchet', status: 'wired',
-            readEnd: 'lib/index.js:108-112（装配点 createStore 注入 `rules: loadRules(config)`，**整份 config** ⇒ 内部取 config.ratchet）⇒ lib/state/store.js:155（`rules ?? loadRules()`）⇒ 消费点 :331 / :462 / :690',
-            consumer: '装配点 lib/index.js:108-112（rules: loadRules(config)）／读点 lib/state/store.js:155（原注 :79 为过期行号）／消费点 lib/state/store.js:331（批次迁移）· :462（成员迁移）· :690（批次阶段迁移）',
-            note: '引擎级配置键（**非团队声明键**）：**已接线**（A-① 落地——注入端 lib/index.js:108-112 ⇒ 读点 store.js:155）。缺省（无 config.ratchet 键）⇒ 返回默认表且与 schema 常量**同引用**（machine-rules.js:82-84，行为零差异）；非法棘轮配置在**装配期 throw**（fail-closed，不静默回落默认规则）。本条目保留「引擎级配置键可读性」既有能力（R-14 依赖其在列）',
+            readEnd: 'lib/index.js:238（装配点 createStore 注入 `rules: loadRules(config)`，**整份 config** ⇒ 内部取 config.ratchet）⇒ lib/state/store.js:322（`const ratchet = rules ?? loadRules()`）⇒ :324 放入 `cx.ratchet` ⇒ 消费点 lib/state/store/governance.js:95 与 lib/state/store/member-gates.js:182（均从 `cx` 解构 `ratchet`）',
+            consumer: '装配点 lib/index.js:238（rules: loadRules(config)）／读点 lib/state/store.js:322（原注 :155 为过期行号 —— 该行实为 `fileIdentityChanged`）／消费点 lib/state/store/governance.js:95 与 lib/state/store/member-gates.js:182（从 `cx` 解构 `ratchet`）／非法值校验面 lib/state/machine-rules.js:192（取 config.ratchet）＋ :165-182（fail-closed throw）',
+            note: '引擎级配置键（**非团队声明键**）：**已接线**（注入端 lib/index.js:238 ⇒ 读点 store.js:322 ⇒ cx.ratchet ⇒ governance.js:95 / member-gates.js:182）。缺省（无 config.ratchet 键）⇒ 返回默认表且与 schema 常量**同引用**（machine-rules.js:82-84，行为零差异）；非法棘轮配置在**装配期 throw**（fail-closed，不静默回落默认规则）。⚠ **行号订正（2026-12-05 核实，审核批 e1-F02）**：本条目原引 `store.js:155`（实为 `fileIdentityChanged`）、`:331`（空行）、`:462`（`store.dispose`）、`:690`（**不可能** —— `store.js` 全文 469 行）四个锚**全部落空**，而这是 `gate_status` 的**用户可见读数**。已按实核行号重写；后续引用请以符号名（`cx.ratchet`）而非行号定位。',
         });
         return out;
     }
