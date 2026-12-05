@@ -26,7 +26,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //      `undefined` —— 让调用方静默走空分支正是本批要消灭的缺陷形态（门禁静默 fail-open 的历史坑）。
 //   ② **一次性**：同键重复登记抛 `DUPLICATE_CORE_PORT`（防热重载双挂 / 两个建点互相覆盖）。
 //      确需换持有者 ⇒ 先 `unregisterCorePort(name)`（幂等）再登记，属**有意接管**，须在调用点写明理由。
-//   ③ **原子**：`registerCorePorts(entries)` 任一键冲突 ⇒ 整批不生效（不留半登记态）。
+//   ③ ~~**原子**：`registerCorePorts(entries)` 任一键冲突 ⇒ 整批不生效（不留半登记态）。~~
+//      **已撤（2026-12-05）**：该批量登记入口零调用点、零测试、未注册为工具 ⇒ 按审核批 `e4b-F07` 删除。
+//      现役登记面只有单点 `registerCorePort(name, impl)`；**如需批量**，请在调用方自己先全量校验再逐个登记，
+//      或重建该入口但必须保留「先全量校验冲突、再统一写」的顺序（旧实现的正确部分）。
 //   ④ **零依赖**：本模块**不得** import 任何东西（含 node 内建）——它是全仓 import 图上的叶子，
 //      否则 `hot/config-watch.js` 与 `lib/index.js` 同时 import 它就会引入首求值环（`esm-first-eval` 冻结 SCC = 0）。
 //
@@ -105,18 +108,12 @@ export function registerCorePort(name, impl) {
  * @param {Record<string, object>} entries 键 → 实现
  * @returns {string[]} 本次实际登记的键（登记完成序）
  */
-export function registerCorePorts(entries) {
-  if (entries === null || typeof entries !== 'object' || Array.isArray(entries)) {
-    throw new TypeError('registerCorePorts expects a Record<name, impl> object (got: ' + String(entries) + ')');
-  }
-  const names = Object.keys(entries);
-  for (const name of names) {
-    portNameOf(name);
-    if (REGISTRY.has(name)) throw duplicateError(name); // 先全量校验：冲突即整批不生效
-  }
-  for (const name of names) REGISTRY.set(name, entries[name]);
-  return names;
-}
+// 【2026-12-05 删除 `registerCorePorts(entries)`】审核批判其为 likely-dead，Leader 复核确认：全仓仅剩
+//   「定义 + 自身注释 + 错误文案里的自身名字」，零调用点、零测试引用、未注册为 MCP 工具、`docs` 仅
+//   `criteria-ledger.md` 一处（且那是代码围栏里的一份导出清单，不构成消费方，审核批 `e1-F06` 已裁）。
+//   ⇒ 属「为假想的原子批量登记能力而写、从未接线」的实现，删除。
+//   若将来确需原子批量登记：`REGISTRY.set` 前必须**先全量校验冲突**（旧实现的正确部分，见下注），
+//   不要退回「边校验边写」的半步登记形态。
 
 /**
  * 读端口。未登记 ⇒ 抛 `PORT_NOT_READY`（**禁**返回 undefined）。

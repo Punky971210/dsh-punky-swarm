@@ -194,24 +194,11 @@ function consumeFieldProblemOf(flow, layer) {
 export function clearRoleCache() {
   // no-op：本模块已无角色缓存（`ROLE_CACHE` 随资产面退役删除）。
 }
-// 角色词法集（建批/装配声明共用的单一读端）：① 各层声明角色 ∪ ② roles.extra → 小写去重。
-export function unionRoleVocabulary(teamRoles) {
-  if (!teamRoles || typeof teamRoles !== 'object') return [];
-  const out = [];
-  const seen = new Set();
-  const src = [
-    ...(Array.isArray(teamRoles.layerRoles) ? teamRoles.layerRoles : []),
-    ...(Array.isArray(teamRoles.extra) ? teamRoles.extra : []),
-  ];
-  for (const r of src) {
-    if (typeof r !== 'string') continue;
-    const n = r.trim().toLowerCase();
-    if (!n || seen.has(n)) continue;
-    seen.add(n);
-    out.push(n);
-  }
-  return out;
-}
+// 【2026-12-05 删除 `unionRoleVocabulary(teamRoles)`】审核批判其为 likely-dead，Leader 复核确认：
+//   全仓仅剩「定义 + 一句『原读端已删除』注释」，零调用点、零测试引用、`docs` 零命中
+//   （`codegraph` 旁证：1 caller in archived script / no tests found）⇒ 属「已退役读端的遗留实现」，删除。
+//   若将来要恢复「各层声明角色 ∪ roles.extra」的并集口径，请以 `lib/wave-plan.js` 的在役口径为准重建，
+//   不要按本函数的旧形态照抄。
 export function resolveTeamRoles(team, _opts = {}) {
   return {
     ok: false,
