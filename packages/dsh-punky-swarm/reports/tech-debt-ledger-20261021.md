@@ -439,3 +439,37 @@
 | 全量链分段耗时 | `node scripts/dev/test-chain.mjs --segments=tests,scripts/evidence-guard.mjs,scripts/check-memory-caliber.mjs,scripts/check-memory-caliber.mjs@--selftest,scripts/check-provider-caps.mjs` | `READOUT` 行给出各段 `durMs`；`tests-git` 约 190s、`evidence-guard` 约 94s |
 | `evidence-guard` 并发对照 | `node scripts/evidence-guard.mjs --json --concurrency=2` 与 `--concurrency=16` | 前者约 **188s**、后者约 **93s**（⇒ 降并发是净损失、升并发无收益） |
 | 两相并行**未**落地 | `git -C <仓根> log --oneline -3 -- packages/dsh-punky-swarm/scripts/dev/test-chain.mjs` | 最近一次改动仍是 `05d21ac`（拆相），**无**并行启动提交 |
+
+---
+
+## 十四、生产侧性能热点（2026-12-05 首次实测登记 · 用户裁「暂不优化，推进批 C」）
+
+> 本节是**读数留档**，不是缺陷认定：两个条目都经真实落盘状态实测。后续批若要动生产性能，直接从这里的读数起步，不必重新摸底。
+
+### 14.1 `PB-1`：成员回报路径全量解析所有批次（实测 ~414 ms/次）
+
+| 项 | 内容 |
+| --- | --- |
+| 链路 | `swarm_report` / `swarm_cc` → `lib/tools/swarm-comms.js:47` → `lib/engine/dispatch-bind.js:95` `laneBindingOf` → `lib/state/dispatch-events.js:122` `firstBatchBindingOfSession` |
+| 行为 | 该查找的入参只有 worker 会话 id（不含所属批次）⇒ 实现必须**枚举全部批次**，对每个批次做一次完整 `JSON.parse` 后逐事件比对 |
+| 实测（真实落盘 427 批 / 33.7 MB / 79 会话） | `listAllBatches()` **27 ms**；逐批 `readBatch()` × 427 **382 ms**；`firstBatchBindingOfSession()` 未命中（最坏）**414 ms**；文本预筛替代（先 `includes` 再 parse，miss）**190 ms**（仅 2.1×，读盘本身即大头） |
+| 为何不是「零引用假需求」 | 三个真实调用点：`lib/engine/auto-settle.js:232`（结算路径）、`lib/engine/dispatch-bind.js:71`、`lib/tools/swarm-comms.js:47`（每次成员回报） |
+| 已核实的修法方向（**未实施**） | ① 扫描顺序：`store.recentBatches()` 已存在，绑定几乎必在近期批次 ⇒ 先扫近期、未命中再回落全扫（语义完全不变、无新增状态）；② 或落持久绑定索引（dispatch 时写、miss 回落），跨进程也快但有新状态与 GC 面 |
+| 关键前提（便于判断可行性） | `createStore` 全仓**只有一处**调用（`lib/index.js:237`）⇒ store 是长生命周期单例，进程内 memo 天然可持久 |
+
+### 14.2 `PB-2`：批次只增不减（存储无时间窗）
+
+| 项 | 内容 |
+| --- | --- |
+| 现状读数 | 79 个会话 / **427 个批次文件** / **33.7 MB**（最大单件 388,815 B）；`lib/state/store.js#listAllBatches` 无时间窗、无归档策略 |
+| 后果 | `PB-1` 的成本随生命周期**线性无上界**增长（今天 414 ms，批次翻倍即 ~800 ms） |
+| 用户裁决 | 2026-12-05：**「另记议题，本轮不动」**（属「存储无限增长 / 归档策略」类，与性能修复不同层） |
+| 登记要求 | 后续若开归档/清理议题，须满足：① 不破坏 `laneBindingOf` 的全扫回落路径（陈旧批次缺失会让历史绑定永久不可查）；② 归档须可逆（保留 `artifacts/` 与事件可读性）；③ 判据不得写「批次总数 ≤ N」这类数量断言 |
+
+### 14.3 本节判据（可重跑）
+
+| 判据 | 命令（`cwd` 任意） | 期望读数 |
+| --- | --- | --- |
+| 落盘规模 | `find "C:/Users/Administrator/.dsh/punky-preset/sessions" -path '*/batches/*.json' -type f -printf '%s\n' \| awk '{s+=$1} END {print s/1048576" MB"}'` | 约 **33.7 MB**（批次条数用同命令 `wc -l` ⇒ 约 **427**） |
+| 查找成本 | `node --input-type=module -e "const {createStore}=await import('file:///…/lib/state/store.js');const s=createStore('C:/Users/Administrator/.dsh/punky-preset');const t=Date.now();s.listAllBatches().forEach(b=>s.readBatch(b.sessionId,b.batchId));console.log(Date.now()-t,'ms')"` | 逐批全读约 **382 ms**（`listAllBatches` 单独约 **27 ms**） |
+| store 生命周期 | `grep -rn 'createStore(' packages/dsh-punky-swarm/lib --include=*.js \| grep -v state/store.js` | **一处**：`lib/index.js:237` |
