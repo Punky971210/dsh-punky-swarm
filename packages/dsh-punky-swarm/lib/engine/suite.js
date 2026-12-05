@@ -112,7 +112,7 @@ export const RESIDENT_TOOL_NAMES = Object.freeze([
 ]);
 
 /** 常驻名单自检：成员必须是 suite 内真实工具名（防手抄漂移 / 防改名后静默丢件）。 */
-export function validateResidentTools() {
+function validateResidentTools() {
   const known = new Set(SUITE_TOOLS.map((t) => t.name));
   return RESIDENT_TOOL_NAMES.filter((n) => !known.has(n));
 }

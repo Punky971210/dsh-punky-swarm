@@ -26,7 +26,7 @@ import { randomUUID } from 'node:crypto';
 
 const LANE_RE = /^[a-zA-Z0-9._-]+$/;
 
-export function sanitizeLane(lane) {
+function sanitizeLane(lane) {
   if (!lane || !LANE_RE.test(lane)) throw new Error('invalid lane: ' + String(lane));
   return lane;
 }

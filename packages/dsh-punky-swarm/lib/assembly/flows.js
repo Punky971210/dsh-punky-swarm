@@ -22,7 +22,7 @@ export { packageRoot } from '../assets.js';
 
 export const ENGINE_BASELINE_CRITERIA_SECTION = '## 验收标准';
 
-export const ENGINE_BASELINE_REQUIRED_SECTIONS = Object.freeze(['## 概述', '## 问题', '## 方案', '## 需求']);
+const ENGINE_BASELINE_REQUIRED_SECTIONS = Object.freeze(['## 概述', '## 问题', '## 方案', '## 需求']);
 
 export const ENGINE_BASELINE_PLAN_SECTIONS = Object.freeze([
   ...ENGINE_BASELINE_REQUIRED_SECTIONS,
@@ -314,7 +314,7 @@ export function sectionProblemsOf(relPath, content, contract) {
  * @param asset **【2026-09-27 已失效】**原为 `loadTeamAsset().asset`（读出未接线声明台账）；
  *   资产面退役后**不再被读**（`unwired` 恒 `[]`），形参保形保留以免调用方签名漂移。
  */
-export function declarationSummaryOf(flows, asset = null) {
+function declarationSummaryOf(flows, asset = null) {
   const layers = ['plan', 'exec', 'audit'];
   const produceFields = {};
   const produceFieldDeclared = {};

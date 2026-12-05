@@ -86,7 +86,7 @@ const TEXT_TITLE_RE = /(?:started\s+)?(?:subagent|agent)\s+([A-Za-z0-9._-]+)/i;
  * @param {unknown} lane
  * @returns {string|null}
  */
-export function memberHandleOf(batchId, lane) {
+function memberHandleOf(batchId, lane) {
   const b = asText(batchId);
   const l = asText(lane);
   if (b === null || l === null) return null;
@@ -180,7 +180,7 @@ export function identityTitleOf(result) {
  * @param {(message:string)=>void} [warn] 留痕 sink（可选；纯函数的唯一外部作用）
  * @returns {string[]} 本次被标记为 `superseded` 的键
  */
-export function markSiblingRowsSuperseded(index, { batchId, lane, keepKey } = {}, warn) {
+function markSiblingRowsSuperseded(index, { batchId, lane, keepKey } = {}, warn) {
   if (!(index instanceof Map)) return [];
   const b = asText(batchId);
   const l = asText(lane);

@@ -1,8 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-export const DEFAULT_MAX_DOMAINS = 4;
-export function pkgRootOfThisModule() {
+const DEFAULT_MAX_DOMAINS = 4;
+function pkgRootOfThisModule() {
     return resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 }
 export function findArchFile(start) {

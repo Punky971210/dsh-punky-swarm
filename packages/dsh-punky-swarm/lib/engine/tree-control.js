@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 import { BATCH_TRANSITIONS, isMemberTerminal } from '../schema.js';
 
-export const PREVIEW_ACTIONS = Object.freeze(['pause', 'resume', 'abort']);
+const PREVIEW_ACTIONS = Object.freeze(['pause', 'resume', 'abort']);
 
 /** 动作 → 目标相位（唯一映射，不读调用方传的相位）。 */
 const TARGET_PHASE_OF = Object.freeze({ pause: 'paused', resume: 'running', abort: 'aborted' });
@@ -25,7 +25,7 @@ const TARGET_PHASE_OF = Object.freeze({ pause: 'paused', resume: 'running', abor
 /**
  * 刻意不在此另写字面量表 —— 两张表迟早会分叉，而这张表决定「执行会不会被拒」。
  */
-export function canTransitionPhase(from, to) {
+function canTransitionPhase(from, to) {
   const allowed = BATCH_TRANSITIONS?.[from];
   return Array.isArray(allowed) ? allowed.includes(to) : false;
 }

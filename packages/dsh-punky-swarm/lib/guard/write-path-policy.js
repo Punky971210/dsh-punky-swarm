@@ -55,7 +55,7 @@ export const WRITE_PATH_DENIED = 'write-path-denied:';
  *
  * 新增取值**必须同步本数组**，否则 P-0（`writePathPolicyShapeViolations`）逐行报「.verdict 非法」，并被 E2-1 锁红。
  */
-export const WRITE_PATH_FACES = Object.freeze(['file-path', 'shell-text', 'code-text', 'none']);
+const WRITE_PATH_FACES = Object.freeze(['file-path', 'shell-text', 'code-text', 'none']);
 export const WRITE_PATH_VERDICTS = Object.freeze(['domain', 'deny', 'defer', 'unenforced', 'engine']);
 export const WRITE_PATH_SUBJECTS = Object.freeze(['any', 'root', 'derived']);
 
@@ -324,7 +324,7 @@ export const WRITE_PATH_POLICY = Object.freeze([...EXPLICIT_ROWS, ...engineRows(
  * 会与 R-3 直接冲突（把必须覆盖的工具判成「凑数登记」）。本常量把宿主面显式列出，
  * 供完备性探针以 `S1 ∪ S2 ∪ WRITE_PATH_HOST_CENSUS` 为 census（口径差异已在 e1 产物登记）。
  */
-export const WRITE_PATH_HOST_CENSUS = Object.freeze([
+const WRITE_PATH_HOST_CENSUS = Object.freeze([
   'apply_patch', 'str_replace_editor',
   'excel_create', 'excel_update', 'word_create', 'word_update', 'ppt_create',
   'ssh_download', 'comfyui_fetch_output', 'terminal_send', 'create_worktree',

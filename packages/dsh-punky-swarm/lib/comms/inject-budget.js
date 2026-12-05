@@ -21,7 +21,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 const OMISSION_MARKER_TEMPLATE = '…[omitted {N}B @ {surface}]';
 
-export function omissionMarkerOf(omittedBytes, surface) {
+function omissionMarkerOf(omittedBytes, surface) {
   return OMISSION_MARKER_TEMPLATE
     .replace('{N}', String(omittedBytes))
     .replace('{surface}', typeof surface === 'string' && surface.length > 0 ? surface : 'unknown');

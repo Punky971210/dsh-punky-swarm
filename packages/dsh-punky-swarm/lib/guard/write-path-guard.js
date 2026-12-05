@@ -99,7 +99,7 @@ function nonEmptyString(v) {
  * 无上限的回溯就会变成活锁。超限按 fail-closed 处理（见 `batchOwnerSessionIdsOf`），**不得**静默放行。
  * 取值：真实拓扑 depth ≤ 3（Leader → worker → 子级），8 留足余量且正常链路不可能触达。
  */
-export const BATCH_OWNER_CHAIN_MAX_DEPTH = 8;
+const BATCH_OWNER_CHAIN_MAX_DEPTH = 8;
 
 /**
  * 批归属会话 id 的**候选集**（D1/D2 会话段的收窄依据，GAP-WP-06）。
@@ -132,7 +132,7 @@ export const BATCH_OWNER_CHAIN_MAX_DEPTH = 8;
  * @param {{parentSessionOf?: ((sessionId: string) => (string|null))|null}} [deps]
  * @returns {readonly string[]} 去重后的候选会话 id（可能为空 ⇒ 调用方 fail-closed）
  */
-export function batchOwnerSessionIdsOf(exec, { parentSessionOf } = {}) {
+function batchOwnerSessionIdsOf(exec, { parentSessionOf } = {}) {
   const header = exec?.agent?.session?.header;
   const ids = [nonEmptyString(exec?.agent?.session?.id), nonEmptyString(header?.parentSession)]
     .filter((x) => x !== null);

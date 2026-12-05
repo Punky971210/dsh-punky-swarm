@@ -35,7 +35,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //   「可核性」判定属写侧守卫 `tools/handoff-assert-guard.js#assertionVerdictOf`，不得在此另起一套。
 
 /** 对象形态回显时 claim 与 verify 的分隔串（读侧 `handoff_view` 与预算路径共用，防两处写法漂移）。 */
-export const ASSERTION_VERIFY_ARROW = ' \u27f6 '; // ' ⟶ '
+const ASSERTION_VERIFY_ARROW = ' \u27f6 '; // ' ⟶ '
 
 /**
  * 把一个断言元素归一到 `{claim, verify, structured}`。

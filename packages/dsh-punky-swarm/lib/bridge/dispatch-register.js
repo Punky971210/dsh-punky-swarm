@@ -29,7 +29,7 @@ import { corePort, hasCorePort } from '../core-ports.js';
 
 export const DEFAULT_DISPATCH_TOOLS = ['subagent', 'subagent_fork', 'spawn_teammate'];
 
-export function teammateTargetNameOf(result) {
+function teammateTargetNameOf(result) {
   const v = (result && typeof result === 'object' && 'value' in result ? result.value : result) ?? {};
   const member = v && typeof v === 'object' ? v.member : null;
   const target = member && typeof member === 'object' ? member.target : null;

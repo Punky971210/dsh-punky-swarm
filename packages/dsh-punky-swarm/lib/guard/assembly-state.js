@@ -57,7 +57,7 @@ const stringOrNull = (v) => (typeof v === 'string' && v.length > 0 ? v : null);
  * @param {{hook?: {installed?: boolean, inert?: boolean}, writePath?: {installed?: boolean, disabled?: boolean}}} [snapshot]
  * @returns {'ok'|'disabled'|'partial'|'inert'}
  */
-export function governanceAssemblyPhaseOf(snapshot) {
+function governanceAssemblyPhaseOf(snapshot) {
   const hook = snapshot?.hook;
   const writePath = snapshot?.writePath;
   if (boolOf(hook?.inert)) return 'inert';
@@ -73,7 +73,7 @@ export function governanceAssemblyPhaseOf(snapshot) {
  *            writePath: {installed: boolean, disabled: boolean, missing: string[]},
  *            phase: 'ok'|'disabled'|'partial'|'inert', configSource: string}}
  */
-export function governanceAssemblyReportOf(snapshot) {
+function governanceAssemblyReportOf(snapshot) {
   const hook = {
     installed: boolOf(snapshot?.hook?.installed),
     inert: boolOf(snapshot?.hook?.inert),
