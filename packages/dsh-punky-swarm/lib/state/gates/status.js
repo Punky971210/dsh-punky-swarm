@@ -101,8 +101,9 @@ export function buildStatus(cx) {
             unwired: unwiredEntriesOf(batch),
             evaluatedAt: ['running', 'merged'],
             orphanProducts: orphanProductsOf(batch),
-            emptyNoted: [],
-            auditContract: null,
+            // （2026-12-05 撤除 `emptyNoted: []` 与 `auditContract: null`：两字段在本投影里**恒空且全仓零读点**
+            //   —— 真实 `emptyNoted` 落在 `gates/plan-contract.js:170` 的 pass 返回体，不在此处聚合。
+            //   审核批 `e1-F07`/`e1-F08`。⚠ 禁按旧文档再从 `gateStatus.gateStrength` 取这两个字段。）
             completeOutcomes: outcomes,
             completeSemantics: 'Q-7：complete = 执行完成且通过验收 ⇒ 仅 pass / skip 可 complete；fail / conflict 恒拒且带 escapeRoute{phase:"aborted"}（D-8 终态可退出）',
         };

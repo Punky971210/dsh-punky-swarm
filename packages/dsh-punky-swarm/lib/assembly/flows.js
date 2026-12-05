@@ -358,7 +358,8 @@ export function declarationSummaryOf(flows, asset = null) {
     flags,                                     // 显式声明的布尔开关（缺声明不出现 ⇒ 门禁生效侧）
     contract: contractOf(flowOf(flows, 'plan')),
     presenceGlobs: presenceGlobsOf(contractOf(flowOf(flows, 'plan'))), // plan 契约 glob 的规范化展开
-    auditContract: null,
+    // auditContract 已撤（2026-12-05）：全仓零读点的恒 `null` 占位，审核批 `e1-F07`。真实审计契约面在
+    //   `lib/assembly/` 的校验器里，不由此汇总投影承载。
     unwired: [],
   };
 }

@@ -1033,7 +1033,9 @@ test('T31 【r2 新增 / R-31】0 字节规则（O-4.2）：**真实 0 字节 �
     'O-4.1/§3：**唯一空内容通道** = 独立行 `empty-reason: <非空文本>`；'
     + '「可空」= 扣除原因行后无实质内容 ⇒ 必须放行（现实现无该通道，实测被内容判据拒）');
   assert.ok(R.noted.escape && R.noted.escape.kind === 'empty-artifact-noted',
-    '载原因的放行必须留痕 `gate.escape{kind:empty-artifact-noted}` 并进 `gateStrength.emptyNoted`'
+    '载原因的放行必须留痕 `gate.escape{kind:empty-artifact-noted}`，并落在 plan 契约返回体的 `emptyNoted`'
+    + '（⚠ 2026-12-05 订正：原消息称「并进 gateStrength.emptyNoted」，但 `gateStatus.gateStrength` 从未投影'
+    + '该字段、且全仓零读点，该投影已撤 —— 审核批 e1-F08；断言对象不变，仅订正消息文案）'
     + '（原则②零静默）——实测=' + JSON.stringify(R.noted.escape ?? null));
 
   // 对照：无原因行的语义空内容 ⇒ 拒（不得与「载原因」混淆）
