@@ -71,6 +71,13 @@ export function isAbsPath(p) {
   return /^[A-Za-z]:[\\/]|^\\|^\//.test(p);
 }
 
+// 方言名 **单点**（`batch.wavePlan[].tasks[]` 是否用 `subtasks` 声明面）。
+//   为什么落本模块：判定面在 `state/resume.js#dialectOfLane`，消费面却在 `state/gates/**` 与
+//   `engine/**` 两侧，而 gates 按设计**不 import** resume（原料由调用方注入）⇒ 两侧唯一能共用的
+//   就是这个零依赖叶子。此前三份本地副本（resume / gates/checkpoints / engine/dispatch-autoworktree）
+//   各写一遍字面量，改一处漏两处就是静默判错方言。
+export const SUBTASKS_DIALECT = 'subtasks';
+
 export const TERMINAL = ['merged', 'failed', 'skipped', 'conflict'];
 
 export const HUMAN_EVIDENCE_RE = /^human:[^\s:@]+[@:]\d{4}-\d{2}-\d{2}[^\s:]*:[^\s].*/m;

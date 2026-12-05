@@ -22,6 +22,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import { applyInjectionBudget } from '../comms/inject-budget.js';
 import { normalizeCheckpoints } from '../wave-plan.js';
 import { listOf } from './dispatch-role.js';
+import { SUBTASKS_DIALECT } from '../state/constants.js';
 
 const PREFLIGHT_SECTION_TITLE = '## 开工前必做';
 const PREFLIGHT_HEADERS = Object.freeze([
@@ -138,7 +139,7 @@ function checkpointAuxLinesOf(it) {
 //   · 建议档：其余**全部**情形（含 legacy 批的 exec lane、含 `layer≠'exec'` 的新方言 lane）。
 export function renderCheckpointsBlock(checkpoints, { layer = null, dialect = 'legacy' } = {}) {
   if (checkpoints == null) return '';
-  const strict = layer === 'exec' && dialect === 'subtasks';
+  const strict = layer === 'exec' && dialect === SUBTASKS_DIALECT;
   //   ⚠ **禁**在本文件另写一份逐项归一（`seen.has` / `isAbsPath` / 自建 items 循环）：抄一份就有一份漂移面。
   let declared = null;
   try {

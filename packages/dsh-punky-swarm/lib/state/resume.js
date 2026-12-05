@@ -19,7 +19,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import * as schema from '../schema.js';
 import { findTask } from './task-utils.js';
 import * as EVT from './event-types.js';
-import { TERMINAL } from './constants.js';
+import { SUBTASKS_DIALECT, TERMINAL } from './constants.js';
 // `subtasks` 归一化**只走 wave-plan.js 的原单点**（本模块不复制 items 循环：抄一份就有一份漂移面）。
 import { normalizeCheckpoints } from '../wave-plan.js';
 
@@ -184,7 +184,6 @@ export function recordEarlyExitProgress(store, sessionId, batchId, batch, lane, 
 //   四者一律**纯读、零副作用**：不写 store、不 normalize 入参、不改 `batch`（spec V-7 以
 //   `JSON.stringify(batch)` 调用前后逐字相等为判据）。
 
-const SUBTASKS_DIALECT = 'subtasks';
 const LEGACY_DIALECT = 'legacy';
 
 /** 展平 `batch.wavePlan[].tasks[]`（`wavePlan` 是 wave 数组，不是 task 数组）。 */

@@ -34,8 +34,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //   `dialectOfLane(batch, lane)` · `declaredSubtasksOf(batch, lane)` · `coveredSubtasksOf(batch, lane)`
 //   · `latestCheckpointOf(batch, lane)`（`dialectOf` 键仍在表上供既有读端，但**本门族不消费**）
 import { taskOf, smokeOf } from './detect.js';
-
-const SUBTASKS_DIALECT = 'subtasks';
+import { SUBTASKS_DIALECT } from '../constants.js';
 
 /**
  * 注入面是否齐备（五函数全 function 才可用；缺一 ⇒ 本门族整体放行 + 显式 `skipped` 成因）。

@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 import { flowOf, produceFieldsOf, entryRequiresOf } from '../../assembly/flows.js';
 import { taskOf } from './detect.js';
+import { SUBTASKS_DIALECT } from '../constants.js';
 import * as EVT from '../event-types.js';
 import fs from 'node:fs';
 
@@ -45,7 +46,7 @@ function subtaskCountsOf(batch, lane, prims) {
         || typeof prims.declaredSubtasksOf !== 'function'
         || typeof prims.coveredSubtasksOf !== 'function')
         return { declared: null, covered: null };
-    if (prims.dialectOfLane(batch, lane) !== 'subtasks')
+    if (prims.dialectOfLane(batch, lane) !== SUBTASKS_DIALECT)
         return { declared: null, covered: null };
     const declared = prims.declaredSubtasksOf(batch, lane);
     const cov = prims.coveredSubtasksOf(batch, lane);

@@ -29,7 +29,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //   不会出现第二份实现。失败留痕（`batch-enum-failed:` / `batch-read-failed:`）随枚举一起上提，
 //   文案逐字不变。
 
-const DISPATCH_TYPE = 'member.dispatch';
+import { EVT_MEMBER_DISPATCH } from './event-types.js';
 
 const asSessionId = (v) => (typeof v === 'string' && v.length > 0 ? v : null);
 
@@ -37,7 +37,7 @@ const asSessionId = (v) => (typeof v === 'string' && v.length > 0 ? v : null);
 export function dispatchRecordsOf(events) {
   const out = [];
   for (const ev of Array.isArray(events) ? events : []) {
-    if (!ev || ev.type !== DISPATCH_TYPE) continue;
+    if (!ev || ev.type !== EVT_MEMBER_DISPATCH) continue;
     if (typeof ev.lane !== 'string' || ev.lane.length === 0) continue;
     if (typeof ev.workerSessionId !== 'string' || ev.workerSessionId.length === 0) continue;
     out.push(ev);

@@ -31,11 +31,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 // 单点纪律（spec §X-8）：git 操作**只许**复用 `lib/tools/lane-worktree-ops.js` 的
 //   `ensureRepo` / `ensureOrch` / `createLaneWorktree`（禁第二套 git 实现）；事件名取 `state/event-types.js` 常量。
 import * as EVT from '../state/event-types.js';
+import { SUBTASKS_DIALECT } from '../state/constants.js';
 import { dialectOf, declaredSubtasksOf } from '../state/resume.js';
 import { runGit } from '../tools/git-utils.js';
 import { ensureRepo, ensureOrch, createLaneWorktree } from '../tools/lane-worktree-ops.js';
-
-const SUBTASKS_DIALECT = 'subtasks';
 
 /**
  * 自动建 worktree（**仅** exec + subtasks 方言 + 声明非空三条同时成立才触发）。

@@ -28,6 +28,7 @@ import { labelOf } from './dispatch-bind.js';
 import { renderCheckpointsBlock, renderPreflightBlock, CP_SUPERSEDED_LINE } from './dispatch-preflight.js';
 import { renderArchContext } from './arch-context.js';
 import { dialectOfLane } from '../state/resume.js';
+import { SUBTASKS_DIALECT } from '../state/constants.js';
 
 /**
  * 任务包入参**单点组装**（批 `punky-taskpack-cohesion-20261113`）。
@@ -219,7 +220,7 @@ export function composeWorkerPrompt({
     //   `checkpointDialect`（单测直调 / 老调用方）时命中。两个生产入口经 `taskpackInputOf` 后
     //   **恒传显式值** ⇒ 该分支在活体路径上不可达；删除会破坏直调方零兜底，故保留并在此标注。
     //   渲染源同时决定：有 `subtasks` 就用它，否则回退既有 `checkpoints`（spec §R-3 / §R-4）。
-    const dialect = checkpointDialect ?? (subtasks != null ? 'subtasks' : 'legacy');
+    const dialect = checkpointDialect ?? (subtasks != null ? SUBTASKS_DIALECT : 'legacy');
     checkpointsBlock = renderCheckpointsBlock(subtasks ?? checkpoints, { layer, dialect });
     //   双声明（同 lane 同时声明两者）⇒ 渲染块**首行**注明 checkspoints 已被取代（spec §4.2 第 3 行）。
     //   只有本层同时看得到两份声明面，故取代说明落在这里、而不是渲染函数里。

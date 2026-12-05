@@ -33,8 +33,7 @@ import { createStreamHub } from './stream.js';
 import { createRuntimeConfigService } from './webui/runtime-config.js';
 import { installMcpDataPlane } from './mcp/data-plane-server.js';
 import { corePort, hasCorePort } from '../core-ports.js';
-
-const PANEL_ID = 'dsh-punky-swarm/panel';
+import { PANEL_ID } from './panel-id.js';
 
 /**
  * 生效配置的**唯一**读取面：`corePort('config').read()`（契约 C-4：panel 行**不写** `config:`）。

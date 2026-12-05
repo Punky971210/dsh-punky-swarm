@@ -38,8 +38,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { corePort, hasCorePort } from '../core-ports.js';
 import { createTopicRuntime } from './topic-runtime.js';
-
-const PANEL_ID = 'dsh-punky-swarm/panel';
+import { PANEL_ID } from './panel-id.js';
 /** SSE 主题前缀（`swarm.<type>.<sid>.<bid>`）：hub 前缀订阅与运行时命名同源。 */
 const TOPIC_PREFIX = 'swarm.';
 

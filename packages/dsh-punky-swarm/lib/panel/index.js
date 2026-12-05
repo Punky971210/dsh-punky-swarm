@@ -36,6 +36,7 @@ import { installPanelTopic } from './topic-assembly.js';
 import { createMcpHandler, MCP_PATH } from './mcp/data-plane-server.js';
 import { installMcpLoopback } from './mcp/loopback-listener.js';
 import { resolveMcpLoopbackConfig } from '../schema.js';
+import { PANEL_ID } from './panel-id.js';
 import { corePort, hasCorePort, registerCorePort, unregisterCorePort } from '../core-ports.js';
 
 export const name = 'dsh-punky-panel';
@@ -47,12 +48,12 @@ export const apply = (ctx, config = {}) => {
 
   // ⓪ SSE 状态推送能力装配（能力归本行，实现见 ./topic-assembly.js）：默认关 ⇒ 零路径；无 ctx.effect ⇒ 不建。
   const panelTopic = installPanelTopic({ ctx, readConfig });
-  if (panelTopic) ctx.effect(() => panelTopic.dispose, 'dsh-punky-swarm/panel: SSE 状态推送能力');
+  if (panelTopic) ctx.effect(() => panelTopic.dispose, `${PANEL_ID}: SSE 状态推送能力`);
 
   // ① 登记装配体端口：**先摘后登**（同 `store`/`toolFace`/`presets` 口径）——
   //    同进程重建（热重载 / 多夹具）第二次 apply 否则抛 `DUPLICATE_CORE_PORT`。
   //    ⚠ 本键**不**写进 `rt`：`rt` 字段集被 `test/w7f-rt-write-surface.test.js` 冻结 16 项。
-  const portImpl = { id: 'dsh-punky-swarm/panel', build: createPanelSurfaceBuilder(ctx, panelTopic) };
+  const portImpl = { id: PANEL_ID, build: createPanelSurfaceBuilder(ctx, panelTopic) };
   unregisterCorePort('panelSurface');
   registerCorePort('panelSurface', portImpl);
 
@@ -74,7 +75,7 @@ export const apply = (ctx, config = {}) => {
       config: loopbackConfig,
       logger: ctx?.logger ?? null,
     });
-    ctx.effect(() => mcpLoopback, 'dsh-punky-swarm/panel: mcp loopback listener');
+    ctx.effect(() => mcpLoopback, `${PANEL_ID}: mcp loopback listener`);
   }
 
   // ③ 催挂：engine 行若已登记 `httpSurface`（正常行序下必然如此），把延迟态催成装配态。
@@ -83,10 +84,10 @@ export const apply = (ctx, config = {}) => {
     try {
       corePort('httpSurface').ensure();
     } catch (e) {
-      ctx?.logger?.warn?.('[dsh-punky-swarm/panel] httpSurface.ensure() failed: ' + String(e?.message ?? e));
+      ctx?.logger?.warn?.(`[${PANEL_ID}] httpSurface.ensure() failed: ` + String(e?.message ?? e));
     }
   } else {
-    ctx?.logger?.warn?.('[dsh-punky-swarm/panel] corePort("httpSurface") 缺席 ⇒ 本行未催挂 HTTP 面；'
+    ctx?.logger?.warn?.(`[${PANEL_ID}] corePort("httpSurface") 缺席 ⇒ 本行未催挂 HTTP 面；`
       + '检查 cordis.patch.yml 中 panel 行是否排在 engine 行**之后**（行序硬约束）');
   }
 
@@ -95,7 +96,7 @@ export const apply = (ctx, config = {}) => {
   return () => {
     if (hasCorePort('httpSurface')) {
       try { corePort('httpSurface').release('panel unload'); } catch (e) {
-        ctx?.logger?.warn?.('[dsh-punky-swarm/panel] httpSurface.release() failed: ' + String(e?.message ?? e));
+        ctx?.logger?.warn?.(`[${PANEL_ID}] httpSurface.release() failed: ` + String(e?.message ?? e));
       }
     }
     // 只摘自己登记的那一份（同实例二次 apply 时，旧 disposer 不得摘掉接管者的端口）。
