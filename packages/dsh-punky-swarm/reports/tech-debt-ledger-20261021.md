@@ -473,3 +473,45 @@
 | 落盘规模 | `find "C:/Users/Administrator/.dsh/punky-preset/sessions" -path '*/batches/*.json' -type f -printf '%s\n' \| awk '{s+=$1} END {print s/1048576" MB"}'` | 约 **33.7 MB**（批次条数用同命令 `wc -l` ⇒ 约 **427**） |
 | 查找成本 | `node --input-type=module -e "const {createStore}=await import('file:///…/lib/state/store.js');const s=createStore('C:/Users/Administrator/.dsh/punky-preset');const t=Date.now();s.listAllBatches().forEach(b=>s.readBatch(b.sessionId,b.batchId));console.log(Date.now()-t,'ms')"` | 逐批全读约 **382 ms**（`listAllBatches` 单独约 **27 ms**） |
 | store 生命周期 | `grep -rn 'createStore(' packages/dsh-punky-swarm/lib --include=*.js \| grep -v state/store.js` | **一处**：`lib/index.js:237` |
+
+---
+
+## 十五、批 C 面板接线（2026-12-05 · 批 `punky-panel-wire-c-20261205`）落地与 4 条 followup
+
+### 15.1 核实结果：**「三条 idle 路由」的原始声称不成立**
+
+| 声称 | 实测 | 判定 |
+| --- | --- | --- |
+| 三条路由「待接线」 | `lib/panel/api.js:207` `/tools`、`:224` `/agents`、`:332` `/governance/assembly` **三处均已注册**，各有条件注入（`catalog` / `agentCatalog` / `deps.governanceAssembly`） | 路由侧无缺口 |
+| 「接线到面板」 | 改动前 `lib/panel/*.js` 与 `lib/client.js` 对三个 path **零命中** | 真实缺口在**浏览器端消费者** |
+| `/governance/assembly` 的设计意图 | `lib/guard/index.js:107` 原文「**面板** `GET /api/dsh-punky-swarm/governance/assembly` 的唯一数据源」 | 明确为面板设计 |
+| `/tools`、`/agents` 的归属 | 二者在 `if (catalog)` / `if (agentCatalog)` 内，属 `lib/aip/*` 国标互操作面（同族 `/.well-known/aip`，见 `docs/escape-hatch-policy.md:28`） | **AIP 协议面**；进人类 UI 属产品裁决（用户 2026-12-05 裁「三条都接」） |
+
+### 15.2 落地读数（**Leader 独立复跑，不复用 worker 回执**）
+
+| 项 | 读数 | 命令 |
+| --- | --- | --- |
+| 提交 | `f181a70`，6 文件 **+988 / −6** | `git show --stat f181a70` |
+| 全量链（提交后） | **GREEN（exit=0）**：并发相 **269 件** 0 失败、串行相 12 件 0 失败、`evidence-guard` GREEN、三段 check 全 GREEN | `node scripts/dev/test-chain.mjs --segments=tests,scripts/evidence-guard.mjs,scripts/check-memory-caliber.mjs,scripts/check-memory-caliber.mjs@--selftest,scripts/check-provider-caps.mjs` |
+| 提交前对照 | 唯一红 `AC-pack3-9b`（`lib/` 脏态判据，设计如此）；提交后该件 **pass 2 / fail 0** | 同上 + `node --test test/accept-pack3-spec-contract.test.js` |
+| 工作树 | `git status --porcelain lib/` = **0 行**；仅两条外来未跟踪件 `skills/research-team/references/roles/{auditor,synthesizer}.md` | `git status --porcelain` |
+| 探针入仓 | **0** 命中（`probe` / `.tap` / `.tmp`） | `git ls-files --others --exclude-standard \| grep -i 'probe\\|\.tap$\|\.tmp$'` |
+| 规格件编码 | 无 BOM、**零 CRLF**、9943 字节 | `od -An -tx1 -N4 <spec>` + node 读字节 |
+| 硬编码中文纪律 | 新增**非注释**行中文 19 处，**全部**在 `lib/panel/locales.js` 的 zh 文案数据行；`main.js` / `gov-config.js` / `panel-model.js` **零**命中 | `git diff 66ba951 f181a70 -- lib/panel` 逐行筛 |
+
+### 15.3 四条 followup（**均未修，登记待裁**）
+
+| 编号 | 内容 | 锚点 | 类型 |
+| --- | --- | --- | --- |
+| `PW-F01` | 装配态的 `phase`（`ok/partial/inert/disabled`）与 `configSource`（`runtime.json/static/default`）现按端点原值显示英文协议值，未中文化 | 渲染点 `lib/panel/main.js:222` | followup（译名属定性结论，须人裁口径，worker 不代拍） |
+| `PW-F02` | 能力目录只渲染端点 `count`，不比对 `entries.length`；今天 `api.js:207/224` 的 `count = list().length` 恒等故无冲突，将来端点若分页/过滤则面板不会提示差异 | `lib/panel/panel-model.js:440`、`lib/panel/gov-config.js:789` | followup（不新增「读数不一致」提示，避免给恒等关系造判据） |
+| `PW-F03` | 装配节只在簇视图挂载时拉一次（`useEffect(…, [])`），治理面若在**本进程内热装配**，读数须刷新页面才更新 | `lib/panel/main.js:191`；对照：治理配置页自身有 remount 轮询 `lib/panel/gov-config.js:432` 附近 | followup（手动刷新入口属产品面裁决） |
+| `PW-F04` | 两条外来未跟踪文件仍在工作树，归属未定，本批**未 add / 未改 / 未删** | `packages/dsh-punky-swarm/skills/research-team/references/roles/{auditor,synthesizer}.md` | 待上级裁决（与本批无关） |
+
+### 15.4 本节判据（可重跑）
+
+| 判据 | 命令（`cwd` = 包根） | 期望读数 |
+| --- | --- | --- |
+| 面板确有消费者 | `grep -rn "governance/assembly\\\\|/tools'\\\\|/agents'" lib/panel/*.js lib/client.js` | 命中出现在 **`main.js` / `gov-config.js` / `panel-model.js` / `locales.js`**（改前为零命中） |
+| 段↔bundle 一致 | `node --test test/panel-render.test.js test/client-sync.test.js` | 全 pass（T-S1 逐字节锁） |
+| 资产比例 | `node scripts/asset-ratio.mjs --json` | `production 203 / 41811`、`tests 306 / 77907`、比值 **2.123**、占比 **32.0%** |
