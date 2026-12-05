@@ -515,3 +515,45 @@
 | 面板确有消费者 | `grep -rn "governance/assembly\\\\|/tools'\\\\|/agents'" lib/panel/*.js lib/client.js` | 命中出现在 **`main.js` / `gov-config.js` / `panel-model.js` / `locales.js`**（改前为零命中） |
 | 段↔bundle 一致 | `node --test test/panel-render.test.js test/client-sync.test.js` | 全 pass（T-S1 逐字节锁） |
 | 资产比例 | `node scripts/asset-ratio.mjs --json` | `production 203 / 41811`、`tests 306 / 77907`、比值 **2.123**、占比 **32.0%** |
+
+---
+
+## 十六、8 条遗留「假需求」小项的核实结论（2026-12-05 · 批 `punky-fakereq-verify-d-20261205`）
+
+> 完整核实报告：`artifacts/punky-fakereq-verify-d-20261205/plan/verify.md`（逐条命令 + 期望读数 + 对照组）。
+> **本节只记结论与去向**；核实纪律 = 「编号可解析 ⇒ 载体 ⇒ 行」+「命令 + 期望读数 + 对照组」，核实责任归引用方。
+
+### 16.1 结论分布（值域闭集，禁读成「都修了」）
+
+| 状态 | 条数 | 条目与去向 |
+| --- | --- | --- |
+| **真缺陷** | **4** | `e1-F09`（词表两条证据锚行号都错）· `e4-F05`（`verify/blobs` 内容寻址层已退役、注释未跟）· `e4b-F05`（消费方注释指到 `core.js`，实为 `asset-tools.js`）· `e4b-F06`（`ConfigCapabilitiesInput` 全仓不存在）⇒ **本批 `7a59561` 已订正** |
+| **判定错误** | **3** | `e4-F09`（verify 台账「进程内不提供读端」是代码自述的设计）· `e3-F10`（`aipSession`/`aip` 是 AIP 协议投影，缺省不附）· `e3-F11`（README:52 的「只读监控面板」是并列功能项，不是 auditlog 声称）⇒ **不改代码**，理由见 §16.2 |
+| **已被批 C 闭合** | **2** | `e3-F08`、`e3-F09`（面板 UI 现已消费三端点，`f181a70`） |
+| **观察，无动作** | **1** | `e9-F05`（`listCorePorts()` 测试独占；删掉会让键集合判据失去取件面，保留零运行时成本） |
+
+### 16.2 三条「判定错误」的共同成因（**供后续审核批复用**）
+
+这三条把**日志面 / 协议面**当成**代码面**来要求消费者：
+
+- 日志/台账（`verify/ledger-*.jsonl`、auditlog 落盘）的消费者在**仓库之外**（人、外部工具）；代码里同时写着「进程内不提供读端」(`lib/verify/evidence.js:19`) 与职责边界（`lib/index.js:262`）⇒「仓内零读端」是**设计自述**，不是缺口；强行加仓内读端才是「为实现而实现」。
+- 协议投影（`aipSession` / `aip`，`lib/panel/api.js:155`）只在装配注入 `aipFormat` 时出现、缺省不附且不改存储 ⇒ 内部零消费正是「设备/协议面」的定义特征。
+  ⚠ 与它同源的 `e3-F08`/`e3-F09`（两条路由）经用户裁决「三条都接」而由批 C 落地了 UI 消费者 —— **这是产品裁决，不是缺陷修复**；记录以免后批把「接了」读成「本来是缺陷」。
+- 引用张冠李戴（`e3-F11`）：`README.md:52` 是**并列功能清单**（「…本地审计日志（默认开、不外发）· 只读监控面板。」），被读成「auditlog 有监控面板」的声称。
+
+### 16.3 残余登记（**不是缺陷，是新需求候选**）
+
+| 编号 | 内容 | 立项前提 |
+| --- | --- | --- |
+| `FV-NEW-1` | 仓内确实没有 auditlog 的查看面（面板不显示任何审计日志内容） | 若产品要「面板可读审计日志」须单独立项；**禁**以「补齐假需求」名义开工 |
+| `FV-NEW-2` | `sources[]` 的 `line` 只被核「正整数」，行号漂移无人拦（本批已漂移两条并订正） | 若要做机核，须先定「按符号名而非行号锚」的口径；按行文本启发式核会误判真锚 |
+
+### 16.4 本节判据（可重跑）
+
+| 判据 | 命令（`cwd` = 包根） | 期望读数 |
+| --- | --- | --- |
+| 四真缺陷已订正 | `grep -n 'function checkEntryGate' lib/state/gates/entry.js` 与 `node -e "console.log(require('./lib/state/vocabulary.json').sources.map(s=>s.line))"` | `:26`；`[26, 21]` |
+| 退役层残句已清 | `grep -n '内容寻址' cordis.patch.yml` | 命中行带「**已退役**」字样，且指到 `test/verify-mount.test.js:80` |
+| 类型面声称已撤 | `grep -rn 'ConfigCapabilitiesInput' lib/ test/ docs/ \| wc -l` | **0** |
+| 消费方锚已改 | `grep -n 'artifactTypesView' lib/artifact-types.js lib/tools/asset-tools.js lib/tools/core.js` | 注释指 `asset-tools.js`；`core.js` 零命中 |
+| 三判定错误未改代码 | `git show --stat 7a59561` | 只 5 件：`vocabulary.json` / `vocabulary.js` / `artifact-types.js` / `schema.js` / `cordis.patch.yml`（**无** `verify/**`、**无** `panel/**`） |
