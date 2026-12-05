@@ -25,6 +25,10 @@ import { fileURLToPath } from 'node:url';
 
 export const VOCABULARY_REL = 'lib/state/vocabulary.json';
 
+// ⚠ **值域 ≠ 判定面**（2026-12-05 核实，审核批 `e1-F17`）：本数组只用于 `kind` **取值合法性**判定
+//   （`validateVocabulary` 的 `VOCABULARY_KINDS.includes(e.kind)`）；六类中**只有 `reason` 有判定器**
+//   （`reasonVocabularyVerdict` / `knownOf` 只认 `kind:'reason'`），`gate` / `event` / `role` /
+//   `section` / `element` 五类目前**只登记、不校验**。禁把本数组读成「六类均已受判」。
 export const VOCABULARY_KINDS = Object.freeze(['gate', 'event', 'reason', 'role', 'section', 'element']);
 
 // `@2`（2026-12-01 批 punky-slim-exec-20261201 · D-05）：删「弃用重定向」列 ⇒ $schema 语义变化、版本必须前移（恢复需重建列并回溯 72 条，不可逆）。

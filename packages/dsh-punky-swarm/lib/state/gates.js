@@ -132,7 +132,11 @@ function vocabularyViewOf(opts = {}) {
  *   · 词表不可用（缺文件 / 坏 JSON / schema 不过）⇒ **fail-open**：`ok:true` + `degrade`
  *     （`GATE_VOCAB_INVALID` 是**告警级**码，不是拒码 —— 词表损坏不得砸生产，§2.1(f)）。
  * 严格生效（U-2）：本函数**无**任何按批龄分流 / env 关阀 / 缺声明放宽分支；「存量不追溯」由词表内容
- *   承载（R1 交付形态 `entries: []` ⇒ 零 token 命中 ⇒ 零校验面），**不**由批次年龄承载。
+ *   承载（R1 交付形态 `entries: []` ⇒ 任何 `reason:` token 均**未登记** ⇒ 判 `GATE_TOKEN_UNKNOWN` **全拒**），
+ *   **不**由批次年龄承载。
+ *   ⚠ **口径订正（2026-12-05 核实，审核批 `e1-F03`）**：本注释原写「`entries: []` ⇒ 零 token 命中 ⇒ **零校验面**」，
+ *   与实现相反 —— 空表是最严形态（全拒），不是放行形态。`test/vocabulary.test.js` 的用例原文即
+ *   「空表 = 全拒，非放行」。禁再把「空表」读成「无判据」。
  */
 export function reasonVocabularyVerdict(artifactsDir, paths, opts = {}) {
     const root = opts.root ?? null;

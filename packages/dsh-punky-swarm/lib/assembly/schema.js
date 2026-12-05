@@ -62,7 +62,10 @@ export const EXCLUSIONS = [];
 export const REQUIRED_ROLES = ['coordinator', 'designer', 'coder', 'tester', 'reviewer', 'supervisor'];
 
 // ── 盲审扩展 ──
-// 三角色 + 六模板键名清单；模板内容由 lib/assembly/audit-blind-review.js 提供
+// 三角色 + 六模板键名清单。⚠ **口径订正（2026-12-05 核实，审核批 `e2-F09`）**：本行原称「模板内容由
+//   `lib/assembly/audit-blind-review.js` 提供」，该文件**全仓不存在**（仅 `reports/archive/contract-exemptions.md`
+//   的历史登记提到过它）—— 当前仓内只有**键名清单**与 `:230` 的形状校验，**没有任何模板内容提供方**。
+//   禁据此注释去找/去 import 那个文件。
 export const BLIND_REVIEW_ROLES = ['audit-panelist', 'audit-aggregate', 'audit-critic'];
 export const BLIND_REVIEW_TEMPLATE_KEYS = ['bundle', 'panelist', 'aggregate', 'critic', 'checklist', 'config'];
 

@@ -135,7 +135,9 @@ export function isCPlusBatch(tasks) {
 //   ① 声明里的 `auditLane` 必须指向 audit 层 lane ⇒「含 audit lane」是该声明可成立的前提；
 //   ② 调度真源是任务黑板（`batch.lanes` / `batch.wavePlan`），声明只承载「验收 lane 是谁」这一事实。
 //   不强制的形态：generic 批（无 layer 声明）与无 audit 层的批（零感知，与既有行为兼容）。
-//   注：`isCPlusBatch`（exec≥3）保留为**集群规模**口径（既有读端/测试仍用），不再是装配强制的唯一触发条件。
+//   注：`isCPlusBatch`（exec≥3）**当前无任何读端**（2026-12-05 核实，审核批 `e4b-F03`：`Count-Ref` ⇒ 2 =
+//   本行定义 + 下面这行注释；`requiresAssemblyDecl` 才是有调用方的那个，见 `:291`）。原注释称「既有读端/
+//   测试仍用」与实测不符，已撤。该函数保留与否由后续批次裁决（`likely-dead`，见审核批 `e8-dead` ① 表）。
 export function requiresAssemblyDecl(tasks) {
     const threeTier = tasks.some((t) => t.layer != null && LAYERS.includes(t.layer));
     const hasAudit = tasks.some((t) => t.layer === 'audit');

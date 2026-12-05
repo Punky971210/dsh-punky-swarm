@@ -1122,9 +1122,9 @@ member_settle({ batchId, lane, status: "failed", note: "stalled:<诊断> · 取�
 - 同族脚本（已删的 `scripts/probe-assets-defer.mjs`，以及 `test/boot-assets-deferred.test.js`）**默认落点解析到真实 home 且无守卫** ⇒ **01:51 删掉了本机 `~/.agents/skills` 整棵树**。触发是人手一条命令，脚本自认走的是「正常路径」，**零提示、零备份**。
 - 后果口径：这类写入面**不可逆**，事后无法靠「重跑一次」复原 ⇒ 守卫必须**先于**任何 `mkdir` / `copyFile` / `rm` 执行。
 
-### 二、现存实现（本仓已落地，改脚本时不得绕开或弱化）
+### 二、历史形态（**本仓已不在盘**，仅作范式参考，禁据此找文件）
 
-`scripts/sync-guidance.mjs:126-152` 是本节的标准形态（该脚本作为**动作**已弃用（2026-11-15 用户裁「手动维护足够」）；此处仅作 §0w 守卫范式引用，勿再调用）：
+`scripts/_archive/scripts-cleanup-20261115/sync-guidance.mjs` 是本节的范式样本。⚠ **口径订正（2026-12-05 核实，审核批 `e9-F03`）**：本节原称「`scripts/sync-guidance.mjs:126-152` 是**现存实现**」——该路径**已不在盘**（`ls scripts/sync-guidance.mjs` ⇒ 不存在），只剩 `_archive` 副本；且归档副本里 opt-in 实为 `:141`、homedir 实为 `:143`，原引的 `:126-152` 区间与正文相差 ≥7 行。该脚本作为**动作**已弃用（2026-11-15 用户裁「手动维护足够」），**勿再调用、勿据本节去 import 或复跑**。
 
 | 面 | 实现 | 为什么这么写 |
 |---|---|---|
