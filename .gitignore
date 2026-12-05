@@ -40,7 +40,9 @@ CONTRIBUTING.md
 # user-local decisions (not uploaded)
 **/docs/decisions/
 
-# 包内 docs/ 亦不入库（随 npm 包分发：见 packages/dsh-punky-swarm/package.json#files）
+# 包内 docs/ 亦不入库（开发期文档，不进版本控制；⚠ 原注写的理由「随 npm 包分发」**不成立** ——
+#   `package.json#files` 只含 lib/presets/skills/cordis.patch.yml/puncat.jpg/LICENSE/README.md/scripts，
+#   实测 `npm pack --dry-run` 的 docs/* 与 reports/* 均为 0 件。2026-12-05 核实，审核批 `e9-F04` 侧）
 # 注：上方 `docs/` 与 `docs/*` **覆盖不到本路径** —— `docs/*` 含中部斜杠 ⇒ 锚定仓库根；
 #     `docs/` 只忽略同名「目录」、且被 `!docs/` 反取回 ⇒ 包内 docs 的内容实际未受保护。
 #     （实测：删掉本行后 `git status` 立刻出现 51 条 `??`。）

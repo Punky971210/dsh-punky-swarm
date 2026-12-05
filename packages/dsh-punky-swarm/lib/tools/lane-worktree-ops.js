@@ -104,7 +104,7 @@ export function resolveBaselineSourceOf(repoRoot) {
 }
 
 /** alternates 条目（原样未解析）；非 clone-shared 形态 ⇒ 空数组。 */
-export function alternatesOf(repo) {
+function alternatesOf(repo) {
   try {
     return fs.readFileSync(path.join(repo, '.git', 'objects', 'info', 'alternates'), 'utf8')
       .split('\n').map((s) => s.trim()).filter(Boolean);
@@ -150,7 +150,7 @@ function legacySeedOnly(repo) {
  * 会**丢提交**的分支清单（重建的唯一门槛，K-7）：`refs/heads/punky/*` 去掉 orch 与「空种子」分支。
  * 重建只在清单为空时进行；非空 ⇒ fail-closed（静默删数据比报错更坏）。
  */
-export function blockingBranchesOf(repo) {
+function blockingBranchesOf(repo) {
   const r = runGit(repo, ['for-each-ref', '--format=%(refname:short)', 'refs/heads/punky/']);
   if (!r.ok) return [];
   return r.stdout.split('\n').map((s) => s.trim()).filter(Boolean)
@@ -201,7 +201,7 @@ function pruneInheritedPunkyRefs(repo) {
  * `_repo` 的基线元数据（输出面 / 事件面 `baseline` 的单一来源；只存元数据，不存文件列表）。
  * `files` 由工具层按 lane worktree 的受控文件数补齐。
  */
-export function baselineOfRepo(repo) {
+function baselineOfRepo(repo) {
   const head = runGit(repo, ['rev-parse', 'HEAD']);
   const alternates = alternatesOf(repo);
   if (alternates.length === 0) return { kind: BASELINE_KIND.NONE, head: head.ok ? head.stdout : null };

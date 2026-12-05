@@ -39,7 +39,7 @@ export const PRE_STAT = Object.freeze({
 });
 
 /** `ok:false` 的判别码（**仅供参考/留痕**：10 处收敛点均不消费它，档位映射留在调用点）。 */
-export const READ_FAIL = Object.freeze({
+const READ_FAIL = Object.freeze({
     EISDIR: 'EISDIR',
     EMPTY: 'EMPTY',
 });

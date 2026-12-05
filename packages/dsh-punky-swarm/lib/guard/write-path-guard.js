@@ -61,18 +61,18 @@ import {
 } from './write-path-policy.js';
 
 /** 会话目录下的**允许**子树（D1 产物域 / D2 工作树域）。 */
-export const SESSION_ALLOW_CHILDREN = Object.freeze(['artifacts', 'worktrees']);
+const SESSION_ALLOW_CHILDREN = Object.freeze(['artifacts', 'worktrees']);
 /** 会话目录下的**禁区**子树（D3 批次真源 / D5 锁 / D6 通信 / D7 归档）→ 域 id。 */
-export const SESSION_DENY_CHILDREN = Object.freeze({
+const SESSION_DENY_CHILDREN = Object.freeze({
   batches: 'D3',
   '.locks': 'D5',
   mailbox: 'D6',
   archive: 'D7',
 });
 /** 会话目录下的**禁区**文件（D4 会话治理态）。 */
-export const SESSION_DENY_FILES = Object.freeze({ 'governance.json': 'D4' });
+const SESSION_DENY_FILES = Object.freeze({ 'governance.json': 'D4' });
 /** 引擎根下的**禁区**子树（D8 配置 / D9 收据与事件流 / D10 验收证据台账）→ 域 id。 */
-export const ENGINE_DENY_CHILDREN = Object.freeze({
+const ENGINE_DENY_CHILDREN = Object.freeze({
   config: 'D8',
   governance: 'D9',
   verify: 'D10',
@@ -319,7 +319,7 @@ function allowOf(domainId, rootDir) {
  * @param {ReturnType<typeof writePathScopeOf>} scope
  * @returns {{tier:'deny'|'allow'|'conditional', domain:string, ruleRef:string, root:string|null}}
  */
-export function classifyWritePath(absPath, scope) {
+function classifyWritePath(absPath, scope) {
   if (typeof absPath !== 'string' || absPath.length === 0 || !path.isAbsolute(absPath)) return denyOf('D12');
   if (!scope || typeof scope.sessionsDir !== 'string' || typeof scope.engineRoot !== 'string') return denyOf('D12');
   // 主体缺失 ⇒ fail-closed（p2 §③ 判定矩阵末行；与既有难度门的「放宽」相反，这是有意的）
@@ -405,7 +405,7 @@ export function judgeWriteTarget(absPath, scope) {
  * @param {{root?: string|null, exec?: any, domain?: string, reason?: string, log?: any}} input
  * @returns {object|null}
  */
-export function writePathRefusal({ root, exec, domain, reason, log } = {}) {
+function writePathRefusal({ root, exec, domain, reason, log } = {}) {
   if (typeof root !== 'string' || root.length === 0) return null;
   if (typeof reason !== 'string' || reason.length === 0) return null;
   try {

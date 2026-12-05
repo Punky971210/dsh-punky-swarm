@@ -374,7 +374,7 @@
 |---|---|---|
 | **派发工具** | **只用 `subagent` 工具**（宿主 subagent seam；引擎侧 `lane_dispatch` → `rt.start`，`lib/engine/dispatch.js`） | **Leader 按团队指引（skill 成员槽位）拉起成员**（`spawn_teammate`，官方 roster） |
 | **谁写黑板** | **Leader 写黑板**（`wave_plan` 建批 + `lane_dispatch` 派发；`member.dispatch` 由**引擎自动写**，是唯一写路径） | **Leader 拉起后写黑板通知成员**（写 lane 的 `roster` 引用；「通知」= 任务包投递，非邮箱推送） |
-| **推进方式** | **引擎自动派发**（派发即写 `owner`；结算由 `auto-settle` 消费事件判定） | **由事件队列进行交接**（`handoff_submit` → `batch.handoffs` + `lane.handoff`；入边 `submitted` 为下游开工硬前提） |
+| **推进方式** | **引擎执行自派**（决定权仍 Leader 单点：只经 `lane_dispatch` 发起；引擎只负责 spawn 与写 `owner`；无「自动决策派发」路径 —— `lib/**` 内 `autoDispatch` 零命中；结算由 `auto-settle` 消费事件判定） | **由事件队列进行交接**（`handoff_submit` → `batch.handoffs` + `lane.handoff`；入边 `submitted` 为下游开工硬前提） |
 | **共用面** | **只共用 `wave_plan` 黑板的模式**（Q-3）——批次 JSON **单落盘点**（口径同 §230 行）＋三层（plan/exec/audit）+ 依赖 DAG + 产物契约 + 门禁语义，两方向**同源** | 同左（**不做**第二套建批面；**不新造** team 专用建批工具 / 自有黑板） |
 | **写黑板字段** | `owner`（批 owner 会话；公共池归属声明面，**不参与门禁**）+ **`member.dispatch{ workerSessionId, lane }`**（引擎自动写） | **`roster` 成员名**（= **R-3** 已落字段；真源恒 `wavePlan.tasks[].roster`）；与 `owner` **并存、互不替代**（Q-2，零新造字段） |
 | **选型判据（本行判通道，不判建批）** | **仅当命中「一次性 / 无 lane / 无交接 / 需上下文隔离」**（需**灵活分配、较轻量**、迭代频繁、粒度细、无跨轮续跑需求）**⇒ 才走 dispatch**；**判不准时取 dispatch** | **需 durable 席位**（跨轮续跑 / 可再唤起 / 名册对账）**或**角色与流程固定且可预见且有 roster 对应 ⇒ team；**非机械默认**，不参与难度判定 |
@@ -414,7 +414,7 @@
 | 面 | **dispatch 方向** | **agent-team 方向** |
 |---|---|---|
 | **成员从哪来** | **引擎自派 subagent**（`lane_dispatch` 一次性句柄 + 引擎 `ctx.subagents` 自派）；主 Agent 只在 B 档直调 `subagent` 工具 | **Leader 按团队指引（skill 成员槽位）`spawn_teammate` 拉起** |
-| **黑板谁写** | **Leader 写**黑板；**引擎自动派发** | **Leader 拉起后写黑板通知成员**；**由事件队列进行交接** |
+| **黑板谁写** | **Leader 写**黑板；**引擎执行自派**（派发决策在 Leader） | **Leader 拉起后写黑板通知成员**；**由事件队列进行交接** |
 | **黑板锚点字段** | `owner` + `member.dispatch{workerSessionId, lane}`（引擎写） | **`roster` 成员名**（Leader 拉起时写） |
 | **交接通道** | `handoff_submit` → `handoff_view`（入边 `submitted` 是硬前提） | 同左（事件流为真源） |
 | **选型判据（本行判通道，不判建批）** | **仅当命中「一次性 / 无 lane / 无交接 / 需上下文隔离」**（灵活分配、粒度细、较轻量、一次性执行即可）⇒ 才走 dispatch；**判不准时取 dispatch** | **需 durable 席位**（跨轮续跑 / 可再唤起 / 名册对账）**或**角色与流程固定且可预见且有 roster 对应（如 software 口径 6 角色 + leader）⇒ team |

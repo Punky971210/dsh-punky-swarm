@@ -35,7 +35,7 @@ let rulePropagationModule = null;
 let rulePropagationLoadError = null;
 
 /** 惰性取 L4 判定器；缺席/异常 ⇒ `{ fn: null, error: <原因> }`（**不抛**，fail-safe）。 */
-export function rulePropagationEvaluatorOf() {
+function rulePropagationEvaluatorOf() {
   if (rulePropagationModule === null && rulePropagationLoadError === null) {
     try {
       rulePropagationModule = requireOfPackage(RULE_PROPAGATION_MODULE);

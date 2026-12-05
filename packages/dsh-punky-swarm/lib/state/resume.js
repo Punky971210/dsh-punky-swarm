@@ -76,7 +76,7 @@ export function laneProgressRead(batch, lane) {
   return batch?.laneProgress?.[lane] ?? null;
 }
 
-export function isValidLaneProgress(p) {
+function isValidLaneProgress(p) {
   if (!p || typeof p !== 'object' || Array.isArray(p)) return false;
   if (p.status !== 'running' && p.status !== 'review') return false;
   if (!Number.isInteger(p.step) || !Number.isInteger(p.total)) return false;

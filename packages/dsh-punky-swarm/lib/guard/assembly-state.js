@@ -129,7 +129,7 @@ export function recordGovernanceAssembly(handle, { configSource } = {}) {
  * 读最近一次装配态（只读、零副作用）。`null` = 从未记录（调用方须如实报「无装配快照」，禁伪报 ok）。
  * @returns {{hook: object, writePath: object, phase: string, configSource: string}|null}
  */
-export function readGovernanceAssembly() {
+function readGovernanceAssembly() {
   return LAST_ASSEMBLY === null ? null : governanceAssemblyReportOf(LAST_ASSEMBLY);
 }
 

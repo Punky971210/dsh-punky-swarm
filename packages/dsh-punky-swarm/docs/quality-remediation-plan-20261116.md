@@ -325,12 +325,12 @@ CRG 侧读数（`mcp__code-review-graph__get_community_tool`）：
 
 ### Q-1 · T2 四个脚本（1418 行）怎么处置
 
-**背景**：`scripts/audit/` 下 4 个脚本有明确设计意图（`gates.mjs` 的 `--check` 漂移比对、`strength.mjs` 的断言强度四分、`tool-face-count.mjs` 的只读尺子、`fixtures.mjs` 的夹具台账），但**从未接线**：不在 CI、不在 npm script、无 test 依赖。其中 `tool-face-count.mjs` 被 `docs/tool-face-ledger.md`（活文档，106 行）引用。
+**背景**：`scripts/audit/` 下 4 个脚本有明确设计意图（`gates.mjs` 的 `--check` 漂移比对、`strength.mjs` 的断言强度四分、`tool-face-count.mjs` 的只读尺子、`fixtures.mjs` 的夹具台账），但**从未接线**：不在 CI、不在 npm script、无 test 依赖。其中 `tool-face-count.mjs` 原被 `docs/tool-face-ledger.md`（106 行）引用 —— ⚠ **该文档已于 2026-12-05 按用户裁决删除**（自称唯一事实源但四口径与实测不符、既不进 git 也不随包分发）⇒ 下述选项的「引用关系」均已无对象。
 
 | 选项 | 做什么 | 代价 | 风险 |
 |---|---|---|---|
 | **A（推荐）** | 保留，在 `scripts/README.md` 登记为「常设·未接线」，标注使用时机 | 继续占 1418 行维护面（但已无测试保护，实际维护成本接近 0） | 低。缺的是「接线决定」，随时可接 |
-| B | 全部归档 | 失去 4 把已建成的尺子 | 中。`fixtures.mjs` 被 `fixture-team-ledger.test.js` 提及；`tool-face-ledger.md` 会指向不存在的脚本 |
+| B | 全部归档 | 失去 4 把已建成的尺子 | 中。`fixtures.mjs` 被 `fixture-team-ledger.test.js` 提及；~~`tool-face-ledger.md` 会指向不存在的脚本~~（该文档已删，此项风险已消失） |
 | C | 归档 `fixtures.mjs`（引用文档已消失），保留另 3 个 | 减 330 行 | 低 |
 
 **推荐 A**。理由：T2 与 T1 的本质差别是「有设计 vs 使命完成」。一次性工具该走，常设尺子该留——但留的条件是**登记清楚它什么时候用**，否则明天又变成「存在但没人读」。若选 A，`scripts/README.md` 必须给它们写明确触发时机，写不出来就说明该走（改选 B）。

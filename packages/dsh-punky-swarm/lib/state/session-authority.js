@@ -34,15 +34,15 @@ import { workerLanesOf } from './dispatch-events.js';
 
 /** 无调用方会话时的**哨兵值**（B-3 不改：`sessionOfResolved` 的 fallback 级仍返回它）。
  *  它的语义是「**没有**调用方会话」，不是「一个叫 cli 的会话」—— 见 `assertNotSentinelSessionArg`。 */
-export const SESSION_SENTINEL = 'cli';
+const SESSION_SENTINEL = 'cli';
 
 /** 属主门拒码（新增，走既有 `GATE_*` 命名，不新造前缀族）。 */
-export const CODE_SESSION_UNAUTHORIZED = 'GATE_SESSION_UNAUTHORIZED';
+const CODE_SESSION_UNAUTHORIZED = 'GATE_SESSION_UNAUTHORIZED';
 
 /** 显式把哨兵当真实会话用的拒码（RQ-5 后半句 / D-03）。 */
-export const CODE_SESSION_SENTINEL = 'GATE_SESSION_SENTINEL_NOT_A_SESSION';
+const CODE_SESSION_SENTINEL = 'GATE_SESSION_SENTINEL_NOT_A_SESSION';
 
-export function isSentinelSession(sessionId) {
+function isSentinelSession(sessionId) {
   return sessionId === SESSION_SENTINEL;
 }
 

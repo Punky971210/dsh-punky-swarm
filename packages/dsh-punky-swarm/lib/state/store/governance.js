@@ -54,10 +54,10 @@ const govCorruptNoted = new Set();
 let govWarn = (m) => { if (typeof console?.warn === 'function') console.warn('[dsh-punky-swarm] ' + m); };
 
 /** 注入告警通道（装配期由 `buildGovernance` 接到 store 的 logger；未注入时走 `console.warn`）。 */
-export function setGovernanceWarn(fn) { if (typeof fn === 'function') govWarn = fn; }
+function setGovernanceWarn(fn) { if (typeof fn === 'function') govWarn = fn; }
 
 /** 只读信号投影：`{flushAttempts, flushFailures, corruptReads, lastError, lastAt}`。 */
-export function governanceFlushStatus() { return { ...govSignals }; }
+function governanceFlushStatus() { return { ...govSignals }; }
 
 function noteGovernanceSignal(kind, error, detail = '') {
   govSignals.lastError = String((error && error.message) || error);

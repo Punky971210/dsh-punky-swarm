@@ -71,7 +71,7 @@ export function firstDispatchOfSession(batch, sessionId) {
 }
 
 /** 派发记录里的 owner 会话 id（字段口径单点；engine 侧的 `ownerSessionIdOf` 转调此函数）。 */
-export function dispatchOwnerSessionIdOf(record) {
+function dispatchOwnerSessionIdOf(record) {
   return asSessionId(record?.ownerSessionId);
 }
 

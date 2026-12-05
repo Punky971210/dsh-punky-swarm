@@ -35,7 +35,8 @@ export const MCP_SERVER_INFO = Object.freeze({ name: 'dsh-punky-swarm-data-plane
  *
  * 为什么值得有：本面的概念密度高（batch / lane / handoff / 门禁 / 缺口清单），外部模型没有任何
  *   线索；而单工具的 `description` 只能描述**自己**，说不清「先读什么、再写什么」的用法顺序。
- * 它同时是**会话解析缺口（G-1，`reports/mcp-data-plane.md`）的文档级补偿**：明确告知
+ * 它同时是**会话解析缺口（G-1，`reports/mcp-data-plane.md` —— ⚠ 仓内侧文档，`package.json#files` 不含
+ *   `reports/` ⇒ **不随 npm 分发**，npm 消费者读不到该引用，仅作源码侧线索）的文档级补偿**：明确告知
  *   「除 batch_status 外都需显式 session」，让外部模型不至于反复撞 `batch not found`。
  * 措辞刻意避开内部黑话（不提 lane 状态机、GATE_* 码、wavePlan），只讲怎么用。
  */

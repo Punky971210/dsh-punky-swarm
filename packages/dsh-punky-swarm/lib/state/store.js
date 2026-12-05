@@ -445,7 +445,9 @@ export function createStore(root, { rules, logger, onStateChange, readConfig, re
     const actual = diskRevOf(file, batchId);
     if (actual !== expected) throw batchVersionConflictOf(batchId, expected, actual);
     assertWavePlanImmutable(sessionId, batchId, batch);
-    //   位置纪律同 IMM（三条缺一不可）：CAS 之后（冲突零副作用）／`stampGateLaneSnapshot` 之前／
+    //   位置纪律（顺序即契约；权威链见上方 :258 的「CAS → IMM/交接校验 → `assertBatchWriteAllowed`
+    //   → `atomicWrite`」）：本行与下方 `assertBatchWriteAllowed` 均须① 在 CAS（`batchVersionConflictOf`）
+    //   之后 —— 冲突时零副作用；② 在 `stampGateLaneSnapshot` 之前；③ 在回写与 `atomicWrite` 之前。
     assertHandoffsIntegrity(sessionId, batchId, batch);
     assertBatchWriteAllowed(sessionId, batchId, batch, { action: 'commit' });
     stampGateLaneSnapshot(batch);

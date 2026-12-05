@@ -67,16 +67,16 @@ import { stintRunningSinceOf } from '../watch/heartbeat/primitives.js';
 import { lastCheckpointTsOf } from '../watch/heartbeat/verdict.js';
 
 /** 拒因前缀（模型可见，宿主原样保留）。 */
-export const INTERVENTION_THROTTLED = 'intervention-throttled:';
+const INTERVENTION_THROTTLED = 'intervention-throttled:';
 
 /** 本守卫只作用于 `send_message`（其余工具一律放行）。 */
-export const GUARDED_TOOL = 'send_message';
+const GUARDED_TOOL = 'send_message';
 
 /** post-execute 订阅者名（hooks 端口的同相位重名检测与诊断面按它定位）。 */
-export const POST_EXECUTE_SUBSCRIBER = 'intervention-throttle';
+const POST_EXECUTE_SUBSCRIBER = 'intervention-throttle';
 /** 声明序（数字是契约，不是偏好）：与 `lib/index.js#HOOK_ORDER` 的 verify:10 / dispatch:20 / governance:30
  *  错开且排在它们之后 —— 基线落盘是纯记账，不参与任何决策，落最后可避免与 ask 回填抢一次批写。 */
-export const POST_EXECUTE_ORDER = 40;
+const POST_EXECUTE_ORDER = 40;
 
 const installedOn = new WeakSet();
 

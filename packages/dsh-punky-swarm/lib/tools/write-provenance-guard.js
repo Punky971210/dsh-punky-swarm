@@ -21,7 +21,7 @@ import { SUITE_TOOLS } from '../engine/suite.js';
 import { createToolsPort } from '../provider-dsh/tools-http.js';
 import { recordGuardRefusal, GUARD_SOURCE } from '../governance/guard-receipt.js';
 
-export const HOST_EXEMPT = Object.freeze([
+const HOST_EXEMPT = Object.freeze([
   'subagent',
   'subagent_fork',
   'spawn_teammate',

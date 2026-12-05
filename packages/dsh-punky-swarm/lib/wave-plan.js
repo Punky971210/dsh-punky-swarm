@@ -76,7 +76,7 @@ export const VALID_ROLES = ['coordinator', 'designer', 'coder', 'tester', 'revie
 // 装配扩展角色（盲审三角色，与 assembly/schema.js BLIND_REVIEW_ROLES 同源；装配可插拔扩展点）
 export const ROLE_EXTENSIONS = BLIND_REVIEW_ROLES;
 // 校验白名单 = 7 角色 ∪ 装配扩展（既有合法装配角色不误报）
-export const ROLE_WHITELIST = new Set([...VALID_ROLES, ...ROLE_EXTENSIONS]);
+const ROLE_WHITELIST = new Set([...VALID_ROLES, ...ROLE_EXTENSIONS]);
 // role 归一化：合法角色（大小写不敏感）→ 小写规范名；非法/未声明 → null
 // `extraRoles` = 团队声明扩展角色（引擎基础集之外）——**并集**进白名单（可拔插而不削地基）
 export function normalizeRole(role, extraRoles = null) {
@@ -122,12 +122,12 @@ export function isCClassBatch(tasks, waves) {
     return waves.length > 1 || tasks.length > 1 || hasCrossLayerDep(tasks);
 }
 // 统计口径：仅按 task 的 layer 字段计（layer==='exec' 的 lane 数）
-export function countExecLanes(tasks) {
+function countExecLanes(tasks) {
     return tasks.filter((t) => t.layer === 'exec').length;
 }
 // C+ 判定：任一 task 声明 layer ∈ {plan, exec, audit}（三层批形态）
 // 且 layer==='exec' 的 lane 数 ≥ 3 → C+（建批必须携带装配声明）；exec<3 或 generic 批 → 不强制（零感知）
-export function isCPlusBatch(tasks) {
+function isCPlusBatch(tasks) {
     const threeTier = tasks.some((t) => t.layer != null && LAYERS.includes(t.layer));
     return threeTier && countExecLanes(tasks) >= 3;
 }
@@ -362,7 +362,7 @@ export function topoWaves(tasks) {
 //   condition: [{ path, exists: true }]（推荐主形态）/ condition: ['plan/spec.md']（字符串简写 = 存在即满足）
 // 非法（非数组 / 元素非法 / path 非空字符串 / exists 非 true）→ throw（fail-closed 拒建批）
 // 谓词唯一：exists（MVP 只做存在性判定）；exists: false 反向断言超出 MVP，拒建批。
-export function normalizeCondition(cond) {
+function normalizeCondition(cond) {
     if (cond == null)
         return null;
     if (!Array.isArray(cond))
@@ -1003,7 +1003,7 @@ function checkHandoffDeclarations(tasks, opts = {}) {
  *      （用户裁定：不给定「拒绝环」断言，引擎内不设成环回路即可）。
  *   违反 ⇒ 抛**普通 Error**（**不带 `GATE_` 前缀**：2026-09-21 裁定「暂不新建拒码，迁移门禁再议」）。
  */
-export function validateDepsStructure(tasks) {
+function validateDepsStructure(tasks) {
     const LIDX = { plan: 0, exec: 1, audit: 2 };
     const byId = new Map();
     for (const t of tasks)

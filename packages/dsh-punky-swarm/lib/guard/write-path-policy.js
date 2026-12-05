@@ -56,11 +56,11 @@ export const WRITE_PATH_DENIED = 'write-path-denied:';
  * 新增取值**必须同步本数组**，否则 P-0（`writePathPolicyShapeViolations`）逐行报「.verdict 非法」，并被 E2-1 锁红。
  */
 const WRITE_PATH_FACES = Object.freeze(['file-path', 'shell-text', 'code-text', 'none']);
-export const WRITE_PATH_VERDICTS = Object.freeze(['domain', 'deny', 'defer', 'unenforced', 'engine']);
-export const WRITE_PATH_SUBJECTS = Object.freeze(['any', 'root', 'derived']);
+const WRITE_PATH_VERDICTS = Object.freeze(['domain', 'deny', 'defer', 'unenforced', 'engine']);
+const WRITE_PATH_SUBJECTS = Object.freeze(['any', 'root', 'derived']);
 
 /** MCP 前缀行（`mcp__*` 动态无界，不逐件登记；前缀行仅允许 1 条，理由见 reason 字段）。 */
-export const WRITE_PATH_MCP_PREFIX = 'mcp__*';
+const WRITE_PATH_MCP_PREFIX = 'mcp__*';
 
 /**
  * 域 id → 收据 `ruleRefs` 条目（内部裁决面用，**不进模型可见串**，L-4）。

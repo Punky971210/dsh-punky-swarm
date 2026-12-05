@@ -39,7 +39,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //      （`test/gate-hardening-red.test.js` 的 `t27-e1-2099-01-01T00:00:00.000Z`）——
 //      收紧到禁 `:` 会打红一条与本面无关的既有用例，属「要求之外的收窄」。
 //      ⚠ 残余风险（登记、不在本 lane 修）：NTFS 备用数据流（ADS，`name:stream`）形态本判据不拦。
-export const MAX_ID_LEN = 128;
+const MAX_ID_LEN = 128;
 
 export const SAFE_ID = new RegExp(
   '^(?=.{1,' + MAX_ID_LEN + '}$)'

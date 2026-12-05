@@ -24,7 +24,7 @@ import * as EVT from '../event-types.js';
 const ESCAPE_PAYLOAD_KEYS = ['kind', 'lane', 'reason', 'gate', 'path', 'artifact'];
 const DEGRADE_PAYLOAD_KEYS = ['kind', 'declaredField', 'effective', 'layers', 'lanes', 'reason'];
 
-export function pickPayload(keys, src) {
+function pickPayload(keys, src) {
   const out = {};
   for (const k of keys) {
     if (src && src[k] !== undefined && src[k] !== null) out[k] = src[k];
