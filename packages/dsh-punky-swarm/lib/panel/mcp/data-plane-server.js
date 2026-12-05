@@ -35,7 +35,7 @@ export const MCP_SERVER_INFO = Object.freeze({ name: 'dsh-punky-swarm-data-plane
  *
  * 为什么值得有：本面的概念密度高（batch / lane / handoff / 门禁 / 缺口清单），外部模型没有任何
  *   线索；而单工具的 `description` 只能描述**自己**，说不清「先读什么、再写什么」的用法顺序。
- * 它同时是**会话解析缺口（G-1，docs/mcp-data-plane.md）的文档级补偿**：明确告知
+ * 它同时是**会话解析缺口（G-1，`reports/mcp-data-plane.md`）的文档级补偿**：明确告知
  *   「除 batch_status 外都需显式 session」，让外部模型不至于反复撞 `batch not found`。
  * 措辞刻意避开内部黑话（不提 lane 状态机、GATE_* 码、wavePlan），只讲怎么用。
  */
@@ -169,7 +169,8 @@ const rpcError = (id, code, message) => ({ jsonrpc: '2.0', id: id ?? null, error
  *      客户端当数据处理、不校验 ⇒ 本改动是纯增量。
  *   ② **不在 `content` 里追加序列化 JSON**（规范只是 SHOULD）。`content` 会整段进模型上下文；
  *      511 批场景追加 JSON 等于把全量数据灌进 prompt。`structuredContent` 已是标准通路。
- *      该偏离连同理由记录在 `docs/mcp-data-plane.md`。
+ *      该偏离连同理由记录在 `reports/mcp-data-plane.md`（`docs/` 下的 10 行 stub 已于 2026-12-05 删除：
+ *      正文早已迁到 `reports/`，stub 只是让两处代码注释有个落点）。
  *   ③ **保留 `value` 原字段**。旧消费方（含本仓自己的探针）已按 `value` 读，删掉即破坏兼容。
  *
  * @param {object} raw 宿主回包 `{content, isError, value?}`
