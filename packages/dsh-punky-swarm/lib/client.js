@@ -372,6 +372,91 @@ window.__ModuleLoader__.load({
     function fmtCount(k, n) {
       return String(k).replace('{n}', String(n));
     }
+
+    // ============ 只读端点的容错归一（批 punky-panel-wire-c-20261205）============
+    // 接线对象 = 三个**已存在**的只读端点（消费方在此，服务端一字不动）：
+    //   GET /api/dsh-punky-swarm/governance/assembly  四键体（lib/panel/api.js:326 条件注册）
+    //   GET /api/dsh-punky-swarm/tools                {count, tools[], generatedAt}（api.js:203 条件注册）
+    //   GET /api/dsh-punky-swarm/agents               {count, agents[], generatedAt}（api.js:220 条件注册）
+    // 三态语义（取件结果的判定，**不是**「健康度 / 评分」这类衍生结论）：
+    //   · ok          = 2xx + JSON 可解析 + 形状过校验
+    //   · unavailable = HTTP 404 —— 条件注册意味着「本进程未启用该面」，是**正常读数**不是故障
+    //   · error       = 非 404 失败 / 坏 JSON / 网络 reject / 形状不符（phase 缺失等）
+    // 纪律（段头 §约束 6）：本段不得引用 React / tt / T ⇒ 只回 locale key 与归一事实，文案由渲染段翻译。
+    const READONLY_STATES = ['ok', 'unavailable', 'error'];
+
+    function readonlyStateOf(res) {
+      const s = res && res.state;
+      return READONLY_STATES.indexOf(s) >= 0 ? s : 'error';
+    }
+    // 布尔位白名单搬运：只有真布尔落值，其余记 null（缺字段不补假值、不按配置反推——第二真源禁止）
+    function boolOrNull(v) { return v === true ? true : v === false ? false : null; }
+    function strOrNull(v) { return typeof v === 'string' && v.length > 0 ? v : null; }
+
+    /**
+     * 装配态读数归一：容错取件结果 → { state, report }。
+     * 形状锚 = `phase` 字符串：正常四键体与 `UNASSEMBLED_REPORT`（api.js:46-58）都必有它；
+     *   形状不符 ⇒ 降级为 error（渲染段显示「读取失败」，绝不白屏、不抛错）。
+     * `hook` / `writePath` 内部只做白名单搬运，缺键记 null（不补 false —— `false` 是「装了一半」的事实，
+     *   与「端点没给这个键」不是同一件事）。
+     */
+    function assemblyViewOf(res) {
+      const state = readonlyStateOf(res);
+      if (state !== 'ok') return { state: state, report: null };
+      const d = res && res.data;
+      if (!d || typeof d !== 'object' || Array.isArray(d) || !strOrNull(d.phase)) {
+        return { state: 'error', report: null };
+      }
+      const h = d.hook && typeof d.hook === 'object' ? d.hook : null;
+      const w = d.writePath && typeof d.writePath === 'object' ? d.writePath : null;
+      const missing = [];
+      if (w && Array.isArray(w.missing)) {
+        for (const m of w.missing) { if (strOrNull(m)) missing.push(m); }
+      }
+      return {
+        state: 'ok',
+        report: {
+          phase: d.phase,
+          configSource: strOrNull(d.configSource),
+          hook: h ? { installed: boolOrNull(h.installed), inert: boolOrNull(h.inert), reason: strOrNull(h.reason) } : null,
+          writePath: w ? { installed: boolOrNull(w.installed), disabled: boolOrNull(w.disabled), missing: missing } : null
+        }
+      };
+    }
+
+    /**
+     * 能力目录归一：容错取件结果 → { state, count, entries, generatedAt }。
+     * 数组键由 kind 决定（'tools' → data.tools；'agents' → data.agents），两者键名不同是服务端事实。
+     * 元素级白名单：`name` 非字符串的元素**丢弃**（不补占位名）；`toolId` / `aic` / `description`
+     *   只在端点真给了非空字符串时保留（缺字段不补假值）。
+     * `count` 只取端点给的数字（缺省 null，**不**用 entries.length 冒充读数）；两者不一致如实分开呈现。
+     */
+    function catalogViewOf(res, kind) {
+      const state = readonlyStateOf(res);
+      const listKey = kind === 'agents' ? 'agents' : 'tools';
+      if (state !== 'ok') return { state: state, count: null, entries: [], generatedAt: null };
+      const d = res && res.data;
+      const raw = d && !Array.isArray(d) && Array.isArray(d[listKey]) ? d[listKey] : null;
+      if (!d || typeof d !== 'object' || raw === null) {
+        return { state: 'error', count: null, entries: [], generatedAt: null };
+      }
+      const entries = [];
+      for (const it of raw) {
+        if (!it || typeof it !== 'object' || !strOrNull(it.name)) continue;
+        const e = { name: it.name };
+        const tag = listKey === 'tools' ? strOrNull(it.toolId) : strOrNull(it.aic);
+        if (tag) { if (listKey === 'tools') e.toolId = tag; else e.aic = tag; }
+        const desc = strOrNull(it.description);
+        if (desc) e.description = desc;
+        entries.push(e);
+      }
+      return {
+        state: 'ok',
+        count: typeof d.count === 'number' && isFinite(d.count) ? d.count : null,
+        entries: entries,
+        generatedAt: strOrNull(d.generatedAt)
+      };
+    }
 // ===== [panel-segment] locales.js =====
     const zh = {
       "view.cluster": "蟛蜞集群",
@@ -439,6 +524,26 @@ window.__ModuleLoader__.load({
       "assembly.auditLane": "验收 lane",
       "assembly.gates": "门禁",
       "assembly.smoke": "冒烟批",
+      // 只读装配态端点（GET /governance/assembly）四键的字段名 + 布尔位直译（批 punky-panel-wire-c-20261205）
+      "assembly.hook": "护栏 hook",
+      "assembly.writePath": "写路径",
+      "assembly.phase": "装配相位",
+      "assembly.configSource": "配置来源",
+      "assembly.installed": "已装",
+      "assembly.notInstalled": "未装",
+      "assembly.inert": "被拒装",
+      "assembly.disabled": "写路径有意关闭",
+      "assembly.missing": "缺 {n} 项",
+      // 只读端点三态降级文案：ok 之外两种读数各一句，未启用 ≠ 读取失败（禁混同）
+      "readonly.unavailable": "端点未启用（HTTP 404：本进程未注册该面）",
+      "readonly.error": "读取失败（端点异常 / 网络不可达 / 返回体形状不符）",
+      "readonly.empty": "端点返回 0 项",
+      // 能力目录（settings.section）
+      "catalog.title": "能力目录（只读）",
+      "catalog.tools.title": "工具目录",
+      "catalog.agents.title": "智能体目录",
+      "catalog.count": "共 {n} 项",
+      "catalog.generatedAt": "生成于",
       "focus.title": "当前关注",
       "focus.pick": "点选即筛选左栏",
       "focus.decision": "待裁决",
@@ -658,6 +763,26 @@ window.__ModuleLoader__.load({
       "assembly.auditLane": "audit lane",
       "assembly.gates": "gates",
       "assembly.smoke": "smoke batch",
+      // read-only assembly-state endpoint (GET /governance/assembly): field names + boolean flags verbatim
+      "assembly.hook": "guardrail hook",
+      "assembly.writePath": "write path",
+      "assembly.phase": "assembly phase",
+      "assembly.configSource": "config source",
+      "assembly.installed": "installed",
+      "assembly.notInstalled": "not installed",
+      "assembly.inert": "refused (inert)",
+      "assembly.disabled": "write path intentionally off",
+      "assembly.missing": "{n} missing",
+      // three-state degradation copy: not-enabled is not read-failure (never conflate the two)
+      "readonly.unavailable": "Endpoint not enabled (HTTP 404: not registered in this process)",
+      "readonly.error": "Read failed (endpoint error / network unreachable / unexpected body shape)",
+      "readonly.empty": "Endpoint returned 0 items",
+      // capability catalog (settings.section)
+      "catalog.title": "Capability catalog (read-only)",
+      "catalog.tools.title": "Tool catalog",
+      "catalog.agents.title": "Agent catalog",
+      "catalog.count": "{n} items",
+      "catalog.generatedAt": "generated",
       "focus.title": "In focus",
       "focus.pick": "click to filter the left list",
       "focus.decision": "need decision",
@@ -1509,6 +1634,43 @@ window.__ModuleLoader__.load({
       return res.json();
     }
 
+    // ============ 只读端点容错取件（单点；三节共用）============
+    // 批 punky-panel-wire-c-20261205：接线三个**已存在**的只读端点（/governance/assembly、/tools、/agents）。
+    // 它们全部**条件注册**（lib/panel/api.js:203 / :220 / :326）⇒ 404 是「本进程未启用该面」的正常读数；
+    //   与本函数之上 `api()` 的「失败即抛」不同：这三节是**只读附注面**，取不到就降级显示，绝不抛错、
+    //   绝不白屏、绝不把 404 说成故障。
+    // 归一信封（面板段内唯一形态）：{ state: 'ok' | 'unavailable' | 'error', status, data }。
+    //   · unavailable = HTTP 404（未启用）
+    //   · error       = 非 404 的失败 / 坏 JSON / 网络 reject（读取失败）
+    // 判断细节（形状校验、字段白名单）不在此处，单点在 lib/panel/panel-model.js#assemblyViewOf / catalogViewOf。
+    async function readonlyGet(path) {
+      try {
+        const res = await fetch('/api/dsh-punky-swarm' + path);
+        if (res.status === 404) return { state: 'unavailable', status: 404, data: null };
+        if (!res.ok) return { state: 'error', status: res.status, data: null };
+        try {
+          return { state: 'ok', status: res.status, data: await res.json() };
+        } catch {
+          return { state: 'error', status: res.status, data: null }; // 坏 JSON = 形状不符，同样降级
+        }
+      } catch {
+        return { state: 'error', status: null, data: null }; // fetch reject（宿主流不可达）
+      }
+    }
+
+    // 只读三态的统一降级行（装配节与能力目录共用一句文案来源；ok 且非空 ⇒ 不出块）
+    function ReadonlyNotice({ state, empty }) {
+      const key = state === 'unavailable' ? 'readonly.unavailable'
+        : state === 'error' ? 'readonly.error'
+          : empty ? 'readonly.empty' : null;
+      if (!key) return null;
+      return React.createElement('div', {
+        role: 'status',
+        'aria-live': 'polite',
+        style: { fontSize: 10.5, color: state === 'error' ? T.warn : T.text3, lineHeight: 1.5 }
+      }, tt(key));
+    }
+
     // 批次列表取数（两档）：
     //   · own 档（sid 非空）= **只列当前对话会话**的批次 —— R1 硬约束：跨会话条目不得混入，
     //     且不得调用 /sessions（否则等于做了跨会话聚合）；
@@ -1621,6 +1783,60 @@ window.__ModuleLoader__.load({
         // 【波 A · A-1】「你能做什么」整句是行动指引正文 ⇒ 上调次级文本（与上一行「为什么最重要」的答案同级）。
         React.createElement('div', { style: { fontSize: 11, color: T.text2, lineHeight: 1.45 } },
           tt('action.next') + '：' + tt('focus.pick'))
+      );
+    }
+
+    // 装配与门禁（簇视图只读节）：GET /governance/assembly 的四键**逐项直译**展示。
+    //   phase = 治理装配相位（ok/partial/inert/disabled，值域见 lib/guard/assembly-state.js:28-46）；
+    //   configSource = 配置来源（runtime.json/static/default）；hook / writePath = 两条护栏面的装配结果。
+    // **不发明**「健康度 / 评分」这类衍生结论：只把端点给的布尔位与字符串翻成中文/英文词。
+    // 缺键 ⇒ 该行不渲染（不补假值）；取件失败 ⇒ ReadonlyNotice 出「未启用 / 读取失败」一句。
+    function GovernanceAssemblyCard() {
+      const [view, setView] = useState(null);
+      useEffect(() => {
+        let alive = true;
+        (async () => {
+          const r = await readonlyGet('/governance/assembly');
+          if (alive) setView(assemblyViewOf(r));
+        })();
+        return () => { alive = false; };
+      }, []);
+      const rep = view && view.report ? view.report : null;
+      const items = [];
+      // 三值词：真 / 假 / 端点未给（'—' 是中性占位，不是「未装」这个事实）
+      const tri = (v, onKey, offKey) => (v === true ? tt(onKey) : v === false ? tt(offKey) : '—');
+      if (rep && rep.hook) {
+        items.push({
+          k: 'assembly.hook',
+          v: tri(rep.hook.installed, 'assembly.installed', 'assembly.notInstalled')
+            + (rep.hook.inert === true ? ' · ' + tt('assembly.inert') : '')
+            + (rep.hook.reason ? ' · ' + rep.hook.reason : '')
+        });
+      }
+      if (rep && rep.writePath) {
+        items.push({
+          k: 'assembly.writePath',
+          v: tri(rep.writePath.installed, 'assembly.installed', 'assembly.notInstalled')
+            + (rep.writePath.disabled === true ? ' · ' + tt('assembly.disabled') : '')
+            + (rep.writePath.missing.length ? ' · ' + fmtCount(tt('assembly.missing'), rep.writePath.missing.length) : '')
+        });
+      }
+      if (rep && rep.phase) items.push({ k: 'assembly.phase', v: rep.phase });
+      if (rep && rep.configSource) items.push({ k: 'assembly.configSource', v: rep.configSource });
+      return React.createElement('div', {
+        className: 'psw-card',
+        style: Object.assign({}, cardBase, { padding: '8px 12px', display: 'flex', flexDirection: 'column', gap: 4 })
+      },
+        React.createElement(SectionTitle, null, tt('assembly.title')),
+        view
+          ? React.createElement(ReadonlyNotice, { state: view.state })
+          : React.createElement(Skeleton, { h: 12 }),
+        items.length
+          ? React.createElement('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 10 } },
+              items.map((it, i) => React.createElement('span', { key: i, style: { fontSize: 10.5, color: T.text2 } },
+                React.createElement('span', null, tt(it.k) + ' '),
+                React.createElement('span', { style: { fontFamily: T.mono } }, it.v))))
+          : null
       );
     }
 
@@ -1854,6 +2070,9 @@ window.__ModuleLoader__.load({
           React.createElement(Stat, { label: tt('stat.done'), value: doneCnt, color: T.success }),
           React.createElement(Stat, { label: tt('stat.issues'), value: issues, color: issues ? T.error : T.text3 })
         ),
+        // 【punky-panel-wire-c-20261205】装配与门禁（GET /governance/assembly 四键只读；
+        //   404/网络/形状不符在组件内降级成一句文案，不开 SSE、失败不重试）
+        React.createElement(GovernanceAssemblyCard, null),
         loadErr
           ? React.createElement('div', {
               role: 'status', 'aria-live': 'polite',
@@ -1896,16 +2115,18 @@ window.__ModuleLoader__.load({
         label: () => t('view.cluster'),
         inject: (sessionId) => ({ sessionId })
       }, ClusterWorkbench));
-      // 治理配置页（settings.section；与 conversation.view 并存，两 seat 互不排他）。
+      // 治理配置页 + 能力目录（settings.section；与 conversation.view 并存，两 seat 互不排他）。
       // order=16：出厂占用 0/10/15/20，16..19 空闲位取 16；
-      // label thunk 随 locale 惰性重读；页面自带 GET/POST 取数，inject 省略（owner 仅收 { close }）。
+      // label thunk 随 locale 惰性重读；页面自带取数，inject 省略（owner 仅收 { close }）。
+      // 【punky-panel-wire-c-20261205】渲染器 = GovernanceSection（gov-config.js）：配置页 + 能力目录两子块并列；
+      //   为什么加这层薄包装：目录卡不得随配置页的 loading/error 早退分支一起消失（两处取数互不牵连）。
       ctx.slots.inject('settings.section', () => ctx.slots.register({
         name: 'settings.section',
         id: 'governance-config',
         order: 16,
         locale: NS,
         label: () => t('nav.governance')
-      }, GovernanceConfigSection));
+      }, GovernanceSection));
     }
 
     module.exports = { apply, inject };
@@ -2653,6 +2874,80 @@ window.__ModuleLoader__.load({
                 React.createElement('span', { style: { marginLeft: 5 } }, tt('gov.dirty')))
             : null
         )
+      );
+    }
+
+    // ================= 能力目录（只读两节：/tools · /agents，批 punky-panel-wire-c-20261205）=================
+    // 数据契约（端点已在服务端注册，本段只消费）：
+    //   GET /api/dsh-punky-swarm/tools  → { count, tools:[{ toolId, name, description, version, inputParam, outputParam }], generatedAt }
+    //   GET /api/dsh-punky-swarm/agents → { count, agents:[{ aic, name, description, active, ... }], generatedAt }
+    //   两者均**条件注册**（lib/panel/api.js:203 / :220）⇒ 404 是「本进程未启用该面」，不是故障。
+    // 分工（禁第二真源）：取件容错单点 = main.js#readonlyGet；三态判定 + 字段白名单单点 =
+    //   panel-model.js#catalogViewOf。本段**只做渲染**，不重复判据、不补假值、不推算条数。
+    // 顶层禁 const/let（本段物理序在 main.js 的 return 之后，死区永不初始化）⇒ 一律 function 声明。
+    async function fetchCatalog(kind) {
+      const key = kind === 'agents' ? 'agents' : 'tools';
+      const r = await readonlyGet(key === 'agents' ? '/agents' : '/tools');
+      return catalogViewOf(r, key);
+    }
+
+    // 单个目录小节：标题 + 端点 count 读数 + 逐项 name（+ 端点真给了的 toolId/aic/description）
+    function CatalogSection({ kind, titleKey }) {
+      const [view, setView] = useState(null);
+      useEffect(() => {
+        let alive = true;
+        (async () => {
+          const v = await fetchCatalog(kind);
+          if (alive) setView(v);
+        })();
+        return () => { alive = false; };
+      }, [kind]);
+      const ok = view && view.state === 'ok';
+      return React.createElement('div', { style: { display: 'flex', flexDirection: 'column', gap: 5, paddingTop: 2 } },
+        React.createElement('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+          React.createElement('span', { style: { fontSize: G().row, fontWeight: 600, color: T.text, lineHeight: 1.35 } }, tt(titleKey)),
+          // count 是**端点读数**原样呈现（缺键不渲染，不用 entries.length 冒充）
+          ok && view.count !== null
+            ? React.createElement('span', { style: { fontSize: G().cap, color: T.text2, fontFamily: T.mono, fontVariantNumeric: 'tabular-nums' } }, fmtN('catalog.count', view.count))
+            : null,
+          ok && view.generatedAt
+            ? React.createElement('span', { style: { fontSize: G().cap, color: T.text3, fontFamily: T.mono } }, tt('catalog.generatedAt') + ' ' + view.generatedAt)
+            : null
+        ),
+        view
+          ? React.createElement(ReadonlyNotice, { state: view.state, empty: ok && view.entries.length === 0 })
+          : React.createElement(Skeleton, { h: 12 }),
+        ok && view.entries.length
+          ? React.createElement('div', { style: { display: 'flex', flexDirection: 'column', gap: 3 } },
+              view.entries.map((e, i) => React.createElement('div', { key: i, style: { display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' } },
+                React.createElement('span', { style: { fontSize: G().label, fontFamily: T.mono, fontWeight: 600, color: T.text } }, e.name),
+                e.toolId ? React.createElement('span', { style: { fontSize: G().chip, fontFamily: T.mono, color: T.text3 } }, e.toolId) : null,
+                e.aic ? React.createElement('span', { style: { fontSize: G().chip, fontFamily: T.mono, color: T.text3 } }, e.aic) : null,
+                e.description
+                  ? React.createElement('span', { style: { fontSize: G().sub, color: T.text2, lineHeight: 1.45, flexBasis: '100%' } }, e.description)
+                  : null
+              ))
+            )
+          : null
+      );
+    }
+
+    // 能力目录卡（settings.section 内，两个子节相邻：工具目录 + 智能体目录；各自独立取数、独立降级）
+    function CapabilityCatalog() {
+      return React.createElement(GovCard, { title: tt('catalog.title') },
+        React.createElement(CatalogSection, { kind: 'tools', titleKey: 'catalog.tools.title' }),
+        React.createElement(CatalogSection, { kind: 'agents', titleKey: 'catalog.agents.title' })
+      );
+    }
+
+    // settings.section 的渲染器（main.js apply 注册引用）：治理配置页 + 能力目录两子块并列。
+    // 为什么多这一层：目录卡不得随配置页的 loading/error 早退分支一起消失（两处取数互不牵连）。
+    function GovernanceSection(props) {
+      return React.createElement('div', {
+        style: { display: 'flex', flexDirection: 'column', gap: 10, width: '100%', boxSizing: 'border-box' }
+      },
+        React.createElement(GovernanceConfigSection, props),
+        React.createElement(CapabilityCatalog, null)
       );
     }
   }

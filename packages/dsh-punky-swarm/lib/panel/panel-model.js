@@ -357,3 +357,88 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     function fmtCount(k, n) {
       return String(k).replace('{n}', String(n));
     }
+
+    // ============ 只读端点的容错归一（批 punky-panel-wire-c-20261205）============
+    // 接线对象 = 三个**已存在**的只读端点（消费方在此，服务端一字不动）：
+    //   GET /api/dsh-punky-swarm/governance/assembly  四键体（lib/panel/api.js:326 条件注册）
+    //   GET /api/dsh-punky-swarm/tools                {count, tools[], generatedAt}（api.js:203 条件注册）
+    //   GET /api/dsh-punky-swarm/agents               {count, agents[], generatedAt}（api.js:220 条件注册）
+    // 三态语义（取件结果的判定，**不是**「健康度 / 评分」这类衍生结论）：
+    //   · ok          = 2xx + JSON 可解析 + 形状过校验
+    //   · unavailable = HTTP 404 —— 条件注册意味着「本进程未启用该面」，是**正常读数**不是故障
+    //   · error       = 非 404 失败 / 坏 JSON / 网络 reject / 形状不符（phase 缺失等）
+    // 纪律（段头 §约束 6）：本段不得引用 React / tt / T ⇒ 只回 locale key 与归一事实，文案由渲染段翻译。
+    const READONLY_STATES = ['ok', 'unavailable', 'error'];
+
+    function readonlyStateOf(res) {
+      const s = res && res.state;
+      return READONLY_STATES.indexOf(s) >= 0 ? s : 'error';
+    }
+    // 布尔位白名单搬运：只有真布尔落值，其余记 null（缺字段不补假值、不按配置反推——第二真源禁止）
+    function boolOrNull(v) { return v === true ? true : v === false ? false : null; }
+    function strOrNull(v) { return typeof v === 'string' && v.length > 0 ? v : null; }
+
+    /**
+     * 装配态读数归一：容错取件结果 → { state, report }。
+     * 形状锚 = `phase` 字符串：正常四键体与 `UNASSEMBLED_REPORT`（api.js:46-58）都必有它；
+     *   形状不符 ⇒ 降级为 error（渲染段显示「读取失败」，绝不白屏、不抛错）。
+     * `hook` / `writePath` 内部只做白名单搬运，缺键记 null（不补 false —— `false` 是「装了一半」的事实，
+     *   与「端点没给这个键」不是同一件事）。
+     */
+    function assemblyViewOf(res) {
+      const state = readonlyStateOf(res);
+      if (state !== 'ok') return { state: state, report: null };
+      const d = res && res.data;
+      if (!d || typeof d !== 'object' || Array.isArray(d) || !strOrNull(d.phase)) {
+        return { state: 'error', report: null };
+      }
+      const h = d.hook && typeof d.hook === 'object' ? d.hook : null;
+      const w = d.writePath && typeof d.writePath === 'object' ? d.writePath : null;
+      const missing = [];
+      if (w && Array.isArray(w.missing)) {
+        for (const m of w.missing) { if (strOrNull(m)) missing.push(m); }
+      }
+      return {
+        state: 'ok',
+        report: {
+          phase: d.phase,
+          configSource: strOrNull(d.configSource),
+          hook: h ? { installed: boolOrNull(h.installed), inert: boolOrNull(h.inert), reason: strOrNull(h.reason) } : null,
+          writePath: w ? { installed: boolOrNull(w.installed), disabled: boolOrNull(w.disabled), missing: missing } : null
+        }
+      };
+    }
+
+    /**
+     * 能力目录归一：容错取件结果 → { state, count, entries, generatedAt }。
+     * 数组键由 kind 决定（'tools' → data.tools；'agents' → data.agents），两者键名不同是服务端事实。
+     * 元素级白名单：`name` 非字符串的元素**丢弃**（不补占位名）；`toolId` / `aic` / `description`
+     *   只在端点真给了非空字符串时保留（缺字段不补假值）。
+     * `count` 只取端点给的数字（缺省 null，**不**用 entries.length 冒充读数）；两者不一致如实分开呈现。
+     */
+    function catalogViewOf(res, kind) {
+      const state = readonlyStateOf(res);
+      const listKey = kind === 'agents' ? 'agents' : 'tools';
+      if (state !== 'ok') return { state: state, count: null, entries: [], generatedAt: null };
+      const d = res && res.data;
+      const raw = d && !Array.isArray(d) && Array.isArray(d[listKey]) ? d[listKey] : null;
+      if (!d || typeof d !== 'object' || raw === null) {
+        return { state: 'error', count: null, entries: [], generatedAt: null };
+      }
+      const entries = [];
+      for (const it of raw) {
+        if (!it || typeof it !== 'object' || !strOrNull(it.name)) continue;
+        const e = { name: it.name };
+        const tag = listKey === 'tools' ? strOrNull(it.toolId) : strOrNull(it.aic);
+        if (tag) { if (listKey === 'tools') e.toolId = tag; else e.aic = tag; }
+        const desc = strOrNull(it.description);
+        if (desc) e.description = desc;
+        entries.push(e);
+      }
+      return {
+        state: 'ok',
+        count: typeof d.count === 'number' && isFinite(d.count) ? d.count : null,
+        entries: entries,
+        generatedAt: strOrNull(d.generatedAt)
+      };
+    }

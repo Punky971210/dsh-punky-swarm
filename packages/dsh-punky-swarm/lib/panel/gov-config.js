@@ -760,3 +760,77 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
         )
       );
     }
+
+    // ================= 能力目录（只读两节：/tools · /agents，批 punky-panel-wire-c-20261205）=================
+    // 数据契约（端点已在服务端注册，本段只消费）：
+    //   GET /api/dsh-punky-swarm/tools  → { count, tools:[{ toolId, name, description, version, inputParam, outputParam }], generatedAt }
+    //   GET /api/dsh-punky-swarm/agents → { count, agents:[{ aic, name, description, active, ... }], generatedAt }
+    //   两者均**条件注册**（lib/panel/api.js:203 / :220）⇒ 404 是「本进程未启用该面」，不是故障。
+    // 分工（禁第二真源）：取件容错单点 = main.js#readonlyGet；三态判定 + 字段白名单单点 =
+    //   panel-model.js#catalogViewOf。本段**只做渲染**，不重复判据、不补假值、不推算条数。
+    // 顶层禁 const/let（本段物理序在 main.js 的 return 之后，死区永不初始化）⇒ 一律 function 声明。
+    async function fetchCatalog(kind) {
+      const key = kind === 'agents' ? 'agents' : 'tools';
+      const r = await readonlyGet(key === 'agents' ? '/agents' : '/tools');
+      return catalogViewOf(r, key);
+    }
+
+    // 单个目录小节：标题 + 端点 count 读数 + 逐项 name（+ 端点真给了的 toolId/aic/description）
+    function CatalogSection({ kind, titleKey }) {
+      const [view, setView] = useState(null);
+      useEffect(() => {
+        let alive = true;
+        (async () => {
+          const v = await fetchCatalog(kind);
+          if (alive) setView(v);
+        })();
+        return () => { alive = false; };
+      }, [kind]);
+      const ok = view && view.state === 'ok';
+      return React.createElement('div', { style: { display: 'flex', flexDirection: 'column', gap: 5, paddingTop: 2 } },
+        React.createElement('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+          React.createElement('span', { style: { fontSize: G().row, fontWeight: 600, color: T.text, lineHeight: 1.35 } }, tt(titleKey)),
+          // count 是**端点读数**原样呈现（缺键不渲染，不用 entries.length 冒充）
+          ok && view.count !== null
+            ? React.createElement('span', { style: { fontSize: G().cap, color: T.text2, fontFamily: T.mono, fontVariantNumeric: 'tabular-nums' } }, fmtN('catalog.count', view.count))
+            : null,
+          ok && view.generatedAt
+            ? React.createElement('span', { style: { fontSize: G().cap, color: T.text3, fontFamily: T.mono } }, tt('catalog.generatedAt') + ' ' + view.generatedAt)
+            : null
+        ),
+        view
+          ? React.createElement(ReadonlyNotice, { state: view.state, empty: ok && view.entries.length === 0 })
+          : React.createElement(Skeleton, { h: 12 }),
+        ok && view.entries.length
+          ? React.createElement('div', { style: { display: 'flex', flexDirection: 'column', gap: 3 } },
+              view.entries.map((e, i) => React.createElement('div', { key: i, style: { display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' } },
+                React.createElement('span', { style: { fontSize: G().label, fontFamily: T.mono, fontWeight: 600, color: T.text } }, e.name),
+                e.toolId ? React.createElement('span', { style: { fontSize: G().chip, fontFamily: T.mono, color: T.text3 } }, e.toolId) : null,
+                e.aic ? React.createElement('span', { style: { fontSize: G().chip, fontFamily: T.mono, color: T.text3 } }, e.aic) : null,
+                e.description
+                  ? React.createElement('span', { style: { fontSize: G().sub, color: T.text2, lineHeight: 1.45, flexBasis: '100%' } }, e.description)
+                  : null
+              ))
+            )
+          : null
+      );
+    }
+
+    // 能力目录卡（settings.section 内，两个子节相邻：工具目录 + 智能体目录；各自独立取数、独立降级）
+    function CapabilityCatalog() {
+      return React.createElement(GovCard, { title: tt('catalog.title') },
+        React.createElement(CatalogSection, { kind: 'tools', titleKey: 'catalog.tools.title' }),
+        React.createElement(CatalogSection, { kind: 'agents', titleKey: 'catalog.agents.title' })
+      );
+    }
+
+    // settings.section 的渲染器（main.js apply 注册引用）：治理配置页 + 能力目录两子块并列。
+    // 为什么多这一层：目录卡不得随配置页的 loading/error 早退分支一起消失（两处取数互不牵连）。
+    function GovernanceSection(props) {
+      return React.createElement('div', {
+        style: { display: 'flex', flexDirection: 'column', gap: 10, width: '100%', boxSizing: 'border-box' }
+      },
+        React.createElement(GovernanceConfigSection, props),
+        React.createElement(CapabilityCatalog, null)
+      );
+    }

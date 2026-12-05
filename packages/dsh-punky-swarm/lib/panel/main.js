@@ -28,6 +28,43 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
       return res.json();
     }
 
+    // ============ 只读端点容错取件（单点；三节共用）============
+    // 批 punky-panel-wire-c-20261205：接线三个**已存在**的只读端点（/governance/assembly、/tools、/agents）。
+    // 它们全部**条件注册**（lib/panel/api.js:203 / :220 / :326）⇒ 404 是「本进程未启用该面」的正常读数；
+    //   与本函数之上 `api()` 的「失败即抛」不同：这三节是**只读附注面**，取不到就降级显示，绝不抛错、
+    //   绝不白屏、绝不把 404 说成故障。
+    // 归一信封（面板段内唯一形态）：{ state: 'ok' | 'unavailable' | 'error', status, data }。
+    //   · unavailable = HTTP 404（未启用）
+    //   · error       = 非 404 的失败 / 坏 JSON / 网络 reject（读取失败）
+    // 判断细节（形状校验、字段白名单）不在此处，单点在 lib/panel/panel-model.js#assemblyViewOf / catalogViewOf。
+    async function readonlyGet(path) {
+      try {
+        const res = await fetch('/api/dsh-punky-swarm' + path);
+        if (res.status === 404) return { state: 'unavailable', status: 404, data: null };
+        if (!res.ok) return { state: 'error', status: res.status, data: null };
+        try {
+          return { state: 'ok', status: res.status, data: await res.json() };
+        } catch {
+          return { state: 'error', status: res.status, data: null }; // 坏 JSON = 形状不符，同样降级
+        }
+      } catch {
+        return { state: 'error', status: null, data: null }; // fetch reject（宿主流不可达）
+      }
+    }
+
+    // 只读三态的统一降级行（装配节与能力目录共用一句文案来源；ok 且非空 ⇒ 不出块）
+    function ReadonlyNotice({ state, empty }) {
+      const key = state === 'unavailable' ? 'readonly.unavailable'
+        : state === 'error' ? 'readonly.error'
+          : empty ? 'readonly.empty' : null;
+      if (!key) return null;
+      return React.createElement('div', {
+        role: 'status',
+        'aria-live': 'polite',
+        style: { fontSize: 10.5, color: state === 'error' ? T.warn : T.text3, lineHeight: 1.5 }
+      }, tt(key));
+    }
+
     // 批次列表取数（两档）：
     //   · own 档（sid 非空）= **只列当前对话会话**的批次 —— R1 硬约束：跨会话条目不得混入，
     //     且不得调用 /sessions（否则等于做了跨会话聚合）；
@@ -140,6 +177,60 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
         // 【波 A · A-1】「你能做什么」整句是行动指引正文 ⇒ 上调次级文本（与上一行「为什么最重要」的答案同级）。
         React.createElement('div', { style: { fontSize: 11, color: T.text2, lineHeight: 1.45 } },
           tt('action.next') + '：' + tt('focus.pick'))
+      );
+    }
+
+    // 装配与门禁（簇视图只读节）：GET /governance/assembly 的四键**逐项直译**展示。
+    //   phase = 治理装配相位（ok/partial/inert/disabled，值域见 lib/guard/assembly-state.js:28-46）；
+    //   configSource = 配置来源（runtime.json/static/default）；hook / writePath = 两条护栏面的装配结果。
+    // **不发明**「健康度 / 评分」这类衍生结论：只把端点给的布尔位与字符串翻成中文/英文词。
+    // 缺键 ⇒ 该行不渲染（不补假值）；取件失败 ⇒ ReadonlyNotice 出「未启用 / 读取失败」一句。
+    function GovernanceAssemblyCard() {
+      const [view, setView] = useState(null);
+      useEffect(() => {
+        let alive = true;
+        (async () => {
+          const r = await readonlyGet('/governance/assembly');
+          if (alive) setView(assemblyViewOf(r));
+        })();
+        return () => { alive = false; };
+      }, []);
+      const rep = view && view.report ? view.report : null;
+      const items = [];
+      // 三值词：真 / 假 / 端点未给（'—' 是中性占位，不是「未装」这个事实）
+      const tri = (v, onKey, offKey) => (v === true ? tt(onKey) : v === false ? tt(offKey) : '—');
+      if (rep && rep.hook) {
+        items.push({
+          k: 'assembly.hook',
+          v: tri(rep.hook.installed, 'assembly.installed', 'assembly.notInstalled')
+            + (rep.hook.inert === true ? ' · ' + tt('assembly.inert') : '')
+            + (rep.hook.reason ? ' · ' + rep.hook.reason : '')
+        });
+      }
+      if (rep && rep.writePath) {
+        items.push({
+          k: 'assembly.writePath',
+          v: tri(rep.writePath.installed, 'assembly.installed', 'assembly.notInstalled')
+            + (rep.writePath.disabled === true ? ' · ' + tt('assembly.disabled') : '')
+            + (rep.writePath.missing.length ? ' · ' + fmtCount(tt('assembly.missing'), rep.writePath.missing.length) : '')
+        });
+      }
+      if (rep && rep.phase) items.push({ k: 'assembly.phase', v: rep.phase });
+      if (rep && rep.configSource) items.push({ k: 'assembly.configSource', v: rep.configSource });
+      return React.createElement('div', {
+        className: 'psw-card',
+        style: Object.assign({}, cardBase, { padding: '8px 12px', display: 'flex', flexDirection: 'column', gap: 4 })
+      },
+        React.createElement(SectionTitle, null, tt('assembly.title')),
+        view
+          ? React.createElement(ReadonlyNotice, { state: view.state })
+          : React.createElement(Skeleton, { h: 12 }),
+        items.length
+          ? React.createElement('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 10 } },
+              items.map((it, i) => React.createElement('span', { key: i, style: { fontSize: 10.5, color: T.text2 } },
+                React.createElement('span', null, tt(it.k) + ' '),
+                React.createElement('span', { style: { fontFamily: T.mono } }, it.v))))
+          : null
       );
     }
 
@@ -373,6 +464,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
           React.createElement(Stat, { label: tt('stat.done'), value: doneCnt, color: T.success }),
           React.createElement(Stat, { label: tt('stat.issues'), value: issues, color: issues ? T.error : T.text3 })
         ),
+        // 【punky-panel-wire-c-20261205】装配与门禁（GET /governance/assembly 四键只读；
+        //   404/网络/形状不符在组件内降级成一句文案，不开 SSE、失败不重试）
+        React.createElement(GovernanceAssemblyCard, null),
         loadErr
           ? React.createElement('div', {
               role: 'status', 'aria-live': 'polite',
@@ -415,16 +509,18 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
         label: () => t('view.cluster'),
         inject: (sessionId) => ({ sessionId })
       }, ClusterWorkbench));
-      // 治理配置页（settings.section；与 conversation.view 并存，两 seat 互不排他）。
+      // 治理配置页 + 能力目录（settings.section；与 conversation.view 并存，两 seat 互不排他）。
       // order=16：出厂占用 0/10/15/20，16..19 空闲位取 16；
-      // label thunk 随 locale 惰性重读；页面自带 GET/POST 取数，inject 省略（owner 仅收 { close }）。
+      // label thunk 随 locale 惰性重读；页面自带取数，inject 省略（owner 仅收 { close }）。
+      // 【punky-panel-wire-c-20261205】渲染器 = GovernanceSection（gov-config.js）：配置页 + 能力目录两子块并列；
+      //   为什么加这层薄包装：目录卡不得随配置页的 loading/error 早退分支一起消失（两处取数互不牵连）。
       ctx.slots.inject('settings.section', () => ctx.slots.register({
         name: 'settings.section',
         id: 'governance-config',
         order: 16,
         locale: NS,
         label: () => t('nav.governance')
-      }, GovernanceConfigSection));
+      }, GovernanceSection));
     }
 
     module.exports = { apply, inject };
