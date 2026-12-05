@@ -557,3 +557,52 @@
 | 类型面声称已撤 | `grep -rn 'ConfigCapabilitiesInput' lib/ test/ docs/ \| wc -l` | **0** |
 | 消费方锚已改 | `grep -n 'artifactTypesView' lib/artifact-types.js lib/tools/asset-tools.js lib/tools/core.js` | 注释指 `asset-tools.js`；`core.js` 零命中 |
 | 三判定错误未改代码 | `git show --stat 7a59561` | 只 5 件：`vocabulary.json` / `vocabulary.js` / `artifact-types.js` / `schema.js` / `cordis.patch.yml`（**无** `verify/**`、**无** `panel/**`） |
+
+---
+
+## 十七、「假需求污染」首轮台账交付与验收链（2026-12-05 · 批 `punky-fakereq-ledger-20261205b`）
+
+> 交付件：`reports/fakereq-ledger-20261205.md`（26 行台账，从批次产物根 `exec/ledger.md` 原样拷入）。
+> 口径来源：旁路会话搁置方案 `openspec/changes/engineering-hardening-20261205/proposal.md` 的**阶段 3「账」**（每行 `来源｜现状(文件:行)｜是否还成立｜处置｜证据`；首轮 ≤30 条；目标是判死而非补规格；禁给历史 change 补 spec）。
+
+### 17.1 结果读数（值域闭集）
+
+| 值域 | 条数 |
+| --- | --- |
+| `是否还成立` = 已失效 | **16** |
+| `是否还成立` = 成立 | **7**（其中真缺陷待修 1 条 = `e1-F12`；已订正 5 条；观察 1 条） |
+| `是否还成立` = 判定错误 | **3**（`e4-F09` / `e3-F10` / `e3-F11`） |
+| `处置` = 删除 / 合并 / 保留 | **1 / 2 / 23** |
+
+**判死+合并 = 3/26 ≈ 12%，远低于提案所述「判死大部分」**。原因已在台账汇总段写明：底账不是新鲜脏需求——26 议题中 **18 条已被更早提交实际处置过**（`c50c62c` / `55e18ea` / `16ee9f1` / `7a59561` / `f181a70` 等），本批只做核实与记账。**禁把 12% 读成「本批不合格」**（spec `ND-1` 明令禁止分布约束：判死率是执行结果，不是验收门槛）。
+
+### 17.2 验收链（**audit 驳回 → 修复 → 人裁接受**，不可只留结果）
+
+| 环节 | 读数 |
+| --- | --- |
+| audit lane `A-ledger` 首轮 | **reject**（9 pass / 4 fail），`audit/accept.md`（117 行）+ `audit/gap-list.md`（四节定式） |
+| 四条 blocking 性质 | **全部成立**：`B-1` 证据列 6 行读数不可复现；`B-2` 锚 `lib/core-ports.js:152` 指空行（实为 `:149`）；`B-3` 首列 `#` 使表 6 列与自述「恰 5 列」矛盾；`B-4` 未核段未声明背书人 |
+| 元事实（值得记住的教训） | **台账自己再现了它正在编目的缺陷类**：`B-2` 的行号漂移与 `e1-F09` 同型，`B-1` 的「未复跑就写读数」正是假需求的生成机制。⇒ 编目者必须先自治 |
+| 修复 | 六处读数改实测值并注明「订正前误记」；锚改 `:149`；**去掉 `#` 列**（首列即 ID）；未核段改「0 条 + 8 条背书表」；`FR-5` 表头锚 `:372`→`:373`；六条 `FR` 加级别列；补版本声明段与 9 条口径建议核销表 |
+| 独立复审状态 | **未做成**：`A-ledger-2`/`A-ledger-3` 均被 `GATE_AUDIT_INPUT_MISSING` 拒 —— 真因不是路径，而是 **audit lane 的 `consume` 必须有产出方 lane 的 handoff 记录**，而台账是 Leader 直做件（无产出 lane）。要做独立复审须先把台账改成 lane 产物（加 `L-ledger` lane），属结构改造 |
+| 用户裁决 | **2026-12-05 接受自核修后的版本**（`human:用户:2026-12-05:接受自核修后版本`）⇒ 本批按人裁收口，不走第二次独立审 |
+
+### 17.3 六条残余登记（`FR-1..FR-6`，均未修）
+
+| 编号 | 级别 | 内容 | 锚点 |
+| --- | --- | --- | --- |
+| `FR-1` | followup（低） | 「三条缺一不可」注释残缺（标称三条只列两条 + 行尾悬空 `／`）；本批只登记不修 | `lib/state/store.js:448` |
+| `FR-2` | followup（低） | 把已删文档当活文档（现在时） | `docs/quality-remediation-plan-20261116.md:328` / `:333` |
+| `FR-3` | followup（低） | `.gitignore:43` 的「随 npm 包分发」理由不成立（`npm pack` 不含 docs/reports） | `.gitignore:43` |
+| `FR-4` | 新需求候选 | auditlog 无仓内查看面（要做须单独立项） | 承 `verify.md` §三 `e3-F11` |
+| `FR-5` | followup（中） | 术语撞词（非事实矛盾）：`:377`「引擎自动派发」= 引擎**执行**自派，`:618`「无自动派发路径」= 无自动**决策**路径 | `presets/punky-preset/references/discipline.md:377` / `:417` / `:618` |
+| `FR-6` | followup（低） | 分发面注释引用未分发路径 | `lib/panel/mcp/data-plane-server.js:38`、`package.json:19` |
+
+### 17.4 本节判据（可重跑）
+
+| 判据 | 命令（`cwd` = 包根） | 期望读数 |
+| --- | --- | --- |
+| 台账行数与首列 ID 集 | `grep -cE '^\| `?(e[0-9]+b?-F[0-9]+)`? \|' reports/fakereq-ledger-20261205.md` | **26**；且与 `plan/spec.md` 表 A 的 26 个 ID 集合相等 |
+| 台账五列 | 按未转义管道符切列（证据列含 `\|` 转义，`awk -F'\|'` 会误切） | 每行恰 5 列 |
+| 入库面 | `git ls-files reports/fakereq-ledger-20261205.md` | 1 行（`docs/` 被 `.gitignore:36` 忽略，故交付件落 `reports/`） |
+| 归档副本一致 | `diff <产物根>/exec/ledger.md reports/fakereq-ledger-20261205.md` | 仅差文件头 5 行验收链注释块 |
