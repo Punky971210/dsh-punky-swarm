@@ -18,18 +18,32 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 // 判定面收口批 `punky-judging-face-20261024` · lane `c1-toolcount` · 规格 M-01 机检。
 //
 // 存在理由：同一个「注册面工具总数」读数在活面留了多值——三档（裸配置 / patch 全开 / 显式关）各写一份，
-//   且逐版改数（改数史见 `test/tool-descriptor.test.js` 的注释块）。真源常量**已在位**：
-//   `scripts/smoke/lib/checks-k.mjs` 的 `EXPECTED_TOOLS_BARE` / `EXPECTED_TOOLS_FULL`，
-//   但没有任何机检拦「下一版再把旧读数抄回注释/标题/文案」——恒真不了的机检就是本件。
+//   且逐版改数（改数史见 `test/tool-descriptor.test.js` 的注释块）。真源常量**曾**在位：
+//   `scripts/smoke/lib/checks-k.mjs` 的 `EXPECTED_TOOLS_BARE` / `EXPECTED_TOOLS_FULL`（该件已于
+//   2026-12-05 按用户裁决删除，详见下方「判据面变更」），但没有任何机检拦「下一版再把旧读数抄回
+//   注释/标题/文案」——恒真不了的机检就是本件。
 //
-// 本件守三条（规格 AC-01 / AC-02 ＋「反向构造」硬要求）：
+// ## 判据面变更（2026-12-05 · 批 `punky-audit-fixes-a-20261205` · lane `e3-smoke`）
+//
+// **因用户 2026-12-05 裁定删除 `scripts/smoke/`（原文裁决：「删掉，没有存在必要」）而移除，非为绿而绿。**
+//   实质改动 = 本件对该目录的三处硬依赖同步移除 + 一处镜像目标改指在役件：
+//     ① `CHECKS_K` 常量（原 `:49`）；
+//     ② `ANCHORS` 中锚它的两条 + 锚 `scripts/smoke/lib/checks-s.mjs` 的一条（原 `:72-74`）；
+//     ③ `j1-3`「真源自洽」整例（原 `:202-216`）——它判的是「两档常量 == 运行期注册面」，**真源件消失
+//        ⇒ 判据对象消失**；按仓内先例（`test/accept-pack2-vocabulary.test.js:205-214`「不拿删测试掩盖」）
+//        显式删除并留痕，**不改成一条看似通过的空断言**；
+//     ④ `j1-4` 反向构造的镜像目标改指仍在役的 `test/log-export.test.js`（断言强度不变）。
+//   代价（用户已决、知情接受）：自本批起「两档常量 == 运行期注册面」**不再有任何机检守护**；
+//        活面写死计数的守护（`j1-1` / `j1-2`）与判据非恒真自证（`j1-4`）**全部保留**。
+//
+// 本件守三条（规格 AC-01 ＋「反向构造」硬要求）：
 //   ① 不写死计数：**已登记活面锚点**不命中四类计数形态（总数名词 + 数字 / 数字 + 工具 / 两档比分 / 派生 = 数字）；
-//   ② 真源自洽：两档常量 == **运行期**注册面实测数（`createTools().register()`，本件不写死任何绝对值）；
+//   ② ~~真源自洽（两档常量 == 运行期注册面实测数）~~ —— **2026-12-05 随真源件删除而移除**，见上方变更块；
 //   ③ 判据非恒真：同一规则对**修前原文逐字夹具**必命中，且对**「临时写回旧读数」的镜像**必报违规。
 //
-// 口径：静态只读（读源码文本）＋ 注册面运行期计数 ＋ 临时目录镜像。**不改任何被测文件**、不 spawn 子进程；
-//   装载的只有 `createTools` 的注册面（不触 `apply()` 引擎装配 ⇒ 不落任何真实 home 写点）。
-//   反向构造与两档实测读数见 `exec/change-toolcount.md`（本 lane 产物）。
+// 口径：静态只读（读源码文本）＋ 临时目录镜像。**不改任何被测文件**、不 spawn 子进程；
+//   装载的只有静态文本（原「注册面运行期计数」随 `j1-3` 一并移除 ⇒ 本件不触 `apply()` 引擎装配，
+//   也不触任何真实 home 写点）。反向构造读数见 `exec/change-toolcount.md`（原 lane 产物）。
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -37,8 +51,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { createTools } from '../lib/tools/register.js';
-import { createStore } from '../lib/state/store.js';
+
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 // 缺省 = 本包根；`PUNKY_JUDGING_TOOLCOUNT_ROOT` 只服务「反向构造」实测（把扫描根指向镜像副本），
@@ -46,7 +59,6 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = process.env.PUNKY_JUDGING_TOOLCOUNT_ROOT
   ? path.resolve(process.env.PUNKY_JUDGING_TOOLCOUNT_ROOT)
   : path.resolve(HERE, '..');
-const CHECKS_K = 'scripts/smoke/lib/checks-k.mjs';
 
 /**
  * 四类「写死计数」形态。`COUNT` 是规格 AC-01 的正则**逐字**；
@@ -61,17 +73,14 @@ const RULE = {
 };
 
 /**
- * 已登记活面锚点（本 lane 规格实测过的 8 处；`locate` 必须命中，**命中不到即红**——
- * 防「改写后锚点漂走 ⇒ 断言空跑」的假绿）。
+ * 已登记活面锚点（原 8 处；其中 3 处锚 `scripts/smoke/` 的已随该目录 2026-12-05 删除而移除 ⇒ 现 5 处；
+ *  `locate` 必须命中，**命中不到即红**——防「改写后锚点漂走 ⇒ 断言空跑」的假绿）。
  * `span` = 自命中行起连续扫描的行数（缺省 1），只用于跨两行的注释块。
  *
  * ⚠ **不做全仓 `grep 数字` 普查**：`lib/aip/agent-descriptor.js` 的「必填 14 键」是 AIP **字段数**，
  *   与本项「注册面工具总数」**非同源**（真值，非旧读数）⇒ 按字面扫数字必误伤。口径锚**语义**，不锚数字。
  */
 const ANCHORS = [
-  { file: CHECKS_K, locate: 'H-03 工具注册面', rules: ['COUNT'], note: 'H-03 判据 docstring（曾写「裸配置 20 / patch 全开 21」）' },
-  { file: CHECKS_K, locate: "id: 'H-03', title:", rules: ['RATIO'], note: 'H-03 清单 title（曾把两档读数以字面量写进标题）' },
-  { file: 'scripts/smoke/lib/checks-s.mjs', locate: '阳性对照失败：wave_plan 未注册', rules: ['COUNT'], note: 'H-05 阳性对照文案（曾写「裸配置应含 20 工具」）' },
   { file: 'test/tool-descriptor.test.js', locate: '缺省默认开：', span: 2, rules: ['DERIVED_LITERAL', 'DIGIT_TOOL'], note: '缺省面派生注释块（两行；曾写「= 26」/「⇒ 27」/「旧 14 工具」）' },
   { file: 'test/api.test.js', locate: '/tools 端点：catalog 非空时注册并返回', rules: ['DIGIT_TOOL'], note: '/tools 端点用例标题（曾写「14 工具 6 属性」）' },
   { file: 'test/log-export.test.js', locate: 'T3.1 默认关', rules: ['COUNT'], note: '文件头 T3.1 注释（曾写「工具总数 14」）' },
@@ -173,47 +182,19 @@ test('j1-2 样本自检（防恒真）：修前逐字夹具必命中、目标态
     '判据过敏（目标态文案被判成写死读数 ⇒ 合法改法也会被拦）：\n  ' + falsePositives.join('\n  '));
 });
 
-/** 运行期注册面读数：`createTools(...)` 产出的在册工具名（本件不写死任何绝对值）。
- *  【批 `punky-engine-pure-spec` · plan M-17 改写】原读数走 `createTools(...).register()`：
- *    e1 起 `register()` 是「使用才绑」的唯一时点，未绑定态必抛 `HOST_SDK_UNBOUND`（AC-3）。
- *    语义等价（无 `only` 名单时**注册面 = specs 名集**，`register()` 内部就是 `tools.filter(...)`）
- *    ⇒ 改读 `tools.map(t => t.name)`，不触发宿主绑定。 */
-function runtimeToolNames(config) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'punky-judging-toolcount-'));
-  try {
-    const store = createStore(root);
-    const { tools } = createTools({ tools: { register: () => {} }, logger: console }, { store, root, config });
-    return tools.map((t) => t?.name).filter(Boolean);
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
-}
-
-/** 与冒烟 H-03 的「patch 全开」面同形（同一组能力开关 ⇒ 必须是同一读数面）。 */
-const FULL_CONFIG = {
-  capabilities: {
-    logs: { enabled: true }, worktree: { enabled: true }, watch: { enabled: true },
-    discovery: { enabled: true }, trajectory: { enabled: true }, budget: { enabled: true }, verify: { enabled: true },
-  },
-  aip: { enabled: true },
-  dispatch: { provider: 'spawn' },
-};
-
-test('j1-3 真源自洽：两档常量 == 运行期注册面实测数（规格 AC-02）', () => {
-  const src = readSource(CHECKS_K);
-  const bareDecl = src.match(/EXPECTED_TOOLS_BARE\s*=\s*(\d+)/);
-  const fullDecl = src.match(/EXPECTED_TOOLS_FULL\s*=\s*(\d+)/);
-  assert.ok(bareDecl, `${CHECKS_K} 必须仍声明 EXPECTED_TOOLS_BARE（M-01 的唯一真源）`);
-  assert.ok(fullDecl, `${CHECKS_K} 必须仍声明 EXPECTED_TOOLS_FULL`);
-  const bare = runtimeToolNames({});
-  const full = runtimeToolNames(FULL_CONFIG);
-  assert.equal(Number(bareDecl[1]), bare.length,
-    'EXPECTED_TOOLS_BARE 与运行期缺省注册面不一致（真源漂了）：实测 ' + bare.slice().sort().join(','));
-  assert.equal(Number(fullDecl[1]), full.length,
-    'EXPECTED_TOOLS_FULL 与运行期 patch 全开注册面不一致：实测 ' + full.slice().sort().join(','));
-  assert.deepEqual(full.filter((n) => !bare.includes(n)), ['log_export'], '全开面相对缺省面**只多** log_export');
-  assert.equal(full.length - bare.length, 1, '两档差必须恰为 1（那一件 = log_export；差值派生，不写死绝对值）');
-});
+// ══ 已移除用例：`j1-3 真源自洽：两档常量 == 运行期注册面实测数（规格 AC-02）` ═══════════════
+//
+// **因用户 2026-12-05 裁定删除 `scripts/smoke/` 而移除，非为绿而绿。**
+//   该例判的是「`EXPECTED_TOOLS_BARE` / `EXPECTED_TOOLS_FULL` 两档常量 == 运行期 `createTools()`
+//   注册面实测数」，而两档常量的唯一载体 `scripts/smoke/lib/checks-k.mjs` 已随该目录删除 ⇒
+//   **判据对象消失**。按仓内既有口径（`test/accept-pack2-vocabulary.test.js:205-214`「不拿删测试掩盖」）
+//   **显式删除并留痕，不改成一条看似通过的空断言**；连同只为它服务的 `runtimeToolNames()`、
+//   `FULL_CONFIG`、`createTools` + `createStore` 两个 import（改后变孤儿）一并删除。
+//
+//   **代价（用户已决、知情接受）**：自本批起「两档常量 == 运行期注册面」**不再有任何机检守护**。
+//   **未动摇的**：`j1-1`（活面不写死计数）／`j1-2`（规则非恒真）／`j1-4`（判据非恒真反向构造）三条原样保留。
+//   恢复路径：真源件可取回 —— `git show ca61bde:packages/dsh-punky-swarm/scripts/smoke/lib/checks-k.mjs`
+//   （`ca61bde` 为删除前的 HEAD；按「必须取父提交」口径，勿用删除后的提交）。
 
 test('j1-4 反向构造（扫描器级）：把某处写回旧读数 ⇒ 同一扫描器必报违规', () => {
   const mirror = fs.mkdtempSync(path.join(os.tmpdir(), 'punky-judging-mirror-'));
@@ -227,15 +208,20 @@ test('j1-4 反向构造（扫描器级）：把某处写回旧读数 ⇒ 同一�
     assert.equal(baseline.length, 0,
       '镜像基线必须干净（否则下面的「+1 条违规」不成立）：\n  ' + formatViolations(baseline));
 
-    // 临时把 `checks-s.mjs` 的阳性对照文案**写回旧读数**（修前原文逐字，含裸配置的旧数）
-    const target = path.join(mirror, 'scripts/smoke/lib/checks-s.mjs');
+    // 临时把锚点文件的旧读数**写回镜像**（修前原文逐字形态）。
+    // 【2026-12-05 改指】原镜像目标 `scripts/smoke/lib/checks-s.mjs` 随用户裁决删除 ⇒ 改指仍在役的
+    //   `test/log-export.test.js`（其锚点 `T3.1 默认关` 用的正是 COUNT 形态）。**断言强度不变**：
+    //   仍是「同一扫描器对被写回旧读数的镜像必须恰报一条违规、且点名该文件与 COUNT 族」——
+    //   换载体不改判据强度，**非为绿而绿**。
+    const MIRROR_TARGET = 'test/log-export.test.js';
+    const target = path.join(mirror, MIRROR_TARGET);
     fs.appendFileSync(target,
-      "\n    expect(wavePlan, '阳性对照失败：wave_plan 未注册（裸配置应含 20 工具）');\n", 'utf8');
+      '\n// T3.1 默认关：logs 未配置/disabled → log_export 不注册，工具总数 20（修前旧读数夹具）\n', 'utf8');
 
     const after = scanAnchors(mirror).violations;
     assert.equal(after.length, 1,
       '写回旧读数后扫描器必须报出**恰一条**违规（判据恒真则会 0 条）：\n  ' + formatViolations(after));
-    assert.equal(after[0].file, 'scripts/smoke/lib/checks-s.mjs', '违规必须点名被回写的文件');
+    assert.equal(after[0].file, MIRROR_TARGET, '违规必须点名被回写的文件');
     assert.equal(after[0].rule, 'COUNT', '违规必须归到 COUNT 形态');
     assert.match(after[0].hit, /20/, '违规必须点名被写死的读数：' + after[0].hit);
   } finally {

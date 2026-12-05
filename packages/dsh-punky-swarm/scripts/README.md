@@ -39,14 +39,15 @@
 > **随 vendor 依赖闭包整链退役**（批 `punky-engine-pure-spec`），详见 §1.5 的退役说明。
 > CI（`.github/workflows/ci.yml`）另跑 `gen-root-pkg.mjs --check`，那是根 `package.json` 同步检查，不属于本目录。
 
-### 1.1 自动化与有入口需手动（4 个）
+### 1.1 自动化与有入口需手动（3 个）
 
 | 脚本 | 行 | 定位 | 触发 | 状态 |
 |---|---|---|---|---|
 | `evidence-guard.mjs` | 710 | 用例覆盖完整性（目标集 ≡ 完成事件集） | **`npm test` 末尾钩子** | `自动化` |
 | `audit/fragility.mjs` | 1716 | 脆点扫描（四族）+ `--selftest` 判别力自证 + `--check` 门（blocking = 未登记的 P1） | `npm run fragility` / `fragility:check` / `fragility:selftest` | `有入口·需手动`（**门已接 CI 独立 step**，本地仍需手跑，见 §5.3） |
-| `smoke/host-smoke.mjs` | 439 | 宿主级生效冒烟 | `npm run smoke:host` | `有入口·需手动` |
 | `arch-check.mjs` | 276 | 架构越界门（`.punky/arch.yml` 白名单外新增跨域依赖即拒，棘轮口径） | 手动 | `手动·常设` |
+
+> **2026-12-05 移出一行**：`smoke/host-smoke.mjs`（439 行）原有入口 `npm run smoke:host`，**已按用户裁决「删掉，没有存在必要」随 `scripts/smoke/` 整族删除**（批 `punky-audit-fixes-a-20261205`），故 4 个 → **3 个**。详见 §三 的删除登记行。
 
 > `arch-check.mjs` 例外说明：它是唯一「有完整 fail-closed 设计但**用户裁定不进 CI**」的门——理由是插件结构尚未定型，架构白名单还会大改。改 `lib/` 的跨域依赖后必须手跑一次。
 
@@ -62,17 +63,14 @@
 | `smoke-install.mjs` | 586 | 安装冒烟 | `install-smoke-contract.test.js` | `test 依赖` |
 | `audit/dup-similarity.mjs` | 231 | 测试夹具重复度（同函数名顶层定义两两比函数体） | 2 个 test | `test 依赖` |
 
-### 1.3 库模块（7 个，不是入口，改它们要想清消费者）
+### 1.3 库模块（3 个，不是入口，改它们要想清消费者）
+
+> **2026-12-05**：原表 8 行（标题写「7 个」，本就少算 1 行 —— 既有口径漂移，本批按实际行数改成 3）；其中 5 行是 `smoke/` 一族（`smoke/lib/{support,checks-s,checks-x,checks-k}.mjs` + `smoke/isolate.preload.mjs`），**已随 `scripts/smoke/` 整族删除**（用户裁决，批 `punky-audit-fixes-a-20261205`，见 §三）。现存 3 行如下。
 
 | 脚本 | 行 | 定位 | 消费者 | 状态 |
 |---|---|---|---|---|
 | `baseline-snapshot-core.mjs` | 484 | 测试基线核心（纯函数） | 9 个 test import | `库模块` |
 | `lib/source-face.mjs` | 147 | 源件扫描面单点（`lib/**` 哪些算源） | 2 个 test（**原词表计数脚本**的消费者已于 2026-12-01 归档，见 §三 `punky-slim-retire-20261201`） | `库模块` |
-| `smoke/lib/support.mjs` | 401 | 冒烟支持库 | `checks-{k,s,x}` | `库模块` |
-| `smoke/lib/checks-s.mjs` | 300 | 冒烟检查 S 组 | `host-smoke` | `库模块` |
-| `smoke/lib/checks-x.mjs` | 270 | 冒烟检查 X 组（H-13 删除处、H-14 修复处） | `host-smoke` | `库模块` |
-| `smoke/lib/checks-k.mjs` | 229 | 冒烟检查 K 组（H-02 常红留痕处） | `host-smoke` | `库模块` |
-| `smoke/isolate.preload.mjs` | 114 | 宿主冒烟隔离 preload（`node --import`，与 `test/helpers/isolated-home.preload.mjs` 同契约的第二实现） | `host-smoke` | `库模块` |
 | `tool-face-diff.mjs` | 211 | 工具面差异（只读、不写盘、不调 git） | `test/tool-face-ledger.test.js`（`:105` 动态 import + `:125` 子进程探针 ⇒ **真行为消费**）；原静态消费者 `tool-face-audit.mjs` **已归档**（见 §三） | `test 依赖` |
 
 ### 1.4 手动工具（4 个）
@@ -131,6 +129,7 @@
 | `scripts-cleanup-20261116b` | 2 | 739 | **判据可信度台账清理批**：`neighbor-scan.mjs`（无可复跑时机、与 baseline 棘轮疑似重叠）+ `tool-face-audit.mjs`（自述无复跑时机、零消费方）。依据 `docs/criteria-ledger.md` B2/D5 + 用户 2026-11-16 裁决 |
 | `punky-criteria-trim-20261201` | 1 | 139 | `dev/probe-writegate-assembly.mjs`（`AC-WC-14` 装配态探针）**已归档** → `_archive/punky-criteria-trim-20261201/`。理由：**零接线**（八消费面全零命中：无 `npm` script / 无 test 引用 / 无文档入口 / **本台账从未登记过它**）＋ 判据面已由 `test/governance-assembly-mount.test.js` 的 `AC-WC-6/AC-WC-7 disabled 档`（随 `npm test` 自动跑、带唯一变量对照组）承接 ⇒ 保留只增维护面。归档件 README 载明替代判据与复跑命令 |
 | `punky-slim-retire-20261201` | 1 | 266 | `check-vocab-counts.mjs`（词表计数两侧**运行期**核算）**已归档** → `_archive/punky-slim-retire-20261201/`。理由：2026-12-01 · P-09：72 条 `kind:'gate'` 词条与 `gateCodeKnown` 读者同批删除 ⇒ **判据对象消失**，留着只会恒红或恒绿 |
+| `punky-audit-fixes-a-20261205` | 6 | 1753 | **宿主级冒烟整族 `scripts/smoke/` 已删（未留 `_archive` 副本）**：`host-smoke.mjs`(439) + `isolate.preload.mjs`(114) + `lib/checks-k.mjs`(229) + `lib/checks-s.mjs`(300) + `lib/checks-x.mjs`(270) + `lib/support.mjs`(401)。理由：**用户 2026-12-05 裁决「删掉，没有存在必要」**——该冒烟 13 项长期 PASS 12 / FAIL 1（`H-02` pre-existing 常红，2026-11-15 裁「不动行为，仅留痕」），无 CI、无 test 依赖、无任何消费方 ⇒ 常红且无人修的判据不构成判据。`package.json` 的 `smoke:host` 入口同批移除；连带面（`test/judging-toolcount.test.js` 三处硬依赖、`fragility-registry.json` 两条登记、`fragility.mjs` 两处样本标签、4 份 `docs/` 与本 README）已同步闭合。**取回路径**：`git show ca61bde:packages/dsh-punky-swarm/scripts/smoke/<件>`（`ca61bde` = 删除前 HEAD） |
 
 ---
 
@@ -153,6 +152,9 @@
 | `scripts/`（判据工具链，在役） | **29** | **12363** | 0.300 |
 | 判据合计 | **333** | **89698** | **2.180** |
 | 生产占全仓代码 | — | — | **31.4%** |
+
+> **本批删除面的实跑读数（非锚 · 2026-12-05）**：`node scripts/asset-ratio.mjs --json` 实跑 ⇒ `scripts/` **29 → 23 件 / 12363 → 10616 行**（= 删 6 件 / **−1753 行** ＋ `audit/fragility.mjs` 两处样本标签补「已删 provenance」注释 **+6 行**）。本批（`punky-audit-fixes-a-20261205` · lane `e3-smoke`）在 `scripts/` 面的净变化即 **−6 件 / −1747 行**。
+> **为什么这里不重锚**：按下方「准入纪律」的**并行 lane 例外**（2026-12-02 · R-4）—— 同一批内多条 lane 并行改 `test/**` 时，重锚由 **Leader 在全部 lane 合并后以最终 HEAD 单点复算**，**lane worker 不得各自重锚**（多头重锚 = 造回第二份读数源）。故本表 5 行**保持 `@65099d0` 锚值不动**；测量窗口内 `lib/`（+33 行）与 `test/`（+1 件 / +177 行，含 `e1-merge` 新增回归件 191 行与本 lane 的 `−14` 行）正被同批并行 lane 推动，此刻写死即失真。实跑原值：`lib/` 202 / 41196 · `test/` 305 / 77513 · `scripts/` 23 / 10616 · 合计 328 / 88129 · 比值 2.139 · 生产占比 31.9%。
 
 **准入纪律（2026-12-02 批新增，与上面的锚点同源）**：**改 `lib/**` 或 `test/**`（新增 / 删除 / 移动文件，或使任一面行数变化）后，必须重跑 `node scripts/asset-ratio.mjs --json` 并重锚本表**（更新锚点 commit ＋ 上面 5 行读数）；未重锚即提交，本表立刻过时，并与 `docs/criteria-ledger.md` 的引用形成新的互斥读数（BL-2 的成因就是这个）。
 > ⚠ **并行 lane 期的例外（单点重锚，2026-12-02 批 `punky-audit-fix-20261202` R-4）**：同一批内若有多条 lane 并行改 `test/**`，**重锚只做一次** —— 由 **Leader 在全部 lane 合并后**以最终 HEAD 复算并重锚本表。**中途工作树的 `asset-ratio` 读数会暂时高于表值，那不是表错**，lane worker 不得据此各自重锚（多头重锚 = 造回第二份读数源）。核表时请按表锚对应的提交树比对（`git worktree add <tmp> <锚点commit>` 后在该树跑脚本），不要在混合了在途改动的工作树上比。
@@ -215,8 +217,8 @@ F-line 判据会把这个 `路径:NNN` 解析成对**真实文件**的引用。�
 | `test/dispatch-form-pairing.test.js:138` | `dispatch.js:1148`（canNarrow） | 越界 | 该注释已不存在；现落点为 `agentPreset: PRESET` + `presetCoverage` 夹具，收窄判据在 `lib/provider-dsh/agent.js` 的 `canNarrow()` |
 | `test/f1-dispatch-activation-gate.test.js:121` | `dispatch.js:1148`（canNarrow） | 越界 | 已改符号名：`lib/provider-dsh/agent.js` 的 `canNarrow()` |
 | `test/f1-dispatch-activation-gate.test.js:252` | `dispatch.js:948-960`（探针簇） | 越界 | **保留为历史陈述**（「provider 拆分中探针簇整簇删除」），不是活锚 |
-| `scripts/smoke/lib/checks-s.mjs:113` | `dispatch.js:1234` / `:1240` | 越界 | 已改符号名：`lib/engine/dispatch-core.js` 的 `rejectedOf()`（作用域内定义，返回 `mode:'rejected'`） |
-| `scripts/smoke/host-smoke.mjs:232` | `dispatch.js:1075` / `:1085` | 越界 | 该注释已不存在；现该行是 `process.exitCode = 1;`（部署面回落分支） |
+| ~~`scripts/smoke/lib/checks-s.mjs:113`~~（**源件已删 2026-12-05**） | `dispatch.js:1234` / `:1240` | 越界 | 已改符号名：`lib/engine/dispatch-core.js` 的 `rejectedOf()`（作用域内定义，返回 `mode:'rejected'`）。**行位已不可复跑**：该文件随 `scripts/smoke/` 整族删除（用户 2026-12-05 裁决），本行仅作历史记录 |
+| ~~`scripts/smoke/host-smoke.mjs:232`~~（**源件已删 2026-12-05**） | `dispatch.js:1075` / `:1085` | 越界 | 该注释已不存在；现该行是 `process.exitCode = 1;`（部署面回落分支）。**行位已不可复跑**：同上，源件已删 |
 
 > **现状读数（@e5beb63，可重跑）**：代码面（`lib/` `test/` `scripts/` 的 `.js`/`.mjs`）遗留 `dispatch.js:NNN` 形式共 **3 处**，
 > 且**无一处是陈旧活锚**：`scripts/audit/fragility.mjs` 的 `SP-5` 样本文本（`:78`，在界内、是**有效引用**）+ 同文件上方一行修复留痕注释 +
@@ -356,6 +358,6 @@ json 面顶层现有 9 个键：`schemaVersion` / `root` / `head` / `families` /
 
 | 项 | 读法 | 状态 |
 |---|---|---|
-| `H-02`（冒烟） | `npm run smoke:host` | 预存在常红：`apply()` 对缺 guard/panel 行的裸配置告警。用户 2026-11-15 裁决「不动行为，仅留痕」 |
+| `H-02`（冒烟） | ~~`npm run smoke:host`~~ → **入口已删（2026-12-05）** | **无对象**：原预存在常红（`apply()` 对缺 guard/panel 行的裸配置告警，用户 2026-11-15 裁「不动行为，仅留痕」）—— 其载体 `scripts/smoke/` 整族已于 2026-12-05 按用户裁决删除（批 `punky-audit-fixes-a-20261205`）⇒ 该项随载体消失而闭合，**不再有可复跑的读法** |
 | `mcp-loopback` 相邻端口检查 | （已删除） | **已按「实现方式绑定」判据删除**：原 `test/mcp-loopback.test.js:315` 断言「`port+1..port+9` 全部可 bind」以证「实现未偷迁端口」—— 属用外部探测推断**不可观察的内部尝试历史**，且判法无法区分「实现占了」与「其它并发测试占了」⇒ 全量并行偶发红。用户 2026-11-16 改判「修」，处置 = **删该断言**（不是改成能稳定通过的版本），改由三条**可观察**断言等价覆盖：无 `mcp-port.json` / `settled.port` 不变 / `address` 为 null。baseline 已重冻（asserts −1） |
 

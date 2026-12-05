@@ -71,7 +71,7 @@
 |---|---|---|
 | `scripts/` 根 | 18 | 5461 |
 | `scripts/audit/` | 13 | 4033 |
-| `scripts/smoke/` | 6 | 1646 |
+| `scripts/smoke/`（**已删 2026-12-05**） | 6 → **0** | 1646 → **已删**（**口径差**：本批删前实测 **1753** 行；1646 为本表旧读数 @`e5beb63` 时点 —— 按 `criteria-ledger` C-2 第 4 条不回溯修正历史读数，只标口径） |
 
 `lib/` 主要模块（行数降序，全量口径）：
 
@@ -96,7 +96,7 @@
 
 | 类别 | 数量 | 脚本 |
 |---|---|---|
-| 有 npm script 或 CI 入口 | 4 | `evidence-guard`（挂 `npm test`）· `fragility` · `neighbor-scan` · `smoke/host-smoke` |
+| 有 npm script 或 CI 入口 | **3**（原 4；2026-12-05 移出 `smoke/host-smoke`） | `evidence-guard`（挂 `npm test`）· `fragility` · `neighbor-scan` |
 | 仅 test 依赖（无 npm script） | 13 | `baseline-snapshot`(-core) · `check-spec-accounting` · `check-vocab-counts` · `readings-consistency` · `replay-verify` · `selfcheck-install` · `smoke-install` · `assemble-panel` · `audit/dup-similarity` · `audit/fixtures` · `lib/source-face` · `tool-face-diff` |
 | **零外部入口（无 CI、无 npm script、无 test 依赖）** | **15** | 见 §1.3 |
 

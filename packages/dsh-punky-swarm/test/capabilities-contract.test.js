@@ -34,7 +34,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //      `capabilityReport()` 的 `host[]` 每项键集**恰为** `{key, available, reason, channels}`、
 //      **无** `degraded` 位；`available` 只取 `true|false|null` 三态；`available===true ⇒ reason===null`；
 //      `unavailable` **不含** `null`（未探明不冒充「不可用」）。
-//   ⇒ 即「文档曾是数据源、落地时把数据搬进代码常量」的迁移范式（样板：`test/retired-codes-lock.test.js`）。
+//   ⇒ 即「文档曾是数据源、落地时把数据搬进代码常量」的迁移范式（两步口径见上方 ①②；原引用的样板件已删，故不再点
+//     一个不存在的样板，本件自身即该范式的在役实例）。
 //
 // 四态纪律：每条用例正文首行写明**失败条件**；本件**零文档输入**（只读 `lib/**` 与运行期返回值），
 //   不读 `docs/**`、不读 `presets/**`、不读仓外路径。

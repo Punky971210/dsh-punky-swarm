@@ -89,9 +89,12 @@ export function buildSettleOutput(cx) {
     }
     const skipped = declared.length === 0 ? 'no-declarations' : null;
     if (problems.length > 0) {
-      // 码以**行内字符串字面量**形态出现（`code: 'GATE_…'`）—— 这是 `scripts/check-vocab-counts.mjs`
-      //   唯一的发射位识别形态（`CODE_LITERAL_RE`）。**禁**改成标识符/常量引用：那样该码对机检不可见，
-      //   「发射码 ⊆ 词表」会假绿（实测：改成常量形式后该件仍报发射码 55、缺口 0）。
+      // 码以**行内字符串字面量**形态出现（`code: 'GATE_…'`）。**禁**改成标识符/常量引用：
+      //   原依据 `scripts/check-vocab-counts.mjs` 已于 2026-12-01 退役（批 `punky-slim-retire-20261201` · 用户裁决 P-09）
+      //   并**已归档**到 `scripts/_archive/punky-slim-retire-20261201/`，其守护面「发射码 ⊆ 词表」
+      //   当前**无任何机检守护**（口径见 `test/accept-pack2-vocabulary.test.js:205-214`）；约束语义照旧 =
+      //   字面量直陈才可被 grep 与人工审查逐处认出（常量间接让码在扫描面不可见 ⇒ 假绿）。
+      //   历史读数（前机检在役期）：改成常量形式后该件仍报发射码 55、缺口 0 —— 记的是当时判据失效的形态，非现役读数。
       return { ok: false, lane, code: 'GATE_SETTLE_EMPTY_OUTPUT', problems, declared, present, skipped };
     }
     return { ok: true, lane, code: null, problems: [], declared, present, skipped };

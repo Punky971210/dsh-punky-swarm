@@ -445,9 +445,12 @@ export function buildAcceptanceCoverage(cx) {
     return {
       ...base,
       ok: false,
-      // 码以**行内字符串字面量**形态出现（`code: 'GATE_…'`）—— 这是 `scripts/check-vocab-counts.mjs`
-      //   唯一的发射位识别形态（`CODE_LITERAL_RE`）。**禁**改成标识符/常量引用：那样该码对机检不可见，
-      //   「发射码 ⊆ 词表」会假绿（E1 实测：常量形态报缺口 0）。
+      // 码以**行内字符串字面量**形态出现（`code: 'GATE_…'`）。**禁**改成标识符/常量引用：
+      //   依据已退役：`scripts/check-vocab-counts.mjs` 已于 2026-12-01（批 `punky-slim-retire-20261201` ·
+      //   用户裁决 P-09）退役并**已归档**到 `scripts/_archive/punky-slim-retire-20261201/`；其守护面
+      //   「发射码 ⊆ 词表」当前**无任何机检守护**（口径与代价见 `test/accept-pack2-vocabulary.test.js:205-214`）。
+      //   约束语义**照旧成立**：字面量直陈才可被 grep 与人工审查逐处认出；若将来复活机检或改人工核，
+      //   常量间接会让码在扫描面不可见（假绿）。
       code: 'GATE_ACCEPTANCE_UNCOVERED',
       uncovered,
       uncoveredDetail,

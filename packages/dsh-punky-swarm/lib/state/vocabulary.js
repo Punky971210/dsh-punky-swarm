@@ -203,7 +203,10 @@ export function validateVocabulary(doc) {
     //   两键 = **本表条目数**的声明值（口径 = 本文件 `entries` 按 `kind` 计数），用于人读与形状自检；
     //   **不是运行时判据**：本读端只校验「≥0 整数」形状（见下），**任何代码/测试都不得把声明值与
     //   实测规模做强比对**——该面设计上刻意不做真值比对（写死数值会让邻居 lane 合法新增误红，
-    //   即造出「必假红的第二真源」）；规模真值以 `scripts/check-vocab-counts.mjs` 的**运行期**两侧计算为准。
+    //   即造出「必假红的第二真源」）；规模真值**当前无任何机检**——原两侧计算的承载件
+    //   `scripts/check-vocab-counts.mjs` 已于 2026-12-01（批 `punky-slim-retire-20261201` · 用户裁决 P-09）退役并
+    //   **已归档**到 `scripts/_archive/punky-slim-retire-20261201/`。在役事实源只剩本文件 `validateVocabulary` 的
+    //   形状自检（`meta.counts` 只校「≥0 整数」，刻意不做真值比对）；复活真值判据前，规模由人工核。
     if (!isPlainObject(meta.counts)) problems.push('meta.counts 必填（对象，只读统计）');
     else {
       for (const k of ['gateCodes', 'reasonTokens']) {

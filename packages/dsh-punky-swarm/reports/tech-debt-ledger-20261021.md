@@ -299,3 +299,100 @@
 | `HH-FU-7` | 对象断言（`{claim, verify}`）在真实工具面需**宿主重新注册工具**（新会话）才生效；当前证据为 engine-scope（单测端到端，真源保留对象） | 部署顺序约束。判据：新会话里 `handoff_submit` 传对象断言 ⇒ 不再报 `assertions[0] must be a string` |
 | `HH-B-1` | 批级交接拓扑视图（一次看全批 from→to / submitted|pending / 产物在场 / 断言条数） | **用户裁决 2026-12-04：「交接视图的功能增量有限，先留档再议」** ⇒ 不排期。原评估见 `D:\蟛蜞小记\评估_任务状态机与交接管道_20261204.md` §4-B |
 | `HH-OPS-1` | **`acceptance-cover:` 接住行必须行首、一条一行**。同行用 `·` 分隔必被 `GATE_ACCEPTANCE_UNCOVERED` 拒（本批 Leader 连拒两次才改对） | 按用户裁决**只登台账、不改纪律面**（`discipline.md §0k` 未动）。复跑：结算 note 里 `acceptance-cover: <subtaskId> -> …` 逐条成行 ⇒ 门通过 |
+
+## 十二、Q-1 三条安全缺陷「只留档不修」＋ 批 A 改动去向（2026-12-05 · 批 `punky-audit-fixes-a-20261205` · lane `e4-ledger`）
+
+> **来源**：审核批 `punky-fullrepo-audit-20261205` 的 `audit/code-review-report.md`（107 条 finding → 去重 96 议题）与 `audit/gap-list.md`（`blocking 4 / followup 8`）。两件实体路径在 `~/.dsh/punky-preset/sessions/<sid>/artifacts/punky-fullrepo-audit-20261205/audit/` 下（E 类锚，本仓不可核）。
+> **用户裁决原文（逐字，禁转述）**：对 Q-1（三条安全缺陷：路径穿越 / 锁 token 外泄 / 请求体无界）——「**全部只留档不修**」（2026-12-05）。
+> **读数时点**：本节所有行号为改前读物 @`ca61bde`（本批基线 HEAD）；改动落地后以**锚文本**为准，不以行号为准（承本件头部时效声明）。
+> **编号纪律**：本节新增 `QSEC-` 前缀。总账内既有编号空间 = §七 `F3..F9`、§八 `R-1..R-10`、§十 `AUDIT-FU-3`、§十一 `HH-FU-1..7` / `HH-B-1` / `HH-OPS-1`；`QSEC-` 与前四族**零交集**（冲突核读数见本节「判据」）。
+
+### 12.1 `QSEC-1..3`：已知风险、**主动不修**（承 Q-1 裁决）
+
+**性质声明（禁被读成「已缓解」）**：三条缺陷的**功能面与可利用性仍然存在**，本批**一行代码都没改**（判据：`git -C D:\dsh\Punky-multi-agent-engine diff -- packages/dsh-punky-swarm/lib/panel/api.js packages/dsh-punky-swarm/lib/lock.js` ⇒ **空**，实测 `diff-exit=0`）。「留档」≠「已处置」；任何下游批不得据本节推断缺陷已消失，也不得把本节当作「已评估、故可忽略」的凭据。
+
+| 编号 | 缺陷 | 锚点（`file:line`） | 一句后果 | 审核 finding |
+| --- | --- | --- | --- | --- |
+| `QSEC-1` | 面板 HTTP 路由把 URL 查询串的 `session` **不经 id 校验**直接 `join` 成文件路径 | `lib/panel/api.js:177`（`mailbox.readUnacked(join(root,'sessions',session,'mailbox',batchId), b)`）、`:191`（`const locksDir = join(root, 'sessions', session, '.locks')`） | `?session=../../escaped` 使 `join` 归一化到引擎根**之外** ⇒ 一个只读端点即可越根读任意目录的 mailbox / lock 内容，而仓内现成的 `SAFE_ID` 校验器被完全绕开 | `e3-F01`（高 · CR-10） |
+| `QSEC-2` | `/locks` 把锁文件 JSON **整体展开**进 HTTP 响应，而 `token` 是锁释放的唯一凭据 | `lib/panel/api.js:193`（`...JSON.parse(readFileSync(join(locksDir, f), 'utf8'))`）、`lib/lock.js:134`（`JSON.stringify({ token, ts, pid, fence: 1 })` 明文落盘）、`lib/lock.js:300`（`if (cur.token !== token) return … 'token-mismatch'`） | 本机任意 HTTP 客户端读到全部锁凭据 ⇒ 可伪造 `release` / 接管他批锁，跨会话隔离形同虚设 | `e3-F03`（中 · CR-07） |
+| `QSEC-3` | `/config` 读请求体**无字节上限**（字符串无限累加），而同包 MCP 面有硬上限 | `lib/panel/api.js:381`（`req.on('data', (chunk) => { data += chunk; });`）对照 `lib/panel/mcp/data-plane-server.js:92`（`const MAX_BODY_BYTES = 1 << 20; // 1 MiB`） | 超大 body 可把宿主进程内存打满 ⇒ 本机任意进程或失控前端可低成本触发宿主 OOM | `e3-F02`（中 · CR-BE-02） |
+
+> **别名对照（防张冠李戴）**：本批任务包把同三条记作 `G-1`（路径穿越）/ `G-3`（锁 token 外泄）/ `G-2`（请求体无界）。审核产物侧**无 `G-` 编号**（`exec/e3-panel.md` 的 id 段只有 `e3-F01..F22`），权威 ID 为上表末列，引用时一律以 `e3-F*` 为准。
+
+**「可利用性仍在」的三条实测读数（本 lane 亲跑，非转抄）**
+
+| 缺陷 | 命令（`cwd` = 包根） | 实测读数 |
+| --- | --- | --- |
+| `QSEC-1` | `node -e "const {join}=require('node:path');console.log(join('C:\\root\\sessions','../../escaped','mailbox','b1'))"` | `C:\escaped\mailbox\b1` —— 逃出 `C:\root\` 两层 |
+| `QSEC-2` | `(Select-String -Path lib\panel\api.js -Pattern 'isTrustedConfigRequest\(').Count` | `1` —— 护栏只覆盖 11 条路由中的 `/config` 一条，`/locks`(`:186`) 及其余 10 条 0 处 |
+| `QSEC-3` | `(Select-String -Path lib\panel\mcp\data-plane-server.js -Pattern 'MAX_BODY_BYTES').Count`；对照 `(Select-String -Path lib\panel\api.js -Pattern 'MAX_BODY\|size >\|byteLength').Count` | `2`；对照 `0` —— 同一发布包内两档读体实现并存，缺口只在 `api.js` |
+
+**不做的事（显式，禁静默）**：① 不给 `QSEC-1` 的两处 `join` 补 `assertSafeId` / `isSafeId`；② 不在 `/locks` 响应里摘除 `token` 字段、也不给该路由补 `isTrustedConfigRequest` 护栏；③ 不给 `readJsonBody` 加 `MAX_BODY_BYTES` 上限与超限 `req.destroy()`。三条同属「面板只监听 loopback」这一前提下的残留风险，用户 2026-12-05 裁定**知情接受**；要动须另立批并重走裁决（禁在本件里「顺手修一半」）。
+
+### 12.2 审核 finding → 实施去向（批 A 四项改动，逐行可核）
+
+> **口径**：本表登记的是**去向**（`plan/spec.md` §4.8 改动面白名单所定落点）＋ 可核锚点，**不代述各 lane 的落地结论** —— 执行面读数在各自产物（`exec/e1-merge.md` / `exec/e2-docs.md` / `exec/e3-smoke.md`）与其验收项（`AC-2..AC-11`）里。本表只回答一个问题：「审核报的这条去哪了」。
+> **「四项改动」的计数口径**：spec 概述按「Q-2 / Q-3（三子项合一项）/ Q-6」称四项，故下表 Q-3a / Q-3b / Q-3c 三行合起来算一项。
+
+| 审核 finding | 议题（一句实质） | 本批去向（落点 `file:line`） | 产物锚点 |
+| --- | --- | --- | --- |
+| `e2-F11` ＋ `e5-F01`（合并 1 条） | **Q-2 · MERGE_HEAD 毒化**：`doMerge` 冲突返回时不在途 merge 不结束，`exit 128` 与真冲突 `exit 1` 同归 `conflict:true`，且 `--diff-filter=U` 把**前一 lane** 的冲突清单当本 lane 的返回 | `lib/tools/lane-worktree-ops.js:342-372`（`doMerge` 内四步：Y-1 `rev-parse -q --verify MERGE_HEAD` 检测 / Y-2 `merge --abort` 清理（失败回落 `reset --merge`，皆失败 fail-closed）/ Y-3 冲突判定收敛为「未合并清单非空」/ Y-4 两处注释改写）＋**新增** `test/worktree-merge-stale-mergehead.test.js` | `exec/e1-merge.md`；验收 `AC-2` / `AC-3` / `AC-4` / `AC-5` |
+| `e1-F04` ＋ `e6-F04`（合并 1 条） | **Q-3a · 幽灵护栏①**：`scripts/check-vocab-counts.mjs` 已于 2026-12-01 退役归档（批 `punky-slim-retire-20261201` · 裁决 P-09），六处活注释仍把它当在役机检 | 六处注释：`lib/state/gates/acceptance-coverage.js:448-450`、`lib/state/gates/owns.js:52-54`、`lib/state/gates/settle-output.js:92-94`、`lib/state/vocabulary.js:206`、`lib/tools/handoff-assert-guard.js:60-63`、`lib/wave-plan.js:1241`（逐处给「退役事实 / 当前面无守护 / 为何仍要求字面量」三件事） | `exec/e2-docs.md`；验收 `AC-6` |
+| `e9-F02` | **Q-3b · 幽灵护栏②**：`test/retired-codes-lock.test.js` 已于 `688aa51` 删除，`discipline.md` 9 行仍把它当「权威码表 + 防回生」 | `presets/punky-preset/references/discipline.md:90 / :141 / :509 / :535 / :1208 / :1229 / :1230 / :1235 / :1236` ＋ `skills/software-team/references/engineering/spec-contract.md:139` ＋ `test/capabilities-contract.test.js:37`（共 11 处，逐处「撤声称」或「改指 `git show 688aa51~1:…`」二选一；**禁**替换成同样不存在的 `retired-locks.test.js`） | `exec/e2-docs.md`；验收 `AC-7` |
+| `e9-F01` | **Q-3c · 幽灵护栏③**：`discipline.md:618` 称「下游自动派发（入边齐即派）早已落地」，代码侧只有只读候选 + 唤醒 Leader，且明令禁自行派发 | `presets/punky-preset/references/discipline.md:618` 后半句改为含三要素的准确表述：只读候选（`lib/index.js:975-978`）＋`lib/**` 内 `autoDispatch` 零命中＋派发权仍在 Leader 单点 | `exec/e2-docs.md`；验收 `AC-8` |
+| **无对应审核 finding** —— 审核批原判「`host-smoke.mjs` 的 7 项 SDK 依赖探针是假需求」已被该批自身**推翻**（`audit/code-review-report.md` §假需求清单「三条已推翻的原判」，实测成因是**环境未装依赖**而非探针无意义） | **Q-6 · host-smoke 删除**：`scripts/smoke/` 6 件宿主级冒烟（**实测 1753 行**：`host-smoke.mjs` 439 / `isolate.preload.mjs` 114 / `lib/checks-k.mjs` 229 / `lib/checks-s.mjs` 300 / `lib/checks-x.mjs` 270 / `lib/support.mjs` 401）经**用户裁决**「删掉，没有存在必要」而删 —— 去向由用户裁定，**不是**由审核 finding 驱动 | 删 `scripts/smoke/` 整目录 ＋ `package.json:39`（`"smoke:host": "node scripts/smoke/host-smoke.mjs"`）；连带面：`test/judging-toolcount.test.js`（段二 4 条：删 `CHECKS_K`、删三条 `ANCHORS`、整例删 `j1-3`、`j1-4` 镜像目标改指在役件）、`scripts/audit/fragility-registry.json:17-18` / `:121-122`、`scripts/audit/fragility.mjs:1304` / `:1359`、6 行 docs（`criteria-ledger.md:66`、`maintenance-plan-20261116.md:19` / `:93`、`quality-remediation-plan-20261116.md:74` / `:99`、`test-spec-compliance.md:55`）、`scripts/README.md:48` / `:137-150` / `:337` | `exec/e3-smoke.md`；验收 `AC-9` / `AC-10` / `AC-11` |
+| `e3-F01` ＋ `e3-F02` ＋ `e3-F03` | **Q-1 · 三条安全缺陷**（路径穿越 / 锁 token 外泄 / 请求体无界） | **只留档不修** ⇒ 本件 §12.1 的 `QSEC-1..3`；`lib/panel/api.js` 与 `lib/lock.js` **零改动**（`AC-12` 判据：`git diff` 空） | `exec/e4-ledger.md`；验收 `AC-12` / `AC-14` |
+
+**行数口径校正（勿当缺口）**：`scripts/smoke/` 本 lane 实测 **6 件 / 1753 行**；`docs/quality-remediation-plan-20261116.md:74` 的 `1646` 为旧读数，spec `C-2` 第 4 条已定「只标口径差、不回溯修正」。
+
+### 12.3 审核批 4 条 `blocking` 的去向（补答「每个 blocking 去哪了」）
+
+> 审核批的 4 条 `blocking` **全部落在该批自身的产物合规面**，无一条影响其已采纳 finding 的实质结论（`audit/gap-list.md` §汇总）。本批不改审核批产物（不在 §4.8 白名单），故逐条登记去向与现状。
+
+| blocking | 一句实质 | 现状 / 去向 |
+| --- | --- | --- |
+| `B1` | `e7-history` 的 5 条 finding 无 `- id:` 字段，`类别` 填占位 `CR-NN` ⇒ 该批 `AC-5` 的 id 规范与唯一性无法判定 | 审核批已用 `H-1..H-5` **人工消歧**并采纳其实质（`audit/code-review-report.md` §特殊事项④）；**根因未修**（该产物文件不在任何已批准批的白名单内）⇒ 下游凡按 `^(e[1-9]\|a1)-F\d{2}$` 聚合会**静默漏掉整路历史镜**。未排期，留档待裁剪 |
+| `B2` | `e4-core` 与 `e4b-libroot` 的 finding ID 空间交叉冲突（两者均用 `e4-F01..F09`，语义无交集） | 审核批已用限定 ID `e4-core-F01` / `e4b-F01` **全量消歧**；`e4b-libroot` 的前缀未改（改审核批产物不属任何已批准批）⇒ 引用裸 `e4-F01` 仍会取到错条目。未排期 |
+| `B3` | `e8` ① 表 2 行 `keep` 判错（`unionRoleVocabulary` / `registerCorePorts` 实测零活消费方） | 审核批已**改判 `likely-dead`**（死代码三态由 `97/5/0` 修正为 `95/7/0`）；其「先降 `export` 再评估删符号」的**动作**属 **Q-5（批 B）**，见 §12.4 |
+| `B4` | `e8` ① 表 2 行把**散文**当「机读锚」豁免消费面 ⇒ 取证不实（结论存续、理由须改） | 建议动作是「撤声称」改那 2 行备注（`presets/punky-preset/references/discipline.md:754` / `:76` 为被误当机读锚的散文）；改动对象是审核批产物 `exec/e8-dead.md`，不在本批白名单内。未排期 |
+
+### 12.4 未纳入本批的两条待办去向（批 B / 批 C）
+
+| 编号 | 一句实质 | 去向与锚点 |
+| --- | --- | --- |
+| **Q-5**（`95` 处 `export` 处置） | 死代码清单 `keep` 95 行里，**96 条**的备注写「导出面零外部消费者 ⇒ 可降 `export`（非删符号）」，但「建议动作」列全填 `观察` ⇒ 可执行建议退化为「什么都不做」 | **属批 B，本批不动**（spec `C-3` 第 3 条明确禁令）。锚：`audit/code-review-report.md` §死代码清单（`keep` 95 / `likely-dead` 7 / `provably-dead` 0）＋ `audit/gap-list.md` 的 `FU-3`（96 条动作填错的实测分布）＋ `exec/e8-dead.md:243`（表头对「`删除` = 降 `export`」的自述口径）。**未排期** |
+| **Q-4**（三条路由接线） | 三条路由/投影「有承载无消费」：治理装配态路由仅 test 读、`/tools`+`/agents` 仅 test 读、`/batch` 的 `aipSession` 投影 GUI 零命中 | **属批 C，本批不动**（spec `C-3` 第 2 条明确禁令）。对应审核 finding 按「三条 + 路由 + 接线」三词唯一匹配为 `e3-F08` / `e3-F09` / `e3-F10`（`audit/code-review-report.md` §中严重度代表条目）。**未排期** |
+
+### 12.5 元事实留档：**删除操作未闭合**（退役码锁双缺席案）
+
+> 本批做 Q-3b 时发现的一条**方法学**事实（非缺陷、非本批改动面），登记为「删除提交不可只凭其 commit message 相信」的标本。
+
+**事实链（四个读数，逐条可复跑）**
+
+| # | 事实 | 命令（`cwd` = 仓根 / 包根，标注见列） | 实测读数 |
+| --- | --- | --- | --- |
+| 1 | 前者已删，且同批新建了「继任者」 | `git -C <仓根> show --stat 688aa51 -- packages/dsh-punky-swarm/test/`（`688aa51` = `refactor(slim): 瘦身执行批 — 发布面 -6.15% + lib -86 行 + 断言 -56 条`，2026-12-01） | `test/retired-codes-lock.test.js \| 115 -----` **＋同批** `test/retired-locks.test.js \| 518 +++` |
+| 2 | **继任者也已删** | `git -C <仓根> show --stat 8b49a06 -- packages/dsh-punky-swarm/test/`（`8b49a06` = `chore(retire-tests): 删除两件 absence 锁测试及其连带引用`，2026-12-03） | `test/retired-locks.test.js \| 624 ----`、`test/hygiene-comment-literals.test.js \| 130 ----` |
+| 3 | **双缺席**（两个文件名都不在册、不在盘） | 包根：`git -C <仓根> ls-files packages/dsh-punky-swarm/test/ \| Select-String 'retire'`；`Test-Path test\retired-codes-lock.test.js`；`Test-Path test\retired-locks.test.js` | **空（0 行）**；`False`；`False` |
+| 4 | 删除提交自称已清连带，**实际漏 9 行** | 仓根（**锚在基线提交 `HEAD` 上，故不受后续批改动干扰、可复跑**）：`git -C <仓根> grep -n 'retired-codes-lock' HEAD -- packages/dsh-punky-swarm` | **14 处** = `discipline.md` **9 行**（`:90 :141 :509 :535 :1208 :1229 :1230 :1235 :1236`）＋`skills/software-team/references/engineering/spec-contract.md:139`＋`test/capabilities-contract.test.js:37`＋`test/gate-assertion-r32.test.js:164`＋`test/gate-event-const-e2e-r34.test.js:143`＋**1 处归档件** `scripts/_archive/scripts-cleanup-20261115/pkg-hashes.mjs:43`（按归档纪律不改）。**去掉归档件 = 13 处**，与 spec §2.3 的读数一致 |
+
+**为什么算「未闭合」而不是「已归档」**：`8b49a06` 的 commit message 写「删除两件 absence 锁测试**及其连带引用**」，但它实际清理的是 **`retired-locks` 一族**的 3 处叙述（`ts-gate-face` / `verify-mount` / `gate-flows`）与 `accept-pack2-vocabulary` 的 13 处；而 **`retired-codes-lock` 一族（13 处）一处未动** —— 后者早在**两天前**的 `688aa51` 就已删除。⇒ 一条「连带引用已清」的声称，**自身成了新的不实声称**，并直接长出本批的 Q-3b（9 行把幽灵当权威码表）。**教训（写进本节供后续批复用）**：删除类提交的「连带引用已清」**必须附可复跑的零命中读数**，不能只写在 commit message 里；否则下一个批的 worker 会把幽灵当承载。
+
+**历史可追（这正是 Q-3b 的合法修法，非「补一个新锁」）**
+
+| 命令 | 读数 |
+| --- | --- |
+| `git -C <仓根> show 688aa51~1:packages/dsh-punky-swarm/test/retired-codes-lock.test.js` | exit 0，**107 行** |
+| `git -C <仓根> show 8b49a06~1:packages/dsh-punky-swarm/test/retired-locks.test.js` | exit 0，**570 行** |
+| `git -C <仓根> cat-file -e 8b49a06:packages/dsh-punky-swarm/test/retired-locks.test.js` | exit **128**，`fatal: path … does not exist`（⇒ 禁指向删除提交自身，必须用 `~1` 父提交） |
+
+**本节只留档、不再扩面**：13 处中本批改 **11 处**（见 §12.2 的 `e9-F02` 行）；余 **2 处测试注释**（`test/gate-assertion-r32.test.js:164`、`test/gate-event-const-e2e-r34.test.js:143`）按 spec `C-2` 第 1 条 **登记不修**（`followup`，同缺陷类但不在本批任务包枚举范围），保留 13−11=2 的差额登记，**不得被算作本批缺口**。
+
+### 12.6 本节判据（可重跑，逐条给期望读数）
+
+| 判据 | 命令（`cwd` = 包根） | 期望读数 |
+| --- | --- | --- |
+| 三条各有其行（**不是命中数判据**） | `Select-String -Path reports\tech-debt-ledger-20261021.md -Pattern 'QSEC-'` | 命中行**逐条对应**路径穿越 / 锁 token 外泄 / 请求体无界三条，每条带 `file:line` 与一句后果 |
+| 五项各被一行承接 | `Select-String -Path reports\tech-debt-ledger-20261021.md -Pattern 'Q-1\|Q-2\|Q-3\|Q-6'` | Q-2 / Q-3a / Q-3b / Q-3c / Q-6 **各至少被一行承接**（条目约束，非条数下限） |
+| `QSEC-` 无编号冲突 | 仓根：`git -C <仓根> show HEAD:packages/dsh-punky-swarm/reports/tech-debt-ledger-20261021.md \| Select-String 'QSEC'`（读的是本节加入**之前**的已提交版本 ⇒ 本节写入后仍可复跑） | **0** 命中 ⇒ `QSEC-` 属新增空间（本节写入前，工作树同命令亦为 0）。既有族在同一已提交版本上实测：`HH-FU-\d+` 7 / `HH-B-\d+` 1 / `HH-OPS-\d+` 1 / `AUDIT-FU-\d+` 3 / `R-\d+` 17 / `SWEEP-FU-SEG-\d+` 1 / `SWEEP-DOC-[A-Z0-9]+` 4 / `F\d+-` **0**（裸 `F3..F9` 只以表格首列单元格形态在册，不带 `F` + 连字符 + 数字的连写，故与 `QSEC-` 不同形） |
+| Q-1 一行未改 | `git -C <仓根> diff -- packages/dsh-punky-swarm/lib/panel/api.js packages/dsh-punky-swarm/lib/lock.js` | **空** |

@@ -35,8 +35,7 @@
     "test": "node scripts/dev/test-chain.mjs --segments=tests,scripts/evidence-guard.mjs,scripts/check-memory-caliber.mjs,scripts/check-memory-caliber.mjs@--selftest,scripts/check-provider-caps.mjs",
     "fragility": "node scripts/audit/fragility.mjs",
     "fragility:check": "node scripts/audit/fragility.mjs --check",
-    "fragility:selftest": "node scripts/audit/fragility.mjs --selftest",
-    "smoke:host": "node scripts/smoke/host-smoke.mjs"
+    "fragility:selftest": "node scripts/audit/fragility.mjs --selftest"
   },
   "keywords": [
     "dsh",

@@ -1238,7 +1238,10 @@ export function buildWavePlan({ batchId, tasks, concurrency = 5, team, assembly,
     // 三条缓冲（不变）：① 永不阻断：不 throw、不进 `GateErrorCode`（`lib/types/contracts.ts` 本批冻结）、
     //   不参与任何 gate 判定；码名用 **`WARN_` 前缀、不是 `GATE_`**（D-2=乙 落地形态）：`GATE_*` 在本仓
     //   承载「拒建批 / 门禁」语义，而本码永不阻断；且不登记词表（用户已裁）⇒ 若仍以 `GATE_` 字面量出现在
-    //   `lib/**`，`scripts/check-vocab-counts.mjs`（发射码扫描面只认 `GATE_` 字面量）必报缺口 `AC-pack2-2` 红。
+    //   `lib/**`，会与「`GATE_` = 门禁语义」的读面冲突 ⇒ 前缀约束**照旧**（该约束**已无机检可依**：
+    //   原扫描件 `scripts/check-vocab-counts.mjs` 已于 2026-12-01 退役并**已归档**到
+    //   `scripts/_archive/punky-slim-retire-20261201/`；它曾报的缺口 `AC-pack2-2` 用例亦已在同批
+    //   **显式删除**，见 `test/accept-pack2-vocabulary.test.js:206-214` ⇒ 本面现由人工审查承载）。
     //   ② 载荷带 `basis` + `hostRosterCount` ⇒ 读端可辨「基准实际只用了内建表」（`hostRosterCount === 0`）；
     //   ③ 噪声面读数落在 `exec/e2-f8.md`，不用「实现正确」一句话带过。
     // 类型：`WavePlanDoc['warnings']` 元素是**闭集**（`lib/types/contracts.ts:266-273`，写入域外+冻结）

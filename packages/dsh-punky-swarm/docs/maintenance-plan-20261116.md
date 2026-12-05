@@ -16,7 +16,7 @@
 | 全量测试 | **订正**：2510 tests / 2502 pass / **0 fail** / skip 4 / todo 4（实测于 `f47e843`；原快照 2512/2504 为 `08d23fb` 时点） |
 | evidence-guard | GREEN（273 文件全覆盖，缺口 0，越界 0） |
 | baseline --check | asserts 11956 / tests 2466 / tautologies 0（三项零漂移；原 11976/2468 为删 5 处实现绑定断言前的基线） |
-| smoke:host | 13 项 PASS 12 / FAIL 1（H-02 已登记 pre-existing） |
+| ~~smoke:host~~ **已删（2026-12-05）** | ~~13 项 PASS 12 / FAIL 1（H-02 已登记 pre-existing）~~（历史读数 @`08d23fb` 时点）。`scripts/smoke/` 整族 6 件 / 1753 行与 `smoke:host` 入口已同批删除（批 `punky-audit-fixes-a-20261205`，用户 2026-12-05 裁决「无存在必要」）⇒ **当前无此读数** |
 | arch-check | **GREEN**（基线 c17c5e1 → 922b9e0；21 条误报归零；--self-test 6/6） |
 | 代码规模 | **订正（历史读数 @`f47e843`）**：`lib` 194 文件 / **35500** 行；`test` 294 文件（273 `.test.js` + 21 helper）/ **74458** 行（判据/生产 = **2.348**）。原写「lib 196 / 30042；test 301 / 61627」——**差额 5458 行 ≈ `lib/panel/` 5437 行**，即原读数漏算 panel 面却未声明口径。**现值见下方「读数时效」块** |
 | 代码索引 | **订正**：code-review-graph **7174** 节点 @ **`f47e843`**（原 7157 @922b9e0）；codegraph 已 sync 至同一 HEAD |
@@ -90,7 +90,7 @@
 | `fragility.mjs`（**1,699 行**脚本 @`e5beb63`，唯一口径；本行原记 1567 → 1532，均过期） | 低 | 脚本，拆它收益低 | — |
 | `client.js`（**2,659 行** @`e5beb63`，唯一口径；本行原记 2660 = `split.len` 口径） | **不可拆** | 8 段拼接的产出 bundle，拆了破坏 T-S1 逐字节锁 | — |
 | `reports/mcp-data-plane.md:98` 失效命令 | 低 | 已裁决"如实留存" | — |
-| H-02 pre-existing 常红 | 低 | 已登记，行为不动 | 若将来改 smoke 装配逻辑可一并处理 |
+| H-02 pre-existing 常红 | **无对象**（2026-12-05 闭合） | **无对象**：`scripts/smoke/` 已于 2026-12-05 按用户裁决删除（批 `punky-audit-fixes-a-20261205`）⇒ 该项随载体消失而闭合，不再有待处理内容 | 无 —— 原「若将来改 smoke 装配逻辑可一并处理」的前提已不存在（删目录即处置） |
 
 ### C. 已知但本轮未动的缺陷
 

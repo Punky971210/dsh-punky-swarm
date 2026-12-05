@@ -338,7 +338,30 @@ export function doCheckpoint(root, sessionId, batchId, laneId, message, progress
   return { ok: true, committed: true, commit: head.ok ? head.stdout : null, worktree: dir, message: msg };
 }
 
+// 在途 merge 是否仍在（判定单点）：与 `lib/tools/merge-agent.js:57` 的 `checkInFlightMerge` 同形（`-q` ≡ `--quiet`）。
+// **禁**用 `fs.existsSync(path.join(orch, '.git', 'MERGE_HEAD'))`：orch 是 linked worktree，其 `.git` 是**文件**，
+// 该路径必不存在 ⇒ 恒判「无在途 merge」的假绿（本批 Q-2 修法的第一条禁令，见 plan/spec.md §4.1 Y-1）。
+function staleMergeInFlight(orch) {
+  return runGit(orch, ['rev-parse', '-q', '--verify', 'MERGE_HEAD']).ok;
+}
+
+// 清理陈旧在途 merge：`merge --abort` 为主，失败回落 `reset --merge`（**禁**升级为 `reset --hard`）。
+// 只丢 orch 的**派生视图**（冲突标记 + 索引态）；lane worktree 与 lane 分支提交一律不碰（真现场，可重跑重建视图）。
+function clearStaleMerge(orch) {
+  const abort = runGit(orch, ['merge', '--abort']);
+  if (abort.ok) return { ok: true, via: 'merge --abort' };
+  const reset = runGit(orch, ['reset', '--merge']);
+  if (reset.ok) return { ok: true, via: 'reset --merge' };
+  return {
+    ok: false,
+    error: [abort.stderr || ('merge --abort exit ' + abort.code), reset.stderr || ('reset --merge exit ' + reset.code)].join(' | '),
+  };
+}
+
 // merge lane 分支进 orch：串行（merge 队列锁）；成功 → 清理；冲突 → 保留现场 + 文件清单
+// 现场保留到哪一刻（本批 Q-2 契约变更，显式声明见 plan/spec.md §4.2）：冲突**返回那一刻** worktree / 分支 /
+// 在途 merge 三者全保留（不自动处置）；在途 merge 状态**保留至同批下一次 doMerge 开工前**，届时先
+// `merge --abort` 清掉派生视图再合并（否则前一条 lane 的残留会把同批后续本应干净的 lane 毒化成 exit 128）。
 export async function doMerge(root, sessionId, batchId, laneId) {
   const { repo, orch } = ensureOrch(root, sessionId, batchId);
   const branch = laneBranch(laneId);
@@ -350,17 +373,27 @@ export async function doMerge(root, sessionId, batchId, laneId) {
   const acquired = await lock.acquire(lockPath, { waitMs: MERGE_WAIT_MS });
   if (!acquired.ok) return { ok: false, error: 'merge queue busy（同批次 merge 串行化，等待超时）' };
   try {
+    // Y-1/Y-2 陈旧在途 merge 清理（Q-2 修法 · plan/spec.md §4.1）：orch 是**批次共享**的单个集成 worktree，
+    //   而上一次真冲突按契约**不在返回前处置现场** ⇒ 其 `MERGE_HEAD` 会存活到同批下一次 merge，届时 git 以
+    //   exit 128 拒绝、`--diff-filter=U` 又读到**前一条 lane** 的未合并文件（= 无辜 lane 被判冲突终态）。
+    //   位置硬约束：取到 merge 队列锁**之后**、`git merge` **之前**（锁外清理会与并发 merge 抢同一工作树）。
+    if (staleMergeInFlight(orch)) {
+      const cleared = clearStaleMerge(orch);
+      // fail-closed：宁可不合，也绝不把清理失败后的毒化态报成本 lane 的冲突
+      if (!cleared.ok) return { ok: false, error: 'stale merge state on orch: ' + cleared.error };
+    }
     // 物理单写者：git merge 在 orch worktree 内执行（git 锁即物理单写者，serializedMerge 纪律）
     const m = runGit(orch, ['merge', '--no-edit', branch]);
-    if (!m.ok) {
-      // 失败保留现场：worktree/分支/在途 merge 状态全保留（不自动处置），返回冲突文件清单
-      const unmerged = runGit(orch, ['diff', '--name-only', '--diff-filter=U']);
-      return {
-        ok: false, conflict: true,
-        files: unmerged.ok ? unmerged.stdout.split('\n').filter(Boolean) : [],
-        stderr: m.stderr,
-      };
+    // 冲突判据 = **未合并文件在场**，不是 `!m.ok`：exit 128（前驱残留 / 工作树遮挡等**非冲突**失败）与
+    //   真冲突（U 清单非空）从此可分，不再同归 `conflict:true`（plan/spec.md §4.1 Y-3）。
+    const unmerged = runGit(orch, ['diff', '--name-only', '--diff-filter=U']);
+    const files = unmerged.ok ? unmerged.stdout.split('\n').filter(Boolean) : [];
+    if (files.length > 0) {
+      // 失败保留现场：worktree / 分支 / 在途 merge 状态**在返回时全保留**（不自动处置），返回冲突文件清单；
+      //   在途 merge 状态保留至同批下一次 doMerge 开工前（上段 Y-1/Y-2），不会跨批无限期存活。
+      return { ok: false, conflict: true, files, stderr: m.stderr };
     }
+    if (!m.ok) return { ok: false, conflict: false, error: m.stderr || ('git merge exit ' + m.code) };
     // 成功：清理 worktree + 分支（branch -d 在 orch HEAD 上下文判断已合并）
     if (fs.existsSync(path.join(lane, '.git'))) runGit(repo, ['worktree', 'remove', '--force', lane]);
     runGit(repo, ['worktree', 'prune']);

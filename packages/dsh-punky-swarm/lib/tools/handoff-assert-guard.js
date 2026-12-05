@@ -57,9 +57,12 @@ import { assertionEntryOf, assertionTextOf } from '../state/assertion-entry.js';
  * 三条拒态码的单点定义（词表登记由 Leader 落地，本件只使用不登记）。
  *
  * ⚠ 形态是**刻意的**：外层键各持一个 `code: 'GATE_…'` 字面量，取值处一律写 `.code`。
- * 理由：仓内词表机检（`scripts/check-vocab-counts.mjs`）认的「发射位」只有两种字面量形态 ——
+ * 理由：字面量直陈才可被 grep 与人工审查逐处认出 —— 仓内认的「发射位」只有两种字面量形态：
  * `code: 'GATE_…'` 与 `throw new Error('GATE_…: …')`。若把码写成裸字符串常量、发射处再拼接
- * （`code: SOME_CONST`），该码在机检面**不可见** ⇒ 词表纪律对这两个拒码静默失效（假绿）。
+ * （`code: SOME_CONST`），该码在扫描面**不可见** ⇒ 码名纪律对这两个拒码静默失效（假绿）。
+ * 原承载件 `scripts/check-vocab-counts.mjs` 已于 2026-12-01 退役（批 `punky-slim-retire-20261201` · 用户裁决 P-09），
+ * 并**已归档**到 `scripts/_archive/punky-slim-retire-20261201/`；它承担的「发射码 ⊆ 词表」机检**当前无人接盘**
+ * （口径见 `test/accept-pack2-vocabulary.test.js:205-214`）⇒ 本形态要求**照旧**，改由人工审查承载。
  * 所以：字面量必须留在 `code:` 位上，本表是唯一持有处。
  */
 export const ASSERTION_VERDICT = Object.freeze({

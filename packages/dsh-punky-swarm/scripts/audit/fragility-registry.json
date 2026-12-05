@@ -14,24 +14,6 @@
       "review": "2026-12-07"
     },
     {
-      "id": "scripts/smoke/lib/checks-k.mjs#e2708b53#F-count",
-      "file": "scripts/smoke/lib/checks-k.mjs",
-      "family": "F-count",
-      "hitSha8": "e2708b53",
-      "lineAtRegistration": 47,
-      "reason": "authoritative-source",
-      "note": "计数为快定位层：真源是 :51-56 frozenToolNames 派生集合（集合比对兜住改名漂移），identity gate 已降 P3（**登记已按 file#family 合并**：原另有第 48 行同族命中，2026-11-16 起匹配键不再含 sha8 ⇒ 该文件该族全部命中一并豁免）",
-      "addedAt": "2026-11-07",
-      "addedBy": "batch/punky-fragility-scan-20261107",
-      "review": "2026-12-07",
-      "mergedFrom": [
-        {
-          "hitSha8": "6518542a",
-          "lineAtRegistration": 48
-        }
-      ]
-    },
-    {
       "id": "scripts/audit/fragility.mjs#9dace858#F-line",
       "file": "scripts/audit/fragility.mjs",
       "family": "F-line",
@@ -116,18 +98,6 @@
           "lineAtRegistration": 1077
         }
       ]
-    },
-    {
-      "id": "scripts/smoke/lib/checks-k.mjs#c7351507#F-path",
-      "file": "scripts/smoke/lib/checks-k.mjs",
-      "family": "F-path",
-      "hitSha8": "c7351507",
-      "lineAtRegistration": 52,
-      "reason": "authoritative-source",
-      "note": "spec §3.2① 指定的设计意图：:53 有 existsSync 阳性对照 ⇒ 路径失效响亮；派生真源从 test/tools.test.js 解析",
-      "addedAt": "2026-11-07",
-      "addedBy": "batch/punky-fragility-scan-20261107",
-      "review": "2026-12-07"
     },
     {
       "id": "test/api-evt.test.js#48828a86#F-path",

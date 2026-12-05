@@ -1301,6 +1301,10 @@ const SELFTEST_SAMPLES = [
     id: 'SP-10',
     kind: 'positive',
     family: 'F-count',
+    // 【2026-12-05 · 批 `punky-audit-fixes-a-20261205` 用户裁决】样本载体 `scripts/smoke/lib/checks-k.mjs`
+    //   已随 `scripts/smoke/` 整族删除。本样本是**内联字面量**（`text` 即正文，`--selftest` 走
+    //   `buildContext(index, sample.file, sample.text)` 的 rawOverride 分支 ⇒ **不读盘**），故 `file`
+    //   只是判据上下文标签，**不是活引用**；改它反而会改 F-path/F-line 的解析上下文 ⇒ 保留原标签。
     file: 'scripts/smoke/lib/checks-k.mjs',
     expectLine: 1,
     expectSeverity: 'P3',
@@ -1356,6 +1360,8 @@ const SELFTEST_SAMPLES = [
   {
     id: 'SN-2',
     kind: 'negative',
+    // 【2026-12-05】同 `SP-10`：载体 `scripts/smoke/lib/checks-k.mjs` 已删，样本为内联字面量（不读盘），
+    //   `file` 仅上下文标签 ⇒ 保留。
     file: 'scripts/smoke/lib/checks-k.mjs',
     // 派生真源：F-list 不得报；F-path 可报但必须 P3（loudness gate：:53 existsSync 阳性对照在场）
     text: [

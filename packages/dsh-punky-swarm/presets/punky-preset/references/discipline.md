@@ -87,7 +87,7 @@
 - **现语义 = 可选自由标签（`string | null`）**：`wave_plan` 的 `team` 不传 / `null` / 空白 / 非字符串 ⇒ 无标签，批次**照常落盘**（漏传不是错误、无宿主 schema 拒收）；标签可自取、不要求已注册、**仅作批次归类**。
 - **不解析、不校验、不参与装配**：不参与资产解析 / 装配 / `[skills=…]` 前缀 / `flows` / `roles` / 资产指纹，**不构成任何建批门禁**；原「尽力解析 + `warnings` 留痕」的中间形态已取消。
 - **选型（仅建议，非约束）**：可按任务领域就近自取语义化标签（软件改造 → `software-team`；方案/数据/UI 蓝图 → `design-team`；调研 → `research-team`；写作 → `writing-team`）——**选错 / 不选均零后果**。
-- **退役面（团队资产面 + `chain` 声明面）不在本节展开**：已整条删净并进退役锁（`test/retired-codes-lock.test.js`）；装载器、`presets/*/team-asset.yml`、`TEAM_ASSET_*` / `GATE_TEAMS_ROOT_*` / `TEAMS_ROOT_IGNORED` 码族与读端细节**见 §0o**，逐条沿革见 `CHANGELOG.md`。
+- **退役面（团队资产面 + `chain` 声明面）不在本节展开**：已整条删净（原防回生锁 `test/retired-codes-lock.test.js` 已于 `8b49a06` 删除 ⇒ 防回生现**无自动化承载，需人工核**）；装载器、`presets/*/team-asset.yml`、`TEAM_ASSET_*` / `GATE_TEAMS_ROOT_*` / `TEAMS_ROOT_IGNORED` 码族与读端细节**见 §0o**，逐条沿革见 `CHANGELOG.md`。
 
 ## §0c 职责分工
 
@@ -138,7 +138,7 @@
 
 ### 一、临时组队（无预置团队时）
 
-- **现役口径：临时组队已随团队资产面退役（2026-09-27 裁决 ＋ 批 `retire-team-chain-20260927`）**：`teamsRoot` 参数、`presets/<team>/team-asset.{json,yml}` 临时资产机制与「内置 / 临时团队并存」**整族已删净**（`lib/**` 零字面量、码进**退役锁** `test/retired-codes-lock.test.js`）；「无预置团队时写临时团队资产再建批」的路径**不再存在**，「不回落包内 / 防静默降级」类判据**随之无对象**。
+- **现役口径：临时组队已随团队资产面退役（2026-09-27 裁决 ＋ 批 `retire-team-chain-20260927`）**：`teamsRoot` 参数、`presets/<team>/team-asset.{json,yml}` 临时资产机制与「内置 / 临时团队并存」**整族已删净**（`lib/**` 零字面量命中 — 可复跑：`git grep -n 'teamsRoot' -- lib` 仅余注释里的历史叙述、无发射点）；「无预置团队时写临时团队资产再建批」的路径**不再存在**，「不回落包内 / 防静默降级」类判据**随之无对象**。
 - **今日怎么组临时团队**：用 `team` **自由标签**（仅作批次归类，**零解析、零校验、零拒态**）＋ **按成员槽位与指引装配**（团队层 skill ／ 本指引）——**不需要、也没有**资产文件或资产根。
 - **`assembly` 入参仍是装配的唯一真源**：`config.assembly` 整份存在时即生效；资产面退役后**不存在**「资产 vs `config.assembly` 优先级」问题。
 - **仍可达的建批拒态（一字未减）**：装配声明门（`GATE_ROLE_ASSEMBLY_MISSING` / `GATE_ASSEMBLY_INVALID`）、`GATE_CHANNEL_*`；**同族引擎默认面**（plan 判据源锚点、entry consume 强制）亦保留。**已随之删除的「声明驱动门」**：`GATE_AUDIT_CONTRACT_MISSING` / `GATE_AUDIT_CONTRACT_EXEMPT` / `GATE_EXEC_INPUT_MISSING`——判据全部取自团队声明 ⇒ 声明面不存在后**恒不触发**（空转面，删 = 零行为变更）。
@@ -506,7 +506,7 @@
 - **唯一凭证**：C 档派发须携 **lane 句柄**——`lane_dispatch({ batchId, lane })` 发放（**一次性 / TTL 30min**），返回 `firstLine`（形如 `[swarm-lane:<batchId>/<lane>#<token>]`），**原样写入子代理任务包首行**（引擎只读 `exec.arguments`、不注入参数）。
 - **引擎自派**：`lane_dispatch` 置 `running` 后由引擎在工具流水线内调 `ctx.subagents.startContinuable`（`exec.agent` 作 parent）⇒ ① **按次收窄成员工具面**（`toolFilter.deny` 套件外治理工具）——**准确表述 = 「按次收窄，收窄面以实测为准」**，**禁**写「deny 名单 ⇒ 成员会话里不出现」这类全称断言（2026-09-24 实测：治理与派发面已不见，但 `send_message` / `interrupt_agent` / `list_agents` / `wait_agent` 四件仍可见且可达）；② `label=punky-swarm:<batchId>:<lane>`（**第二绑定键**，可从子会话事件反解析）；③ 成功后**引擎直写** `member.dispatch`（**唯一写路径**，不依赖事后观察）。逐条实测读数见 `CHANGELOG.md`。
 - **能力位前置**：provider 不支持 `toolFilter`/`depthLimit`，或未配 `config.dispatch.provider` ⇒ **拒派**（不以弱换强）；宿主无 `ctx.subagents` ⇒ 降级为「**仅发句柄**」并显式说明（不静默）。
-- **门禁（软启用；M-03 订正：`enforce` 分支已无对象，2026-09-24）**：`config.dispatch.gate` 缺省 `'warn'`（C 档无句柄派发**只留痕不拦**，防自锁）；**`'enforce'` 不再可产拒态**——拒态码 `GATE_SUBAGENT_OUTSIDE_LANES（**已删，`lib/**` 零命中**）` **已退役**（`lib/**` 内**零命中**；退役码锁 `test/retired-codes-lock.test.js` 登记，事由「gate-lite 第二批 · B：官方 profile 已 disable 宿主派发工具」）⇒ 切 `enforce` 是**无判据的操作面**（历史注记，不构成现役约束）。**B 档单步子代理不受限**；A 档由既有门禁 3 拒。
+- **门禁（软启用；M-03 订正：`enforce` 分支已无对象，2026-09-24）**：`config.dispatch.gate` 缺省 `'warn'`（C 档无句柄派发**只留痕不拦**，防自锁）；**`'enforce'` 不再可产拒态**——拒态码 `GATE_SUBAGENT_OUTSIDE_LANES（**已删，`lib/**` 零命中**）` **已退役**（`lib/**` 内**零命中**；退役事由原登记于退役码锁 `test/retired-codes-lock.test.js` — 该锁已于 `8b49a06` 删除 ⇒ 现需人工核，原表可取回：`git show 688aa51~1:packages/dsh-punky-swarm/test/retired-codes-lock.test.js`；事由「gate-lite 第二批 · B：官方 profile 已 disable 宿主派发工具」）⇒ 切 `enforce` 是**无判据的操作面**（历史注记，不构成现役约束）。**B 档单步子代理不受限**；A 档由既有门禁 3 拒。
 - **成员侧通信**：`swarm_report`（→Leader 广播）/`swarm_cc`（→Leader 收件箱）为**套件通信入口**；身份由 `member.dispatch` **best-effort 反查绑定**——**未绑定不再拒**（gate-lite Q-G2 · 2026-09-17 用户裁决「删除这一项」：官方 Team 成员天然无 lane 绑定属**常态**，原 `GATE_SWARM_UNBOUND_REPORT（**已删，`lib/**` 零命中**）` 硬门已删）；未绑定时消息照发（批次键 `(unbound)`）、事件按「批次可否解析」如实落/不落，回显 `unbound` / `eventWritten` / `notice`；参数只给「类型 + 摘要 + 产物路径」，**不复制正文**；但**参数最小化不含结论**——`summary` 须是「一句话实质（现象 ＋ 后果）＋ 可核锚点」，**本条不豁免实质**（§0y）。
 - **绑定缺口观测**：心跳档族新增 `lane.binding_gap`（running 无 dispatch / 句柄超 TTL 未消费），**只标记不处置**；**不新增 mailbox box**（三个既有 box 的计数契约不可挪用：inbox=追问、broadcast=长跑候选、outbox=lane 活动信号）。
 - **任务包书写规范（D-8，2026-09-16）**：**不要**在 lane 的 `cmd` 里手写 `[role=…]`/`[skills=…]` 前缀——**引擎会自动注入**；手写会出现重复前缀（实测已见 `"[role=designer] [role=designer] …"`），污染任务包与审计面。leader 补充要点走 `lane_dispatch` 的 `prompt`，不重复写契约（角色/层/consume/produce/outputs 由引擎从 wavePlan 注入）。
@@ -532,7 +532,7 @@
 
 ## §0o 团队标签、拓扑与建批拒态口径（`team` = 可选自由标签；团队资产面与 `chain` 声明面已整体退役）
 
-> **现役口径一句话**：`team` 只是批次归类标签；拓扑真源 = `lanes[].deps` + `handoffs`；团队资产面与 `chain` 声明面**已整条删净**并进退役锁（`test/retired-codes-lock.test.js`：`lib/**` 零字面量命中、含注释，防回生）。
+> **现役口径一句话**：`team` 只是批次归类标签；拓扑真源 = `lanes[].deps` + `handoffs`；团队资产面与 `chain` 声明面**已整条删净**（`lib/**` 零字面量命中、含注释；原防回生锁 `test/retired-codes-lock.test.js` 已于 `8b49a06` 删除 ⇒ 防回生现**无自动化承载，需人工核**）。
 > **历史沿革不在本节现役读面**：被折叠的旧口径（资产必填 / 资产内 skills 可解析 / 缺省链 / 链八条静态校验 / `teamsRoot` / `pair_with` / `rework`）需要追溯时看 `CHANGELOG.md` 与 `git log`——**本节不再逐条复述其原文**。
 
 - **`team` = 可选自由标签**（`string | null`）：不传 / `null` / 空白 / 非字符串 ⇒ 无标签，批次照常落盘；标签可自取、不要求已注册、**仅作批次归类**。**零解析面**：不参与装配 / `[skills=…]` 前缀 / `flows` / `roles` / 资产指纹，**不构成任何建批门禁**。
@@ -615,7 +615,7 @@
 - **R-4 星型 ≠ 无链（2026-09-24 订正；2026-09-27 本批补记）**：**`chain` 声明面已整体退役删净**（进退役锁：八条静态校验 / `lib/assembly/chain.js` 投影函数 / `chain.step` 回显 / `lib/engine/chain-runner.js` 全删）；**DAG 真源 = `lanes[].deps` + `handoffs`**（逐边取件用 `handoff_view`，判定单点 `lib/state/gates.js` 的 `handoffRecordVerdictOf`）。
   - **lane 命名纪律：整条作废（2026-09-18 Q-A=C）**。原纪律「lane id **必须逐字等于**资产 `branches[].id`，否则落 `no-lane-for-step`」——① 链运行期推进早已退役（无消费方）；② **其载体（资产 `branches[]` 与 `chainStepForLane` / `chainLanesOfStep` / `chainNextOf` 等符号）亦已随本批删净** ⇒ **lane id 完全自由命名**（唯一硬约束：与 `deps` / `handoffs` 中引用的 id **逐字一致**）。
 - **R-5 监管二源**：判 lane 停滞须**二源共振**（文件时效 + 官方/子会话活动）；`<lane>/progress/*` 与工作区文件 mtime 属**单源**，只报数**不动作**；**误报不得触发 interrupt / 重派**（重派会丢在制改动）。
-- **R-6 已撤销（2026-11-08）**：原「需真推进 / 代管调度时切 `raise` 并拉起 Manager」的退出路径随 Manager 层删除而失去对象；本模式即唯一模式，**无模式切换面**。下游自动派发（M3：推进挂 `lane.handoff`，入边齐即派）早已落地，见 R-3 的 handoff 硬前提。
+- **R-6 已撤销（2026-11-08）**：原「需真推进 / 代管调度时切 `raise` 并拉起 Manager」的退出路径随 Manager 层删除而失去对象；本模式即唯一模式，**无模式切换面**。**下游派发仍是 Leader 单点**（R-3）：`lane-worker-end` 时引擎只做**只读候选**（`poolViewOf` 按「deps 已结算 ＋ `owner===null` ＋ lane pending」投影出可派清单，见 `lib/index.js:975-978`）并据此**唤醒 Leader**，派发动作仍由 Leader 自行 `lane_dispatch` 发起 —— 代码侧证据 = `lib/**` 内 `autoDispatch` **零命中**（当前无自动派发路径）。
 - **已知缺口（登记，不阻塞）**：W-11 官方成员无 lane 绑定（watch 看不见）｜W-13 `<lane>/progress/*` **写端落点与读端契约错位（写端错位）**，**非读端缺失**——读端 `laneProgressDirOf` 早已按 **lane id** 拼接，历史误报 `longrun.candidate` 的成因是写端落在层域（`<layer>/progress/`）⇒ 快照不可见，须手工 ack｜成员会话工具面不含 `assign_check` / `gate_status`（成员侧难度无法落机位）｜**无自动派发 ⇒ 强依赖 Leader 在场**。
 - **读端**：运行模式唯一读端 = 工作区 `docs/run-mode-star-leader-direct-20260917.md`（含评估 J-1..J-4 与示例批设计）；本节为其**行为约束版**（随指引注入）。
 - **§11 之 D 档版（team 方向 · 席位；2026-10-01 补，A7）**：与 R-1..R-6 **同源**（**Leader 是唯一派发者**），差异只在**执行主体的生命周期通道**：
@@ -1205,7 +1205,7 @@ member_settle({ batchId, lane, status: "failed", note: "stalled:<诊断> · 取�
 
 > 本表**不杜撰**语义，与引擎实现冲突时以引擎为准。载荷为抛出的 `Error.message` 单行形态（`<...>` 为占位）。**码面现状（2026-09-27 批 `retire-team-chain-20260927`）**：`TEAM_ASSET_*` 全族、`TEAMS_ROOT_IGNORED`、`teamsRoot` 两枚拒态码与链校验码**已随团队资产面 / 链声明面整体删净、并入退役锁**（`lib/**` 零字面量含注释）；本附录相关行只作**历史沿革**。
 
-> **⚠ 2026-09-27 判决：团队资产面与链声明面全量退役（用户裁决 ＋ 批 `retire-team-chain-20260927` 清尾）**——本附录的**两族码已整体删净并进退役锁** `test/retired-codes-lock.test.js`（`lib/**` 零字面量命中、**含注释**、防回生）：① `teamsRoot` 词法 / 防逃逸 / 资产查找族（`GATE_TEAMS_ROOT_INVALID` / `GATE_TEAMS_ROOT_ASSET_NOT_FOUND`，另有非门禁留痕码 `TEAMS_ROOT_IGNORED`）；② `TEAM_ASSET_*` 加载期不变量全族 ＋ 链校验码（**链码与资产码同值 ⇒ 一并覆盖**）。**`teamsRoot` 参数本身亦已从工具 schema 删除**。⇒ 本附录中凡涉上述码的行，其「处置」列**一律读作「已退役（无发射点、进退役锁）」**；「留痕（不拒）」的中间形态**亦已作废**。
+> **⚠ 2026-09-27 判决：团队资产面与链声明面全量退役（用户裁决 ＋ 批 `retire-team-chain-20260927` 清尾）**——本附录的**两族码已整体删净**（`lib/**` 零字面量命中、**含注释**；原防回生锁 `test/retired-codes-lock.test.js` 已于 `8b49a06` 删除 ⇒ 防回生现**无自动化承载，需人工核**）：① `teamsRoot` 词法 / 防逃逸 / 资产查找族（`GATE_TEAMS_ROOT_INVALID` / `GATE_TEAMS_ROOT_ASSET_NOT_FOUND`，另有非门禁留痕码 `TEAMS_ROOT_IGNORED`）；② `TEAM_ASSET_*` 加载期不变量全族 ＋ 链校验码（**链码与资产码同值 ⇒ 一并覆盖**）。**`teamsRoot` 参数本身亦已从工具 schema 删除**。⇒ 本附录中凡涉上述码的行，其「处置」列**一律读作「已退役（无发射点、码已删净）」**；「留痕（不拒）」的中间形态**亦已作废**。
 >
 > **不受影响（仍拒，一字未改）**：装配声明门 `GATE_ROLE_ASSEMBLY_MISSING` / `GATE_ASSEMBLY_INVALID`、`GATE_CHANNEL_*`、`GATE_ROSTER_INVALID`、**引擎默认判据源锚点门** `GATE_AUDIT_INPUT_MISSING` / `GATE_AUDIT_CRITERIA_MISSING`、单写者锁、终态冻结（`GATE_BATCH_TERMINAL`）。**已随声明面一并删除的声明驱动门**：`GATE_AUDIT_CONTRACT_MISSING` / `GATE_AUDIT_CONTRACT_EXEMPT` / `GATE_EXEC_INPUT_MISSING`（判据取自团队声明 ⇒ 无载体、恒不触发）。
 >
@@ -1226,14 +1226,14 @@ member_settle({ batchId, lane, status: "failed", note: "stalled:<诊断> · 取�
 ### A.1 `teamsRoot` 参数面（2 枚）—— **已整体退役（进退役锁）**
 
 - `teamsRoot` 参数与其码族随团队资产面一并删净；今日 `wave_plan` 无该参数 ⇒ 无触发条件。
-- **保留码名锚点（可 grep，取自 `test/retired-codes-lock.test.js` 权威码表）**：`TEAMS_ROOT_IGNORED` / `GATE_TEAMS_ROOT_INVALID` / `GATE_TEAMS_ROOT_ASSET_NOT_FOUND`
-- 逐条原表见 `git log` 与 `CHANGELOG.md`；退役事实登记于 `test/retired-codes-lock.test.js`。
+- **保留码名锚点（可 grep，取自已删退役码锁的历史码表：`git show 688aa51~1:packages/dsh-punky-swarm/test/retired-codes-lock.test.js` 该锁已于 `8b49a06` 删除）**：`TEAMS_ROOT_IGNORED` / `GATE_TEAMS_ROOT_INVALID` / `GATE_TEAMS_ROOT_ASSET_NOT_FOUND`
+- 逐条原表见 `git log` 与 `CHANGELOG.md`；退役事实原登记于退役码锁 `test/retired-codes-lock.test.js`（该锁已于 `8b49a06` 删除 ⇒ 现**无自动化承载，需人工核**）。
 
 ### A.2 团队资产加载期不变量（`TEAM_ASSET_*` 13 枚复用）—— **已整体退役（进退役锁）**
 
 - 装载器 `lib/assembly/team-asset.js` **本体已删除**，13 枚复用码随之进退役锁 ⇒ 今日无加载期不变量、无拒载出口。
-- **保留码名锚点（可 grep，取自 `test/retired-codes-lock.test.js` 权威码表）**：`TEAM_ASSET_MISSING_FIELD` / `TEAM_ASSET_FIELD_NOT_ALLOWED` / `TEAM_ASSET_BAD_TYPE` / `TEAM_ASSET_BAD_JSON` / `TEAM_ASSET_SKILLS_MISMATCH` / `TEAM_ASSET_LAYER_UNKNOWN` / `TEAM_ASSET_ROLE_LEXICAL` / `TEAM_ASSET_REWORK_INVALID` / `TEAM_ASSET_CONSUME_FIELD_NOT_ALLOWED` / `TEAM_ASSET_CONTRACT_EMPTY` / `TEAM_ASSET_CONTRACT_LEGACY` / `TEAM_ASSET_ENTRY_REQUIRE_UNKNOWN` / `TEAM_ASSET_NOT_FOUND`
-- 逐条原表见 `git log` 与 `CHANGELOG.md`；退役事实登记于 `test/retired-codes-lock.test.js`。
+- **保留码名锚点（可 grep，取自已删退役码锁的历史码表：`git show 688aa51~1:packages/dsh-punky-swarm/test/retired-codes-lock.test.js` 该锁已于 `8b49a06` 删除）**：`TEAM_ASSET_MISSING_FIELD` / `TEAM_ASSET_FIELD_NOT_ALLOWED` / `TEAM_ASSET_BAD_TYPE` / `TEAM_ASSET_BAD_JSON` / `TEAM_ASSET_SKILLS_MISMATCH` / `TEAM_ASSET_LAYER_UNKNOWN` / `TEAM_ASSET_ROLE_LEXICAL` / `TEAM_ASSET_REWORK_INVALID` / `TEAM_ASSET_CONSUME_FIELD_NOT_ALLOWED` / `TEAM_ASSET_CONTRACT_EMPTY` / `TEAM_ASSET_CONTRACT_LEGACY` / `TEAM_ASSET_ENTRY_REQUIRE_UNKNOWN` / `TEAM_ASSET_NOT_FOUND`
+- 逐条原表见 `git log` 与 `CHANGELOG.md`；退役事实原登记于退役码锁 `test/retired-codes-lock.test.js`（该锁已于 `8b49a06` 删除 ⇒ 现**无自动化承载，需人工核**）。
 
 ### A.3 装配声明面（三层批必填）与难度档 × 工具面（G1）
 

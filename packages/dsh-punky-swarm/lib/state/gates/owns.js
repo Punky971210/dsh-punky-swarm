@@ -49,9 +49,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import { taskOf } from './detect.js';
 import { scanOwnsCoverage } from '../owns-coverage.js';
 
-// 码名口径：**逐字内联** `code: 'GATE_OWNS_*'`，不走常量间接 —— `scripts/check-vocab-counts.mjs` 的
-//   发射位识别面是「`code: 'GATE_…'` 字面量 ∪ `throw new Error('GATE_…: …')`」，常量间接会让新码
-//   不进入「发射码」集合 ⇒ 词表登记检查对该族恒真（假绿：AC-IG-19 的「发射码 57→60」读不出来）。
+// 码名口径：**逐字内联** `code: 'GATE_OWNS_*'`，不走常量间接 —— 形态理由 =「码要能被 grep 与人工审查
+//   逐处认出」。原依据 `scripts/check-vocab-counts.mjs` 已于 2026-12-01 退役（批 `punky-slim-retire-20261201` ·
+//   用户裁决 P-09）并**已归档**到 `scripts/_archive/punky-slim-retire-20261201/`，其守护面「发射码 ⊆ 词表」
+//   当前**无任何机检守护**（口径见 `test/accept-pack2-vocabulary.test.js:205-214`）⇒ 常量间接不再是「被机检漏掉」，
+//   而是**人工核时看不见**（同样假绿）。
+//   历史读数（前机检在役期 `@6b7d804`）：「`code: 'GATE_…'` 字面量 ∪ `throw new Error('GATE_…: …')`」之外
+//   的形态不进入发射码集合；`AC-IG-19` 的「发射码 57→60」即该期读数，**非现役判据**。
 
 // 两条修复动作文案（R-9 要求拒消息逐条给出；工具面与门面**同源引用**，禁各写一份）。
 export const OWNS_REPAIR_ACTIONS = Object.freeze([
