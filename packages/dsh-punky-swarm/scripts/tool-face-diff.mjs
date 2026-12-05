@@ -41,7 +41,9 @@ export const DELETED_5 = Object.freeze([
 //   + 宿主面 7 件（`subagent` / `subagent_fork` / `send_message` / `interrupt_agent` / `list_agents` /
 //   `wait_agent` / `spawn_teammate`；定义点在宿主管家包，本仓仅登记）。
 //   ⚠ 宿主面是 **7 件**不是 6 件：`wait_agent` 在 `lib/**` 内无真 `name:` 定义点（首个 grep 命中是
-//   `lib/engine/suite.js` 的 `SUITE_TOOLS` 登记行 `entry('wait_agent', …)`，非工具 `name:` 定义点），实测见 docs/tool-face-ledger.md §5。
+//   `lib/engine/suite.js` 的 `SUITE_TOOLS` 登记行 `entry('wait_agent', …)`，非工具 `name:` 定义点）。
+//   ⚠ 原注「实测见 docs/tool-face-ledger.md §5」已失效：该文档**已于 2026-12-05 按用户裁决删除**
+//   （自称「唯一事实源」但四口径数字 39/31 与实测 37/29 不符，且既不入 git 也不随包分发）。
 export const SUITE_ONLY_BASELINE = Object.freeze([
   'log_export', 'subagent', 'subagent_fork', 'send_message', 'interrupt_agent', 'list_agents',
   'wait_agent', 'spawn_teammate',

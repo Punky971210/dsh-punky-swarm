@@ -84,7 +84,12 @@ export function buildLaneTools(cx) {
         assertNotSentinelSessionArg(args, 'lane_release');                        // D-03/RQ-5
         const sessionId = sessionOf(args, exec, resolveBatchSession);
         authorizeBatchWrite({ store, sessionId, batchId: args.batchId, exec, where: 'lane_release' }); // D-01
-        const r = lock.release(lockPath(root, sessionId, args.batchId, args.lane), args.token);
+        // 【2026-12-05 接线（审核批 e4b-F10 / e5 侧同源）】`release` 的 `warn` 是「锁残骸不可解析」分支的
+        //   **唯一诊断出口**（返回体只有 `{ok:false, reason:'lock-unparseable'}`，无消息；见 lib/lock.js 的
+        //   `REASON_UNPARSEABLE` 分支）。`lane_claim`（`:56`）早已传 `warn`，`lane_release` 却没传 ⇒ 同一对
+        //   取/放锁操作里，取锁能留痕、放锁的残骸诊断被静默丢弃。此处补齐，口径与 `lane_claim` 逐字一致。
+        const warn = (m) => { try { ctx?.logger?.warn?.(m); } catch {  } };
+        const r = lock.release(lockPath(root, sessionId, args.batchId, args.lane), args.token, { warn });
         // 释放成功才落事件（失败分支的拒态与返回体**逐字不变**；`lib/lock.js` 零改动）。
         // 旁挂口径同 `lane_claim`：append 失败不改返回体、不让释放失败。
         if (r && r.ok === true) {

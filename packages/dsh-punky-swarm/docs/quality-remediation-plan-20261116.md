@@ -125,7 +125,7 @@
 |---|---|---|
 | `scripts/audit/gates.mjs` | 372 | 有 `--check` 漂移比对 + `--strict-drift` 设计（自述「默认不阻断，退出码恒 0」），**从未接线** |
 | `scripts/audit/strength.mjs` | 196 | 是 `gates.mjs --selftest` 的实现，断言强度四分（title/exact/weak/other） |
-| `scripts/audit/tool-face-count.mjs` | 520 | 自述「只读、可原样重跑」的尺子；`docs/tool-face-ledger.md`（106 行，**存在**）引用它 |
+| `scripts/audit/tool-face-count.mjs` | 520 | 自述「只读、可原样重跑」的尺子；~~`docs/tool-face-ledger.md`（106 行，**存在**）引用它~~ —— ⚠ **该文档已于 2026-12-05 按用户裁决删除**（自称「唯一事实源」但四口径 39/31 与实测 37/29 不符、既不进 git 也不随包分发），故本行「引用关系」现已无对象 |
 | `scripts/audit/fixtures.mjs` | 330 | 引用 `docs/fixture-audit-2026-09-21.md` **MISSING**；被 `test/fixture-team-ledger.test.js:114` 提及（mention，非 import） |
 
 T2 与 T1 的差别：**T2 有明确的设计意图（常设尺子），缺的是「接线决定」，不是价值。** 归档它们等于承认「这些尺子我们不会再用了」。
