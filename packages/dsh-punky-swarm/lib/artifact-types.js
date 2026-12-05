@@ -35,7 +35,8 @@ export const ARTIFACT_TYPES = [
 
 
 
-// 产物类型注册表 → 回显视图（**唯一读端**，供 `lib/tools/core.js` 的 `artifact_types` 消费）。
+// 产物类型注册表 → 回显视图（**唯一读端**，供 `lib/tools/asset-tools.js` 的 `artifact_types` 消费 ——
+//   定义 `lib/artifact-types.js:44`、import `asset-tools.js:21`、调用 `:34`；`lib/tools/core.js` 里零命中）。
 // 冻结契约（blueprint §2.2）：四字段逐字回显；新字段**纯增量**、**缺省不声明即不产键**
 //   ⇒ 既有条目的回显键集恒为 `{type,dir,layer,desc}`（零漂移）。
 // `elements`（string[]）：该产物类型必须逐条覆盖的元素 id（∈ 词表 kind:'element' 且 enabled:true）；

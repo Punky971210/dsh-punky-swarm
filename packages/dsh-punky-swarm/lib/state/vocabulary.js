@@ -141,6 +141,12 @@ export function reasonTokenKnown(token, opts = {}) {
 const isPlainObject = (v) => v != null && typeof v === 'object' && !Array.isArray(v);
 const isNonBlankString = (v) => typeof v === 'string' && v.trim() !== '';
 
+// ⚠ **校验边界（2026-12-05 核实，审核批 `e1-F09`）**：本函数只核 `sources[]` 四要素的**在场与类型**
+//   （`id` kebab / `path` 在真包根在场 / `line` 正整数 / `note` 非空），**不核 `line` 指向的内容是否与
+//   `note` 相符** ⇒ 行号会随代码漂移而无人拦（实测已有两条漂移：`entry.js` 42→26、`presence.js` 25→21，
+//   本批已订正）。故本数组是**人读的证据提示**，不是**可机核的锚**；禁把「validate 通过」读成「锚点仍正确」。
+//   不新增内容核的理由：核内容只能靠「行文本包含 note 里的标识符」这类启发式，代码一重排就误判，
+//   比行号漂移更糟（把真锚判成假锚）。
 function checkSources(sources, repoRoot, problems) {
   if (!Array.isArray(sources) || sources.length === 0) {
     problems.push('sources 必填且非空（每条 = 一个待收敛读端的证据锚）');

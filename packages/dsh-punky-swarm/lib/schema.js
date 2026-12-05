@@ -213,7 +213,10 @@ export function resolveMcpLoopbackConfig(config) {
 // 此处只登记「哪些键可配」这一**结构事实**（schema 面的可配键清单），用途有两条：
 //   ① 一致性用例对齐 `Object.keys(AUDITLOG_DEFAULTS)`（`test/auditlog-sinkfid.test.js` 断言逐条相等）
 //      ⇒ 新增配置键漏登记即红，防 schema 面与 config.js 漂移；
-//   ② 类型面 `ConfigCapabilitiesInput.auditlog` 有据可依（宽松输入：字段 unknown，归一化在 config.js）。
+//   ② env 覆盖通道（逐键 `PUNKY_AUDITLOG_*`，见下两行）—— 这两个用途仍在场。
+// ⚠ **已撤声称（2026-12-05 核实，审核批 `e4b-F06`）**：原第 ② 项写「类型面 `ConfigCapabilitiesInput.auditlog`
+//   有据可依」—— `ConfigCapabilitiesInput` 在本仓**一处也不存在**（`grep -rn` 全仓仅命中这条注释自身，
+//   TS 载体早前已退役），该声称无可核承载，故删除，只留仍成立的两项。
 // env 覆盖通道（与仓内既有 auditlog 开关惯例一致，逐键 `PUNKY_AUDITLOG_*`）：
 //   enabled→PUNKY_AUDITLOG｜keepDays→…_KEEP_DAYS｜maxFileBytes→…_MAX_FILE_BYTES｜maxTotalBytes→…_MAX_TOTAL_BYTES
 //   stdout→PUNKY_LOGGER_STDOUT｜levelsDefault→…_LEVELS_DEFAULT｜aggregate→…_AGGREGATE｜pruneStray→…_PRUNE_STRAY

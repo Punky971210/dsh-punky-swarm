@@ -89,7 +89,8 @@
               enabled: false
               model: null
               timeoutMs: 600000
-          # 验收证据（verify）：enabled=true 时引擎级挂 post-execute 证据捕获（<root>/verify/blobs 内容寻址 + ledger-<session>.jsonl）；
+          # 验收证据（verify）：enabled=true 时引擎级挂 post-execute 证据捕获，逐行追加 <root>/verify/ledger-<session>.jsonl（append 单写点见 lib/verify/evidence.js:84-85）；
+          #   ⚠ 内容寻址 blob 层（原 `<root>/verify/blobs`）**已退役**，本仓不产任何 blob 目录（判据 test/verify-mount.test.js:80 断言其不存在）；
           #   mode advisory（默认，只记录不拦截）/ enforce（显式启用则审计裁决拦截）；audit lane 经 evaluateAcEvidence 消费（DI 路径保留）；
           #   显式 enabled:false 可关闭（关闭时捕获 hook 不挂、零运行时开销）。
           verify:

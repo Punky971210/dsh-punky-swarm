@@ -9,13 +9,13 @@
     {
       "id": "gate-entry",
       "path": "lib/state/gates/entry.js",
-      "line": 42,
+      "line": 26,
       "note": "GATE_* 拒码面（Entry 门入口 checkEntryGate）"
     },
     {
       "id": "reason-empty-line",
       "path": "lib/state/gates/presence.js",
-      "line": 25,
+      "line": 21,
       "note": "reason 载体行族（EMPTY_REASON_RE / empty-reason: 独立行）"
     }
   ],
