@@ -396,3 +396,46 @@
 | 五项各被一行承接 | `Select-String -Path reports\tech-debt-ledger-20261021.md -Pattern 'Q-1\|Q-2\|Q-3\|Q-6'` | Q-2 / Q-3a / Q-3b / Q-3c / Q-6 **各至少被一行承接**（条目约束，非条数下限） |
 | `QSEC-` 无编号冲突 | 仓根：`git -C <仓根> show HEAD:packages/dsh-punky-swarm/reports/tech-debt-ledger-20261021.md \| Select-String 'QSEC'`（读的是本节加入**之前**的已提交版本 ⇒ 本节写入后仍可复跑） | **0** 命中 ⇒ `QSEC-` 属新增空间（本节写入前，工作树同命令亦为 0）。既有族在同一已提交版本上实测：`HH-FU-\d+` 7 / `HH-B-\d+` 1 / `HH-OPS-\d+` 1 / `AUDIT-FU-\d+` 3 / `R-\d+` 17 / `SWEEP-FU-SEG-\d+` 1 / `SWEEP-DOC-[A-Z0-9]+` 4 / `F\d+-` **0**（裸 `F3..F9` 只以表格首列单元格形态在册，不带 `F` + 连字符 + 数字的连写，故与 `QSEC-` 不同形） |
 | Q-1 一行未改 | `git -C <仓根> diff -- packages/dsh-punky-swarm/lib/panel/api.js packages/dsh-punky-swarm/lib/lock.js` | **空** |
+
+---
+
+## 十三、批 B 的改动去向 与 `B-3`「不做」的实测依据（2026-12-05 · 批 `punky-audit-fixes-b-20261205`）
+
+### 13.1 本批三项裁决的落地去向
+
+| 项 | 用户裁决 | 去向 |
+| --- | --- | --- |
+| `B-1` 导出面降级 | **先试水 20 条** | ✅ 落地 `b15d02b`（13 文件、只删 `export ` 修饰符）。候选池口径 = 名字在 lib 其它文件 / test / scripts / presets+skills / docs / 根 md 六面**零命中**；实测 `zero external-hit names 55 → 35`（被改 20 条全部退出池、未改 35 条全部留存） |
+| `B-1` 余量 | 未裁 | **留 `followup`**：候选池余 **35 条**未动（口径同上，复跑命令见 13.4）。是否继续降级待裁，**不得由后续批自行推定** |
+| `B-2` 字面量去重 (a) 类 | **同批带上** | ✅ 落地 `b817891`：方言名（`resume.js` / `gates/checkpoints.js` / `engine/dispatch-autoworktree.js` 三份本地副本 + 3 处裸字面量 → 单点 `lib/state/constants.js` 的 `SUBTASKS_DIALECT`）、事件类型（`lib/state/dispatch-events.js` 自写副本 → 引 `lib/state/event-types.js:35` 的 `EVT_MEMBER_DISPATCH`）、面板行 id（`surface.js` / `topic-assembly.js` 两份 + `panel/index.js` 六处裸字面量 → 新增零依赖叶子 `lib/panel/panel-id.js`） |
+| `B-3` test-chain 提速 + 修并发 | 原裁「两相并行 + `evidence-guard @--concurrency=2`」；**本轮实测后改判** | ⛔ **不做**。用户 2026-12-05 复裁：**「测试时间可忽略，生产环境实跑才比较关键」**；`evidence-guard` 并发**保持 8 不动**；两相**不并行**。实测依据见 13.2 |
+
+### 13.2 `B-3` 为何不做：实测读数（复跑命令在 13.4）
+
+| 读数 | 值 | 结论 |
+| --- | --- | --- |
+| 全量链合计（Σ 段耗时） | **311,148 ms**（另一次 310,944 ms） | 此前记录的「拆相后 471-476s」在当前 checkout **复现不到** |
+| `tests` 并发相 268 件 | 26,127 ms（8%） | 不是瓶颈 |
+| `tests-git` 串行相 12 件 | **189,912 ms（61%）** | 瓶颈；其中 `merge-agent` 65,645 / `worktree-tools` 50,197 / `stale-mergehead` 25,762 ms 三件占 78% |
+| `evidence-guard` 并发 8（现状） | 94,218 ms（30%） | 它是**第二次全量跑**（逐文件一次 spawn、每文件独立 TAP destination） |
+| `evidence-guard --concurrency=16` | 92,762 ms | 8→16 **零收益**（−1.5%，噪声内）⇒ 并发度不是它的瓶颈 |
+| `evidence-guard --concurrency=2`（**原裁定档**） | **188,539 ms** | **+94 s 净损失** ⇒ 原裁定的方向与实测相反 |
+| 串行相 12 件 `--test-concurrency=3` × 3 次 | 73,400 / 74,410 / 73,141 ms，**3/3 全绿 0 fail** | 可省 116 s（−61%）；**本轮不做**（用户裁定测试时间可忽略），登记为「已知可行、未采纳」 |
+
+`B-3` 不做**不等于**判据缺失：上表 7 行读数构成「不做」的可核依据，后续批若要提速，直接按 `--test-concurrency=3` 档复核隔离性即可，无需重新摸底。
+四件重 git 件各自 `fs.mkdtempSync(os.tmpdir(), 唯一前缀)` 建独立临时仓（`test/merge-agent.test.js:65`、`test/worktree-tools.test.js:65`、`test/worktree-merge-stale-mergehead.test.js:63`、`test/worktree-merge-fail-escapes.test.js:43`）⇒ 串行化是资源压力缓解，**不是正确性要求** —— 这是 `--test-concurrency=3` 可行的主因。
+
+### 13.3 `evidence-guard` 瞬时红的现状（**登记，不修**）
+
+现象：`provider-facade-guard.test.js` 偶发「incomplete 完成事件」（该件单独跑绿）。
+用户 2026-12-05 裁：**并发保持 8、不加有界重跑**。⇒ 属 **known-flake**，红时人工复跑单件核验，**禁**据此改动门禁语义（该门的存在意义正是堵「早退被读成 pass」的假绿，降并发只是概率缓解且实测 +94s）。
+
+### 13.4 本节判据（可重跑，逐条给期望读数）
+
+| 判据 | 命令（`cwd` = 包根 `packages/dsh-punky-swarm`） | 期望读数 |
+| --- | --- | --- |
+| 导出面候选池余量 | 复跑本轮扫描脚本（`lib/**/*.js` 导出名 × 六面零命中；脚本本体属临时探针，**不入仓**） | `zero external-hit names: 35`（批量降级前为 55） |
+| 资产比例重锚 | `node scripts/asset-ratio.mjs --json` | `production 203 / 41221`、`tests 305 / 77515`、`scripts 23 / 10873`、比值 **2.144**、生产占比 **31.8%** |
+| 全量链分段耗时 | `node scripts/dev/test-chain.mjs --segments=tests,scripts/evidence-guard.mjs,scripts/check-memory-caliber.mjs,scripts/check-memory-caliber.mjs@--selftest,scripts/check-provider-caps.mjs` | `READOUT` 行给出各段 `durMs`；`tests-git` 约 190s、`evidence-guard` 约 94s |
+| `evidence-guard` 并发对照 | `node scripts/evidence-guard.mjs --json --concurrency=2` 与 `--concurrency=16` | 前者约 **188s**、后者约 **93s**（⇒ 降并发是净损失、升并发无收益） |
+| 两相并行**未**落地 | `git -C <仓根> log --oneline -3 -- packages/dsh-punky-swarm/scripts/dev/test-chain.mjs` | 最近一次改动仍是 `05d21ac`（拆相），**无**并行启动提交 |
