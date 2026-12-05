@@ -66,6 +66,50 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //   段路径解析三步（按序）：① 包根相对路径存在；② 去掉生成器可能加的
 //   `./packages/<pkg>/` 前缀后再试；③ 绝对路径兜底。三步全落空 ⇒ 用法错 exit 2 并点名该段。
 //
+// ── git 重测串行相（内建 `tests` 段的第二相，段表行 id = `tests-git`）─────────────────────
+// 病根（实测，非推断）：`test/*.test.js` 共 280 件、每件一个独立子进程；`node --test` 未设
+//   `--test-concurrency` 时**同时跑 min(可用并行度, 文件数) 件**（本机 20）。其中若干件做**真实 git
+//   写操作**（`git init` / `clone --shared` / `worktree add` / `commit` / `merge`），20 路并发下
+//   `execFileSync('git')` 的 spawn 随机失败 ⇒ 用例红。症状特征：**每次红的位置不同**、被点名的件
+//   单跑全过（worktree-tools 13/13、resume 7/7、provider-facade-guard 8/8）⇒ 是并发争用，不是断言缺陷。
+// 处置（用户裁决）：把 git 重测件从并发相**拆出来单独跑**，串行相 `--test-concurrency=1`。
+//   **不**用「全局调低 `--test-concurrency`」：那会把 268 件非 git 件一起串行化，代价是 Σ 全部件
+//   单跑耗时（分钟级 ×N），却买不到任何额外确定性 —— 争用源只有做 git 写操作的那几件。
+//
+// 为什么段表是「一段两行」而不是新增一个 `--segments` 段：段清单的唯一真源是 `package.json` 的
+//   `scripts.test` 值、本件**不内置缺省清单**（见上节）；本批改动面被限定在本文件内 ⇒ 拆相只能发生在
+//   内建 `tests` 段的**内部**，对外仍是同一个段名。段表里显式落**两行**（`tests` / `tests-git`），
+//   是为了不让「少跑了一件」被藏起来：两相各有自己的 exit / dur / TAP destination / 读数。
+//   裁定面仍是**合并名集**（`mergeTapEvaluations`：两相失败名集取并、`# fail` 取和）—— 拆相不改变
+//   「有没有新增红」的判据，只改变**并发度**。
+//
+// 与 `scripts/evidence-guard.mjs`（段 2）的关系（**本批最大的风险点，已核**）：
+//   它**不消费测试段的 TAP**，也不看本件跑了什么 —— `runGuard()` 用 `listTargetFiles()` 自己
+//   **运行期枚举** `<pkgRoot>/test/*.test.js` 得到目标集 A（`evidence-guard.mjs:538`），再**逐文件
+//   一次 spawn**（`runOneFile`，`:466`）在自己的独立 destination 上取完成事件集 B。故本件把文件搬到
+//   哪一相、拆成几次 spawn，对 A / B 的口径**零影响**：两相跑的文件都在 `test/` 目录里，它照样全枚举、
+//   全跑、全核。⇒ 「拆段破坏覆盖核算」不成立，无需改它、也无需把两段合并喂给它。
+//   （代价说明：它自己的并发度是 `DEFAULT_CONCURRENCY = 8` 且**与本链二次并发无关**——两段串行，
+//    不同时跑；它的逐件 8 路并发不属于本批改动面。）
+//
+// ── 串行相文件集的判据（可复核，不靠猜）────────────────────────────────────────────────────
+// 判据两条，**任一命中**即入串行相（清单 = `TEST_GIT_FILES`）：
+//   ① **真实 git 写操作**：文件内 `execFileSync('git', …)` 且非只读 `show` / `status`，或经
+//      `lib/tools/lane-worktree-*` / `lib/engine/dispatch-autoworktree.js` / `lib/tools/merge-agent.js`
+//      真建仓 / 真合并（这些件的共同点是**会创建 git 仓并写索引**，争用面就在这里）；
+//   ② **单跑耗时 > 5s**（本机 20 逻辑核，`node --import <preload> --test <file>` 逐件实测；
+//      子进程 / 重模块密集件）：串行化既排开内存与 spawn 压力，也不再占并发相的位。
+// 实测读数（逐件单跑，ms；实测日 2026-12 本机）：merge-agent 177120、worktree-tools 120308、
+//   worktree-merge-stale-mergehead 56815、worktree-merge-fail-escapes 20421、install-selfcheck 17470、
+//   worktree-checkpoint-degrade 10192、tool-schema-conformance 9849、checkpoints-gate 9578、
+//   baseline-snapshot-cli 6419、command-exec 6293、resume 5686、esm-first-eval 5528。
+//   ⚠ 同件复测有 3x 级抖动（merge-agent 177120 → 53761）：这正是「争用 / 磁盘 / AV 噪声」的指纹，
+//     故门槛取 5s 这个**量级判据**、不按绝对耗时排序（排序只用于「长的先跑、早暴露」）。
+//   （4–5s 带宽内的两件 baseline-run-freshness 4994 / provider-facade-guard 4752 **留在并发相**：
+//    前者只 spawn node 子进程、后者是源码扫描，均不碰 git ⇒ 不是争用源。）
+// 清单漂移的处置：改名 / 删除后在目标集里找不到 ⇒ 落 DEGRADED 显式点名（禁静默吞），
+//   该件按「不在目标集」处理（`evidence-guard` 的 A 集合口径同样以目录枚举为准，不会为它造缺口）。
+//
 // ── cwd 纪律（C-4）───────────────────────────────────────────────────────────────────────
 // 一律钉**包根**（由 `import.meta.url` 推导，**禁**依赖 `process.cwd()`）：仓根 `npm test` 与包内
 //   `npm test` 两个入口都要绿，而 `test/root-pkg-derived-sync.test.js:28-33` 已记录
@@ -107,9 +151,36 @@ const KNOWN_RED_REL = path.join('scripts', 'dev', 'known-red.json');
 const PRELOAD_RELS = Object.freeze([
   path.join('test', 'helpers', 'isolated-home.preload.mjs'),
 ]);
-const TEST_GLOB = 'test/*.test.js';
+/** 目标文件集口径：`test/` 下**非递归**的 `*.test.js`（与历史 `TEST_GLOB = 'test/*.test.js'`
+ *  逐件等价）。改为运行期枚举 + 显式文件列表传入运行器，是因为内建 `tests` 段要按相拆成两个文件集
+ *  （见文件头「git 重测串行相」）；`node --test` 收显式文件列表与收 glob 的判定语义相同。 */
+const TEST_DIR_REL = 'test';
+const TEST_FILE_SUFFIX = '.test.js';
 const TAP_DEST_NAME = 'tests.tap';
+const TAP_DEST_NAME_GIT = 'tests-git.tap';
 const BUILTIN_SEGMENTS = Object.freeze(['tests']);
+/** 串行相并发度：1 = 逐件串行（把 git 争用源物理排开，这就是本批的处置手段）。 */
+const TEST_GIT_CONCURRENCY = 1;
+/**
+ * 串行相（段表行 id = `tests-git`）的文件集。判据与实测耗时见文件头「串行相文件集的判据」。
+ * 顺序即执行顺序（串行相**逐件**跑，最长的两件排在前面，便于长跑早暴露）。
+ */
+const TEST_GIT_FILES = Object.freeze([
+  // ① 真实 git 写操作（真建仓 / clone --shared / worktree add / commit / merge）
+  'test/merge-agent.test.js',
+  'test/worktree-tools.test.js',
+  'test/worktree-merge-stale-mergehead.test.js',
+  'test/worktree-merge-fail-escapes.test.js',
+  'test/checkpoints-gate.test.js',
+  'test/resume.test.js',
+  // ② 单跑耗时 > 5s（子进程 / 重模块密集件）
+  'test/install-selfcheck.test.js',
+  'test/worktree-checkpoint-degrade.test.js',
+  'test/tool-schema-conformance.test.js',
+  'test/baseline-snapshot-cli.test.js',
+  'test/command-exec.test.js',
+  'test/esm-first-eval.test.js',
+]);
 
 /** 生成器可能给段路径加的前缀（`scripts/gen-root-pkg.mjs` 的 `prefixedScript`）。 */
 const GENERATOR_PREFIX_RE = new RegExp(
@@ -147,6 +218,9 @@ const USAGE = `${CHAIN_TAG} 测试链分段执行器 + 汇总器
 段语法：
   \`,\` 分段；\`@\` 之后原样作为该段 argv（一个 @ 一个参数，可多次）。
   不含 \`/\` 且不含 \`.\` 的段名 = 内建段（当前仅 tests），其余按包根相对路径解析。
+  内建 \`tests\` 段**内部拆两相**（见下），段表落两行：
+    tests      并发相：非 git 重测件（运行器默认并发）
+    tests-git  串行相：真实 git 写操作 / 单跑 > 5s 的件（\`--test-concurrency=1\`）
 
 段清单真源 = package.json 的 scripts.test 值（本件不内置缺省清单）。
 
@@ -157,6 +231,49 @@ const USAGE = `${CHAIN_TAG} 测试链分段执行器 + 汇总器
 
 注：宿主依赖闭包新鲜度这一历史「环境段」已随 vendor 链整链退役（批 \`punky-engine-pure-spec\`）；
     宿主内在场性改由自检工具 \`suite_selfcheck\` 在真宿主进程内实测（其 exitCode 0/1/2 与本链同源）。`;
+
+// ---------------------------------------------------------------------------
+// 目标文件集与两相拆分（纯函数；串行相依据见文件头）
+// ---------------------------------------------------------------------------
+
+/**
+ * 运行期枚举目标文件集：`<pkgRoot>/test/` 下**非递归**的 `*.test.js`（与历史 `TEST_GLOB` 同口径）。
+ * 不写任何期望数量（与 `evidence-guard` 的「A 集合运行期枚举、不写期望数」同源纪律）。
+ * @param {string} [pkgRoot]
+ * @returns {string[]} 包根相对路径（`/` 分隔，已排序）
+ */
+export function listTestFiles(pkgRoot = PKG_ROOT) {
+  try {
+    return fs
+      .readdirSync(path.join(pkgRoot, TEST_DIR_REL), { withFileTypes: true })
+      .filter((entry) => entry.isFile() && entry.name.endsWith(TEST_FILE_SUFFIX))
+      .map((entry) => TEST_DIR_REL + '/' + entry.name)
+      .sort((a, b) => a.localeCompare(b));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * 把目标文件集拆成「并发相」与「串行相」。
+ *   · 两相**不相交、并集 = 目标文件集**（漏一件 = 少跑，故用显式集差而不是两条独立过滤）；
+ *   · `serial` 按**声明顺序**返回（Set 的插入序 = 声明序）⇒ 串行相的执行顺序可复核、可预期；
+ *   · 清单里声明了但目标集里没有的件落 `missingDeclared`（改名 / 删除 ⇒ 调用方须显式点名，禁静默吞）。
+ * @param {string[]} files 目标文件集
+ * @param {string[]} [serialDecl] 串行相清单（缺省 = `TEST_GIT_FILES`）
+ * @returns {{parallel: string[], serial: string[], missingDeclared: string[]}}
+ */
+export function splitTestFiles(files, serialDecl = TEST_GIT_FILES) {
+  const all = Array.isArray(files) ? files : [];
+  const declared = Array.isArray(serialDecl) ? serialDecl : [];
+  const present = new Set(all);
+  const serialSet = new Set(declared.filter((rel) => present.has(rel)));
+  return {
+    parallel: all.filter((rel) => !serialSet.has(rel)),
+    serial: [...serialSet],
+    missingDeclared: declared.filter((rel) => !present.has(rel)),
+  };
+}
 
 // ---------------------------------------------------------------------------
 // 段语法解析（纯函数）
@@ -370,6 +487,55 @@ export function evaluateTap(tapText, registry) {
     failNames: parsed.failNames,
     failCount: parsed.failCount,
     plan: parsed.plan,
+    registeredHit,
+    newRed,
+    registryStale,
+    unattributable,
+    exitCode,
+  };
+}
+
+/**
+ * 多相 TAP 的**合并读数**（内建 `tests` 段拆两相后的裁定面；单一实现点）。
+ *
+ * 语义必须是「与一次跑全时同口径」，否则拆相会**改变判据**（那正是本批要避免的次生缺陷）：
+ *   · `failNames` = 各相失败名集**并集**（顺序 = 相序，故读数可复现）；
+ *   · `failCount` = 各相 `# fail` **求和**；**任一相缺 `# fail` ⇒ 整体 null**（不可归因，不是「当 0」）；
+ *   · `plan` = 各相计划行求和（同一次跑全时 `1..N` 也是总和，可对照）；
+ *   · `newRed` / `registeredHit` = 各相按**同一登记集**判出的结果取并（登记集相同 ⇒ 集合差可分离）；
+ *   · `registryStale` 必须在**合并后**重算（某条登记项只被 A 相命中也算命中，逐相算会把它误报成「应销账」）；
+ *   · `unattributable`：任一相不可归因 ⇒ 整体不可归因（**禁**把「一半不可信」读成可信）。
+ * @param {object[]} parts 各相 `evaluateTap` 结果（按相序；`null`/`undefined` 项被丢弃）
+ * @param {object[]} [entries] 登记项（用于重算 `registryStale`）
+ * @returns {object} 与 `evaluateTap` 同形
+ */
+export function mergeTapEvaluations(parts, entries) {
+  const list = (Array.isArray(parts) ? parts : []).filter(Boolean);
+  const failNames = list.flatMap((part) => part.failNames ?? []);
+  const counts = list.map((part) => part.failCount);
+  const failCount =
+    list.length > 0 && counts.every((count) => typeof count === 'number')
+      ? counts.reduce((acc, count) => acc + count, 0)
+      : null;
+  const plans = list.map((part) => part.plan).filter((planValue) => typeof planValue === 'number');
+  const plan = plans.length > 0 ? plans.reduce((acc, value) => acc + value, 0) : null;
+  const registeredHit = list.flatMap((part) => part.registeredHit ?? []);
+  const newRed = list.flatMap((part) => part.newRed ?? []);
+  const { registryStale } = classifyFailNames(failNames, entries);
+  const unattributable =
+    list.length === 0 ||
+    list.some((part) => part.unattributable === true) ||
+    failCount === null ||
+    failNames.length !== failCount;
+  const exitCode = unattributable
+    ? EXIT_UNMEASURED
+    : newRed.length > 0
+      ? EXIT_RED
+      : EXIT_GREEN;
+  return {
+    failNames,
+    failCount,
+    plan,
     registeredHit,
     newRed,
     registryStale,
@@ -752,7 +918,15 @@ async function probeMultiReporter(workDir) {
   return result.exit === 0 && tapWritten;
 }
 
-function buildTestSegmentArgs(tapPath, multiReporter) {
+/**
+ * 内建 `tests` 段的运行器 argv（同一函数供两相使用，只差**文件集**与 `--test-concurrency`）。
+ * @param {string} tapDest 该相自己的 TAP destination（两相各一个文件 ⇒ 名集可分离，不互相覆盖）
+ * @param {boolean} multiReporter
+ * @param {string[]} files 该相文件集（显式列表；**不得为空** —— 空列表会让 `node --test` 发现并跑
+ *   cwd 下的全部测试，是比「空跑」更危险的形态，调用方须在 spawn 前拦掉空相）
+ * @param {number|null} concurrency `null` ⇒ 不给该开关（运行器默认并发）
+ */
+function buildTestArgs(tapDest, multiReporter, files, concurrency) {
   const args = [];
   for (const rel of PRELOAD_RELS) {
     const abs = path.join(PKG_ROOT, rel);
@@ -761,17 +935,21 @@ function buildTestSegmentArgs(tapPath, multiReporter) {
     if (fs.existsSync(abs)) args.push('--import', pathToFileURL(abs).href);
   }
   args.push('--test');
+  if (Number.isInteger(concurrency) && concurrency > 0) {
+    // 串行相的唯一开关（`--test-concurrency=1` ⇒ 同一时刻只有一件 git 重测件在跑）。
+    args.push('--test-concurrency=' + concurrency);
+  }
   if (multiReporter) {
     args.push(
       '--test-reporter=spec',
       '--test-reporter-destination=stdout',
       '--test-reporter=tap',
-      '--test-reporter-destination=' + tapPath,
+      '--test-reporter-destination=' + tapDest,
     );
   } else {
-    args.push('--test-reporter=tap', '--test-reporter-destination=' + tapPath);
+    args.push('--test-reporter=tap', '--test-reporter-destination=' + tapDest);
   }
-  args.push(TEST_GLOB);
+  args.push(...files);
   return args;
 }
 
@@ -829,8 +1007,17 @@ async function main() {
 
   const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'punky-chain-'));
   const tapPath = path.join(workDir, TAP_DEST_NAME);
+  const tapPathGit = path.join(workDir, TAP_DEST_NAME_GIT);
   const degraded = [];
   const segmentsDone = [];
+  /** 各测试相的 `evaluateTap` 结果（按相序；裁定面 = 它们的合并读数，见 `mergeTapEvaluations`）。 */
+  const testPhaseEvals = [];
+  /** 各测试相的段表行（用于「测试段自身退出码」兜底判红与汇总打印）。 */
+  const testPhaseRecords = [];
+  /** 测试段的合并裁定面（跑到哪一相就重算到哪一相；evidence-guard 的归因要读它的 `newRed`）。
+   *  初值 = `null`（≠ NEUTRAL）：两相**都空**（目标集为空）时必须落到 `mergeTapEvaluations([])`
+   *  的「不可归因」读数，**不得**沿用中立读数 —— 否则「一件都没跑」会被读成 GREEN（假绿）。 */
+  let testEvaluation = null;
   try {
 
     // ── 多 reporter 能力探测（一次性）──
@@ -850,84 +1037,132 @@ async function main() {
       //   （见上方「段级归因」段；其余守卫不适用，一律照常判红）。
       const isEvidenceGuard =
         segment.kind === 'file' && path.basename(segment.scriptPath).replace(/\.[cm]?js$/i, '') === 'evidence-guard';
-      const command = process.execPath;
-      const args = isTests
-        ? buildTestSegmentArgs(tapPath, multiReporter)
-        : isEvidenceGuard
-          ? [segment.scriptPath, ...segment.argv, '--json']
-          : [segment.scriptPath, ...segment.argv];
-      const segmentEnv = buildChainEnv();
-      const result = await runChild(
-        command,
-        args,
-        { cwd: PKG_ROOT, env: segmentEnv, stdio: 'inherit' },
-        { captureStdout: isEvidenceGuard },
-      );
-      if (isEvidenceGuard && result.stdout.length > 0) {
-        // 它的 stdout 是它自己的 `--json` verdict（本件只转述，不改写、不重算）
-        process.stdout.write(result.stdout.endsWith('\n') ? result.stdout : result.stdout + '\n');
-      }
-      const record = {
-        index: index + 1,
-        total,
-        id: segment.id,
-        kind: segment.kind === 'builtin' ? 'builtin' : 'file',
-        exit: result.exit,
-        durMs: result.durMs,
-        error: result.error,
-        reading: null,
-        attributed: null,
-        attribution: null,
-      };
-      // TAP 名集解析紧贴测试段（后续段与它无关，但读数要尽早缺省可判）
+      // ── 内建 `tests` 段**拆两相**（见文件头「git 重测串行相」）────────────────────────────
+      //   并发相：非 git 重测件，运行器默认并发（本次改动**不动**它的并发度）；
+      //   串行相：`TEST_GIT_FILES`，`--test-concurrency=1` 逐件跑。
+      //   两相各一次 spawn、各一个 TAP destination、各一行段表；裁定面 = 合并名集（下方 mergeTapEvaluations）。
+      let phases = [null];
       if (isTests) {
-        let tapText = '';
-        try {
-          tapText = fs.readFileSync(tapPath, 'utf8');
-        } catch {
-          tapText = '';
-        }
-        const evaluated = evaluateTap(tapText, registry);
-        evaluateTapResult = evaluated;
-        record.reading =
-          '失败名集 ' +
-          evaluated.failNames.length +
-          ' / TAP #fail ' +
-          String(evaluated.failCount) +
-          ' / 登记命中 ' +
-          evaluated.registeredHit.length +
-          ' / 新增红 ' +
-          evaluated.newRed.length +
-          (tapText.length === 0 ? '（TAP 未产出 ⇒ 不可归因）' : '');
-        if (tapText.length === 0) {
-          degraded.push('测试段：TAP 通道未产出内容（名集不可信 ⇒ 按不可归因处理）');
-        }
-      }
-      if (isEvidenceGuard) {
-        const attribution = attributeGuardRed({
-          segmentId: segment.id,
-          scriptPath: segment.scriptPath,
-          exit: result.exit,
-          verdict: parseGuardVerdict(result.stdout),
-          entries: registryCheck.entries,
-          newRed: (evaluateTapResult ?? NEUTRAL_EVALUATION).newRed,
-        });
-        if (attribution) {
-          record.attributed = attribution.attributed;
-          record.attribution = attribution;
-        }
-        if (result.exit !== 0 && !(attribution && attribution.attributed)) {
-          // 归因不成立时把它自己的原因行抬到显眼处（禁静默降级）
+        const { parallel, serial, missingDeclared } = splitTestFiles(listTestFiles());
+        for (const rel of missingDeclared) {
           degraded.push(
-            'evidence-guard 判红且**不可**归因为已登记面：' +
-              (attribution ? attribution.reason : '未取到 --json verdict'),
+            '串行相清单声明的件不在目标文件集内（改名 / 删除 ⇒ 清单需同步；该件本次未跑）：' + rel,
           );
         }
+        phases = [
+          { id: 'tests', label: '并发相', files: parallel, concurrency: null, tapDest: tapPath },
+          { id: 'tests-git', label: '串行相', files: serial, concurrency: TEST_GIT_CONCURRENCY, tapDest: tapPathGit },
+        ];
       }
-      segmentsDone.push(record);
-      process.stdout.write(
-        'SEG ' + record.index + '/' + record.total + ' ' + record.id + ' exit=' + exitLabel(record.exit) + ' dur=' + record.durMs + 'ms\n',
-      );
+
+      for (const phase of phases) {
+        const phaseId = phase ? phase.id : segment.id;
+        if (phase && phase.files.length === 0) {
+          // 空相**不得** spawn：`node --test` 收不到位置参数时会**发现并跑 cwd 下的全部测试**
+          //   （比「空跑」更危险：会把整棵树跑一遍而段表只记 0 件）。故显式落一行 0 件读数。
+          const emptyRecord = {
+            index: index + 1,
+            total,
+            id: phaseId,
+            kind: 'builtin',
+            exit: 0,
+            durMs: 0,
+            error: null,
+            reading: phase.label + ' 0 件（空相，未 spawn）',
+            attributed: null,
+            attribution: null,
+          };
+          segmentsDone.push(emptyRecord);
+          if (isTests) testPhaseRecords.push(emptyRecord);
+          process.stdout.write(
+            'SEG ' + emptyRecord.index + '/' + emptyRecord.total + ' ' + emptyRecord.id + ' exit=0 dur=0ms\n',
+          );
+          continue;
+        }
+        const command = process.execPath;
+        const args = isTests
+          ? buildTestArgs(phase.tapDest, multiReporter, phase.files, phase.concurrency)
+          : isEvidenceGuard
+            ? [segment.scriptPath, ...segment.argv, '--json']
+            : [segment.scriptPath, ...segment.argv];
+        const segmentEnv = buildChainEnv();
+        const result = await runChild(
+          command,
+          args,
+          { cwd: PKG_ROOT, env: segmentEnv, stdio: 'inherit' },
+          { captureStdout: isEvidenceGuard },
+        );
+        if (isEvidenceGuard && result.stdout.length > 0) {
+          // 它的 stdout 是它自己的 `--json` verdict（本件只转述，不改写、不重算）
+          process.stdout.write(result.stdout.endsWith('\n') ? result.stdout : result.stdout + '\n');
+        }
+        const record = {
+          index: index + 1,
+          total,
+          id: phaseId,
+          kind: segment.kind === 'builtin' ? 'builtin' : 'file',
+          exit: result.exit,
+          durMs: result.durMs,
+          error: result.error,
+          reading: null,
+          attributed: null,
+          attribution: null,
+        };
+        // TAP 名集解析紧贴测试段（后续段与它无关，但读数要尽早缺省可判）
+        if (isTests) {
+          let tapText = '';
+          try {
+            tapText = fs.readFileSync(phase.tapDest, 'utf8');
+          } catch {
+            tapText = '';
+          }
+          const evaluated = evaluateTap(tapText, registry);
+          testPhaseEvals.push(evaluated);
+          testPhaseRecords.push(record);
+          testEvaluation = mergeTapEvaluations(testPhaseEvals, registryCheck.entries);
+          record.reading =
+            phase.label +
+            ' ' +
+            phase.files.length +
+            ' 件：失败名集 ' +
+            evaluated.failNames.length +
+            ' / TAP #fail ' +
+            String(evaluated.failCount) +
+            ' / 登记命中 ' +
+            evaluated.registeredHit.length +
+            ' / 新增红 ' +
+            evaluated.newRed.length +
+            (tapText.length === 0 ? '（TAP 未产出 ⇒ 不可归因）' : '');
+          if (tapText.length === 0) {
+            degraded.push('测试段「' + phaseId + '」：TAP 通道未产出内容（名集不可信 ⇒ 按不可归因处理）');
+          }
+        }
+        if (isEvidenceGuard) {
+          const attribution = attributeGuardRed({
+            segmentId: segment.id,
+            scriptPath: segment.scriptPath,
+            exit: result.exit,
+            verdict: parseGuardVerdict(result.stdout),
+            entries: registryCheck.entries,
+            newRed: (testEvaluation ?? NEUTRAL_EVALUATION).newRed,
+          });
+          if (attribution) {
+            record.attributed = attribution.attributed;
+            record.attribution = attribution;
+          }
+          if (result.exit !== 0 && !(attribution && attribution.attributed)) {
+            // 归因不成立时把它自己的原因行抬到显眼处（禁静默降级）
+            degraded.push(
+              'evidence-guard 判红且**不可**归因为已登记面：' +
+                (attribution ? attribution.reason : '未取到 --json verdict'),
+            );
+          }
+        }
+        segmentsDone.push(record);
+        process.stdout.write(
+          'SEG ' + record.index + '/' + record.total + ' ' + record.id + ' exit=' + exitLabel(record.exit) + ' dur=' + record.durMs + 'ms\n',
+        );
+      }
     }
   } finally {
     try {
@@ -940,20 +1175,20 @@ async function main() {
   // ── 汇总块 ──
   // 名集判定只在声明了内建 `tests` 段时适用：没声明 ⇒ 本列无可判之名（不是「无新增红」，
   //   也不是「不可归因」）⇒ 取中立读数，退出码只由各段退出码决定。
-  const evaluated = testsDeclared ? (evaluateTapResult ?? evaluateTap('', registry)) : NEUTRAL_EVALUATION;
+  // 声明了 ⇒ 裁定面 = **两相合并名集**（拆相只改并发度，不改判据；见 mergeTapEvaluations）。
+  const evaluated = testsDeclared
+    ? (testEvaluation ?? mergeTapEvaluations([], registryCheck.entries))
+    : NEUTRAL_EVALUATION;
   // 测试段的裁定面是**名集**（见 decideExitCode 注释①）；其退出码只在「一个失败都没报」时兜底判红。
-  const testsSegmentRecord = segmentsDone.find(
-    (segment) => segment.kind === 'builtin' && segment.id === 'tests',
-  );
+  //   拆相后**两相都算**「测试段的退出码」：任何一相非零而名集为空 ⇒ 仍判红（否则串行相的红会被吞掉）。
+  const testsSegmentRecord = testPhaseRecords.find((segment) => segment.id === 'tests') ?? null;
+  const redTestPhases = testPhaseRecords.filter((segment) => segment.exit !== 0);
   const testsExitRed =
-    testsDeclared &&
-    Boolean(testsSegmentRecord) &&
-    testsSegmentRecord.exit !== 0 &&
-    evaluated.failNames.length === 0;
+    testsDeclared && redTestPhases.length > 0 && evaluated.failNames.length === 0;
   if (testsExitRed) {
     degraded.push(
       '测试段退出码非零（' +
-        exitLabel(testsSegmentRecord.exit) +
+        redTestPhases.map((segment) => segment.id + '=' + exitLabel(segment.exit)).join(' / ') +
         '）但 TAP 一个失败都没报 ⇒ 按「跑了且判红」处理（不可归因到名集，禁判绿）',
     );
   }
@@ -965,7 +1200,22 @@ async function main() {
     segments: segmentsDone.filter((segment) => segment.kind !== 'builtin'),
   });
 
-  process.stdout.write('\n' + CHAIN_TAG + ' === 段表（' + segmentsDone.length + ' 段）===\n');
+  // 段表按**行**打印（内建 `tests` 段拆两相 ⇒ 行数 > 段数），两处都写明，避免「少跑一件」被行数掩盖。
+  const segmentCount = new Set(segmentsDone.map((segment) => segment.index)).size;
+  const totalDurMs = segmentsDone.reduce((acc, segment) => acc + (segment.durMs ?? 0), 0);
+  process.stdout.write(
+    '\n' +
+      CHAIN_TAG +
+      ' === 段表（' +
+      segmentsDone.length +
+      ' 行 / ' +
+      segmentCount +
+      ' 段' +
+      (segmentsDone.length === segmentCount
+        ? ''
+        : '；内建 tests 段拆两相：tests / tests-git') +
+      '）===\n',
+  );
   const idWidth = Math.max(
     4,
     ...segmentsDone.map((segment) => String(segment.id).length),
@@ -1055,9 +1305,11 @@ async function main() {
   if (testsSegmentRecord) {
     process.stdout.write(
       CHAIN_TAG +
-        ' TESTS-SEGMENT exit=' +
-        exitLabel(testsSegmentRecord.exit) +
-        ' 裁定面=名集（新增红 ' +
+        ' TESTS-SEGMENT ' +
+        testPhaseRecords
+          .map((segment) => segment.id + ' exit=' + exitLabel(segment.exit))
+          .join(' / ') +
+        ' 裁定面=合并名集（新增红 ' +
         evaluated.newRed.length +
         '）⇒ ' +
         (testsExitRed ? '不可归因到名集，判红' : '不重复计入「段红」') +
@@ -1087,12 +1339,15 @@ async function main() {
     degraded,
     exitCode,
   };
+  // 墙钟与段耗时合计（人类块；**不参与判定**）：验收要比「改前 vs 改后」的全量耗时，
+  //   而 SEG 行只给单段读数，Σ 段 ≠ 墙钟（探针 / 汇总面各占一点）⇒ 两个数都印出来。
+  process.stdout.write(
+    CHAIN_TAG + ' 段耗时合计 = ' + totalDurMs + 'ms（Σ 各段 dur，不参与判定）\n',
+  );
   process.stdout.write(CHAIN_TAG + ' 结论：' + (exitCode === 0 ? 'GREEN' : exitCode === 1 ? 'RED' : 'UNMEASURED') + '（exit=' + exitCode + '）\n');
   process.stdout.write('READOUT ' + JSON.stringify(readout) + '\n');
   process.exitCode = exitCode;
 }
-
-let evaluateTapResult = null;
 
 const invokedPath = process.argv[1] ? path.resolve(process.argv[1]).toLowerCase() : '';
 const selfPath = path.resolve(SELF).toLowerCase();
