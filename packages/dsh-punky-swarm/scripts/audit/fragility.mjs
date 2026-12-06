@@ -1643,7 +1643,9 @@ function main() {
     const result = runSelftest(index, opts);
     const report = selftestReport(result, opts);
     process.stdout.write(`${report.text}\n`);
-    process.exit(report.ok ? 0 : 1);
+    // 同上：大输出 + exit 会在 Linux 管道上截断 ⇒ 用 exitCode（selftestReport 内容随用例数增长）
+    process.exitCode = report.ok ? 0 : 1;
+    return;
   }
 
   const families = familyTokens; // JSON 契约 §4.3：families 为 token 列表（path/line/list/…）
@@ -1695,7 +1697,14 @@ function main() {
 
   if (opts.printCandidates) {
     process.stdout.write(`${registryCandidatesReport(report)}\n`);
-    process.exit(0);
+    // ⚠ 出口一律用 `process.exitCode` + `return`，**禁**用 `process.exit(n)`：
+    //   Linux 上 stdout 接管道时写是**异步**的，`process.exit()` 会在数据刷出前直接终止进程
+    //   ⇒ 超过管道缓冲（约 64 KiB）的输出被**截断**，消费方 `JSON.parse` 报 `Unterminated string`
+    //   （2026-12-05 CI 实测：`--json` 输出 ~116 KiB 被切在末尾）。Windows 上管道写近似同步
+    //   ⇒ 同一 bug 不显现，故本地全绿、CI 必红。设 exitCode 后自然退出，Node 会等流 drain 完再走，
+    //   退出码语义不变。
+    process.exitCode = 0;
+    return;
   }
   if (opts.json) {
     process.stdout.write(`${jsonReport(report)}\n`);
@@ -1708,9 +1717,11 @@ function main() {
 
   // 退出码（§4.2 / AC-10）：门禁语义只在 --check / --strict-all 下生效；
   //   默认人读模式为信息面（AC-9①：缺省无 registry ⇒ 不因缺表而失败）。
+  //   ⚠ 用 `process.exitCode`（不是 `process.exit`）：上面刚写完 jsonReport/humanReport，
+  //     Linux 管道写异步，exit 会截断输出（2026-12-05 CI 实测 ~116 KiB 被切）。
   const gateSet = opts.strictAll ? new Set(['P1', 'P2', 'P3']) : new Set(['P1']);
   const blocking = unregisteredOf(scan.hits, gateSet).length;
-  process.exit(opts.check || opts.strictAll ? (blocking > 0 ? 1 : 0) : 0);
+  process.exitCode = opts.check || opts.strictAll ? (blocking > 0 ? 1 : 0) : 0;
 }
 
 // 【AG-2 · followup 2026-11-28】直调守卫：本件现在有 export 面（`registryFamilyOf` / `registryKeyOf`），
