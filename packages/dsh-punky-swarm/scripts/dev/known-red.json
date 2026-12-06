@@ -1,7 +1,0 @@
-{
-  "schemaVersion": 1,
-  "batch": "punky-run-baseline",
-  "decision": "Q-1=A：10 条登记红全部随旧词法基线（baselines/test-baseline.json，已按用户裁决 Q-B 删除）退场，处置 = 3 删（e2-1 / e2-2 / e6-8，意图由新量纲判据承接）+ 3 改判据（e2-13 ⇒ B-2 坐标一致；e2-14 ⇒ 自洽等式 cases == pass+fail+skipped+todo；e2-15 ⇒ B-5 有牙负例）+ 3 删且属棘轮净损（S3b-S9-C6 / GAP-S2-C5 / R3-1-C，进 audit/gap-list）+ 1 平移（cli-8 ⇒ B-6 单写者 tripwire）；新判据全部落在 test/baseline-run-freshness.test.js。Q-2=A：空集合法（scripts/dev/test-chain.mjs#validateRegistry），语义 = 「当前无登记项 ⇒ 任何红都是新增红」，灵敏度负例见同文件 P-6-3。原登记面来源批 = punky-exit-signal。",
-  "match": "prefix-boundary",
-  "entries": []
-}
