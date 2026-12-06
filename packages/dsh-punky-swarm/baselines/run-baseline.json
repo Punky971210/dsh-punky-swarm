@@ -1,7 +1,7 @@
 {
   "coord": {
     "casesBase": 2544,
-    "engineVersion": "0.6.2",
+    "engineVersion": "0.6.3",
     "hostHostVersion": null,
     "hostKernel": "2.0.24-next",
     "hostScopeVersion": null,
