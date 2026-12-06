@@ -1,81 +1,118 @@
 name: CI
 
+# ─────────────────────────────────────────────────────────────────────────────
+# 本门只管一件事：**发布面是否仍然可安装、可装配、无杂物**。
+#
+# 背景（2026-12-07 用户裁决）：仓库定位收窄为「仓库 == npm 发布面 == 插件运行时」，
+#   开发期基础设施（`test/` · `scripts/` · `baselines/` · `docs/` · `plan/` · `reports/` ·
+#   `openspec/`）已随裁决移出版本控制。原来的四道门 `npm test` / `fragility --check` /
+#   `arch-check` / `gen-root-pkg --check` 的载体同批离仓 ⇒ 它们**不可能**再在这里跑。
+#
+#   ⚠ 如实登记代价：**仓库不再自我验证**。本门是「发布形态门」，不是「回归门」；
+#     不要把它当回归覆盖来读（那会变成这个仓反复出现过的假门）。
+#     判据脚本落在 `$RUNNER_TEMP`（仓外），不污染工作树、不成为新的待维护资产。
+# ─────────────────────────────────────────────────────────────────────────────
+
 on:
   push:
     branches: [main]
   pull_request:
 
 jobs:
-  test:
+  package-smoke:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         node-version: ['22.23.2', '24.18.0']
     steps:
-      # 必须取**完整历史**：多处「RED 基线」判据用 `git show <固定 sha>:<path>` 取证
-      #   （如 test/f3-anchors.test.js:217/269 的 `294b4f9`、p2-deps-compat 的 `8d7815b`、
-      #     f3-claim-writeface / f3-lane-claim-reason / p2-single-point 的同一批固定 sha）。
-      #   checkout 默认 fetch-depth: 1（浅克隆）下这些对象不存在 ⇒ `git show` 报 bad object ⇒
-      #   用例直接抛错（2026-10-25 实测：Linux CI 上 f3-anchors 的 T-2/T-3/T-4 三条红）。
-      #   这些判据的语义是「证明该缺陷在历史提交里真实存在」，**不能**用 HEAD 代替、也不该改成 skip
-      #   （skip 等于把 RED 证据面永久移出 CI）⇒ 解决方式是补齐历史，而不是弱化断言。
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
+
+      # 依赖面只影响 devDependency（不进 tarball），但仍要证明 lockfile 与
+      #   package.json 一致 —— 否则 `npm ci` 立刻 fail，而 clone 者第一步就卡住
+      #   （参考 2026-12-06 的 CI run #112：`yaml` 漏进 lock ⇒ 0 秒失败）。
       - name: Install dependencies
         working-directory: packages/dsh-punky-swarm
         run: npm ci
-      # I-6(a)（test/install-selfcheck.test.js）的**前置**：该用例断言「自检脚本对
-      # **真实 home**（os.userInfo().homedir）零写入」，并要求守卫面**可达构造**
-      # （真实 home 下须有技能/预设文件，否则前后两次快照都是空的、守卫沦为空转）。
-      # 干净的 CI runner 不存在这些目录 ⇒ 先前 CI 稳定失败于
-      # `实测 files=0`。这里预置最小基线（两个目录各一个文件），使守卫在 CI 上
-      # 也**非空转**——这比「无前置就跳过」更强：跳过等于把该守卫永久移出 CI。
-      - name: Seed real-home fixture (precondition for I-6(a))
+
+      # 发布面冒烟：① tarball 不含非运行时目录 ② 运行时资产一件不缺
+      #   ③ 干净目录里真装一次 ④ 三个入口的导出面仍为 apply/inject/name。
+      # 这四项覆盖的正是历史上真出过事的形态：0.6.2 的 342 件（scripts/ 混入）、
+      #   0.6.3 的 315 件（裁剪后运行时资产是否仍在）。
+      - name: Publish-surface smoke
+        working-directory: packages/dsh-punky-swarm
         run: |
-          mkdir -p "$HOME/.agents/skills/ci-seed" "$HOME/.dsh/.agent-presets/punky-preset"
-          printf 'seed\n' > "$HOME/.agents/skills/ci-seed/SKILL.md"
-          printf 'seed\n' > "$HOME/.dsh/.agent-presets/punky-preset/ci-seed.md"
-      # R2 · 根 package.json 是**派生层**（真源 = packages/dsh-punky-swarm/package.json）。
-      #   守护理由：发布形态 C 让仓库根即可被 `dsh plugin add "git+https://…#<tag>"` 直接装成包
-      #   ⇒ 根那份是安装入口，写错了使用者立刻装不上，而它不在包目录里、`npm test` 覆盖不到。
-      #   本步只比对不写盘；漂移时打印前 20 行差异并 exit 1（修法：node scripts/gen-root-pkg.mjs）。
-      #   放在 install 之前：脚本只用 node 内置模块，无需 node_modules。
-      - name: Check root package.json in sync
-        run: node scripts/gen-root-pkg.mjs --check
-      # 注释债门（`fragility --check`）：blocking = **未登记的 P1 命中**（四族 F-path / F-line /
-      #   F-list / F-count）。登记豁免与理由见 `scripts/audit/fragility-registry.json`（每条必须带
-      #   note）；判据口径与维护纪律见 `scripts/README.md` §5。
-      #   放在 Run tests 之前：纯 node 只读扫描（约 3 秒、不依赖 node_modules），早失败能省掉
-      #   后面的全量测试。用户 2026-11-16 裁决「接 CI 独立 step」——不挂 `npm test`，避免让每次
-      #   本地跑测试都多等几秒；注释债在 PR/push 时拦一次足够。
-      #   ⚠ registry 匹配键 = `file#family`（2026-11-16 从 `file#hitSha8` 改来）⇒ 改动被登记的
-      #     那行注释**不再**让登记失效；但新增同族命中会被该文件已有的族级豁免覆盖，改注释时须确认
-      #     豁免对新增命中是否仍成立。同键多条登记会打 `registryConflict`（不静默）。
-      #     判据详情与维护口径见 scripts/README.md §5.4。
-      - name: Check comment debt (fragility --check)
-        working-directory: packages/dsh-punky-swarm
-        run: npm run fragility:check
-      # ⚠ 「tsc 进 CI」已**彻底移除**（2026-11-16 撤回 CI step、2026-11-17 连 npm script 一并删除）：
-      #   当时的 `npm run check` = `tsc -p tsconfig.json`，而该 tsconfig
-      #     ① `checkJs: false` + `strict: false` ⇒ **不检查 .js 的类型**，只做语法解析；
-      #     ② `include` 只列 15 个文件（`lib/` 共 194 个）；
-      #     ③ 本地 `node_modules` 未装 typescript ⇒ 本地跑直接 exit 1。
-      #   ⇒ 它是**假门**（零独有覆盖：语法错误本来就会被 `npm test` 在 import 阶段抓到），不是缺门。
-      #   真要做类型门见 packages/dsh-punky-swarm/tsconfig.json 文件头的三步说明。
-      # 架构依赖棘轮（arch-check）：与 `fragility:check` **同形** —— 独立 step、**不挂 `npm test`**
-      #   （纯 node 只读扫描、约 1 秒、不依赖 node_modules；PR/push 拦一次足够，早失败省掉后面的全量测试）。
-      #   ⚠ 顺序纪律：**必须先消红再接**（本批 `a2-clear` 已把 exit 1 消到 0）——
-      #     带着 exit 1 接 CI = 从接上那天起每个提交都红，判定必然被临时绕过，绕过一次即永久失效。
-      #   真源 `.punky/arch.yml` 在**仓根**（不在包内）；脚本按自身位置向上 5 层找（`findArch`，`scripts/arch-check.mjs:34-44`）
-      #     ⇒ 在 `working-directory: packages/dsh-punky-swarm` 下执行即可命中，无需传 `--arch`。
-      - name: Check architecture deps (arch-check)
-        working-directory: packages/dsh-punky-swarm
-        run: node scripts/arch-check.mjs
-      - name: Run tests
-        working-directory: packages/dsh-punky-swarm
-        run: npm test
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/pack-smoke.mjs" <<'NODE'
+          // 发布面冒烟 —— 判据全部是「读实际 tarball」，不写期望值。
+          // 收场用 process.exitCode 而不是 process.exit()：后者会让后续 stdout
+          //   在 Linux 上被管道截断（本仓 7142c53 的教训，别重蹈）。
+          import { execFileSync } from 'node:child_process';
+          import { mkdtempSync, readFileSync } from 'node:fs';
+          import { tmpdir } from 'node:os';
+          import { join } from 'node:path';
+
+          const pkgDir = process.cwd();
+          // `npm` 在 Windows 上是 `npm.cmd`，且 Node ≥ 20 拒绝无 shell 地 spawn 它（EINVAL）
+          //   ⇒ 这两个常量让同一份脚本在 ubuntu runner 与本地 Windows 都能跑；
+          //   ubuntu 上 NPM='npm' / NPM_SHELL=false，走的就是普通 execFile。
+          const NPM = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+          const NPM_SHELL = process.platform === 'win32';
+          const work = mkdtempSync(join(tmpdir(), 'pack-smoke-'));
+          const fail = (m) => { console.error('FAIL ' + m); process.exitCode = 1; };
+          const ok = (m) => console.log('ok   ' + m);
+
+          // ① 打包（落到系统临时目录，绝不写进仓库）
+          const out = execFileSync(NPM, ['pack', '--json', '--pack-destination', work], {
+            cwd: pkgDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], shell: NPM_SHELL,
+          });
+          const [meta] = JSON.parse(out);
+          const files = meta.files.map((f) => f.path);
+
+          // ② 禁入面：非运行时目录一件都不许进 tarball
+          const FORBIDDEN = ['test/', 'docs/', 'scripts/', 'plan/', 'reports/', 'baselines/', 'openspec/'];
+          const leaked = files.filter((p) => FORBIDDEN.some((pre) => p.startsWith(pre)));
+          if (leaked.length) fail(`tarball 混入非运行时内容 ${leaked.length} 件：${leaked.slice(0, 5).join(', ')}`);
+          else ok(`tarball 无非运行时内容（共 ${files.length} 件 / ${meta.unpackedSize} B）`);
+
+          // ③ 必入面：运行时资产缺一件就装不起来（skills/presets 是引擎装配面）
+          const REQUIRED = [
+            'lib/index.js', 'presets', 'skills', 'cordis.patch.yml',
+            'puncat.jpg', 'LICENSE', 'README.md', 'package.json',
+          ];
+          const missing = REQUIRED.filter((p) => !files.some((f) => f === p || f.startsWith(p + '/')));
+          if (missing.length) fail(`tarball 缺运行时资产：${missing.join(', ')}`);
+          else ok('运行时资产齐备');
+
+          // ④ 干净目录里真装一次
+          const app = mkdtempSync(join(tmpdir(), 'pack-install-'));
+          execFileSync(NPM, ['init', '-y'], { cwd: app, stdio: 'ignore', shell: NPM_SHELL });
+          execFileSync(NPM, ['i', join(work, meta.filename), '--no-audit', '--no-fund'], {
+            cwd: app, stdio: 'ignore', shell: NPM_SHELL,
+          });
+          const name = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8')).name;
+
+          // ⑤ 三个入口的导出面（peer 是 optional ⇒ 不装 peer 也必须能 import）
+          const probe = `
+          const out = {};
+          for (const [label, spec] of [['.', ${JSON.stringify(name)}], ['./panel', ${JSON.stringify(name + '/panel')}], ['./guard', ${JSON.stringify(name + '/guard')}]]) {
+            try {
+              const m = await import(spec);
+              out[label] = ['apply', 'inject', 'name'].filter((k) => k in m);
+            } catch (e) { out[label] = 'THROW:' + (e && e.code ? e.code : e); }
+          }
+          console.log(JSON.stringify(out));
+          `;
+          const res = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', probe], {
+            cwd: app, encoding: 'utf8',
+          }));
+          for (const [label, got] of Object.entries(res)) {
+            if (!Array.isArray(got) || got.length !== 3) fail(`入口 ${label} 导出面异常：${JSON.stringify(got)}`);
+            else ok(`入口 ${label} 导出 apply/inject/name`);
+          }
+          NODE
+          node "$RUNNER_TEMP/pack-smoke.mjs"

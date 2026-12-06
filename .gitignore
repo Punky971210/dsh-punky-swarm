@@ -1,119 +1,74 @@
-# dependencies
+# ═══════════════════════════════════════════════════════════════════════════════
+# 仓库定位（2026-12-07 用户裁决）：**仓库 == npm 发布面 == 插件运行时**
+#
+#   · 只跟踪「装进 DSH 就能跑」的件：`lib/` · `presets/` · `skills/` ·
+#     `cordis.patch.yml` · `puncat.jpg` · `LICENSE` · `README*` · `package.json` ·
+#     `package-lock.json` ＋ 仓库元文件（`.gitattributes` / `.gitignore` / CI）。
+#   · 其余（规范 / 规划 / 报告 / 开发脚本 / 测试与基线 / 文档）**不入库**：
+#     本地副本保留，`git rm -r --cached` 之后由本文件兜住，不再回生。
+#   · npm 侧另由 `packages/dsh-punky-swarm/package.json#files` 收口 —— 两者互为冗余：
+#     `files` 管不到仓库，`.gitignore` 管不到 tarball，缺任一条都会漏。
+#
+#   判据（可复跑，期望 **0 行**）：
+#     git ls-files | grep -E '^(openspec|scripts)/|packages/dsh-punky-swarm/(test|docs|plan|reports|scripts|baselines)/'
+# ═══════════════════════════════════════════════════════════════════════════════
+
+# ── 依赖 / 日志 / 打包产物（永不入库） ──────────────────────────────────────
 node_modules/
-
-# logs
 *.log
-
-# npm tarballs (never committed)
 *.tgz
 
-# local rollback anchors (not for distribution)
-backups/
-
-# 本地回滚备份（Leader 落盘的 .bak / .bak-<date> / 目录备份 —— 不入库）
-**/.bak-*/
-*.bak
-*.bak-*
-
-# editor / OS
+# ── 编辑器 / 操作系统 ───────────────────────────────────────────────────────
 .DS_Store
 Thumbs.db
 .idea/
 .vscode/
 
-# audit script output (regenerable ledgers; keep the scripts, drop the data)
-**/scripts/audit/out/
-
-# per-round working scratch (must never be committed)
+# ── 本地回滚备份与批次残渣 ──────────────────────────────────────────────────
+backups/
+**/.bak-*/
+*.bak
+*.bak-*
 .wip-backup/
-
-# dsh local data
 .agent-presets/
+# `.tmp-*` = 批次级工作目录；`sess-*` = 批会话调试快照；`tmp/` = 单次核验脚本；
+# `FINAL` = 早期手写占位（无扩展名）。四者均为历史残留，非交付物。
+packages/dsh-punky-swarm/.tmp-*/
+packages/dsh-punky-swarm/sess-*/
+packages/dsh-punky-swarm/tmp/
+packages/dsh-punky-swarm/FINAL
 
-# development docs & meta (not published to the open-source repo)
-docs/
-!docs/
-docs/*
-CONTRIBUTING.md
-# CHANGELOG 单点：仅仓库根 CHANGELOG.md（0.4.0+，不入 npm 包）；包内不维护第二份
-
-# user-local decisions (not uploaded)
-**/docs/decisions/
-
-# 包内 docs/ 亦不入库（开发期文档，不进版本控制；⚠ 原注写的理由「随 npm 包分发」**不成立** ——
-#   `package.json#files` 只含 lib/presets/skills/cordis.patch.yml/puncat.jpg/LICENSE/README.md/scripts，
-#   实测 `npm pack --dry-run` 的 docs/* 与 reports/* 均为 0 件。2026-12-05 核实，审核批 `e9-F04` 侧）
-# 注：上方 `docs/` 与 `docs/*` **覆盖不到本路径** —— `docs/*` 含中部斜杠 ⇒ 锚定仓库根；
-#     `docs/` 只忽略同名「目录」、且被 `!docs/` 反取回 ⇒ 包内 docs 的内容实际未受保护。
-#     （实测：删掉本行后 `git status` 立刻出现 51 条 `??`。）
-#     故作如下显式规则；**用 `/**` 忽略*内容*而不是忽略目录本身** —— git 不允许在被忽略的
-#     目录里反取回文件，故必须继续放行 `integrations/` 这一层。
-# 已于 2026-10-10 用 `git rm -r --cached packages/dsh-punky-swarm/docs` 把 49 个已跟踪文件移出索引（工作区保留）。
-packages/dsh-punky-swarm/docs/**
-!packages/dsh-punky-swarm/docs/integrations/
-#
-# ⚠ 用户文档例外（2026-11-05）：安装/交付类文档必须入库 —— 否则既不在 git（.gitignore:50）、
-#   也不在 npm 包（package.json 的 files 里无 docs）⇒ 两处都丢，用户拿不到安装指引。
-#   只放行这两个文件，其余 docs/ 仍按「包内 docs 不入库」的既有约定处理。
-!packages/dsh-punky-swarm/docs/install.md
-!packages/dsh-punky-swarm/docs/plugin-install-and-packages.md
-#
-# ⚠ 判据规范例外（2026-11-14）：`core-ports-rollback-verification.md` 是跨批复用的
-#   可回滚性核法规范（替代「7 个物理 commit」的不可达判据），不随工作区清理丢失才有约束力。
-!packages/dsh-punky-swarm/docs/core-ports-rollback-verification.md
-#
-# ⚠ 弃用面冻结登记例外（2026-11-16）：`frozen-surfaces.md` 是 19 个已弃用文件的**唯一真源**。
-#   那 19 个文件（lib/watch/** · mailbox 3 件 · lib/aip/**）头部只有 4 行短头指向本文件；
-#   若本文件不入库，所有冻结标记立刻变成悬空引用 —— 这正是本仓反复出现的「注释引用了
-#   不存在的文档」那类问题（参 scripts/README.md §5.1 的 8 处陈旧行号引用）。
-#   ⇒ 必须入库：不随工作区清理丢失，多 clone 者才能读到完整裁定、渗透点清单与删除前置。
-#   注：本文件是**新增**，不是从别处移入；且被 lib/ 头注引用，不被 test/ 读盘，
-#      故不触及上方「移出 docs 前先核依赖面」那条约束。
-!packages/dsh-punky-swarm/docs/frozen-surfaces.md
-#
-# ⚠ 判据治理例外（2026-11-16）：以下 4 份文档是**判据可信度的唯一真源**，不入库即等于不存在。
-#   · `criteria-ledger.md` —— 判据可信度台账（三问：有无对照组 / 有没有人在读 / 断言的是不是事实）。
-#     文末自带「失效条件」，其维护义务直接指向 `scripts/README.md` 台账与 `ci.yml`，属于长期活文档。
-#   · `test-spec-compliance.md` —— 按 verification.md V-1..V-7 的合规判定与瘦身候选清单；
-#     其中「建议清理 6 条 / 明确保留 5 类」是后续删断言时的裁决依据，丢了就得重判。
-#   · `quality-remediation-plan-20261116.md` / `maintenance-plan-20261116.md` —— 本仓质量治理与维护
-#     方向的两份规划（原在仓外工作区，下一任接手者看不到；R5 已裁必须入库）。
-#     两者均含**读数口径声明**，是「同一指标为何不能换口径」的书面依据。
-#   注：这四份都**不被 lib/ 或 test/ 读盘**（已核：无 test 读 docs 这四个文件），
-#      故不触及上方「移出 docs 前先核依赖面」那条约束。
-!packages/dsh-punky-swarm/docs/criteria-ledger.md
-!packages/dsh-punky-swarm/docs/test-spec-compliance.md
-!packages/dsh-punky-swarm/docs/quality-remediation-plan-20261116.md
-!packages/dsh-punky-swarm/docs/maintenance-plan-20261116.md
-#
-# ⚠ 编号台账例外（2026-12-03，批 punky-info-hygiene-impl-20261203）：`label-ledger.md` 是「编号@短码 → 载体 →
-#   一句话实质」的**唯一跨批可解析面**。纪律 §0s 要求编号自证归属，而权威载体（各批 `audit/gap-list.md`）在
-#   批次产物根、不入任何仓 ⇒ 台账不入库即等于不存在，编号当场退回"只有编号没有实质"。
-#   ⇒ 必须入库：与 `frozen-surfaces.md` / `criteria-ledger.md` 同一档（判据可信度的真源，不随工作区清理丢失）。
-!packages/dsh-punky-swarm/docs/label-ledger.md
-#
-# ⚠ 例外 —— 以下文档**必须保留在仓库内**（故显式反取回）：
-#   test/integration-comfyui-glue.test.js 直接读盘它们做「声明文档防漂移」断言，
-#   移出会让 CI 直接红（实测：A2-1 missing declaration doc: docs/integrations/comfyui-glue.md）。
-#   ⇒ 再移出任何 docs 之前，先核依赖面：
-#       grep -rn "['\"]docs/" packages/dsh-punky-swarm/test packages/dsh-punky-swarm/scripts
-!packages/dsh-punky-swarm/docs/integrations/comfyui-glue.md
-!packages/dsh-punky-swarm/docs/integrations/comfyui-glue.en.md
-
-# 本地代码索引产物（codegraph / code-review-graph 派生，可由工具重建，不入库）
+# ── 本地代码索引产物（工具可重建） ──────────────────────────────────────────
 .codegraph/
 .code-review-graph/
 .openviking/
 
-# 本地调试残留（探针 / 一次性快速验证的临时目录与占位文件，不入库）
-# 注：`.tmp-*` = 各批次探针脚本的临时工作目录；`sess-*` = 批会话调试快照；
-#     `FINAL` = 早期手写占位（无扩展名）。三者均为历史残留，非交付物。
-#     若将来出现同名的正式文件，须先从本清单移除再提交。
-packages/dsh-punky-swarm/.tmp-*/
-packages/dsh-punky-swarm/FINAL
-packages/dsh-punky-swarm/sess-*/
-# `tmp/` = 临时侦查/一次性核验脚本的落地目录（2026-11-16 补：实测跑一次 recon 探针
-#   就在 `git status` 里多出一条 `?? packages/dsh-punky-swarm/tmp/`，污染工作树）。
-#   与 `.tmp-*` 的区别：`.tmp-*` 是**批次级**工作目录，`tmp/` 是**单次**核验脚本；
-#   两者都不是交付物。若将来出现同名的正式文件，须先从本清单移除再提交。
-packages/dsh-punky-swarm/tmp/
+# ───────────────────────────────────────────────────────────────────────────────
+# 非运行时内容（2026-12-07 起移出版本控制，**本地盘保留**）
+#
+#   ⚠ 它们不是「死文件」，而是**开发期基础设施**：测试入口、审计脚本、架构棘轮真源、
+#     回归基线、规范与报告。移出仓库 ≠ 它们没价值；最后一版全量在 git 历史里
+#     （`git show d5c8e9d:<path>`，v0.6.3 发布树）。
+#
+#   ⚠ 代价（如实登记，不粉饰）：`npm test` / `fragility --check` / `arch-check` /
+#     `gen-root-pkg --check` 四道门随载体一并离仓 ⇒ **仓库不再自我验证**；
+#     残留的 `test/` 也无法运行（其入口 `scripts/dev/test-chain.mjs` 已不在库）。
+#     CI 因此改为「发布面冒烟」，见 `.github/workflows/ci.yml`。
+# ───────────────────────────────────────────────────────────────────────────────
+
+# 仓根
+/openspec/
+/.punky/
+/scripts/
+# 仓根开发文档：`docs/`（49 件历史验收/审计稿）与 `CONTRIBUTING.md` **从未入库**，
+#   旧 `.gitignore` 用 `docs/` + `!docs/` + `docs/*` 三行表达同一件事，此处收敛成一条。
+/docs/
+/CONTRIBUTING.md
+
+# 包内
+/packages/dsh-punky-swarm/scripts/
+/packages/dsh-punky-swarm/baselines/
+/packages/dsh-punky-swarm/docs/
+/packages/dsh-punky-swarm/plan/
+/packages/dsh-punky-swarm/reports/
+/packages/dsh-punky-swarm/test/

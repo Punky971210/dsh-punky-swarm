@@ -44,7 +44,7 @@
 | ③ **团队技能指针**（附加） | `skills/` **5 个目录** | `design-team` / `research-team` / `software-team` / `video-team` / `writing-team` ⇒ 同步落点 `<home>/.agents/skills/<name>/` |
 
 > **能力层（software-team）**：`skills/software-team/references/engineering/spec-contract.md` 现为**蟛蜞适配层**（六态证据 → `gate_status`/`verdict` 映射 / `SUMMARY:` 机读行落地 / S-10 缺口留档）；**规格结构与机械规则原文以仓内 vendor 原件为准**（见下条），由 `SKILL.md` 的角色必读表按角色挂载。
-> **外部能力层（已 vendor 进仓，recommend 语义不变）**：`SKILL.md` 同节收录外部 **SpecLang**（SpecArtisans）四技能 —— `speclang-waterfall` / `speclang-hoare-check` / `prd-guide` / `ui-component-registry`。**资产已 vendor 进仓**：`skills/software-team/references/vendor/speclang/`（**29 件** = **27 件上游资产** ＋ `LICENSE` ＋ `NOTICE.md`，合计 **532,898 B**；版本钉 `SpecLang@b3ee6ee`，逐件 sha256 见 `NOTICE.md`），读者**直接读仓内原件**、不依赖宿主是否装了同名技能。**vendor 不改变 recommend 语义**：仍按需加载、不进引擎装配面、不在册不构成失败、不影响任何门禁。源仓许可 **Apache-2.0 ＋ 运行时库例外**、署 **The Cangjie Project**、**权利人待确认**；配套 node 薄壳 `scripts/speclang-validate.mjs`（`ruby` 不可用时 `exit 2` ＝ 明示未取证，绝不伪造通过）。**角色级入口已接上**：`coder`/`designer`/`coordinator` 指向 `speclang-waterfall/`（＋`prd-guide/`），`reviewer`/`tester`/`supervisor` 指向 `speclang-hoare-check/`（涉 UI 追加 `ui-component-registry/`），各 1 行、标「选读（recommend）≠ 必读」；`doc-manager` 已于 2026-11-23 **弃用**（该席位不再存在，故不挂）。机检守护：6 个挂载角色**恰各 1 条**指针、路径**逐条 `existsSync`（死指针即红）**、同行必须 recommend 措辞。
+> **外部能力层（已 vendor 进仓，recommend 语义不变）**：`SKILL.md` 同节收录外部 **SpecLang**（SpecArtisans）四技能 —— `speclang-waterfall` / `speclang-hoare-check` / `prd-guide` / `ui-component-registry`。**资产已 vendor 进仓**：`skills/software-team/references/vendor/speclang/`（**29 件** = **27 件上游资产** ＋ `LICENSE` ＋ `NOTICE.md`，合计 **532,898 B**；版本钉 `SpecLang@b3ee6ee`，逐件 sha256 见 `NOTICE.md`），读者**直接读仓内原件**、不依赖宿主是否装了同名技能。**vendor 不改变 recommend 语义**：仍按需加载、不进引擎装配面、不在册不构成失败、不影响任何门禁。源仓许可 **Apache-2.0 ＋ 运行时库例外**、署 **The Cangjie Project**、**权利人待确认**；原配套 node 薄壳 `scripts/speclang-validate.mjs`（`ruby` 不可用时 `exit 2` ＝ 明示未取证，绝不伪造通过）**属开发期工具，既不随包分发、也已于 2026-12-07 移出版本控制** —— 需要时按 git 历史取回（`git show d5c8e9d:packages/dsh-punky-swarm/scripts/speclang-validate.mjs`）。**角色级入口已接上**：`coder`/`designer`/`coordinator` 指向 `speclang-waterfall/`（＋`prd-guide/`），`reviewer`/`tester`/`supervisor` 指向 `speclang-hoare-check/`（涉 UI 追加 `ui-component-registry/`），各 1 行、标「选读（recommend）≠ 必读」；`doc-manager` 已于 2026-11-23 **弃用**（该席位不再存在，故不挂）。机检守护：6 个挂载角色**恰各 1 条**指针、路径**逐条 `existsSync`（死指针即红）**、同行必须 recommend 措辞。
 
 ---
 
@@ -79,12 +79,23 @@ dsh plugin add "git+https://github.com/Punky971210/dsh-punky-swarm.git#v0.6.0"
 
 ## 五、装完自证（三面只读自检）
 
+> ⚠ **先纠正一处旧说明**：本节曾写「`selfcheck-install.mjs` / `smoke-install.mjs` 两个脚本随包提供」——
+> 该说法**从来不成立**：`package.json#files` 只含 `lib/ presets/ skills/ cordis.patch.yml puncat.jpg
+> LICENSE README.md`，`scripts/` 从未进过 tarball（0.6.2 的 342 件与 0.6.3 的 315 件均无）。
+> 2026-12-07 起 `scripts/` 亦移出版本控制 ⇒ 这两条命令**在任何位置都不再可执行**，已删除。
+
+装完后**用户侧**能自己核的最小判据是三个入口的导出面（在能解析到本包的目录下执行，
+DSH 主程序的 `node_modules` 即可）：
+
 ```bash
-node scripts/selfcheck-install.mjs --home <dir> --json    # exit 0 ⟺ engine / preset / skills 三面齐备
-node scripts/smoke-install.mjs                            # 宿主级安装冒烟（含真实 home 污染守卫）
+node --input-type=module -e "for (const s of ['dsh-punky-swarm','dsh-punky-swarm/panel','dsh-punky-swarm/guard']) { const m = await import(s); console.log(s, ['apply','inject','name'].filter(k => k in m).join(',')); }"
 ```
 
-（两个脚本随包提供；冒烟会在**临时 `DSH_HOME` + 临时 home** 上装一次并断言三面。）
+三项各输出 `apply,inject,name` 即装配面齐全；`ERR_MODULE_NOT_FOUND` ＝ 包没装进该解析面，
+`ERR_PACKAGE_PATH_NOT_EXPORTED` ＝ `exports` 子路径缺失（`./panel`、`./guard` 两条必须都在）。
+
+CI 对同一判据有守门（`.github/workflows/ci.yml` 的 `Publish-surface smoke`：真打 tarball、
+真装进干净目录、再跑同一段探针）——但它跑的是**发布形态**，不覆盖运行时行为。
 
 ---
 
@@ -154,7 +165,6 @@ dsh plugin --profile web remove dsh-punky-swarm
 | 文档 | 内容 |
 |---|---|
 | `references/discipline.md` | 治理纪律细则（码表 / 语义 / 边界 / 操作序列） |
-| `docs/engine-intro.md` | 引擎内部说明 |
 | `skills/software-team/references/engineering/spec-contract.md` | software-team 能力层：**规格契约细则**（机械规则 / 六态证据 / 机读行 / 需求编号；SpecLang `b3ee6ee` 提炼引用，recommend 语义非装配） |
 
 ---
