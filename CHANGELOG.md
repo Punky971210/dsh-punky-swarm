@@ -3,6 +3,24 @@
 
 按版本倒序记录变更。变更日志允许描述技术细节（模块、字段、事件、拒码、脚本）；内部批次编号、裁决过程与验证读数不入本文件。
 
+## 0.6.4（2026-12-07）
+
+### 仓库收窄为发布面；CI 由回归门改为发布形态门
+
+- **仓库定位收窄为「仓库 == npm 发布面 == 插件运行时」**：开发期基础设施（`test/` · `scripts/` · `baselines/` · `docs/` · `plan/` · `reports/` · `openspec/`）移出版本控制，本地副本保留并被 `.gitignore` 兜住。入库面与发布面双闸口：`.gitignore` 管仓库、`package.json#files` 管 tarball，两者互为冗余。
+- **`packages/dsh-punky-swarm/test/` 移出版本控制**：其入口 `scripts/dev/test-chain.mjs` 与 12 处 `import` 的 `scripts/` 模块同批离仓，测试已无法运行；不可执行资产不再留在册。恢复走 git 历史。
+- **CI 由 9 步改 4 步，门禁语义随之改变**：原 `npm test` / `fragility --check` / `arch-check` / `gen-root-pkg --check` 四道门的载体已离仓。新门为**发布面冒烟**——真打 tarball、断言无禁入前缀、断言运行时资产齐备、装进干净目录、再验三个入口（`.` / `./panel` / `./guard`）的 `apply` / `inject` / `name` 导出面。**该门是发布形态门，不是回归门**，不得当回归覆盖读。
+- **修正包 `README.md` 一处从未成立的说法**：原写「`selfcheck-install.mjs` / `smoke-install.mjs` 两个脚本随包提供」，但 `files` 从未含 `scripts/`（0.6.2 的 342 件与 0.6.3 的 315 件均无），装包后这两条命令必然失败。改为用户侧真能跑的三入口导出面探针；同时删除指向已离仓 `docs/engine-intro.md` 的文档表行。
+- **根 `package.json` 移除 `scripts` 段**：`test` / `fragility` / `fragility:check` / `fragility:selftest` 四条全部指向已离仓文件。根那份是仓库根直接安装用的派生物，其 `scripts` 不随包分发。
+
+## 0.6.3（2026-12-06）
+
+### 包面裁剪与发布链路修复
+
+- **包面裁剪**：`package.json#files` 去掉 `scripts`（连同 `!scripts/_archive`、`!scripts/audit/out` 两条反取反规则）。包内件数 342 → 315；`openspec/`、`docs/`、`reports/` 本就不在 `files` 内。
+- **修复 Linux 上 `fragility.mjs --json` 输出被管道截断**：该脚本用 `process.exit()` 收场，输出超过约 64 KiB 时在 Linux 的异步管道上被截断（Windows 同步写盘，本地不可复现），CI 报 `Unterminated string in JSON`。改为置 `process.exitCode` 后自然返回；用法错误仍以 exit 2 收场。
+- **重建 `package-lock.json`**：devDependency `yaml` 漏进锁文件，导致 `npm ci` 在 CI 上 0 秒失败。
+
 ## 0.6.2（2026-11-16）
 
 ### 判据面治理：归档零入口脚本、fragility 门化、弃用面冻结、清理实现绑定断言
