@@ -1,0 +1,290 @@
+# SpecLang as-built 骨架 —— 自动生成，请勿手改
+# 生成器：openspec/tools/gen-speclang-skeleton.mjs
+# 重生成：node openspec/tools/gen-speclang-skeleton.mjs
+# 幂等校验：node openspec/tools/gen-speclang-skeleton.mjs --check
+# 手写位：behavioral_contracts（api_specs / use_case_specs）与 ui_layout —— 骨架期只留空标题
+# 覆盖：engine · 14 模块 / 106 条签名
+version: 0.5
+feature_context:
+  feature_id: FEATURE-AS-BUILT-ENGINE
+  source_event_ids: []
+  feature_goal: ''
+  success_signals: []
+  out_of_scope: []
+modularity_design:
+  modules:
+    - module_id: engine-arch-context
+      responsibility: ''
+      dependencies: []
+      main_api_signatures:
+        - 'findArchFile(start) @L8'
+        - 'parseArchRules(text) @L21'
+        - 'domainsOfTargets(libRoot, targets) @L62'
+        - 'renderArchContext(opts) @L80'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/engine/arch-context.js
+    - module_id: engine-auto-settle
+      responsibility: ''
+      dependencies:
+        - engine-dispatch
+        - exec-bounded
+        - schema
+        - state-dispatch-events
+        - state-event-types
+        - state-task-utils
+      main_api_signatures:
+        - 'AUTO_SETTLE_SUBAGENT_END @L44'
+        - 'AUTO_SETTLE_TRIGGERS @L46'
+        - 'DEFAULT_ON_FAIL @L49'
+        - 'AUTO_SETTLE_ON_FAIL @L51'
+        - 'AUDIT_SETTLE_DEFERRAL_REASON @L53'
+        - 'isAuditLayerLane(batch, lane) @L60'
+        - 'settleIdOf(workerSessionId) @L80'
+        - 'hasAutoSettleRecord(batch, lane, settleId) @L84'
+        - 'async autoSettleLane({ ctx, store, root, liveConfig, bounded } = {}, { onFail = AUTO_SETTLE_ON_FAIL.pause, sessionId, batchId, lane, workerSessionId = null, stopReason = null, trigger, } = {}) @L119'
+        - 'async requestAutoSettle(deps = {}, { workerSessionId, trigger = AUTO_SETTLE_TRIGGERS.settleRequest, stopReason = null } = {}) @L230'
+        - 'installAutoSettle(ctx, deps = {}) @L269'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/engine/auto-settle.js
+    - module_id: engine-confirm-card
+      responsibility: ''
+      dependencies: []
+      main_api_signatures:
+        - 'CARD_FIELDS @L19'
+        - 'buildConfirmCard(input = {}) @L25'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/engine/confirm-card.js
+    - module_id: engine-dispatch-autoworktree
+      responsibility: ''
+      dependencies:
+        - state-constants
+        - state-event-types
+        - state-resume
+        - tools-git-utils
+        - tools-lane-worktree-ops
+      main_api_signatures:
+        - 'maybeAutoCreateWorktree({ root, sessionId, batchId, lane, laneTask = null, batch = null, store, logger = null } = {}) @L53'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/engine/dispatch-autoworktree.js
+    - module_id: engine-dispatch-bind
+      responsibility: ''
+      dependencies:
+        - label-format
+        - state-dispatch-events
+      main_api_signatures:
+        - 'labelOf @L27'
+        - 'labelPartsOf @L27'
+        - 'ownerOfExec(exec) @L29'
+        - 'ownerSessionIdOfExec(exec) @L32'
+        - 'ownerSessionIdOf(source) @L35'
+        - 'wakeAddressOf(hit) @L38'
+        - 'batchSessionIdOfWorker(dispatchIndex, exec) @L43'
+        - 'batchSessionIdOfWorkerResolved(store, dispatchIndex, exec, logger) @L64'
+        - 'dispatchIndexEntryOf(sessionId, batchId, lane, ownerSessionId) @L85'
+        - 'laneBindingOf(store, sessionId, logger) @L95'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/engine/dispatch-bind.js
+    - module_id: engine-dispatch-core
+      responsibility: ''
+      dependencies:
+        - assembly-provider-caps
+        - assembly-schema
+        - bridge-identity-index
+        - bridge-lane-handle
+        - engine-dispatch-bind
+        - engine-dispatch-role
+        - engine-dispatch-taskpack
+        - engine-suite
+        - provider-dsh-agent
+        - state-dispatch-events
+        - state-event-types
+      main_api_signatures:
+        - 'workerNameOf(batchId, lane) @L48'
+        - 'buildStartRequest({ batchId, lane, parent, prompt, denyTools = SUITE_DENY_TOOLS, extraDeny = [], persona, role, roleRoot, roleTeam, maxDepth = 1, signal, }) @L59'
+        - 'mapSpawnError(err) @L88'
+        - 'workerSessionIdOf(start, warn) @L101'
+        - 'async dispatchLaneCore({ ctx, store, root, liveConfig, exec, sessionId, batchId, lane, leaderPrompt = "", exempt, dispatchIndex, identityIndex }) @L138'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/engine/dispatch-core.js
+    - module_id: engine-dispatch-preflight
+      responsibility: ''
+      dependencies:
+        - comms-inject-budget
+        - engine-dispatch-role
+        - state-constants
+        - wave-plan
+      main_api_signatures:
+        - 'preflightOf(task) @L45'
+        - 'renderPreflightLines(decl) @L55'
+        - 'checkpointsOf(task) @L83'
+        - 'subtasksOf(task) @L98'
+        - 'CP_SUPERSEDED_LINE @L118'
+        - 'renderCheckpointsBlock(checkpoints, { layer = null, dialect = "legacy" } = {}) @L140'
+        - 'renderPreflightBlock(preflight, { injectBudget = null } = {}) @L215'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/engine/dispatch-preflight.js
+    - module_id: engine-dispatch-role
+      responsibility: ''
+      dependencies: []
+      main_api_signatures:
+        - 'ROLE_UNRESOLVED_CODE @L27'
+        - 'ROLE_SECTION_TITLES @L29'
+        - 'ROLE_MANDATORY_FIELDS @L35'
+        - 'roleCorpusRoot() @L40'
+        - 'roleTeamDirs({ root = roleCorpusRoot(), fsImpl = fs } = {}) @L44'
+        - 'parseRoleFrontmatter(text) @L119'
+        - 'resolveRoleRef(roleRef, { root = roleCorpusRoot(), team, fsImpl = fs, warn } = {}) @L171'
+        - 'roleToolVocabulary({ root = roleCorpusRoot(), fsImpl = fs, warn } = {}) @L200'
+        - 'deriveDenyTools(allow, opts = {}) @L222'
+        - 'personaOfRole(roleData) @L230'
+        - 'listOf(v) @L237'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/engine/dispatch-role.js
+    - module_id: engine-dispatch-taskpack
+      responsibility: ''
+      dependencies:
+        - comms-inject-budget
+        - engine-arch-context
+        - engine-dispatch-bind
+        - engine-dispatch-preflight
+        - engine-dispatch-role
+        - engine-suite
+        - state-constants
+        - state-resume
+        - wave-plan
+      main_api_signatures:
+        - 'taskpackInputOf({ batchId, lane, laneTask = null, batch = null, sessionId = null, roleData = null, role = null, firstLine = undefined, leaderPrompt = "", artifactsRoot = undefined, injectBudget = null, logger = null, } = {}) @L63'
+        - 'renderRoleGuide(roleData) @L96'
+        - 'memberDispatchBudgetKeyOf(injectBudget) @L138'
+        - 'composeWorkerPrompt({ batchId, lane, cmd, layer, role, consume = [], produce = [], outputs = [], firstLine, leaderPrompt = "", artifactsRoot, batchSessionId, singleArtifactWrite = false, roleRoot, roleTeam, checkpoints = null, subtasks = null, checkpointDialect = null, context = null, resume = false, injectBudget = null, archContext = null, preflight = null, logger = null, }) @L142'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/engine/dispatch-taskpack.js
+    - module_id: engine-dispatch
+      responsibility: ''
+      dependencies: []
+      main_api_signatures:
+        - 'batchSessionIdOfWorker @L28'
+        - 'batchSessionIdOfWorkerResolved @L29'
+        - 'dispatchIndexEntryOf @L30'
+        - 'labelOf @L31'
+        - 'laneBindingOf @L32'
+        - 'ownerSessionIdOf @L33'
+        - 'ownerSessionIdOfExec @L34'
+        - 'wakeAddressOf @L35'
+        - 'buildStartRequest @L38'
+        - 'dispatchLaneCore @L39'
+        - 'mapSpawnError @L40'
+        - 'workerSessionIdOf @L41'
+        - 'MODE_INACTIVE_CODE @L44'
+        - 'REPORT_CHANNEL @L45'
+        - 'evaluateTierCDispatch @L46'
+        - 'isChildSession @L47'
+        - 'modeActiveFor @L48'
+        - 'normalizeModeGate @L49'
+        - 'presetOfSession @L50'
+        - 'checkpointsOf @L53'
+        - 'preflightOf @L54'
+        - 'renderCheckpointsBlock @L55'
+        - 'renderPreflightBlock @L56'
+        - 'renderPreflightLines @L57'
+        - 'ROLE_MANDATORY_FIELDS @L60'
+        - 'ROLE_SECTION_TITLES @L61'
+        - 'ROLE_UNRESOLVED_CODE @L62'
+        - 'deriveDenyTools @L63'
+        - 'parseRoleFrontmatter @L64'
+        - 'personaOfRole @L65'
+        - 'resolveRoleRef @L66'
+        - 'roleCorpusRoot @L67'
+        - 'roleTeamDirs @L68'
+        - 'roleToolVocabulary @L69'
+        - 'composeWorkerPrompt @L72'
+        - 'memberDispatchBudgetKeyOf @L73'
+        - 'renderRoleGuide @L74'
+        - 'taskpackInputOf @L76'
+        - 'mailboxRootOf @L78'
+        - 'SUITE_DENY_TOOLS @L79'
+        - 'MODE_GATED_TOOLS @L79'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/engine/dispatch.js
+    - module_id: engine-replay-verify
+      responsibility: ''
+      dependencies:
+        - schema
+      main_api_signatures:
+        - 'laneStatesViewOf(events) @L37'
+        - 'phaseViewOf(events) @L54'
+        - 'replayVerifyVerdict(batch) @L70'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/engine/replay-verify.js
+    - module_id: engine-replay
+      responsibility: ''
+      dependencies: []
+      main_api_signatures:
+        - 'async replayBatch() @L20'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/engine/replay.js
+    - module_id: engine-suite
+      responsibility: ''
+      dependencies: []
+      main_api_signatures:
+        - 'SUITE_TOOLS @L25'
+        - 'SUITE_DENY_TOOLS @L93'
+        - 'MODE_GATED_TOOLS @L94'
+        - 'RESIDENT_TOOL_NAMES @L104'
+        - 'governedToolNames() @L121'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/engine/suite.js
+    - module_id: engine-tree-control
+      responsibility: ''
+      dependencies:
+        - schema
+      main_api_signatures:
+        - 'previewBatchControl({ store, sessionId, batchId, action, deps = {} } = {}) @L44'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/engine/tree-control.js
+  shared_data_types: []
+behavioral_contracts:
+  api_specs: []
+  use_case_specs: []
+ui_layout:
+  screens: []
+reuse_and_boundary:
+  related_code_artifacts: []
+  api_dependency: []
+  extended_modules_summary: []
+  impacted_files:
+    modified:
+      - packages/dsh-punky-swarm/lib/engine/arch-context.js
+      - packages/dsh-punky-swarm/lib/engine/auto-settle.js
+      - packages/dsh-punky-swarm/lib/engine/confirm-card.js
+      - packages/dsh-punky-swarm/lib/engine/dispatch-autoworktree.js
+      - packages/dsh-punky-swarm/lib/engine/dispatch-bind.js
+      - packages/dsh-punky-swarm/lib/engine/dispatch-core.js
+      - packages/dsh-punky-swarm/lib/engine/dispatch-preflight.js
+      - packages/dsh-punky-swarm/lib/engine/dispatch-role.js
+      - packages/dsh-punky-swarm/lib/engine/dispatch-taskpack.js
+      - packages/dsh-punky-swarm/lib/engine/dispatch.js
+      - packages/dsh-punky-swarm/lib/engine/replay-verify.js
+      - packages/dsh-punky-swarm/lib/engine/replay.js
+      - packages/dsh-punky-swarm/lib/engine/suite.js
+      - packages/dsh-punky-swarm/lib/engine/tree-control.js
+    created: []
+traceability_and_validation:
+  pm_to_spec_trace: []
+  nl_to_intent_trace: []
+  spec_to_code_trace: []
+  spec_to_test_trace: []

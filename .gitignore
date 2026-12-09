@@ -10,7 +10,7 @@
 #     `files` 管不到仓库，`.gitignore` 管不到 tarball，缺任一条都会漏。
 #
 #   判据（可复跑，期望 **0 行**）：
-#     git ls-files | grep -E '^(openspec|scripts)/|packages/dsh-punky-swarm/(test|docs|plan|reports|scripts|baselines)/'
+#     git ls-files | grep -E '^scripts/|packages/dsh-punky-swarm/(test|docs|plan|reports|scripts|baselines)/'
 # ═══════════════════════════════════════════════════════════════════════════════
 
 # ── 依赖 / 日志 / 打包产物（永不入库） ──────────────────────────────────────
@@ -57,8 +57,17 @@ packages/dsh-punky-swarm/FINAL
 # ───────────────────────────────────────────────────────────────────────────────
 
 # 仓根
-/openspec/
-/.punky/
+# ── 两处入库例外（`openspec/**` 2026-12-07；`.punky/**` 2026-12-08，均为用户裁决）──────────
+#   ① `openspec/**`：SpecLang as-built 骨架入库，使规格与实现同处一个可 `git log` 的载体。
+#   ② `.punky/**`：架构政策真源 `arch.yml`（`rules.allowed` 白名单）入库——**理由只有一条**：
+#      该文件的「只许收紧不许放宽」在代码里没有机制（`arch-check` 只比对边是否在白名单内，
+#      从不比对白名单自身是否变大），**唯一的拦阻面就是 git diff**；不入库 = 加一条白名单无人可见。
+#   发布面**不变**：两者都不进 `package.json#files`，不进 tarball。
+#   其余仍一概不外扩：`reports/` `test/` `scripts/` `docs/` `baselines/` `plan/`。
+#   判据（可复跑）：`git ls-files openspec .punky | wc -l` ⇒ > 0；下一条命令 ⇒ 0 行。
+#     git ls-files | grep -E '^(scripts|docs)/|packages/dsh-punky-swarm/(test|docs|plan|reports|scripts|baselines)/' | wc -l
+#   （`/openspec/` 与 `/.punky/` 两条目录级忽略行均已删：目录级排除后 `!` 回填对内部条目无效，
+#     只能删行而非加否定。删行后该目录变为「可跟踪」，具体哪些文件入库仍由 `git add` 决定。）
 /scripts/
 # 仓根开发文档：`docs/`（49 件历史验收/审计稿）与 `CONTRIBUTING.md` **从未入库**，
 #   旧 `.gitignore` 用 `docs/` + `!docs/` + `docs/*` 三行表达同一件事，此处收敛成一条。

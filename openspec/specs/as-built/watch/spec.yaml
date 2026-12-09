@@ -1,0 +1,300 @@
+# SpecLang as-built 骨架 —— 自动生成，请勿手改
+# 生成器：openspec/tools/gen-speclang-skeleton.mjs
+# 重生成：node openspec/tools/gen-speclang-skeleton.mjs
+# 幂等校验：node openspec/tools/gen-speclang-skeleton.mjs --check
+# 手写位：behavioral_contracts（api_specs / use_case_specs）与 ui_layout —— 骨架期只留空标题
+# 覆盖：watch · 14 模块 / 97 条签名
+version: 0.5
+feature_context:
+  feature_id: FEATURE-AS-BUILT-WATCH
+  source_event_ids: []
+  feature_goal: ''
+  success_signals: []
+  out_of_scope: []
+modularity_design:
+  modules:
+    - module_id: watch-heartbeat-activity
+      responsibility: ''
+      dependencies:
+        - state-event-types
+        - state-task-utils
+        - watch-heartbeat-context
+      main_api_signatures:
+        - 'freshEntry(nowTs) @L28'
+        - 'resetEntry(entry, nowTs) @L40'
+        - 'laneEventActivity(batch, lane, sinceTs, laneState = null) @L69'
+        - 'artifactActivity(cx, sessionId, batchId, batch, lane, sinceTs) @L89'
+        - 'hasActivity(cx, sessionId, batchId, batch, lane, sinceTs, nowTs, laneState = null) @L115'
+        - 'baselineTs(cx, sessionId, batchId, batch, lane, nowTs) @L125'
+        - 'pendingProbe(cx, sessionId, batchId, lane, sinceTs) @L150'
+        - 'probeText(cx, lane, batchId, missed) @L163'
+        - 'markStalled(cx, sessionId, batchId, lane, entry, nowTs) @L179'
+        - 'longrunLastActivityAt(cx, sessionId, batchId, batch, lane) @L195'
+        - 'touchBatchEntries(cx, sessionId, batchId, batch, nowTs) @L201'
+        - 'batchEntryIndex(cx) @L208'
+        - 'touchBatchEntriesByPrefix(index, nowTs, sessionId, batchId) @L221'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/watch/heartbeat/activity.js
+    - module_id: watch-heartbeat-context
+      responsibility: ''
+      dependencies:
+        - mailbox-paths
+        - schema
+        - state-batch-paths
+        - watch-heartbeat-verdict
+      main_api_signatures:
+        - 'createHeartbeatContext({ store, mailbox, config, root, now, liveConfig, logger }) @L29'
+        - 'mailboxRootForContext(cx, sessionId, batchId) @L57'
+        - 'laneKeyOf(sessionId, batchId, lane) @L61'
+        - 'resolveArtifact(cx, sessionId, batchId, rel) @L66'
+        - 'progressSnapshotTsOf(cx, sessionId, batchId, lane) @L83'
+        - 'laneExemptOf(batch, lane) @L95'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/watch/heartbeat/context.js
+    - module_id: watch-heartbeat-evidence
+      responsibility: ''
+      dependencies:
+        - watch-heartbeat-context
+        - watch-heartbeat-primitives
+      main_api_signatures:
+        - 'resolvableArtifact(cx, sessionId, batchId, rel) @L29'
+        - 'recordConsumeObservation(cx, entry, sessionId, batchId, batch, lane, nowTs) @L43'
+        - 'consumeCtxOf(cx, sessionId, batchId, batch, lane, entry) @L61'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/watch/heartbeat/evidence.js
+    - module_id: watch-heartbeat-judge
+      responsibility: ''
+      dependencies:
+        - schema
+        - state-lane-state
+        - watch-heartbeat-primitives
+        - watch-heartbeat-verdict
+      main_api_signatures:
+        - 'judgeLongrun({ batch, lane, nowTs, maxDurationMs = LONGRUN_DEFAULTS.maxDurationMs, noProgressWindowMs = LONGRUN_DEFAULTS.noProgressWindowMs, lastActivityAtMs = null, exempt = null, progressTsMs = null, staleBatchMs = LONGRUN_DEFAULTS.staleBatchMs, pendingWindowMs = LONGRUN_DEFAULTS.pendingWindowMs, reviewWindowMs = LONGRUN_DEFAULTS.reviewWindowMs, idleWindowMs = LONGRUN_DEFAULTS.idleWindowMs, pausedWindowMs = LONGRUN_DEFAULTS.pausedWindowMs, blindRunGraceMs = LONGRUN_DEFAULTS.blindRunGraceMs, consumeObs = null, resolveConsume = null, exemptClearedAtMs = null, }) @L96'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/watch/heartbeat/judge.js
+    - module_id: watch-heartbeat-longrun
+      responsibility: ''
+      dependencies:
+        - schema
+        - state-event-types
+        - state-lane-state
+        - watch-heartbeat-activity
+        - watch-heartbeat-context
+        - watch-heartbeat-evidence
+        - watch-heartbeat-judge
+        - watch-heartbeat-notice
+        - watch-heartbeat-primitives
+        - watch-heartbeat-scan
+        - watch-heartbeat-verdict
+      main_api_signatures:
+        - 'emitUnconsumed(cx, sessionId, batchId, batch, lane, nowTs) @L131'
+        - 'longrunScan(cx, nowTs, rows = null) @L158'
+        - 'longrunStatusOf(cx, sessionId, batchId, lane, nowTs) @L178'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/watch/heartbeat/longrun.js
+    - module_id: watch-heartbeat-notice
+      responsibility: ''
+      dependencies:
+        - state-event-types
+        - watch-heartbeat-reasons
+      main_api_signatures:
+        - 'emitNotice(cx, sessionId, batchId, batch, verdict) @L53'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/watch/heartbeat/notice.js
+    - module_id: watch-heartbeat-primitives
+      responsibility: ''
+      dependencies:
+        - state-event-types
+        - state-lane-state
+        - state-task-utils
+        - watch-heartbeat-reasons
+      main_api_signatures:
+        - 'stintRunningSinceOf(batch, lane) @L94'
+        - 'REASON_DANGLING_MEMBER @L106'
+        - 'REASON_NOT_SCANNED_PLANNING @L106'
+        - 'REASON_PAUSED_DWELL @L106'
+        - 'REASON_PENDING_UNDISPATCHED @L107'
+        - 'REASON_REVIEW_AWAITING_SETTLE @L107'
+        - 'REASON_IDLE_AWAITING_RESUME @L107'
+        - 'REASON_BLIND_RUN_NO_DEPS @L108'
+        - 'REASON_BLIND_RUN_UPSTREAM_MISSING @L108'
+        - 'REASON_BLIND_RUN_UPSTREAM_NEVER_READY @L108'
+        - 'STATE_WINDOW_KEY @L109'
+        - 'parseEvTs @L110'
+        - 'isScannedLaneState @L110'
+        - 'stateAnchorOf @L110'
+        - 'batchPausedAnchorOf @L110'
+        - 'laneConsumePathsOf @L110'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/watch/heartbeat/primitives.js
+    - module_id: watch-heartbeat-reasons
+      responsibility: ''
+      dependencies: []
+      main_api_signatures:
+        - 'REASON_DANGLING_MEMBER @L46'
+        - 'REASON_NOT_SCANNED_PLANNING @L46'
+        - 'REASON_PAUSED_DWELL @L46'
+        - 'REASON_PENDING_UNDISPATCHED @L47'
+        - 'REASON_REVIEW_AWAITING_SETTLE @L47'
+        - 'REASON_IDLE_AWAITING_RESUME @L47'
+        - 'REASON_BLIND_RUN_NO_DEPS @L48'
+        - 'REASON_BLIND_RUN_UPSTREAM_MISSING @L48'
+        - 'REASON_BLIND_RUN_UPSTREAM_NEVER_READY @L48'
+        - 'STATE_WINDOW_KEY @L49'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/watch/heartbeat/reasons.js
+    - module_id: watch-heartbeat-replay
+      responsibility: ''
+      dependencies:
+        - engine-replay
+      main_api_signatures:
+        - 'async replayTick(cx, rows = null) @L51'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/watch/heartbeat/replay.js
+    - module_id: watch-heartbeat-scan
+      responsibility: ''
+      dependencies:
+        - state-batch-feed
+      main_api_signatures:
+        - 'scanBatchesOnce(cx) @L35'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/watch/heartbeat/scan.js
+    - module_id: watch-heartbeat-stalled
+      responsibility: ''
+      dependencies:
+        - schema
+        - state-event-types
+        - state-lane-state
+        - watch-heartbeat-activity
+        - watch-heartbeat-context
+        - watch-heartbeat-evidence
+        - watch-heartbeat-longrun
+        - watch-heartbeat-primitives
+        - watch-heartbeat-replay
+        - watch-heartbeat-scan
+        - watch-heartbeat-verdict
+      main_api_signatures:
+        - 'probeTick(cx) @L38'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/watch/heartbeat/stalled.js
+    - module_id: watch-heartbeat-state-surface
+      responsibility: ''
+      dependencies:
+        - schema
+        - state-lane-state
+        - watch-heartbeat-activity
+        - watch-heartbeat-context
+        - watch-heartbeat-primitives
+        - watch-heartbeat-verdict
+      main_api_signatures:
+        - 'laneStatusOf(cx, laneKey, ctx = null) @L43'
+        - 'resetLane(cx, laneKey) @L122'
+        - 'disposeEngine(cx) @L127'
+        - 'replayInFlightOf(cx) @L135'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/watch/heartbeat/state-surface.js
+    - module_id: watch-heartbeat-verdict
+      responsibility: ''
+      dependencies:
+        - bridge-lane-handle
+        - schema
+        - state-event-types
+        - state-task-utils
+        - watch-heartbeat-primitives
+      main_api_signatures:
+        - 'bindingGapOf(batch, lane, nowTs = Date.now(), stintTs = null) @L34'
+        - 'buildSchedule(intervalsMinutes) @L53'
+        - 'LONGRUN_DEFAULTS @L65'
+        - 'LONGRUN_REASON @L77'
+        - 'LONGRUN_REASON_EXEMPT_ACTIVE @L79'
+        - 'LONGRUN_REASON_STALE_BATCH @L80'
+        - 'resolveLongrunConfig(config) @L84'
+        - 'lastCheckpointTsOf(batch, lane) @L102'
+        - 'hasLongrunCandidate(batch, lane, runningSinceMs) @L110'
+        - 'longrunCandidateOf(batch, lane, runningSinceMs) @L120'
+        - 'hasLongrunUnconsumed(batch, lane, runningSinceMs) @L132'
+        - 'lastEventTsOf(batch) @L140'
+        - 'isStaleBatch(batch, nowTs, staleBatchMs) @L149'
+        - 'exemptClearedAtOf(batch, lane) @L156'
+        - 'lastProgressTsOf(progressDir, { maxDepth = PROGRESS_DIR_MAX_DEPTH, maxEntries = PROGRESS_DIR_MAX_ENTRIES, onlyMarkdown = false } = {}) @L182'
+        - 'laneHasEmptyDeps(batch, lane) @L211'
+        - 'upstreamMissingEvidenceOf(consumeObs, runningSinceTs, nowResolvable) @L245'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/watch/heartbeat/verdict.js
+    - module_id: watch-lane-heartbeat
+      responsibility: ''
+      dependencies:
+        - watch-heartbeat-context
+        - watch-heartbeat-longrun
+        - watch-heartbeat-stalled
+        - watch-heartbeat-state-surface
+      main_api_signatures:
+        - 'createLaneHeartbeat({ store, mailbox, config, root, now, liveConfig, logger }) @L31'
+        - 'LONGRUN_DEFAULTS @L50'
+        - 'LONGRUN_REASON @L51'
+        - 'LONGRUN_REASON_EXEMPT_ACTIVE @L52'
+        - 'bindingGapOf @L53'
+        - 'buildSchedule @L54'
+        - 'exemptClearedAtOf @L55'
+        - 'hasLongrunCandidate @L56'
+        - 'hasLongrunUnconsumed @L57'
+        - 'isStaleBatch @L58'
+        - 'lastCheckpointTsOf @L59'
+        - 'lastEventTsOf @L60'
+        - 'lastProgressTsOf @L61'
+        - 'longrunCandidateOf @L62'
+        - 'resolveLongrunConfig @L63'
+        - 'stintRunningSinceOf @L65'
+        - 'judgeLongrun @L66'
+        - 'laneStateOf @L67'
+        - 'isScannedLaneState @L67'
+        - 'isDanglingLane @L67'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/watch/lane-heartbeat.js
+  shared_data_types: []
+behavioral_contracts:
+  api_specs: []
+  use_case_specs: []
+ui_layout:
+  screens: []
+reuse_and_boundary:
+  related_code_artifacts: []
+  api_dependency: []
+  extended_modules_summary: []
+  impacted_files:
+    modified:
+      - packages/dsh-punky-swarm/lib/watch/heartbeat/activity.js
+      - packages/dsh-punky-swarm/lib/watch/heartbeat/context.js
+      - packages/dsh-punky-swarm/lib/watch/heartbeat/evidence.js
+      - packages/dsh-punky-swarm/lib/watch/heartbeat/judge.js
+      - packages/dsh-punky-swarm/lib/watch/heartbeat/longrun.js
+      - packages/dsh-punky-swarm/lib/watch/heartbeat/notice.js
+      - packages/dsh-punky-swarm/lib/watch/heartbeat/primitives.js
+      - packages/dsh-punky-swarm/lib/watch/heartbeat/reasons.js
+      - packages/dsh-punky-swarm/lib/watch/heartbeat/replay.js
+      - packages/dsh-punky-swarm/lib/watch/heartbeat/scan.js
+      - packages/dsh-punky-swarm/lib/watch/heartbeat/stalled.js
+      - packages/dsh-punky-swarm/lib/watch/heartbeat/state-surface.js
+      - packages/dsh-punky-swarm/lib/watch/heartbeat/verdict.js
+      - packages/dsh-punky-swarm/lib/watch/lane-heartbeat.js
+    created: []
+traceability_and_validation:
+  pm_to_spec_trace: []
+  nl_to_intent_trace: []
+  spec_to_code_trace: []
+  spec_to_test_trace: []

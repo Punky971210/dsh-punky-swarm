@@ -429,10 +429,14 @@ export function matchToolBan(entries, exec) {
             continue;
         ruleRefs.push(entry.id);
         const code = typeof entry.code === 'string' && entry.code.length > 0 ? entry.code : (entry.id || UNKNOWN_VIOLATION_CODE);
+        // 写通道提示**只挂在写通道族**（`L3-W*`）上：修前无条件拼给全部条目 ⇒ `wait_agent` 被 L5 拒时
+        //   也会收到「文件写请改用 edit / write」，是**与本条无关的做法**（2026-12-08 核实：收据
+        //   `governance/refusals/*.json` 的 L5-W01 记录尾部落着该句）。按族门控后 L3 面逐字不变。
+        const isWriteChannelRule = typeof entry.id === 'string' && entry.id.startsWith('L3-W');
         violations.push({
             code,
             category: entry.category ?? 'hard',
-            message: entry.message + '（判定依据：' + verdict.reason + '）' + WRITE_CHANNEL_HINT,
+            message: entry.message + '（判定依据：' + verdict.reason + '）' + (isWriteChannelRule ? WRITE_CHANNEL_HINT : ''),
             path: '/command',
         });
     }

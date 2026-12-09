@@ -23,11 +23,11 @@ import { handoffGateStateOf } from '../wave-plan.js';
 //   否则「同一 lane 的 state」会在工具面与探针面分裂（U-5 边界；依赖方向单向：core → watch，无环）。
 import { laneStateOf, isDanglingLane } from '../state/lane-state.js';
 import * as EVT from '../state/event-types.js';
-import { renderRoleGuide, resolveRoleRef, ROLE_UNRESOLVED_CODE, renderPreflightBlock, composeWorkerPrompt, taskpackInputOf } from '../engine/dispatch.js';
+import { resolveRoleRef, composeWorkerPrompt, taskpackInputOf } from '../engine/dispatch.js';
 //   `renderArchContext` 与 lane 级方言 `dialectOfLane` **本层不再使用**：两者随「任务包入参单点组装」
 //   移入 `taskpackInputOf`（`lib/engine/dispatch-taskpack.js`，经 barrel 再导出）。工具层禁再各自算一遍，
 //   否则同一 lane 在两档的任务包会分叉（本文件历史上已因漏传 `subtasks` 翻车一次）。
-//   `role_guide` 与引擎自派路径必须过**同一份** `capabilities.injectBudget`（同一取值单点
+//   `taskpack_for` 与引擎自派路径必须过**同一份** `capabilities.injectBudget`（同一取值单点
 import { readCapability } from '../assembly/schema.js';
 import { TERMINAL_MEMBER_STATES } from '../schema.js';
 // 【N-2】活动度只读原语：与 `lane_checkpoint_status` / 长跑判定**同一实现**（禁复制第二份遍历）。
@@ -322,6 +322,10 @@ export function buildTaskpackTools(cx) {
         //   与已解析 role；lane 黑板→任务包的映射与方言判决都在 `taskpackInputOf` 内完成 ⇒ 两档逐字同源。
         const text = composeWorkerPrompt(taskpackInputOf({
           batchId, lane, laneTask, batch: b, sessionId, roleData,
+          // 出边清单：与自派档 `dispatch-core.js` **同一单点、同一入参口径**
+          //   （`store.downstreamLanesOf(batch, lane)` = `state/gates/helpers.js#downstreamLanesOf`，
+          //   结算门 `checkSettleHandoffGate` 用的同一实例）⇒ 两档任务包【交接】段逐字相同（V-13）。
+          outEdges: store.downstreamLanesOf(b, lane),
           firstLine: undefined,
           leaderPrompt: typeof args?.leaderPrompt === 'string' ? args.leaderPrompt : '',
           artifactsRoot: store.artifactsDirOf(sessionId, batchId),
@@ -355,50 +359,4 @@ export function buildTaskpackTools(cx) {
   ];
 }
 
-export function buildRoleGuideTools(cx) { // eslint-disable-line no-unused-vars -- 本批起 `cx.deps` 用于 injectBudget 阈值同源（见 execute）；其余字段仍由 register 侧统一注入
-  const { deps } = cx ?? {};
-  return [
-    toolSpec({
-      name: "role_guide",
-      description: "取某个 role 的已渲染三段（职责 / 授权 / 交付要求），供 Leader 自写任务包时取件拼装，不得手抄；与引擎自派同一 role 三段逐字一致。role 缺失/非字符串/空串/纯空白或零命中一律报错，不静默返回空串。传 preflight ⇒ 返回值多出 preflight 字段（开工前必做四段）；不传则返回键集不变。只读、零副作用。",
-      parameters: {
-        "role": {"type":"string","required":true,"description":"role id（如 coordinator / coder）；不得传对象"},
-        "team": {"type":"string","description":"限定团队目录；缺省按既有团队序（software-team 优先，余按字典序）"},
-        "preflight": {"type":"object","additionalProperties":false,"description":"开工前必做四段声明（可选）：传 ⇒ 返回值多 preflight 字段；四段 kb / skills / mcp / checklist","properties":{
-          "kb":{"type":"array","items":{"type":"string"},"description":"知识库关键词（2-3 个，可直接粘进 weknora_search）"},
-          "skills":{"type":"array","items":{"type":"string"},"description":"技能确切名（不是「相关技能」）"},
-          "mcp":{"type":"array","description":"MCP 工具 + 用途","items":{"type":"object","additionalProperties":false,"properties":{"tool":{"type":"string","required":true},"why":{"type":"string","description":"拿它干什么（缺 ⇒ 渲染「（用途未声明）」）"}}}},
-          "checklist":{"type":"array","items":{"type":"string"},"description":"本任务相关检查表条目（内联）"}
-        }}
-      },
-      output: {
-        //   `additionalProperties` 在 object 节点**必须显式给布尔**。
-        schema: {"type":"object","additionalProperties":false,"properties":{
-          "role":{"type":"string","required":true},
-          "team":{"oneOf":[{"type":"string"},{"type":"null"}],"required":true},
-          "source":{"type":"string","required":true},
-          "guide":{"type":"string","required":true},
-          "preflight":{"type":"string"},
-        }},
-        render: (_args, value) => TEXT_OUTPUT('role_guide ' + value.role + ' <- ' + value.source),
-      },
-      async execute(args) {
-        const role = args?.role;
-        if (typeof role !== 'string' || role.trim() === '') {
-          throw new Error(ROLE_UNRESOLVED_CODE + ': role_guide 的 `role` 参数缺失/非字符串/空串/纯空白'
-            + '（实得 ' + JSON.stringify(role) + '）⇒ 拒绝渲染（零静默：不得返回空 guide）');
-        }
-        const team = (typeof args?.team === 'string' && args.team.trim() !== '') ? args.team : undefined;
-        const roleData = resolveRoleRef(role, { team });
-        const guide = renderRoleGuide(roleData);
-        const out = { role, team: args?.team ?? null, source: String(roleData?.source ?? ''), guide };
-        if (args?.preflight !== undefined && args?.preflight !== null) {
-          out.preflight = renderPreflightBlock(args.preflight, {
-            injectBudget: readCapability(readLiveConfig(deps), 'injectBudget'),
-          });
-        }
-        return out;
-      },
-    }),
-  ];
-}
+

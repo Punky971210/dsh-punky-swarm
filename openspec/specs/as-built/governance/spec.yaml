@@ -1,0 +1,164 @@
+# SpecLang as-built 骨架 —— 自动生成，请勿手改
+# 生成器：openspec/tools/gen-speclang-skeleton.mjs
+# 重生成：node openspec/tools/gen-speclang-skeleton.mjs
+# 幂等校验：node openspec/tools/gen-speclang-skeleton.mjs --check
+# 手写位：behavioral_contracts（api_specs / use_case_specs）与 ui_layout —— 骨架期只留空标题
+# 覆盖：governance · 10 模块 / 44 条签名
+version: 0.5
+feature_context:
+  feature_id: FEATURE-AS-BUILT-GOVERNANCE
+  source_event_ids: []
+  feature_goal: ''
+  success_signals: []
+  out_of_scope: []
+modularity_design:
+  modules:
+    - module_id: governance-config
+      responsibility: ''
+      dependencies:
+        - governance-decisions
+      main_api_signatures:
+        - 'GOVERNANCE_DEFAULTS @L52'
+        - 'validateRuleTable(rules) @L68'
+        - 'TOOL_BAN_BEHAVIORS @L90'
+        - 'validateToolBanEntries(entries) @L91'
+        - 'validateToolBanTable(entries) @L116'
+        - 'validatePresetRules(rules) @L138'
+        - 'resolveThrottleConfig(raw, warn) @L270'
+        - 'resolveWritePathGuardConfig(raw, warn) @L295'
+        - 'resolveGovernanceConfig(config, opts) @L344'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/governance/config.js
+    - module_id: governance-decisions
+      responsibility: ''
+      dependencies: []
+      main_api_signatures:
+        - 'GOVERNANCE_PRIMITIVES @L17'
+        - 'isGovernancePrimitive(v) @L28'
+        - 'primitiveToPreDecision(d) @L31'
+        - 'primitiveLabel(p) @L41'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/governance/decisions.js
+    - module_id: governance-escalation
+      responsibility: ''
+      dependencies:
+        - state-event-types
+      main_api_signatures:
+        - 'DEFAULT_ESCALATION_PRIMITIVES @L21'
+        - 'DEFAULT_ESCALATION_WINDOW_MS @L33'
+        - 'countGovernanceRefusals(events, { windowMs = DEFAULT_ESCALATION_WINDOW_MS, primitives = DEFAULT_ESCALATION_PRIMITIVES, now } = {}) @L34'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/governance/escalation.js
+    - module_id: governance-guard-receipt
+      responsibility: ''
+      dependencies:
+        - governance-receipt-model
+        - governance-receipt-store
+      main_api_signatures:
+        - 'GUARD_SOURCE @L43'
+        - 'sourceOfGuardReason(reason) @L62'
+        - 'recordGuardRefusal(root, execution, { reason, source, log } = {}) @L80'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/governance/guard-receipt.js
+    - module_id: governance-hash-utils
+      responsibility: ''
+      dependencies: []
+      main_api_signatures:
+        - 'canonicalize(value) @L21'
+        - 'sha256Hex(str) @L45'
+        - 'hashContent(receipt, prevHash) @L49'
+        - 'makeAnchor(receipt, prevHash) @L56'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/governance/hash-utils.js
+    - module_id: governance-host-tools
+      responsibility: ''
+      dependencies: []
+      main_api_signatures:
+        - 'HOST_PROVIDED_TOOLS @L2'
+        - 'HOST_INTERSECT_EXEMPT @L12'
+        - 'CONDITIONAL_REGISTRATION @L14'
+        - 'HOST_TOOL_LEDGER @L16'
+        - 'HOST_CONTINUATION_SUBSET @L27'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/governance/host-tools.js
+    - module_id: governance-policy
+      responsibility: ''
+      dependencies: []
+      main_api_signatures:
+        - 'POLICY_NOT_MONOTONIC @L20'
+        - 'normalizePolicy(policy) @L25'
+        - 'isAtLeastAsTight(prev, next) @L68'
+        - 'tightenPolicy(prev, next) @L80'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/governance/policy.js
+    - module_id: governance-preset-loader
+      responsibility: ''
+      dependencies:
+        - governance-config
+      main_api_signatures:
+        - 'PRESET_IDS @L21'
+        - 'PRESETS_DIR @L22'
+        - 'loadPresetFile(id, baseDir = PRESETS_DIR) @L23'
+        - 'loadPresetTable(baseDir = PRESETS_DIR) @L65'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/governance/preset-loader.js
+    - module_id: governance-receipt-model
+      responsibility: ''
+      dependencies: []
+      main_api_signatures:
+        - 'createRefusalReceipt(input) @L18'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/governance/receipt-model.js
+    - module_id: governance-receipt-store
+      responsibility: ''
+      dependencies:
+        - governance-hash-utils
+        - state-constants
+      main_api_signatures:
+        - 'refusalDirOf(root, sessionId) @L23'
+        - 'eventStreamFileOf(root, sessionId) @L38'
+        - 'appendRefusalEvent(root, sessionId, receipt) @L44'
+        - 'writeRefusal(root, receipt) @L144'
+        - 'readRefusals(root, sessionId, { limit } = {}) @L187'
+        - 'verifyRefusals(root, sessionId) @L195'
+        - 'patchRefusalAsk(root, sessionId, receiptId, outcome) @L238'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/governance/receipt-store.js
+  shared_data_types: []
+behavioral_contracts:
+  api_specs: []
+  use_case_specs: []
+ui_layout:
+  screens: []
+reuse_and_boundary:
+  related_code_artifacts: []
+  api_dependency: []
+  extended_modules_summary: []
+  impacted_files:
+    modified:
+      - packages/dsh-punky-swarm/lib/governance/config.js
+      - packages/dsh-punky-swarm/lib/governance/decisions.js
+      - packages/dsh-punky-swarm/lib/governance/escalation.js
+      - packages/dsh-punky-swarm/lib/governance/guard-receipt.js
+      - packages/dsh-punky-swarm/lib/governance/hash-utils.js
+      - packages/dsh-punky-swarm/lib/governance/host-tools.js
+      - packages/dsh-punky-swarm/lib/governance/policy.js
+      - packages/dsh-punky-swarm/lib/governance/preset-loader.js
+      - packages/dsh-punky-swarm/lib/governance/receipt-model.js
+      - packages/dsh-punky-swarm/lib/governance/receipt-store.js
+    created: []
+traceability_and_validation:
+  pm_to_spec_trace: []
+  nl_to_intent_trace: []
+  spec_to_code_trace: []
+  spec_to_test_trace: []

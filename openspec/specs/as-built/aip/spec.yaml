@@ -1,0 +1,61 @@
+# SpecLang as-built 骨架 —— 自动生成，请勿手改
+# 生成器：openspec/tools/gen-speclang-skeleton.mjs
+# 重生成：node openspec/tools/gen-speclang-skeleton.mjs
+# 幂等校验：node openspec/tools/gen-speclang-skeleton.mjs --check
+# 手写位：behavioral_contracts（api_specs / use_case_specs）与 ui_layout —— 骨架期只留空标题
+# 覆盖：aip · 2 模块 / 11 条签名
+version: 0.5
+feature_context:
+  feature_id: FEATURE-AS-BUILT-AIP
+  source_event_ids: []
+  feature_goal: ''
+  success_signals: []
+  out_of_scope: []
+modularity_design:
+  modules:
+    - module_id: aip-agent-descriptor
+      responsibility: ''
+      dependencies:
+        - aip-tool-descriptor
+      main_api_signatures:
+        - 'ACS_PROTOCOL_VERSION @L25'
+        - 'ACS_OPTIONAL_FIELDS @L28'
+        - 'ACS_SKILL_OPTIONAL_FIELDS @L33'
+        - 'buildSkillDescriptor(skillName, meta = {}, engineInfo = {}) @L35'
+        - 'buildAgentDescriptor(assembly, layer, role, engineInfo = {}) @L54'
+        - 'buildAgentDescriptors(assembly, engineInfo = {}) @L85'
+        - 'buildAgentCatalog(assembly, engineInfo = {}) @L97'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/aip/agent-descriptor.js
+    - module_id: aip-tool-descriptor
+      responsibility: ''
+      dependencies: []
+      main_api_signatures:
+        - 'engineVersion() @L25'
+        - 'toToolId(name) @L33'
+        - 'buildToolDescriptor(tool, ctx = {}) @L62'
+        - 'buildToolCatalog(tools, ctx = {}) @L75'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/aip/tool-descriptor.js
+  shared_data_types: []
+behavioral_contracts:
+  api_specs: []
+  use_case_specs: []
+ui_layout:
+  screens: []
+reuse_and_boundary:
+  related_code_artifacts: []
+  api_dependency: []
+  extended_modules_summary: []
+  impacted_files:
+    modified:
+      - packages/dsh-punky-swarm/lib/aip/agent-descriptor.js
+      - packages/dsh-punky-swarm/lib/aip/tool-descriptor.js
+    created: []
+traceability_and_validation:
+  pm_to_spec_trace: []
+  nl_to_intent_trace: []
+  spec_to_code_trace: []
+  spec_to_test_trace: []

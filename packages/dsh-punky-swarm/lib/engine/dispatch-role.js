@@ -235,3 +235,45 @@ export function personaOfRole(roleData) {
 }
 
 export function listOf(v) { return Array.isArray(v) ? v : []; }
+
+/**
+ * 角色三段**渲染实现**（本层零内部依赖 ⇒ 可被派发面与层级指引面共同复用，不产生 ESM 环）。
+ *
+ * 【批 `layer-guidance-impl-20261208` · b2-corpus】原实现体在 `dispatch-taskpack.js#renderRoleGuide`；
+ *   层级指引单点（`lib/engine/guidance.js#collectGuidance`）需要「层级段在前、角色段在后」并复用**同一份**
+ *   渲染器（禁第二份实现）⇒ 若从 guidance 反向 import taskpack，会形成 ESM 环并被仓内门禁
+ *   `A1-P2-01 / AC-8`（全仓 SCC 数 = 0）判红。故实现体下沉到本层，`renderRoleGuide` 保留为一行委托
+ *   （AC-1c 要求 `export function renderRoleGuide` 仍在 `dispatch-taskpack.js`，形态与签名逐字不变）。
+ *
+ * @param {object|null} roleData 已解析的 role 对象（`{ persona_text, mission, responsibilities, … }`）
+ * @returns {string} 三段文本（**不含**前导/尾随空行，边界归调用方）
+ */
+export function renderRoleText(roleData) {
+  const L = [];
+  L.push(ROLE_SECTION_TITLES.responsibilities);
+  const personaText = typeof roleData?.persona_text === 'string' ? roleData.persona_text.trim() : '';
+  if (personaText) L.push('- **角色定位**：' + personaText);
+  const mission = typeof roleData?.mission === 'string' ? roleData.mission.trim() : '';
+  if (mission) L.push('- **使命**：' + mission);
+  for (const r of listOf(roleData?.responsibilities)) L.push('- ' + r);
+  L.push('');
+  L.push(ROLE_SECTION_TITLES.authorities);
+  const authorities = listOf(roleData?.authorities);
+  if (authorities.length) for (const a of authorities) L.push('- ' + a);
+  else L.push('- （role 未声明）');
+  L.push('');
+  L.push(ROLE_SECTION_TITLES.deliverables);
+  const deliverables = listOf(roleData?.deliverables);
+  for (const d of deliverables) {
+    const form = (typeof d === 'string') ? d.trim() : String(d?.form ?? '').trim();
+    const must = (d && typeof d === 'object' && Array.isArray(d.must_contain)) ? d.must_contain : [];
+    L.push('- 交付件：' + (form || '（形态未声明）'));
+    if (must.length) L.push('  - 必含结构：' + must.map((x) => '`' + x + '`').join(' / '));
+  }
+  const skills = listOf(roleData?.skills);
+  if (skills.length) L.push('- 规格：见技能 ' + skills.map((s) => '`' + s + '`').join(' / '));
+  const hints = listOf(roleData?.acceptance_hints);
+  if (!deliverables.length && !skills.length && !hints.length) L.push('- （role 未声明）');
+  for (const h of hints) L.push('- 达标提示：' + h);
+  return L.join('\n');
+}

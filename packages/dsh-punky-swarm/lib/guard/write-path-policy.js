@@ -257,11 +257,6 @@ const EXPLICIT_ROWS = Object.freeze([
     evidence: 'S3a 活体注册面（e2 探针 E2-A5 读数）；lib/tools/query-tools.js',
   },
   {
-    tool: 'role_guide', face: 'none', pathParams: [], verdict: 'engine',
-    reason: '只读：角色三段渲染取件，无写路径参数 ⇒ 不占路径域（分类登记，非放行面）',
-    evidence: 'S3a 活体注册面（e2 探针 E2-A5 读数）；lib/tools/query-tools.js',
-  },
-  {
     tool: 'taskpack_for', face: 'none', pathParams: [], verdict: 'engine',
     reason: '只读：lane 任务包取件，无写路径参数 ⇒ 不占路径域（分类登记，非放行面）',
     evidence: 'S3a 活体注册面（e2 探针 E2-A5 读数）；lib/tools/query-tools.js',

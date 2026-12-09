@@ -20,7 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as schema from '../../schema.js';
 import { findTask } from '../task-utils.js';
-import { SESSION_RE } from '../constants.js';
+import { SESSION_RE, laneLockFileName } from '../constants.js';
 import { resolveArtifactIn } from '../batch-paths.js';
 import * as EVT from '../event-types.js';
 
@@ -103,7 +103,11 @@ export function buildLifecycle(cx) {
           if (recoveredLanes.length > 0) {
             for (const lane of recoveredLanes) {
               try {
-                fs.rmSync(path.join(sessionsDir, sessionId, '.locks', batchId + '.' + lane + '.lock'), { force: true });
+                // 【D-1·P7】此处曾是锁名格式的**第二份副本**（`batchId + '.' + lane + '.lock'`），
+                //   与 `tier-gate.js#lockPath` 各算一遍：lane 含 `/` 时两边拼出的名字对不上 ⇒ 崩溃恢复
+                //   清不到锁（残留锁把后续 `lane_claim` 挡在 `conflict`）。现与 lockPath 共用
+                //   `constants.js#laneLockFileName`（扁平 lane 逐字不变，零迁移）。
+                fs.rmSync(path.join(sessionsDir, sessionId, '.locks', laneLockFileName(batchId, lane)), { force: true });
               } catch (e) {
                 // 锁清退失败同样不得静默（原 `catch {}` 会把失败彻底吞掉）：
                 //   只记账不抛——本批成员态仍按恢复处理，残留锁的收口属 B-03 的显式修复入口。

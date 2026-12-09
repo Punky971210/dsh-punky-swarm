@@ -30,7 +30,7 @@ import { warnAbortDangling, danglingLanesOf } from '../state/dangling.js';
 import { previewBatchControl } from '../engine/tree-control.js';
 
 import { buildWavePlanTools } from './wave-plan-tools.js';
-import { buildBatchStatusTools, buildGateTools, buildRoleGuideTools, buildTaskpackTools } from './query-tools.js';
+import { buildBatchStatusTools, buildGateTools, buildTaskpackTools } from './query-tools.js';
 import { buildArtifactTools, buildAssetClaimTools } from './asset-tools.js';
 import { buildAssignTools } from './assign-tools.js';
 import { buildLaneTools, buildDispatchTools, buildMemberStatusTools } from './member-tools.js';
@@ -142,7 +142,6 @@ export function createCoreTools(ctx, deps) {
     ...buildAssignTools(cx),
     ...buildAssetClaimTools(cx),
     ...buildGateTools(cx),
-    ...buildRoleGuideTools(cx),
     ...buildTaskpackTools(cx),
     ...buildLaneTools(cx),
     ...buildHandoffTools(cx),

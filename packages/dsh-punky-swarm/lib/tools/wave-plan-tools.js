@@ -80,9 +80,9 @@ export function buildWavePlanTools(cx) {
         if (govD?.difficulty === 'D' && channelDecl.channel === 'dispatch') {
           throw new Error('GATE_DIFFICULTY_CHANNEL_UNRESOLVED: 本会话声明 difficulty=D（team 通道档），'
             + '而本批 channel=' + (channelDecl.declared ? "'dispatch'" : '未声明（归一为 dispatch）') + ' —— **D 与通道面不一致，拒建批**。'
-            + '两条正范式：① 确需 durable 席位 ⇒ 保持 { difficulty:"D", durableSeats:true } 并以 channel:"team"|"mixed" 建批'
-            + '（每条 lane 须写非空 roster，见 lib/wave-plan.js#normalizeChannelDecl）；'
-            + '② 确属引擎自派 worker ⇒ 显式降级：重评 assign_check({ difficulty:"C", rationale:"<写明降级原因>", scope:"full" })'
+            + '【怎么做】二选一：① 确需 durable 席位 ⇒ 保持 { difficulty:"D", durableSeats:true } 并以 channel:"team"|"mixed" 建批'
+            + '（每条 lane 须写非空 roster）；'
+            + '② 确属引擎自派 ⇒ 显式降级：重评 assign_check({ difficulty:"C", rationale:"<降级原因>", scope:"full" })'
             + ' 后以 channel:"dispatch" 建批（禁静默降级，同源 discipline.md §0b 十四⑤）。');
         }
         // 【Wave 2a · B-2 第四轴】同一席位**跨层兼任**——判据体是纯函数 `collectSeatLayerCollisions`（只产记录），

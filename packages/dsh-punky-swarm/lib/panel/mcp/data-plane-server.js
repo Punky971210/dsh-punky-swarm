@@ -57,7 +57,6 @@ export const MCP_TOOL_TITLES = Object.freeze({
   handoff_view: 'Handoff View',
   task_pool: 'Task Pool',
   taskpack_for: 'Task Pack',
-  role_guide: 'Role Guide',
   handoff_submit: 'Handoff Submit',
   handoff_accept: 'Handoff Accept',
 });
@@ -77,7 +76,6 @@ export const MCP_TOOL_ANNOTATIONS = Object.freeze({
   handoff_view: READ_ONLY_HINTS,
   task_pool: READ_ONLY_HINTS,
   taskpack_for: READ_ONLY_HINTS,
-  role_guide: READ_ONLY_HINTS,
   // 写面：只追加、不删改已有入边（destructiveHint:false）；但 `overwrite:true` 可替换既有入边 ⇒ 非幂等
   handoff_submit: Object.freeze({ readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }),
   // 写面：二次提交幂等（响应体带 `idempotent` 标记）；不破坏已有数据

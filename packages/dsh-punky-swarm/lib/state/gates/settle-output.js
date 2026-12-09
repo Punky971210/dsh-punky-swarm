@@ -73,7 +73,8 @@ export function buildSettleOutput(cx) {
     if (noteText.length === 0) {
       problems.push('note 去空白后为空（实测 note=' + JSON.stringify(note ?? null) + '）：'
         + '`member_settle` 的 `note` 必须交代「本 lane 交了什么、结论是什么」'
-        + '（空东西不得宣布完成；note 是本次结论的最小证据）');
+        + '（空东西不得宣布完成；note 是本次结论的最小证据）'
+        + '【怎么做】note 写一句话实质：改了什么 / 验了什么 / 结论（只留元数据，不搬产物正文）。');
     }
     // ② 在场轴（只经 presenceOfArtifact，禁第二套在场判据）
     const present = [];
@@ -85,7 +86,8 @@ export function buildSettleOutput(cx) {
     }
     if (declared.length > 0 && present.length === 0) {
       problems.push('声明产物无一在场（`produce ∪ outputs` 共 ' + declared.length + ' 件，逐件判在场后为 0 件）：'
-        + '[' + absent.join(', ') + ']——「声明了但一件都没交」不得 merged');
+        + '[' + absent.join(', ') + ']——「声明了但一件都没交」不得 merged'
+        + '【怎么做】至少交一件声明的产物到批次产物根对应路径（相对路径按 `<产物根>/<声明路径>` 解析；`/` 结尾按目录判且须非空）。');
     }
     const skipped = declared.length === 0 ? 'no-declarations' : null;
     if (problems.length > 0) {

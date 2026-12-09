@@ -3,6 +3,22 @@
 
 按版本倒序记录变更。变更日志允许描述技术细节（模块、字段、事件、拒码、脚本）；内部批次编号、裁决过程与验证读数不入本文件。
 
+## 0.6.5（2026-12-10）
+
+### 层级指引主动注入；两个工具退役；出边口径收单点
+
+- **新增 `lib/engine/guidance.js`（层级指引单点）**：按 lane 的 `layer` 读三层语料（`presets/punky-preset/references/layers/*.md` 基线 + `skills/<team>/references/layers/*.md` 追加，**只追加不覆盖**），合并语义固定为「层级段在前、角色段在后」。语料 frontmatter 必填 `id`/`layer`/`version`，正文三裸标题 `## 边界与职责` / `## 红线` / `## 交付与验收口径`；缺语料 `{empty:true}` + 告警，**不拒派**。
+- **两通道 + 真失败降级**：通道闭集 `{system, prompt}`。`system` 走 provider persona，**只由真调用失败（catch）触发降级**为 `prompt` 兜底（任务包块 `## 层级指引（引擎注入）`，永不失败），降级落 `guidance.degraded` 事件并带真实异常首行与 `policy`；成功派发后每 lane 一条 `guidance.channel.selected`。**不读能力位快照**——`host.*` 读数恒 `unknown`，把判据建在上面等于假判据。`preset` 态**未实现、不入选、不静默回退**。
+- **策略位 `config.dispatch.layerGuidancePolicy`**：缺省 `degrade`（只降级不拒派）；`reject` 只保留位置，首版不生效、无 rejected 发射位。
+- **退役 `role_guide` 工具与 `suite_selfcheck`**：常驻工具名单由 7 件降为 6 件（`batch_status` / `handoff_view` / `task_pool` / `taskpack_for` / `handoff_submit` / `handoff_accept`）。**调用这两个工具的手册与脚本会失败**，改用任务包内联的角色段与层级段。角色三段渲染下沉到 `lib/engine/dispatch-role.js#renderRoleText`，`renderRoleGuide` 保留同名同签名的一行委托（消除 taskpack↔guidance 的 ESM 环）。
+- **出边口径收成单点**：本 lane 的「实际出边」由 `lib/state/gates/helpers.js#downstreamLanesOf` 单一实现（经 `store` 透出），任务包【交接】段**打印实算清单**，与结算门同实例同入参；两个派发入口（`lane_dispatch` 自派 / `taskpack_for` 取件）任务包在【交接】段逐字同源。
+- **lane id 放宽为两段式**：`lib/state/constants.js` 的 `assertLaneId`/`laneSlug` 支持 `layer/name` 形态（供 `plan/carry` 之类名字），并把 lane 锁文件名与分支名的生成收敛到同一判据。
+- **拒码文案补「怎么做」**：新增 `GATE_*` 拒态的处置指引内联在错误消息里（改哪个文件、跑哪条命令、不可原地重派时如何收口），超长文案按 120 字符截断并保留首行成因。
+- **治理信息三面分离**：`presets/punky-preset/references/discipline.md` 保留常驻纪律与指针；新增 `references/runbook.md` 承载运行期处置与拒码索引；`references/layers/{plan,exec,audit}.md` 承载层级指引语料。三者互不复述。
+- **常驻纪律 N4 交接口径改准**：由「向全部出边交接」改为「向**本 lane 的实际出边**交接，**以任务包【交接】段打印的清单为准**」——清单外的 lane（含 audit）不是出边，同参数重试必同拒。
+- **仓库层面**：`openspec/**`（SpecLang as-built 骨架 + 台账）与 `.punky/arch.yml`（架构白名单政策真源）作为两处**登记的入库例外**进入版本控制；两者均不进 `package.json#files`，不进 tarball。
+
+
 ## 0.6.4（2026-12-07）
 
 ### 仓库收窄为发布面；CI 由回归门改为发布形态门

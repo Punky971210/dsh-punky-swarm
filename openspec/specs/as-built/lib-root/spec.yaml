@@ -1,0 +1,332 @@
+# SpecLang as-built 骨架 —— 自动生成，请勿手改
+# 生成器：openspec/tools/gen-speclang-skeleton.mjs
+# 重生成：node openspec/tools/gen-speclang-skeleton.mjs
+# 幂等校验：node openspec/tools/gen-speclang-skeleton.mjs --check
+# 手写位：behavioral_contracts（api_specs / use_case_specs）与 ui_layout —— 骨架期只留空标题
+# 覆盖：lib-root · 17 模块 / 114 条签名
+version: 0.5
+feature_context:
+  feature_id: FEATURE-AS-BUILT-LIB-ROOT
+  source_event_ids: []
+  feature_goal: ''
+  success_signals: []
+  out_of_scope: []
+modularity_design:
+  modules:
+    - module_id: artifact-types
+      responsibility: ''
+      dependencies: []
+      main_api_signatures:
+        - 'ARTIFACT_TYPES @L23'
+        - 'artifactTypesView(types = ARTIFACT_TYPES) @L45'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/artifact-types.js
+    - module_id: assembly
+      responsibility: ''
+      dependencies: []
+      main_api_signatures:
+        - 'DEFAULT_ASSEMBLY @L21'
+        - 'resolveAssembly(team, configAssembly = null, _opts = {}) @L31'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/assembly.js
+    - module_id: assets
+      responsibility: ''
+      dependencies: []
+      main_api_signatures:
+        - 'MANIFEST_REL @L26'
+        - 'packageRoot() @L44'
+        - 'syncDir(sourceDir, targetDir) @L71'
+        - 'resolveTarget(home, target) @L134'
+        - 'syncAssets(opts = {}) @L193'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/assets.js
+    - module_id: capabilities
+      responsibility: ''
+      dependencies:
+        - assembly-schema
+      main_api_signatures:
+        - 'HOST_FACE_KEYS @L21'
+        - 'ENGINE_INJECTIONS @L45'
+        - 'KERNEL_KEYS @L54'
+        - 'CAPABILITY_KEYS @L57'
+        - 'capabilityReport(rt = {}) @L167'
+        - 'assertRequired(report) @L239'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/capabilities.js
+    - module_id: client
+      responsibility: ''
+      dependencies: []
+      main_api_signatures: []
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/client.js
+    - module_id: core-ports
+      responsibility: ''
+      dependencies: []
+      main_api_signatures:
+        - 'registerCorePort(name, impl) @L99'
+        - 'corePort(name) @L123'
+        - 'hasCorePort(name) @L130'
+        - 'listCorePorts() @L149'
+        - 'unregisterCorePort(name) @L155'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/core-ports.js
+    - module_id: dispatch-mode
+      responsibility: ''
+      dependencies: []
+      main_api_signatures:
+        - 'REPORT_CHANNEL @L22'
+        - 'evaluateTierCDispatch({ tier, toolName, argsText, handleCheck }) @L24'
+        - 'MODE_INACTIVE_CODE @L40'
+        - 'presetOfSession(exec) @L42'
+        - 'isChildSession(exec) @L47'
+        - 'normalizeModeGate(raw, warn) @L52'
+        - 'modeActiveFor(config, exec, warn) @L71'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/dispatch-mode.js
+    - module_id: host-face-reading
+      responsibility: ''
+      dependencies: []
+      main_api_signatures:
+        - 'refreshFaceReading(report, faceKey, available) @L51'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/host-face-reading.js
+    - module_id: index
+      responsibility: ''
+      dependencies:
+        - aip-agent-descriptor
+        - aip-tool-descriptor
+        - assembly
+        - assembly-schema
+        - assets
+        - auditlog-sink
+        - bridge-dispatch-register
+        - bridge-identity-index
+        - bridge-trajectory
+        - capabilities
+        - comms-mailbox
+        - core-ports
+        - engine-auto-settle
+        - engine-dispatch
+        - engine-replay
+        - engine-suite
+        - governance-config
+        - governance-preset-loader
+        - governance-receipt-store
+        - host-face-reading
+        - hot-config-watch
+        - provider-dsh-agent
+        - provider-dsh-host-sdk
+        - provider-dsh-tools-http
+        - schema
+        - state-batch-feed
+        - state-dangling
+        - state-dispatch-events
+        - state-gates
+        - state-machine-rules
+        - state-resume
+        - state-store
+        - state-store-governance
+        - state-wake-queue
+        - tools-core
+        - tools-register
+        - tools-swarm-comms
+        - tools-task-tools
+        - verify-mount
+        - watch-lane-heartbeat
+      main_api_signatures:
+        - 'name @L118'
+        - 'inject @L139'
+        - 'apply(ctx, config = {}) @L1400'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/index.js
+    - module_id: label-format
+      responsibility: ''
+      dependencies: []
+      main_api_signatures:
+        - 'labelOf(batchId, lane) @L29'
+        - 'labelPartsOf(label) @L35'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/label-format.js
+    - module_id: lock
+      responsibility: ''
+      dependencies: []
+      main_api_signatures:
+        - 'async acquire(lockPath, { waitMs = 0, pollMs = 50, force = false, warn = null, ticketTtlMs = 30000 } = {}) @L117'
+        - 'release(lockPath, token, { warn = null } = {}) @L279'
+        - 'isLocked(lockPath) @L322'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/lock.js
+    - module_id: mailbox-paths
+      responsibility: ''
+      dependencies: []
+      main_api_signatures:
+        - 'mailboxRootOf(root, sessionId, batchId) @L40'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/mailbox-paths.js
+    - module_id: roster
+      responsibility: ''
+      dependencies: []
+      main_api_signatures:
+        - 'BUILTIN_ROLES @L28'
+        - 'reconcileRoster(hostRoster = []) @L50'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/roster.js
+    - module_id: schema
+      responsibility: ''
+      dependencies: []
+      main_api_signatures:
+        - 'MEMBER_STATES @L19'
+        - 'BATCH_PHASES @L23'
+        - 'SETTLE_STATES @L24'
+        - 'MEMBER_TRANSITIONS @L24'
+        - 'TERMINAL_MEMBER_STATES @L37'
+        - 'SETTABLE_MEMBER_STATES @L40'
+        - 'RECOVERY_IDLE_FROM @L47'
+        - 'BATCH_TRANSITIONS @L48'
+        - 'isMemberState(s) @L57'
+        - 'isMemberTerminal(s) @L63'
+        - 'isBatchTerminal(p) @L66'
+        - 'canTransitionMember(from, to) @L71'
+        - 'canTransitionBatch(from, to) @L78'
+        - 'assertMemberState(s) @L84'
+        - 'assertBatchPhase(p) @L88'
+        - 'TRAJECTORY_DEFAULTS @L98'
+        - 'WATCH_DEFAULTS @L106'
+        - 'resolveWatchConfig(config) @L113'
+        - 'VERIFY_DEFAULTS @L136'
+        - 'resolveVerifyConfig(config) @L139'
+        - 'autoSettleEnabledOf(enabled) @L153'
+        - 'autoSettleSwitchOf(config) @L168'
+        - 'DISCOVERY_DEFAULTS @L179'
+        - 'MCP_LOOPBACK_DEFAULTS @L194'
+        - 'resolveMcpLoopbackConfig(config) @L199'
+        - 'AUDITLOG_CONFIG_KEYS @L225'
+        - 'SETTLEABLE_STOP_REASONS @L243'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/schema.js
+    - module_id: shell-text
+      responsibility: ''
+      dependencies: []
+      main_api_signatures:
+        - 'stripStreamMerges(text) @L25'
+        - 'segmentCommands(text) @L30'
+        - 'QUOTE_MASK @L44'
+        - 'ASSIGN_RE @L45'
+        - 'maskQuoted(text) @L48'
+        - 'headToken(seg) @L65'
+        - 'WRITE_CMDLET_RE_FILE_BAN @L84'
+        - 'WRITE_CMDLET_RE_COMMAND_GATE @L85'
+        - 'WRITE_HEADS_FILE_BAN @L87'
+        - 'WRITE_HEADS_COMMAND_GATE @L100'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/shell-text.js
+    - module_id: sig-fingerprint
+      responsibility: ''
+      dependencies: []
+      main_api_signatures:
+        - 'SIG_HEX_LEN @L22'
+        - 'SIG_PATTERN @L25'
+        - 'canonicalizeForSig(value) @L34'
+        - 'canonicalTaskForSig(task) @L58'
+        - 'computeTaskSig(task) @L78'
+        - 'sigOf(task) @L85'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/sig-fingerprint.js
+    - module_id: wave-plan
+      responsibility: ''
+      dependencies:
+        - assembly-schema
+        - roster
+        - sig-fingerprint
+        - state-constants
+        - state-gates
+        - state-handoff-gate
+        - state-owns-coverage
+        - types-guards
+      main_api_signatures:
+        - 'LAYERS @L65'
+        - 'VALID_ROLES @L75'
+        - 'ROLE_EXTENSIONS @L77'
+        - 'normalizeRole(role, extraRoles = null) @L82'
+        - 'defaultRoleForLayer(layer) @L97'
+        - 'isCClassBatch(tasks, waves) @L121'
+        - 'requiresAssemblyDecl(tasks) @L141'
+        - 'normalizeAssemblyDecl(input, extraRoles = null) @L155'
+        - 'ROSTER_NAME_RE @L208'
+        - 'normalizeRoster(raw) @L212'
+        - 'normalizeChannelDecl(channel, tasks) @L238'
+        - 'assemblyGate(tasks, decl) @L271'
+        - 'topoWaves(tasks) @L303'
+        - 'normalizeResumeContract(t) @L408'
+        - 'normalizeTargetsContract(t) @L433'
+        - 'normalizeOwns(t) @L484'
+        - 'normalizeCheckpoints(raw) @L506'
+        - 'normalizeSubtasks @L591'
+        - 'normalizePreflight(raw) @L604'
+        - 'RESUME_CLAUSE @L656'
+        - 'resumeClauseFor(task) @L658'
+        - 'declaredArtifactsOf(t) @L679'
+        - 'consumeDepsAsymmetryOf(tasks) @L747'
+        - 'assembleCmd(role, skills, cmd) @L886'
+        - 'stripCmdPrefix(cmd, role = null, skills = null) @L916'
+        - 'handoffGateEnabledOf @L947'
+        - 'handoffGateStateOf @L947'
+        - 'HANDOFF_GATE_ENV @L947'
+        - 'collectSeatLayerCollisions(tasks) @L1069'
+        - 'collectAuditPairingWarnings(tasks) @L1137'
+        - 'buildWavePlan({ batchId, tasks, concurrency = 5, team, assembly, smoke = false, handoffGate = undefined, hostRoster = [] }) @L1184'
+        - 'validateWavePlan(plan, opts = {}) @L1490'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/wave-plan.js
+  shared_data_types: []
+behavioral_contracts:
+  api_specs: []
+  use_case_specs: []
+ui_layout:
+  screens: []
+reuse_and_boundary:
+  related_code_artifacts: []
+  api_dependency: []
+  extended_modules_summary: []
+  impacted_files:
+    modified:
+      - packages/dsh-punky-swarm/lib/artifact-types.js
+      - packages/dsh-punky-swarm/lib/assembly.js
+      - packages/dsh-punky-swarm/lib/assets.js
+      - packages/dsh-punky-swarm/lib/capabilities.js
+      - packages/dsh-punky-swarm/lib/client.js
+      - packages/dsh-punky-swarm/lib/core-ports.js
+      - packages/dsh-punky-swarm/lib/dispatch-mode.js
+      - packages/dsh-punky-swarm/lib/host-face-reading.js
+      - packages/dsh-punky-swarm/lib/index.js
+      - packages/dsh-punky-swarm/lib/label-format.js
+      - packages/dsh-punky-swarm/lib/lock.js
+      - packages/dsh-punky-swarm/lib/mailbox-paths.js
+      - packages/dsh-punky-swarm/lib/roster.js
+      - packages/dsh-punky-swarm/lib/schema.js
+      - packages/dsh-punky-swarm/lib/shell-text.js
+      - packages/dsh-punky-swarm/lib/sig-fingerprint.js
+      - packages/dsh-punky-swarm/lib/wave-plan.js
+    created: []
+traceability_and_validation:
+  pm_to_spec_trace: []
+  nl_to_intent_trace: []
+  spec_to_code_trace: []
+  spec_to_test_trace: []

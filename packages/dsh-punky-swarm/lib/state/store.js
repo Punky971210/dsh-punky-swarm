@@ -267,6 +267,10 @@ function composeStore(cx) {
     // 交接面两个判定单点**直接透出 gates 的同一函数实例**（视图与门禁不得各写一份）
     declaredInboundEdgesOf: gates.declaredInboundEdgesOf,
     handoffRecordVerdict: gates.handoffRecordVerdict,
+    // 【批 `gate-info-align-20261208` · lane `engine-fix` · D-1-②】出边单点**同样直接透出**：
+    //   任务包渲染（`dispatch-core` 自派档 / `query-tools` 取件档）与结算门 `checkSettleHandoffGate`
+    //   必须取同一实例，否则「任务包列出的出边」与「门判的出边」会再次分叉 —— 那正是本批 D-1 的病。
+    downstreamLanesOf: gates.downstreamLanesOf,
     recordGovernanceRefusal,
     recordGovernanceRefusal,
     readChains, updateChains, updateLaneProgress,

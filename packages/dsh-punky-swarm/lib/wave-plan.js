@@ -723,7 +723,9 @@ function checkPlanPresenceContract(tasks) {
         const declared = declaredArtifactsOf(t);
         if (declared.length === 0) {
             throw new Error('GATE_PLAN_PRESENCE_MISSING: plan lane ' + t.id
-                + ' declares no produce/outputs — plan 产物必须指导下游执行（拒绝免检：缺声明即拒，无 legacy 回落）');
+                + ' declares no produce/outputs — plan 产物必须指导下游执行（拒绝免检：缺声明即拒，无 legacy 回落）'
+                + ' ｜【怎么做】给该 plan lane 补 `produce`/`outputs`（至少一件 `plan/` 前缀件，如 `plan/spec.md`），'
+                + '并在建批时让下游 lane 的 `consume` 引用它（否则下一道门会以 `GATE_ORPHAN_PRODUCT` 拒）。');
         }
         for (const p of declared) {
             // 逐件走唯一实现（`declaredKind: 'array'` = 声明以数组形态给出；形态按声明原文判 `/` 结尾）
@@ -733,14 +735,18 @@ function checkPlanPresenceContract(tasks) {
             if (!v.ok) {
                 throw new Error('GATE_PLAN_PRESENCE_MISSING: plan lane ' + t.id + ' declaration ' + JSON.stringify(p)
                     + ' violates the presence contract (mode=declare, declaredKind=' + declaredKindOf(p) + '): '
-                    + (v.problems ?? []).join('; '));
+                    + (v.problems ?? []).join('; ')
+                    + ' ｜【怎么做】按 presence 契约改声明形态：`/` 结尾按**目录**判（须非空）、其余按**文件**判；'
+                    + '路径须落在本批产物根内的 `plan/` · `exec/` · `audit/` 前缀下，禁 `artifacts/` 跨批前缀。');
             }
         }
     }
     const orphans = orphanPlanProductsOf(tasks);
     if (orphans.length > 0) {
         throw new Error('GATE_ORPHAN_PRODUCT: plan product(s) declared but consumed by no lane: ' + JSON.stringify(orphans)
-            + ' — A1 主防线（O-1）：plan 产物必须被至少一条 lane 的 consume 引用；exec/audit 层悬空仅告警不拒（有意不对称）');
+            + ' — A1 主防线（O-1）：plan 产物必须被至少一条 lane 的 consume 引用；exec/audit 层悬空仅告警不拒（有意不对称）'
+            + ' ｜【怎么做】二选一：① 建批时在消费方 lane 的 `consume` 引用该 plan 件（exec/audit 均可）；'
+            + '② 去掉该 plan 产物声明（无下游消费者的 plan 件不产出）。产物契约类门可经 `wave_plan({ smoke:true })` 整批豁免（冒烟/探针批专用）。');
     }
 }
 /** 逐 lane 逐 `consume` 项求缺边并按域分流（**单点判定**，口径见上方注释块）。 */
@@ -782,7 +788,9 @@ function checkConsumeDepsSymmetry(tasks) {
         return;
     throw new Error('GATE_CONSUME_DEPS_ASYMMETRY: consume references product(s) of lane(s) not declared in deps'
         + ' (audit face / same-tier chain require the edge) — '
-        + forced.map((r) => 'lane ' + r.lane + ' consumes ' + JSON.stringify(r.artifact) + ' of ' + r.from).join('; '));
+        + forced.map((r) => 'lane ' + r.lane + ' consumes ' + JSON.stringify(r.artifact) + ' of ' + r.from).join('; ')
+        + ' ｜【怎么做】给消费方 lane 补 `deps` 边（`deps` 建批即固定 ⇒ 只能重建批次改声明；`task_update` 仅对**未派发**任务加边，已派发 lane 冻结）；'
+        + '或若该产物本不与消费方构成真实依赖，改由同层/上游 lane 声明它——判据核的是「consume 的产物必须由 deps 入边的 lane 产出」。');
 }
 // 三层契约静态校验（仅当任一 lane 声明 layer 时启用；generic 批次跳过）
 function validateLayerContract(tasks, opts = {}) {
@@ -821,7 +829,10 @@ function validateLayerContract(tasks, opts = {}) {
         const anchored = consuming.some((a) => (a.consume ?? []).some((p) => isPlanProduct(p)));
         if (consuming.length > 0 && !anchored) {
             const detail = consuming.map((a) => a.id + ':' + JSON.stringify(a.consume ?? [])).join('; ');
-            throw new Error('GATE_AUDIT_INPUT_MISSING: no audit lane consumes a plan-layer product (criteria source) — audit lanes: ' + detail);
+            throw new Error('GATE_AUDIT_INPUT_MISSING: no audit lane consumes a plan-layer product (criteria source) — audit lanes: ' + detail
+                + ' ｜【怎么做】在**至少一条** audit lane 的 `consume` 里加一件 plan 产物（`plan/` 前缀件，或由 plan 层 lane 在 produce/outputs 声明的件）；'
+                + '该 plan 件正文须含裸标题行 `## 验收标准`（内容可空），否则下一道门 `GATE_AUDIT_CRITERIA_MISSING` 仍拒。'
+                + '判据落**批级**（多 audit lane 不必每条都消费 plan 件），改声明须重建批次。');
         }
     }
     // 路径契约一致性：相对路径必须在当前批次产物根内（plan/exec/audit 前缀）；跨批次 artifacts/ 先禁；绝对路径放行（由运行时 gate 校验存在性）
@@ -850,7 +861,9 @@ function validateLayerContract(tasks, opts = {}) {
     for (const t of exec) {
         for (const p of t.consume ?? []) {
             if (p.startsWith('plan/') && !planProduces.has(p)) {
-                throw new Error('task ' + t.id + ' consumes "' + p + '" which is not produced by any plan lane');
+                throw new Error('task ' + t.id + ' consumes "' + p + '" which is not produced by any plan lane'
+                    + ' ｜【怎么做】二选一：① 让 plan lane 的 `produce` 声明该路径（跨层引用必须有生产者）；'
+                    + '② 把本 lane 的 `consume` 改成 plan 层真实产出的路径（以 plan lane 的 `produce` 为准，别按预期文件名猜）。');
             }
         }
     }

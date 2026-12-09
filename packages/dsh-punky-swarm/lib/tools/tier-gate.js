@@ -19,7 +19,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import { join } from 'node:path';
 import { createToolsPort } from '../provider-dsh/tools-http.js';
 import { isReadOnlyShellCall, SHELL_TOOLS } from './readonly.js';
-import { assertSafeId } from '../state/constants.js';
+import { assertSafeId, laneLockFileName } from '../state/constants.js';
 import * as schema from '../schema.js';
 import {
   labelOf, evaluateTierCDispatch,
@@ -46,11 +46,9 @@ export function assertMemberActionTierC(store, sessionId, exec, action, opts = {
   const own = tierOf(caller ?? sessionId);                  // 判据落在**调用方**，不落批归属会话（否则 worker 借 C 档批会话绕过）
   if (own === 'C' || own === 'D') return;
   throw new Error(code + ': ' + what + ' 只允许出现在 **C 档**会话（本会话档位 = ' + String(own ?? '未评估')
-    + (caller && caller !== sessionId ? '，批归属会话 = ' + sessionId : '') + '）——'
-    + '成员协作只有一条轨道：Leader 先 assign_check({ difficulty: "C" 或 "D", rationale }) 再 wave_plan 建批 → '
-    + '按批内流程派发与结算（调度真源 = 任务黑板 `batch.lanes` / `batch.wavePlan`）。**成员仅作为会话存在，不可写成员状态**'
-    + '（2026-09-15 用户裁决 Q2=B）；A/B 档 subagent 仅限「不占主上下文的调研」或「已明确上下文的单步派发」，'
-    + '不得承担成员施工、不得建批、不得写成员状态。');
+    + (caller && caller !== sessionId ? '，批归属会话 = ' + sessionId : '') + '）。'
+    + '【怎么做】先 assign_check({ difficulty: "C" 或 "D", rationale, scope: "full" }) 写入档位，再 wave_plan 建批 → 按批内流程派发与结算；'
+    + '成员状态只有调用方 Leader 能写（worker 子会话一律拒，口径见 discipline.md §G1 Q2=B）。');
 }
 
 export function readLiveConfig(deps) {
@@ -100,9 +98,13 @@ export function clearPendingBatch(store, sessionId) {
 //   ⇒ `session='../../../../<任意目录>'`（或 `lane`/`batchId` 含 `..`）即可在任意位置建目录并落锁文件。
 //   现行：三段全部经 constants.js 的**同一**校验器（禁复制第二份判据），且校验调用与本行同一个表达式
 //   （保证「校验与使用之间没有旁路」）。
+// 【D-1·P3】锁**文件名**（`<batchId>.<lane>.lock`）收敛成 constants.js 的 `laneLockFileName` 单点：
+//   `lane` 含 `/` 时旧写法会把锁写进子目录（`<batchId>.exec/impl-a.lock` ⇒ 实际落 `<batchId>.exec/`
+//   目录下的 `impl-a.lock`，`lock.release`/恢复清锁按字面拼名就对不上）。现 `/`→`@` 扁平化，
+//   扁平 lane 的文件名**逐字不变**（存量零迁移）。lifecycle 的恢复清锁消费同一函数（P7）。
 export function lockPath(root, sessionId, batchId, lane) {
   return join(root, 'sessions', assertSafeId(sessionId, 'sessionId'), '.locks',
-    assertSafeId(batchId, 'batchId') + '.' + assertSafeId(lane, 'lane') + '.lock');
+    laneLockFileName(batchId, lane));
 }
 
 
@@ -166,7 +168,7 @@ export function installDifficultyGuard(ctx, deps) {
         if (!channelOk) {
           reason = 'GATE_DIFFICULTY_CHANNEL_UNRESOLVED: 本会话声明 difficulty=D，但通道轴推导为 dispatch'
             + '（assign_check 未声明 durableSeats）——**D ≡ 建批档 + team 通道**，通道未落实前不得执行 ' + execution.name + '。'
-            + '两条正范式：① 确需 durable 席位 ⇒ 重评 assign_check({ difficulty:"D", durableSeats:true, rationale, scope:"full" })，'
+            + '【怎么做】二选一：① 确需 durable 席位 ⇒ 重评 assign_check({ difficulty:"D", durableSeats:true, rationale, scope:"full" })，'
             + '再以 channel:"team"|"mixed" 建批；② 确属引擎自派 ⇒ 显式降级为 C（rationale 写明降级原因，'
             + '与 discipline.md §0b 十四⑤「团队面缺失须显式降级、禁静默降级」同源）。';
         }

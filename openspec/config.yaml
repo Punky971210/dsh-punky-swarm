@@ -1,0 +1,135 @@
+# ═════════════════════════════════════════════════════════════
+# 【config 实例】—— openspec/workflow/ bundle 的一部分。
+# 本件 = sdflow「config 起始模版」的**实例化**：
+#   · 通用部分（本注释、context 的「通用」段、全部 rules、operations、metrics）**逐字照搬母本**；
+#   · 仅 context 的「本项目」段按**本仓实况**填写（母本要求「新项目替换本段」）。
+# 母本（唯一来源）：openspec/workflow/config.template.yaml
+#   （铺源 = C:\Users\Administrator\.agents\skills\sdflow\sdflow-init\assets\workflow\config.template.yaml；
+#     本仓走「本地副本优先」，**不读** ~/.sdflow/workflow-path 这个仓外可变量）
+# 实例化时点：2026-12-02 · 基线锚 @05451a5
+# 维护：改 rule 先改母本，再同步本件；本件只自填「本项目」段。
+#
+# 历史：本件实例化前的原文 = OpenSpec 缺省模版（998 B：`schema: spec-driven` + 三段注释示例），
+#   已**逐行原样**保留在文件末「原有内容（保留历史）」段（纯注释、不参与解析）。
+#   生效行只改写一条：`schema:`（spec-driven → sdflow-spec-driven）。
+# ─────────────────────────────────────────────────────────────
+# 升级安全的叠加层：本文件的 context/rules 是对 OpenSpec 自带 schema 的【加法】。
+# · openspec update 不会覆盖 openspec/config.yaml（init 检测到已存在即跳过）。
+# · 不改包内模版、不改 proposal→specs→design→tasks 流程；只在生成时追加必填槽。
+# · rules 是给 AI 的生成软约束（非 validate 硬校验）。要硬卡须改 schema（则不再升级安全）。
+# ═════════════════════════════════════════════════════════════
+schema: sdflow-spec-driven
+
+# 项目上下文（生成产物时展示给 AI）
+context: |
+  ## 通用｜spec 工作流规则集（随模版携带，勿删）
+  spec 质量规则集见 openspec/workflow/（无本地副本时为 ~/.sdflow/workflow/，下同）：
+  - trigger-catalog.md      触发词目录 TG-NN（约束/领域/画图/模版必填槽 的公共触发源）
+  - spec-checklists/        通用 base(BASE-NN) + 领域 domains(backend·go / embedded·ml307c·esp32 / frontend(+frontend-react))
+  - design-diagrams.md      设计画图规则（哪些图、何时画、ASCII 优先）
+  - ff-generation-constraints.md  生成时硬约束 D-1~D-6 + 切片建议〔impl-review-fix〕
+  - generation-process.md   生成过程：explore 发散 + /sdflow-spec（澄清→拷问→生成三相位）
+  起手对变更评估 trigger-catalog，命中的触发激活对应必填槽 / D约束 / 画图 / 领域清单。
+  触发判定一律用具体行为描述，不用风险代号。
+
+  ## 本项目｜punky-swarm 引擎仓实况（2026-12-02 @ HEAD 05451a5）
+  - 仓库形态：单仓 + 唯一包根 `packages/dsh-punky-swarm`。根 `package.json` 是**发布镜像**
+    （main/exports/files 全指 `packages/dsh-punky-swarm/**`，scripts 同名镜像）；脚本真源在**包内**
+    `packages/dsh-punky-swarm/package.json`，改脚本两处都要同步。
+  - 技术栈：ESM（`"type": "module"`）+ Node >= 22。`lib/**` 是**直接运行的 JavaScript，无构建/转译步骤**
+    （`tsconfig.json` 只服务编辑器类型提示，不产出 dist）。依赖装在**包根**
+    （`packages/dsh-punky-swarm/package-lock.json` + 包根 `node_modules`；仓库根不装依赖）。
+  - 运行形态：DeepSeek Harness 插件 —— 载体是 `cordis.patch.yml`（bundle patch），
+    预设注入面 = `presets/**`，客户端面板 = `lib/panel/**` + `lib/client.js`（platform: web）。
+  - 测试入口（唯一，**六段**；真源 = package.json 的 `scripts.test`）：
+    `npm test` ⇒ `node scripts/dev/test-chain.mjs --segments=`
+    `tests, scripts/evidence-guard.mjs, scripts/check-memory-caliber.mjs,`
+    `scripts/check-memory-caliber.mjs@--selftest, scripts/check-skill-frontmatter.mjs,`
+    `scripts/check-provider-caps.mjs`（段路径相对包根）。
+    判据命名按段名，禁「测试通过」这类不可观察措辞。
+  - 结构校验：`.punky/arch.yml` = 机读架构真源（`mode: ratchet` 棘轮白名单：只拦**新增**跨域坏边，
+    不追溯历史）。arch-check 现存红项属既有债，**不在基线批处置**。
+  - 写盘纪律：UTF-8 无 BOM + LF；临时件走临时目录，不落仓库工作区；禁 shell 重定向写盘（门禁 L3-W01）。
+  - 变更纪律：禁 git 写（提交统一由 Leader 执行）；禁重启宿主；产物落批次产物根，勿落工作区根。
+  - 全局面（**禁写**）：`~/.claude/**`、`~/.dsh/AGENTS.md`、`~/.sdflow/**` —— 不装全局 hook、
+    不写全局托管区块（本仓以本地副本自持 workflow bundle）。
+  - 判据纪律：非平凡变更的验收项须可机读，给「命令原文 + 期望读数 + 对照组」；禁数量断言式假绿。
+
+# 按 artifact 注入的自定义规则（升级安全：在仓库内，openspec update 不覆盖）
+# 槽位分「无条件必填」与「〔TG-NN〕命中才必填」两类；TG 定义见 trigger-catalog.md。
+rules:
+  proposal:
+    - 无条件必含小节，统一用英文标题（与 OpenSpec 模板一致）：`## Why`（问题/动机）、`## Success Metrics`、`## Non-Goals`（不在本次范围）、`## Compliance`（合规声明，不适用写 N/A）
+    - 按 @openspec/workflow/trigger-catalog.md 评估并加节：TG-19→需求优先级(P0/P1/P2)、TG-20→利益相关方与外部依赖、TG-21→开放问题(负责人/截止)、TG-22→假设(失效影响)、TG-24→外部服务成本估算
+    - 命中 TG-01/02/03（技术栈）则在 Impact 标注，供下游按 @openspec/workflow/spec-checklists/ 选用领域清单
+  specs:
+    - 每个 Requirement 必挂 #### Scenario(WHEN/THEN)，Requirement 有稳定 ID（schema 已要求，强调不得遗漏）
+    - 验收标准可观察、可测试，不得只写"测试通过"
+    - 新能力 delta spec MUST 以 `## Purpose` 开头（≥50 字符）；1.7.0 archive 抬升此段进主 spec，缺则写 TBD 占位符
+  design:
+    - 无条件必含小节，英文标题：`## Compliance`（规则/边界合规声明，遵守或显式豁免，禁沉默例外）
+    - 按 trigger-catalog 命中加节：TG-04→v_old/v_new 对照表、TG-05→数据模型与生命周期、TG-07→请求/响应 JSON 示例、TG-08→失败模式表+可观测性、TG-15→可观测性、TG-16→NFR 数字化、TG-17→安全与数据保护、TG-23→决策记录 ADR、TG-13/14→组件清单
+    - 按 @openspec/workflow/design-diagrams.md 画图：TG-09→状态机图、TG-10→序列图、TG-11→数据流图、TG-12→决策图、TG-13→C4 Context+Container；非平凡变更至少一张组件/依赖图
+    - 代码事实(函数名/字段/API 路径)先核验再写入，禁从记忆直接写
+  tasks:
+    - 每个任务标注对应 Requirement ID（与 specs 双向追溯，无幽灵任务）
+    - 命中 TG-18(有测试计划) 则产出测试覆盖图（code path → 测试类型）
+    - 单任务控制在可独立验证的小粒度
+    - Group related tasks under numbered sections
+
+# operations（可选段）——按操作类型（如 archive）下沉给执行子代理的硬约束指引。
+# guidance 形状为字符串数组（非字符串），否则 CLI 拒绝并打警告。
+operations:
+  archive:
+    guidance:
+      - "归档 MUST 走 openspec archive CLI（它同步 delta→openspec/specs/ + 更新 INDEX + 校验），禁手动 mv（漏 spec 同步）"
+      - "archive 前 MUST 先 reconcile tasks.md 复选框（否则 CLI 报 N/M incomplete 警告 + verify 误判）"
+
+# 评审价值度量（lens-metric）开关：低频消费仓默认关（避免零收益期背记账+硬阻塞）；
+# 高频仓可改 true 开启。契约见 lens-metric-contract.md。
+metrics:
+  enabled: false
+
+# ═════════════════════════════════════════════════════════════
+# 保留历史｜本件实例化前的**原文**（OpenSpec 缺省模版，998 B）
+# 纯注释、不参与解析；逐行原样保留以免丢失历史。
+# 被取代的生效行：`schema: spec-driven` ⇒ 现生效值取上方文件头的 `schema: sdflow-spec-driven`。
+# ─────────────────────────────────────────────────────────────
+# schema: spec-driven
+#
+# # Project context (optional)
+# # Add only constraints that should guide OpenSpec artifacts and workflows.
+# # Include constraints an agent cannot infer by reading the code.
+# # Keep general project documentation and discoverable codebase facts out.
+# # Example:
+# #   context: |
+# #     Designs and tasks must cover Windows, macOS, and Linux
+# #     Write all artifacts in Spanish
+#
+# # Per-artifact rules (optional)
+# # Add custom rules for specific artifacts.
+# # Example:
+# #   rules:
+# #     proposal:
+# #       - Keep proposals under 500 words
+# #       - Always state what is out of scope
+# #     tasks:
+# #       - Break tasks into chunks of max 2 hours
+#
+# # Per-operation guidance (optional)
+# # Add advisory guidance for how apply and archive work should be conducted.
+# # This is separate from artifact rules above.
+# # Example:
+# #   operations:
+# #     apply:
+# #       guidance:
+# #         - Keep test summaries concise
+# #     archive:
+# #       guidance:
+# #         - Summarize the archive outcome before finishing
+#
+# ─────────────────────────────────────────────────────────────
+# 未写段（按母本「缺省请勿填」，均保持缺席，非遗漏）：
+#   · model-tiers / effort-tiers：真相源 = workflow/model-tiers.md（按机队解析），本仓不做 per-repo 覆盖。
+#   · test-suites：分档命令未实测，六段入口已写进 context 的「本项目」段。
+# ═════════════════════════════════════════════════════════════

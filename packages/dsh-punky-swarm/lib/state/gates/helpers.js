@@ -20,6 +20,7 @@ import { isAbsPath } from '../constants.js';
 import { sessionDirOf, artifactsDirOf as artifactsDirOfAt, batchFilePathOf } from '../batch-paths.js';
 import { flowOf, consumeFieldOf } from '../../assembly/flows.js';
 import { assertionEntryOf } from '../assertion-entry.js';
+import { findTask } from '../task-utils.js';
 import fs from 'node:fs';
 import path from 'node:path';
 export function buildHelpers(cx) {
@@ -176,6 +177,45 @@ export function buildHelpers(cx) {
         }
         return { edges, records, sources };
     }
+    /** 出边（下游 lane）**单点**：返回 `lane` 的全部下游 lane id（按 wavePlan 声明序、已去重）。
+     *
+     *  为什么要有它（批 `gate-info-align-20261208` · lane `engine-fix` · D-1）：同一件事
+     *  「本 lane 的出边是谁」原先有**三份口径** —— ① 任务包模板写「全部出边（含聚合 audit lane）」；
+     *  ② 结算门在本文件外自行遍历 `wavePlan` 求下游；③ 写入面只认建批期种下的条。
+     *  ①与②③不一致时，worker 严格照模板交会撞 ③ 的拒态（本批实证：`audit` 的 `consume` 含上游
+     *  plan 产物但 `deps` 不含该上游 ⇒ 按模板交必被拒）。本函数把②抽成单点，模板与结算门**都**消费它。
+     *
+     *  判据三来源（与既有实现逐字同义，**不新增第四条**）：
+     *    ① 下游任务 `deps` 含本 lane；
+     *    ② 下游任务的**声明入边**含本 lane（`declaredInboundEdgesOf`，含 `accept` 补边）；
+     *    ③ 下游任务的 `next` 指向本 lane（且该目标任务在场 —— 悬空 `next` 不算出边）。
+     *  与旧闭包实现的唯一差异 = **去重**：旧实现 `next` 命中时可能把已在清单里的下游再 push 一次，
+     *  重复项不改变「有无出边」判定，也不改变拒态文案里的 `to` 清单语义。
+     *
+     * @param {object|null} batch 批次对象（缺 `wavePlan` ⇒ 空清单）
+     * @param {string} lane lane 任务 ID
+     * @returns {string[]} 下游 lane id 清单（声明序、去重；无出边 ⇒ `[]`）
+     */
+    function downstreamLanesOf(batch, lane) {
+        const out = [];
+        if (!batch || typeof lane !== 'string' || lane.length === 0)
+            return out;
+        for (const w of batch.wavePlan ?? []) {
+            for (const x of w?.tasks ?? []) {
+                if (!x || typeof x.id !== 'string' || x.id.length === 0 || x.id === lane)
+                    continue;
+                if (out.includes(x.id))
+                    continue;
+                const declared = declaredInboundEdgesOf(batch, x.id, x).edges;
+                if (depsOf(x).includes(lane) || declared.includes(lane))
+                    out.push(x.id);
+            }
+        }
+        const nextOf = findTask(batch, lane)?.next;
+        if (typeof nextOf === 'string' && nextOf.length > 0 && findTask(batch, nextOf) && !out.includes(nextOf))
+            out.push(nextOf);
+        return out;
+    }
     function handoffRecordVerdict(sessionId, batchId, layer, rec, from, to) {
         const missing = [];
         const problems = [];
@@ -239,5 +279,5 @@ export function buildHelpers(cx) {
         }
         return { ok: missing.length === 0, legacy: false, missing, problems, pending };
     }
-    return { sessionDir, artifactsDirOf, batchFile, readBatch, resolveArtifact, declaredArtifactsOf, consumeFieldNameOf, consumeArtifactsOf, layersOf, orphanProductsOf, completeOutcomesOf, standaloneVerdict, presenceOfArtifact, depsOf, declaredInboundEdgesOf, handoffRecordVerdict, handoffVerdictOf };
+    return { sessionDir, artifactsDirOf, batchFile, readBatch, resolveArtifact, declaredArtifactsOf, consumeFieldNameOf, consumeArtifactsOf, layersOf, orphanProductsOf, completeOutcomesOf, standaloneVerdict, presenceOfArtifact, depsOf, declaredInboundEdgesOf, downstreamLanesOf, handoffRecordVerdict, handoffVerdictOf };
 }

@@ -117,9 +117,19 @@ export function buildHandoffRecord(cx) {
       return fail(['本批无 `batch.handoffs`（存量批）⇒ 交接载体不存在，交接不予登记（新门只对新建批生效，裁决 ①=B）'], ['batch.handoffs']);
     }
     const list = Array.isArray(batch.handoffs[to]) ? batch.handoffs[to] : null;
-    if (!list) return fail(['下游 lane ' + to + ' 无建批期交接声明（`deps` 入边未种条）⇒ 交接不成立'], ['edge:' + from + '->' + to]);
+    // 【批 `gate-info-align-20261208` · lane `engine-fix` · D-1-③】两条缺边拒态各补一行【怎么做】。
+    //   修前：只陈述「不成立」不给做法 ⇒ worker 的唯一合理反应是**重试**（同参数必同拒），
+    //   或按任务包旧散文去交一个结构上不存在的边（本批 audit lane 空转 13 分钟的真实成因）。
+    //   做法必须点明三件事：该边结构上不存在 ⇒ 不要重试；出边以任务包【交接】段清单为准；
+    //   缺验收面报 Leader（而不是自己找个 lane 硬交）。
+    if (!list) return fail(['下游 lane ' + to + ' 无建批期交接声明（`deps` 入边未种条）⇒ 交接不成立',
+      '【怎么做】该边**结构上不存在** ⇒ **不要重试**（同参数重试必同拒）：出边以任务包【交接】段列出的实际清单为准'
+        + '（= 下游 `deps` 反查 ∪ 下游声明入边 ∪ `next`）；清单里没有 `' + to + '` 就不是你的出边；'
+        + '缺验收面请 `swarm_report` 向 Leader 报缺口（真要加这条边只能重建批次 —— `deps` 建批即定）。'], ['edge:' + from + '->' + to]);
     const rec = list.find((r) => r && r.from === from) ?? null;
-    if (!rec) return fail(['交接入边 ' + from + '->' + to + ' 不在建批期声明中（下游 deps 未含该上游）'], ['edge:' + from + '->' + to]);
+    if (!rec) return fail(['交接入边 ' + from + '->' + to + ' 不在建批期声明中（下游 deps 未含该上游）',
+      '【怎么做】该边**结构上不存在** ⇒ **不要重试**：出边以任务包【交接】段列出的实际清单为准，'
+        + '**清单外的 lane（含 audit）不要交**；缺验收面请 `swarm_report` 向 Leader 报缺口。'], ['edge:' + from + '->' + to]);
     const arts = Array.isArray(artifacts) ? artifacts.filter((p) => typeof p === 'string' && p.trim().length > 0) : [];
     // 三处过滤点之一（另外两处：`tools/handoff-tools.js` 的入参过滤、`state/gates/helpers.js` 的结算侧判定）。
     // 形态判定**只经** `state/assertion-entry.js`：`{claim, verify}` 对象必须一并放行，

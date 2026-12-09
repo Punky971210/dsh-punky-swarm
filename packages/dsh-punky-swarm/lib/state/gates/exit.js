@@ -22,9 +22,11 @@ export function buildExit(cx) {
     function checkExitGate(sessionId, batchId, batch, lane) {
         const t = taskOf(batch, lane);
         if (!t)
-            return { ok: false, code: 'GATE_LANE_NOT_IN_PLAN', lane, missing: [], problems: [lane + ' not in wavePlan.tasks'] };
+            return { ok: false, code: 'GATE_LANE_NOT_IN_PLAN', lane, missing: [], problems: [lane + ' not in wavePlan.tasks',
+                '【怎么做】lane id 须逐字等于建批 `wavePlan.tasks[].id`；拼错就按批内真实 id 重调（列表以 `batch_status` 为准）。'] };
         if (!t.layer)
-            return { ok: false, code: 'GATE_LANE_LAYER_MISSING', lane, missing: [], problems: [lane + ': no layer declared (generic exemption retired, Q-6①)'] };
+            return { ok: false, code: 'GATE_LANE_LAYER_MISSING', lane, missing: [], problems: [lane + ': no layer declared (generic exemption retired, Q-6①)',
+                '【怎么做】三层批的每条 lane 都必须声明 `layer`（`plan` / `exec` / `audit`）；缺层声明无法定门面，须重建批次补上。'] };
         if (t.layer === 'plan')
             return checkPlanContract(sessionId, batchId, batch, lane);
         if (smokeOf(batch))
@@ -46,7 +48,10 @@ export function buildExit(cx) {
             if (s.ok)
                 return { ok: true, lane, standalone: true, escape: { kind: 'standalone', lane, reason: s.reason } };
             return {
-                ok: false, code: 'GATE_EXIT_NO_DECLARATION', lane, missing: [], problems: [lane + ': no produce/outputs declared'],
+                ok: false, code: 'GATE_EXIT_NO_DECLARATION', lane, missing: [], problems: [lane + ': no produce/outputs declared',
+                    '【怎么做】给本 lane 声明 `produce`/`outputs`（实际交付的产物相对路径，`/` 结尾按目录判）并真的落盘；'
+                        + '确实不产出任何产物 ⇒ 重建批次时声明 `standalone:true` + 非空 `standaloneReason`。'
+                        + '（冒烟/探针批可经 `wave_plan({ smoke:true })` 整批豁免本门。）'],
                 ...(degrades.length ? { degrades } : {}),
                 ...(s.declared ? { standaloneProblem: s.code ?? 'GATE_STANDALONE_UNJUSTIFIED' } : {}),
             };

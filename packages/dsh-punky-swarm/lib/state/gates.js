@@ -369,10 +369,14 @@ export function createGates(root, opts = {}) {
     //   取的是 `assembleGates` 首行 `Object.assign(cx, buildHelpers(cx))` 装进 `cx` 的**同一个函数实例**
     //   ⇒ 视图与门禁**同源**、非新增实现、非二次实例（红线 C-4：禁第二套边校验）。
     //   既有 13 键**逐字不变**（键序即对外契约）⇒ 新键**追加在末尾**。
+    // 【批 `gate-info-align-20261208` · lane `engine-fix` · D-1-②】出边单点同样**追加在末尾**透出：
+    //   读端 = 任务包两个生产入口（`engine/dispatch-core.js` / `tools/query-tools.js`，经 `state/store.js` 再透出）
+    //   与结算门内部消费点，取的仍是 `buildHelpers(cx)` 装进 `cx` 的同一实例 ⇒ 门与呈现同源。
     return {
         ...composeGates(parts),
         declaredInboundEdgesOf: cx.declaredInboundEdgesOf,
         handoffRecordVerdict: cx.handoffRecordVerdict,
+        downstreamLanesOf: cx.downstreamLanesOf,
     };
 }
 /** 逐 builder 构建并**立即并入 cx**（构建期解构依赖前序槽位；返回面由 {@link composeGates} 装配）。 */

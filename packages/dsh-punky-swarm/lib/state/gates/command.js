@@ -121,7 +121,9 @@ export function buildCommand(cx) {
                     script: c.key, expected: declared, actual, anchorPath,
                     detail: '脚本内容与锚定不符：' + c.key + ' 声明 ' + declared.slice(0, 12) + '… 实得 ' + actual.slice(0, 12)
                         + '…（脚本自声明之后被改）⇒ 拒（命令门不得被自我满足）',
-                    problems: ['gate-script-sha256 mismatch: ' + c.key],
+                    problems: ['gate-script-sha256 mismatch: ' + c.key,
+                        '【怎么做】① 脚本改动属实 ⇒ 更新产物里的 `gate-script` 锚定 sha256 声明（重新锚定后重跑本门）；'
+                        + '② 改动不是本 lane 的意图 ⇒ 还原脚本到锚定版本；③ 该脚本本不该被门锚定 ⇒ 移除锚定声明。'],
                 };
                 break;
             }

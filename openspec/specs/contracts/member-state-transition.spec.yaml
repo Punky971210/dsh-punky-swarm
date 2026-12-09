@@ -1,0 +1,380 @@
+# SpecLang 定点手写契约 —— 成员状态迁移（8 态 12 边）
+# 落点：openspec/specs/contracts/member-state-transition.spec.yaml（本批 punky-spec-index-r2-20261206 · lane e3-contracts）
+# 手写位：behavioral_contracts（api_specs / use_case_specs）与 ui_layout —— 其余段为结构事实，取自实现实读。
+# 判据源：lib/schema.js（迁移表真源）、lib/state/machine.js（谓词）、lib/state/machine-rules.js（完备性断言 + 棘轮）。
+# 证据强度：本文件只声明「结构合规 + 语义可核」，不声明「实现已验证」——一致性读数见 exec/e3-contracts.md。
+version: 0.5
+feature_context:
+  feature_id: FEATURE-AS-BUILT-MEMBER-STATE-TRANSITION
+  source_event_ids: [SRC-E3-CONSUME-PLAN-CONSTRAINTS, SRC-E3-LEADER-TASKPACK, SRC-E3-IMPL-READ]
+  feature_goal: "把成员的 8 个状态与 12 条迁移边钉成单一真源契约：表内 10 条（pending/running/review/idle 的出边）+ 表外 2 条恢复边（RECOVERY_IDLE_FROM 的 running→idle、review→idle），并钉死「哪些态是终态、哪些态可由工具设置」这两组派生结论与加载期完备性断言。"
+  success_signals:
+    - "任一消费方（工具参数 enum / 状态机 / 完备性断言 / 终态判定）都不持有第二份迁移字面量：改表即全场生效。"
+    - "传入表外迁移（含已退役的 review→running）一律得到 ok == false + INVALID_MEMBER_TRANSITION，且不改任何状态。"
+    - "默认表被就地改成不完备时，模块 import 即失败（fail-closed），不会带着半张表启动。"
+  out_of_scope:
+    - "批次相位表 BATCH_TRANSITIONS 只在 applyBatchTransition 面被引用，详细契约不属本对象（本文件只在 module 依赖面记其同源）。"
+    - "archive / needHuman / 各门禁裁决不属本对象（归 gate-adjudication）。"
+modularity_design:
+  modules:
+    - module_id: member_state_table
+      responsibility: "迁移表的唯一真源：8 态枚举、表内 10 边、表外 2 条恢复边、终态与可设非终态的派生集合、两个谓词小工具。"
+      dependencies: []
+      main_api_signatures:
+        - "MEMBER_STATES: readonly string[8] @L19"
+        - "SETTLE_STATES: readonly string[3] @L24"
+        - "MEMBER_TRANSITIONS: Record<string, string[]> @L24"
+        - "TERMINAL_MEMBER_STATES: readonly string[] @L37"
+        - "SETTABLE_MEMBER_STATES: readonly string[] @L40"
+        - "RECOVERY_IDLE_FROM: readonly ['running','review'] @L47"
+        - "isMemberTerminal(s): boolean @L63"
+        - "canTransitionMember(from, to): boolean @L71"
+      internal_states: []
+      is_new: false
+      extension_note: "既有模块，本契约只把它作为迁移表真源做 as-built 记录，未扩其职责；任何新增态或新增边都必须改本表并让 C2/C4 断言与六处消费点同步。"
+      implementation_file: lib/schema.js
+    - module_id: member_machine
+      responsibility: "迁移判定谓词：把「某态能否迁移到某态」做成不抛异常的返回值，供门禁与工具面裁决。"
+      dependencies:
+        - member_state_table
+      main_api_signatures:
+        - "applyMemberTransition(from, to, { rules } = {}): {ok, code?} @L24"
+        - "applyBatchTransition(from, to, { rules } = {}): {ok, code?} @L34"
+        - "checkDispatchCondition(sessionId, batchId, batch, lane, { fileExists }): {ok, missing?} @L44"
+      internal_states: []
+      is_new: false
+      extension_note: "既有模块，本契约记录其判定谓词语义；本 lane 未改动该文件，改动面零。"
+      implementation_file: lib/state/machine.js
+    - module_id: member_machine_rules
+      responsibility: "配置期不变量：迁移表完备性断言（C1–C4，普通 Error，不产 GATE_ 码）、棘轮覆盖校验（只许收紧）、默认表指纹。"
+      dependencies:
+        - member_state_table
+      main_api_signatures:
+        - "DEFAULT_MEMBER_RULES @L24"
+        - "VERDICT_TARGETS: {batch, member} @L40"
+        - "CONTROL_EDGES: {batch, member} @L47"
+        - "PROGRESS_EDGES: {batch, member} @L52"
+        - "assertTransitionTableComplete(table, opts): void @L69"
+        - "rulesFingerprint(payload): string(16hex) @L152"
+        - "DEFAULT_RULES_VERSION @L156"
+        - "loadRules(config): {memberRules, batchRules, source, version, changedAt} @L191"
+      internal_states: []
+      is_new: false
+      extension_note: "既有模块，本契约记录其完备性断言（C1–C4）与棘轮覆盖语义；三张分类表是指标性的具名冻结常量，新增一类边必须先加表再进断言。"
+      implementation_file: lib/state/machine-rules.js
+  shared_data_types: []
+behavioral_contracts:
+  api_specs:
+    - contract_id: API-MEMBER-TRANSITION-APPLY
+      module_belonging: member_machine
+      signature: "applyMemberTransition(from: string, to: string, { rules } = {}): { ok: boolean, code?: 'INVALID_MEMBER_TRANSITION' }"
+      source_event_ids: [SRC-E3-IMPL-READ]
+      scope: api
+      status: active
+      natural_language_summary: "成员迁移的唯一判定入口（实测锚点 lib/state/machine.js:24）。**返回而不抛**：表无效与边不合法都归到同一个 INVALID_MEMBER_TRANSITION，调用方据此决定拒码而不必捕异常。"
+      hoare_contract:
+        pre_condition:
+          - "from / to 为任意值（含表外态、非字符串）；本函数不对入参做类型断言"
+          - "let table = rules?.memberRules ?? DEFAULT_MEMBER_RULES（缺省即现行强约束）"
+        post_condition:
+          - "table 非对象 / table[from] 非数组（含 from 为表外态）⇒ result.ok == false 且 result.code == 'INVALID_MEMBER_TRANSITION'（lib/state/machine.js:26-28）"
+          - "table[from] 为数组且含 to ⇒ result.ok == true（:29-30）"
+          - "table[from] 为数组但不含 to ⇒ result.ok == false 且同一拒码（:29-31）"
+          - "result 不含第三个键（除 ok / code 外不附 detail）—— 调用方不得依赖额外读数"
+        side_effects:
+          - "纯谓词：零写盘、零事件、不修改 table"
+        concurrency_invariants:
+          - "无模块级可变状态；但候选表由调用方传入 —— 外部就地改写会改变结论，故 loadRules 默认分支在读时重跑完备性断言（lib/state/machine-rules.js:197-208）"
+    - contract_id: API-TRANSITION-TABLE-COMPLETE
+      module_belonging: member_machine_rules
+      signature: "assertTransitionTableComplete(table: Record<string,string[]>, opts: {kind: 'batch'|'member', controlEdges: string[][]}): void"
+      source_event_ids: [SRC-E3-IMPL-READ]
+      scope: api
+      status: active
+      natural_language_summary: "迁移表完备性断言（实测锚点 lib/state/machine-rules.js:69）。补的轴是「默认表本身不完备时无人发现」——棘轮只保证覆盖 ⊆ 默认，默认表丢一条判定边会让某态永久锁死。失败的**一律普通 Error，刻意不产 GATE_ 码**（GATE_ 的语义边界是拒建批/门禁裁决，本处是配置期不变量）。"
+      hoare_contract:
+        pre_condition:
+          - "opts.kind ∈ {'batch', 'member'}（必填，缺省即拒）"
+          - "opts.controlEdges 为 [[from, to]] 形态的数组（必填；**禁**缺省按空数组放行 —— 否则控制边会被当成未绑定边）"
+          - "table 为 plain object { from: [to...] }"
+        post_condition:
+          - "kind 非枚举值 ⇒ throw（消息含 opts.kind must be \"batch\" | \"member\"，lib/state/machine-rules.js:71-72）"
+          - "controlEdges 非数组 / 元素非二元 / 元素非字符串 ⇒ throw（:73-77）"
+          - "table 为 null / 数组 / 非对象 ⇒ throw（:78-79）"
+          - "C1 值非 string[] ⇒ throw；target 重复 ⇒ throw；target 非非空字符串 ⇒ throw（:85-93）"
+          - "C1 target 不在表内 ⇒ throw「未绑定判定值的额外出边」（:94-96）"
+          - "C1 自环（to === from）⇒ throw（:97-98）"
+          - "C3 每条出边在「判定 / 控制 / 推进」三类中恰占其一；classCount == 0 或 > 1 ⇒ throw（:99-107）"
+          - "C2 终态集（出边为空的键）与 VERDICT_TARGETS[kind] **双向**集合相等；缺一个多一个都 throw（:110-119）"
+          - "C4 每个非终态至少一条出边通向判定目标；唯一豁免 = 该态全部出边皆控制边（:120-131）"
+          - "所有判据通过 ⇒ 静默返回 void（无返回值、无事件、无日志）"
+        side_effects:
+          - "纯校验：零写盘、零事件"
+        concurrency_invariants:
+          - "只读 table 与 opts；无共享可变状态"
+    - contract_id: API-RULES-LOAD-RATCHET
+      module_belonging: member_machine_rules
+      signature: "loadRules(config): { memberRules, batchRules, source: 'default'|'config', version: string, changedAt: string }"
+      source_event_ids: [SRC-E3-IMPL-READ]
+      scope: api
+      status: active
+      natural_language_summary: "规则装配入口（实测锚点 lib/state/machine-rules.js:191）。棘轮语义：覆盖表只许从默认表里**删**（收紧），不许增（放宽）；出现默认表中不存在的迁移即 throw（启动即失败，fail-closed）。"
+      hoare_contract:
+        pre_condition:
+          - "config 可缺省（config == null / 非对象时按无覆盖处理）"
+          - "let allowRelax = config.ratchet?.allowRelax === true（显式逃生门）"
+        post_condition:
+          - "无 memberRules 且无 batchRules 覆盖 ⇒ 返回默认表、source == 'default'、version == DEFAULT_RULES_VERSION（lib/state/machine-rules.js:197-208）"
+          - "默认分支返回前对两张默认表**各重跑一次** assertTransitionTableComplete（:200-201）—— 兜住「载入后被就地改写」"
+          - "有覆盖 ⇒ 逐项走 validateOverride（:210-211）；覆盖表里出现默认表没有的 from ⇒ throw（ratchet cannot add states，:169-171）"
+          - "覆盖值非字符串数组 / 含重复 ⇒ throw（:173-178）"
+          - "allowRelax != true 且覆盖引入了默认表没有的 to ⇒ throw「relaxing transition ... is not allowed」（:179-185）"
+          - "allowRelax == true 时放宽被放行（:179 分支不进入）"
+          - "source == 'config' 时 version == rulesFingerprint({memberRules, batchRules})（:220）"
+        side_effects:
+          - "默认分支：仅校验（读时断言）；覆盖分支：构造新表对象（const next = { ...defaultTable }，:167），**不就地改写默认表**"
+        concurrency_invariants:
+          - "返回的 memberRules 在默认分支下与 DEFAULT_MEMBER_RULES **同引用**（共享常量）—— 调用方就地改写会污染全局，故默认分支每次调用都重跑完备性断言"
+    - contract_id: API-STATE-SET-DERIVATION
+      module_belonging: member_state_table
+      signature: "TERMINAL_MEMBER_STATES / SETTABLE_MEMBER_STATES: readonly string[]（由 MEMBER_TRANSITIONS 派生）"
+      source_event_ids: [SRC-E3-IMPL-READ]
+      scope: api
+      status: active
+      natural_language_summary: "工具面参数枚举的**唯一派生源**（实测锚点 lib/schema.js:37-42）：终态 = 出边为空且非 idle 的键；可设非终态 = 有出边且非 idle 的键。顺序取迁移表声明序 ⇒ 参数枚举跨版本稳定。"
+      hoare_contract:
+        pre_condition:
+          - "MEMBER_TRANSITIONS 已声明（lib/schema.js:24-33）"
+        post_condition:
+          - "TERMINAL_MEMBER_STATES == ['merged', 'failed', 'skipped', 'conflict']（按声明序）"
+          - "SETTABLE_MEMBER_STATES == ['pending', 'running', 'review']（按声明序）"
+          - "idle 两侧都不出现：它既有出边（idle→running）又不属可设非终态 —— 该态只能经恢复/回收单点进入"
+          - "member_settle 的 status enum 消费 TERMINAL_MEMBER_STATES（lib/tools/member-tools.js:108）；member_set_status 的 status enum 消费 SETTABLE_MEMBER_STATES（lib/tools/member-tools.js:199）"
+          - "isMemberTerminal(s) 走**独立**派生（SETTLE_STATES.includes(s) || s === 'conflict'，lib/schema.js:63-65），与 TERMINAL_MEMBER_STATES 在当前表上同集 —— 两处若漂移即真源分裂，属可检不变量"
+        side_effects:
+          - "纯派生：模块加载期算一次并冻结，零写盘"
+        concurrency_invariants:
+          - "两个集合均为 Object.freeze 冻结，运行期不可变"
+    - contract_id: API-RECOVERY-IDLE-EDGE
+      module_belonging: member_state_table
+      signature: "RECOVERY_IDLE_FROM: readonly ['running', 'review']"
+      source_event_ids: [SRC-E3-IMPL-READ]
+      scope: api
+      status: active
+      natural_language_summary: "「入 idle」的两条恢复边**刻意不入** MEMBER_TRANSITIONS（实测锚点 lib/schema.js:43-47）。理由两条：棘轮地板不得放宽（默认表一放就不可回收）；且 test/outcome-typing.test.js:104 显式断言 canTransitionMember('running','idle') === false。唯一消费点 = lib/state/store/lifecycle.js:27 laneIdleOnRecovery。"
+      hoare_contract:
+        pre_condition:
+          - "let from = batch.lanes[lane]（当前态）"
+        post_condition:
+          - "from ∈ {'running', 'review'} ⇒ 允许置 idle，返回值为被复位的原态（lib/state/store/lifecycle.js:32-33）"
+          - "from ∉ RECOVERY_IDLE_FROM ⇒ throw「recovery idle edge not declared: <from> -> idle」（:29-31），**不**静默复位"
+          - "canTransitionMember('running', 'idle') == false（迁移表未放宽，test/outcome-typing.test.js:104）"
+          - "canTransitionMember('review', 'idle') == false（同表推得：review 的出边只有 merged/conflict/failed）"
+        side_effects:
+          - "laneIdOnRecovery 是**单点写入口**：它直接写 batch.lanes[lane] = 'idle'；本常量自身零副作用"
+        concurrency_invariants:
+          - "冻结数组；消费点唯一，故不存在两处各写一片 idel 语义"
+  use_case_specs:
+    - contract_id: UC-MEMBER-LIFECYCLE
+      involved_modules:
+        - member_state_table
+        - member_machine
+        - member_machine_rules
+      source_event_ids: [SRC-E3-IMPL-READ]
+      scope: use_case
+      status: active
+      natural_language_summary: "一条成员从建出来到收口的全过程：表先完备（加载期断言）→ 规则按棘轮装配 → 每次迁移由谓词裁决 → 恢复路径走表外专线。8 态 12 边在这条主序上逐段落位，任一段失败都不留半张表。"
+      hoare_contract:
+        pre_condition:
+          - "let table = MEMBER_TRANSITIONS（8 键）"
+          - "let from = batch.lanes[lane]（成员当前态）"
+        post_condition:
+          - "主序第 1 步失败 ⇒ 模块 import 即抛（lib/state/machine-rules.js:137-138），插件起不来：不存在「带着不完备表启动」的状态"
+          - "主序第 2 步失败 ⇒ loadRules throw，装配不完成（restart 前不会运行任何迁移）"
+          - "主序第 3 步：12 条合法边全部 ok == true；表外任意对（含 review→running）全部 ok == false"
+          - "主序第 4 步：恢复只从 running / review 两态进 idle，其余态拒"
+          - "任一步拒绝时 table 与 batch.lanes 均不被修改（判定面纯读）"
+        side_effects:
+          - "仅第 4 步写 batch.lanes[lane] = 'idle'（单点写入口 laneIdOnRecovery）；其余步骤零写"
+        concurrency_invariants:
+          - "表为冻结常量；同一 lane 的迁移由 lane 单写者锁串行化（不属本契约面）"
+      ui_logic_native_pseudocode: []
+      ordered_implementation_chain:
+        - "API-TRANSITION-TABLE-COMPLETE"
+        - "API-RULES-LOAD-RATCHET"
+        - "API-MEMBER-TRANSITION-APPLY"
+        - "API-RECOVERY-IDLE-EDGE"
+        - "API-STATE-SET-DERIVATION"
+      branch_scenarios:
+        - branch_id: BRANCH-REVIEW-NO-REWORK-EDGE
+          branch_from_step: "UC-MEMBER-LIFECYCLE#MAIN[2]"
+          hoare_contract:
+            pre_condition:
+              - "from == 'review' 且 to == 'running'（历史返工边，已于 2026-09-21 按 K3 去除）"
+            post_condition:
+              - "canTransitionMember('review', 'running') == false"
+              - "applyMemberTransition('review', 'running') ⇒ { ok: false, code: 'INVALID_MEMBER_TRANSITION' }"
+              - "review 的三条出边恰为 merged / conflict / failed（lib/schema.js:27）"
+              - "返工的可达路径只有 review → idle → running（经 RECOVERY_IDLE_FROM），不是直接边"
+          ui_logic_native_pseudocode: []
+          ordered_implementation_chain:
+            - "API-MEMBER-TRANSITION-APPLY"
+          acceptance_check:
+            - "node --input-type=module -e 直调 canTransitionMember('review','running') ⇒ 期望 false；对照组同调 ('running','review') ⇒ 期望 true（证明谓词有牙，不是恒假）"
+        - branch_id: BRANCH-INCOMPLETE-TABLE-THROWS
+          branch_from_step: "UC-MEMBER-LIFECYCLE#MAIN[0]"
+          hoare_contract:
+            pre_condition:
+              - "把 running 的出边改成只剩控制边/推进边（删掉 failed 与 skipped 两条判定边）"
+            post_condition:
+              - "assertTransitionTableComplete(table, {kind:'member', controlEdges:[['idle','running']]}) ⇒ throw「非终态缺判定边」"
+              - "该 throw 是**普通 Error**，不带 GATE_ 前缀（lib/state/machine-rules.js:38-39 的语义边界）"
+          ui_logic_native_pseudocode: []
+          ordered_implementation_chain:
+            - "API-TRANSITION-TABLE-COMPLETE"
+          acceptance_check:
+            - "node --test test/machine-rules-completeness.test.js ⇒ 期望 fail 0（该件覆盖 C1–C4 逐条）；反向对照：把 controlEdges 换成 [] 后同跑 ⇒ 期望 fail ≥ 1"
+        - branch_id: BRANCH-RATCHET-RELAX-DENIED
+          branch_from_step: "UC-MEMBER-LIFECYCLE#MAIN[1]"
+          hoare_contract:
+            pre_condition:
+              - "config.ratchet.memberRules = { pending: ['merged'] }（默认表里 pending 没有 merged）"
+              - "allowRelax 未给（缺省 false）"
+            post_condition:
+              - "loadRules(config) ⇒ throw「ratchet memberRules: relaxing transition \"pending -> merged\" is not allowed」"
+              - "同一覆盖加 allowRelax: true ⇒ 不抛，返回 source == 'config' 的新表"
+          ui_logic_native_pseudocode: []
+          ordered_implementation_chain:
+            - "API-RULES-LOAD-RATCHET"
+          acceptance_check:
+            - "node --test test/machine.test.js ⇒ 期望 fail 0；两列对照：同覆盖不带 allowRelax 必须 throw、带 allowRelax 必须返回 config 表"
+        - branch_id: BRANCH-RECOVERY-NOT-VIA-TABLE
+          branch_from_step: "UC-MEMBER-LIFECYCLE#MAIN[3]"
+          hoare_contract:
+            pre_condition:
+              - "from == 'merged'（已被判终态）"
+            post_condition:
+              - "laneIdOnRecovery(batch, lane) ⇒ throw「recovery idle edge not declared: merged -> idle」"
+              - "batch.lanes[lane] 仍为 'merged'（拒绝不改状态）"
+          ui_logic_native_pseudocode: []
+          ordered_implementation_chain:
+            - "API-RECOVERY-IDLE-EDGE"
+          acceptance_check:
+            - "node --test test/outcome-typing.test.js ⇒ 期望 fail 0；该件 :104 显式断言 canTransitionMember('running','idle') === false"
+      acceptance_check:
+        - "12 条合法边全部 ok == true、表外对全部 ok == false —— 这两个读数合起来才证明谓词在岗（只给前者是假绿）"
+        - "8 态 12 边 = 表内 10 条 + RECOVERY_IDLE_FROM 2 条；数字口径可核：pending 3 + running 3 + review 3 + idle 1 = 10"
+        - "终态派生（表推导）与 isMemberTerminal（硬编码）在当前表上同集 —— 这条是唯一防止两处真源分裂的可检不变量"
+    - contract_id: UC-SETTLE-TERMINAL-REACH
+      involved_modules:
+        - member_state_table
+        - member_machine
+      source_event_ids: [SRC-E3-IMPL-READ]
+      scope: use_case
+      status: active
+      natural_language_summary: "从任意非终态出发，收口必然落在四个终态之一（merged / failed / skipped / conflict）。这条主序把「终态」与「可设非终态」分开，是 member_settle 与 member_set_status 两个工具参数 enum 的语义来源。"
+      hoare_contract:
+        pre_condition:
+          - "let state = batch.lanes[lane] ∈ MEMBER_STATES（8 态）"
+        post_condition:
+          - "state ∈ {merged, failed, skipped, conflict} ⇒ 出边为空：任何 to 都得到 ok == false（不可复活）"
+          - "state ∈ {pending, running, review} ⇒ 至少一条出边通向终态（可达收口）"
+          - "state == 'idle' ⇒ 唯一出边 idle→running 是**控制边**，非判定边；其收口须先进入 running"
+          - "member_settle 只接受 TERMINAL_MEMBER_STATES；member_set_status 只接受 SETTABLE_MEMBER_STATES —— idle 两侧都不在（lib/tools/member-tools.js:108 / :199）"
+        side_effects:
+          - "纯派生与纯判定；结算的写盘/事件不属本契约面"
+        concurrency_invariants:
+          - "冻结集合；判定无共享可变状态"
+      ui_logic_native_pseudocode: []
+      ordered_implementation_chain:
+        - "API-STATE-SET-DERIVATION"
+        - "API-MEMBER-TRANSITION-APPLY"
+      branch_scenarios:
+        - branch_id: BRANCH-CONFLICT-TERMINAL-TWO-DERIVATIONS
+          branch_from_step: "UC-SETTLE-TERMINAL-REACH#MAIN[0]"
+          hoare_contract:
+            pre_condition:
+              - "state == 'conflict'（表内出边为空，但**不在** SETTLE_STATES 里）"
+            post_condition:
+              - "TERMINAL_MEMBER_STATES 含 conflict（由「出边为空」推导，lib/schema.js:37-39）"
+              - "isMemberTerminal('conflict') == true（由 SETTLE_STATES.include || === 'conflict' 硬编码推导，:63-65）"
+              - "两条派生路径结论一致；若将来新增一个无出边的态，表推导会含它而硬编码不会 —— 此时必红，属预期拦截"
+          ui_logic_native_pseudocode: []
+          ordered_implementation_chain:
+            - "API-STATE-SET-DERIVATION"
+          acceptance_check:
+            - "node --input-type=module -e 同调 TERMINAL_MEMBER_STATES.includes('conflict') 与 isMemberTerminal('conflict') ⇒ 期望两者皆 true；对照组 'idle' ⇒ 期望表推导 false 且 isMemberTerminal false"
+        - branch_id: BRANCH-IDLE-NOT-SETTABLE
+          branch_from_step: "UC-SETTLE-TERMINAL-REACH#MAIN[0]"
+          hoare_contract:
+            pre_condition:
+              - "调用方要求把某 lane 直接置 'idle'"
+            post_condition:
+              - "member_set_status 的 status enum 不含 idle ⇒ 参数层即拒（lib/tools/member-tools.js:199）"
+              - "唯一合法入 idle 通道 = 恢复/回收单点（lib/state/store/lifecycle.js:27）"
+          ui_logic_native_pseudocode: []
+          ordered_implementation_chain:
+            - "API-STATE-SET-DERIVATION"
+          acceptance_check:
+            - "Select-String lib/tools/member-tools.js -Pattern 'enum\":SETTABLE_MEMBER_STATES' ⇒ 期望命中 1 行（:199），且 SETTABLE_MEMBER_STATES 的派生式排除 idle（lib/schema.js:41）"
+        - branch_id: BRANCH-FAILED-NO-REVIVAL
+          branch_from_step: "UC-SETTLE-TERMINAL-REACH#MAIN[1]"
+          hoare_contract:
+            pre_condition:
+              - "state == 'failed' 且调用方要求迁移到 'running'"
+            post_condition:
+              - "applyMemberTransition('failed', 'running') ⇒ { ok: false, code: 'INVALID_MEMBER_TRANSITION' }"
+              - "失败即终态：返工 = gap-list + 新任务批次（lib/schema.js:27 注释的同一条纪律）"
+          ui_logic_native_pseudocode: []
+          ordered_implementation_chain:
+            - "API-MEMBER-TRANSITION-APPLY"
+          acceptance_check:
+            - "node --input-type=module -e 直调 applyMemberTransition('failed','running') ⇒ 期望 ok false + INVALID_MEMBER_TRANSITION；对照组 ('review','merged') ⇒ 期望 ok true"
+      acceptance_check:
+        - "四个终态的出边为空（零出边）—— 逐态读取 MEMBER_TRANSITIONS 即可核，不需要跑迁移"
+        - "idle 在 TERMINAL_MEMBER_STATES 与 SETTABLE_MEMBER_STATES 中都不出现，是「恢复专用源态」的机械判据"
+ui_layout:
+  screens: []
+  not_applicable:
+    reason: "本对象是引擎侧的状态机与规则装配面（lib/schema.js 常量 + lib/state/machine*.js 纯谓词/校验），仓内零 UI 载体：无 screens、无 ui_element_id、无原型源。按 SpecLang 模板写显式 N/A 而非留空，目的是让 MC-4（UI 树结构有效性）的可判面为空、且读者不会误以为漏填。"
+    template_required: "screens[] 键必须在场（MC-1 要求），值为空数组即满足；不得写 prose 冒充布局。"
+reuse_and_boundary:
+  related_code_artifacts:
+    - "lib/schema.js（迁移表真源 + 派生集合 + 两个谓词，:19-90）"
+    - "lib/state/machine.js（applyMemberTransition / applyBatchTransition / checkDispatchCondition）"
+    - "lib/state/machine-rules.js（完备性断言 + 棘轮 + 默认表指纹）"
+    - "lib/state/store/lifecycle.js:27 laneIdleOnRecovery（RECOVERY_IDLE_FROM 的唯一消费点）"
+    - "lib/tools/member-tools.js:108 / :199（two tool param enums，派生自本表，禁手抄第二份）"
+    - "lib/engine/auto-settle.js:152、lib/engine/tree-control.js:68、lib/state/lane-state.js:26、lib/state/rule-propagation.js:82、lib/tools/task-tools.js:39、lib/tools/query-tools.js:115（isMemberTerminal / TERMINAL_MEMBER_STATES 的六处消费点）"
+  api_dependency: []
+  extended_modules_summary:
+    - module_id: member_state_table
+      note: "唯一定义处。任何消费方若持有迁移字面量即第二份真源 —— 判据：grep 出 MEMBER_TRANSITIONS 之外的字面量迁移对即为违规。"
+    - module_id: member_machine_rules
+      note: "C2 的 VERDICT_TARGETS 与 C3 的 CONTROL_EDGES / PROGRESS_EDGES 是**具名冻结常量**（禁内联数组：内联即第二份真源，改一处不改另一处会静默漂移）。"
+  impacted_files:
+    modified:
+      - "lib/schema.js"
+      - "lib/state/machine.js"
+      - "lib/state/machine-rules.js"
+    created: []
+traceability_and_validation:
+  pm_to_spec_trace:
+    - "SRC-E3-CONSUME-PLAN-CONSTRAINTS -> FEATURE-AS-BUILT-MEMBER-STATE-TRANSITION"
+    - "SRC-E3-LEADER-TASKPACK -> FEATURE-AS-BUILT-MEMBER-STATE-TRANSITION"
+    - "SRC-E3-IMPL-READ -> FEATURE-AS-BUILT-MEMBER-STATE-TRANSITION"
+  nl_to_intent_trace:
+    - "用户裁决三处手写目标之一「成员状态迁移表（8 态 12 边）」→ 本文件的 UC-MEMBER-LIFECYCLE（表内 10 边 + 表外 2 条恢复边）与 UC-SETTLE-TERMINAL-REACH（终态/可设集的派生）"
+  spec_to_code_trace:
+    - "API-MEMBER-TRANSITION-APPLY -> lib/state/machine.js"
+    - "API-TRANSITION-TABLE-COMPLETE -> lib/state/machine-rules.js"
+    - "API-RULES-LOAD-RATCHET -> lib/state/machine-rules.js"
+    - "API-STATE-SET-DERIVATION -> lib/schema.js"
+    - "API-RECOVERY-IDLE-EDGE -> lib/schema.js"
+    - "UC-MEMBER-LIFECYCLE -> lib/state/machine.js"
+    - "UC-SETTLE-TERMINAL-REACH -> lib/schema.js"
+  spec_to_test_trace:
+    - "UC-MEMBER-LIFECYCLE -> test/machine.test.js（复跑：node --test test/machine.test.js ⇒ 期望 fail 0）"
+    - "API-TRANSITION-TABLE-COMPLETE -> test/machine-rules-completeness.test.js（复跑：node --test test/machine-rules-completeness.test.js ⇒ 期望 fail 0）"
+    - "API-RECOVERY-IDLE-EDGE -> test/outcome-typing.test.js（复跑：node --test test/outcome-typing.test.js ⇒ 期望 fail 0；:104 断言 running→idle 不在表内）"
+    - "API-STATE-SET-DERIVATION -> test/member-transition-hint.test.js（复跑：node --test test/member-transition-hint.test.js ⇒ 期望 fail 0）"

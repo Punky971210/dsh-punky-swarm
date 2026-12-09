@@ -1,0 +1,45 @@
+# SpecLang as-built 骨架 —— 自动生成，请勿手改
+# 生成器：openspec/tools/gen-speclang-skeleton.mjs
+# 重生成：node openspec/tools/gen-speclang-skeleton.mjs
+# 幂等校验：node openspec/tools/gen-speclang-skeleton.mjs --check
+# 手写位：behavioral_contracts（api_specs / use_case_specs）与 ui_layout —— 骨架期只留空标题
+# 覆盖：exec · 1 模块 / 4 条签名
+version: 0.5
+feature_context:
+  feature_id: FEATURE-AS-BUILT-EXEC
+  source_event_ids: []
+  feature_goal: ''
+  success_signals: []
+  out_of_scope: []
+modularity_design:
+  modules:
+    - module_id: exec-bounded
+      responsibility: ''
+      dependencies: []
+      main_api_signatures:
+        - 'HARD_TIMEOUT_MS @L41'
+        - 'GRACE_TIMEOUT_MS @L44'
+        - 'BOUNDED_PHASES @L47'
+        - 'createBoundedExec({ hardMs = HARD_TIMEOUT_MS, graceMs = GRACE_TIMEOUT_MS, now = () => Date.now(), } = {}) @L59'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/exec/bounded.js
+  shared_data_types: []
+behavioral_contracts:
+  api_specs: []
+  use_case_specs: []
+ui_layout:
+  screens: []
+reuse_and_boundary:
+  related_code_artifacts: []
+  api_dependency: []
+  extended_modules_summary: []
+  impacted_files:
+    modified:
+      - packages/dsh-punky-swarm/lib/exec/bounded.js
+    created: []
+traceability_and_validation:
+  pm_to_spec_trace: []
+  nl_to_intent_trace: []
+  spec_to_code_trace: []
+  spec_to_test_trace: []

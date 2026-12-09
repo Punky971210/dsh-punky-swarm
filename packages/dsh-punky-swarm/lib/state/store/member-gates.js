@@ -199,7 +199,10 @@ export function buildMemberGates(cx) {
     batch.events.push(newEvent(EVT.EVT_GATE_TARGET_BLOCKED, { lane, code: tg.code, missing: tg.missing ?? [], unchanged: tg.unchanged ?? [] }));
     batch.updatedAt = new Date().toISOString();
     commitBatch(sessionId, batchId, batch);
-    throw new Error(tg.code + ': targets 未通过校验（missing=' + (tg.missing ?? []).join(', ') + '; unchanged=' + (tg.unchanged ?? []).join(', ') + '）');
+    throw new Error(tg.code + ': targets 未通过校验（missing=' + (tg.missing ?? []).join(', ') + '; unchanged=' + (tg.unchanged ?? []).join(', ') + '）'
+      + '【怎么做】① `missing` 里的 target 须真的落盘（路径按 lane 声明原样，禁写别处同名件）；'
+      + '② `unchanged` 表示声明后内容未变 ⇒ 确实改过再结算（或删掉本不该声明的 target 后重建批次）；'
+      + '③ 目标不该由本 lane 改 ⇒ 重建批次时从 `targets` 里移出该项（`targets` 建批即固定）。');
   }
   if (tg.declared) {
     batch.events.push(newEvent(EVT.EVT_GATE_TARGET_PASSED, { lane, mode: tg.mode ?? 'mtime', targets: tg.targets ?? [] }));
@@ -298,7 +301,9 @@ export function buildMemberGates(cx) {
     }));
     batch.updatedAt = new Date().toISOString();
     commitBatch(sessionId, batchId, batch);
-    throw new Error(acv.code + ': ' + (acv.problems ?? []).join('；'));
+    throw new Error(acv.code + ': ' + (acv.problems ?? []).join('；')
+      + '【怎么做】每个 exec 的 `subtasks[].acceptance` 都须有可核覆盖：跑一次对应 `lane_checkpoint({ subtaskId })` 并在 message 里给出可复跑命令与读数；'
+      + '确属无法覆盖的验收项 ⇒ 在 settle note 里写 `acceptance-waiver:<理由>` 显式豁免（记独立事件，不等于裁决）。');
   }
   if (typeof acv.waiver === 'string' && acv.waiver.length > 0) {
     // 【finding R-3】验收豁免**不再记 `EVT_HUMAN_DECISION`**：`acceptance-waiver:` 只是 settle note 里

@@ -160,6 +160,22 @@ export const EVT_PLAN_MUTATED = 'plan.mutated';
 //   `type` 键承载事件名，载荷字段**不得**占用它（同既有约定）。
 export const EVT_GATE_CONSUME_DEPS_ASYMMETRY = 'gate.consume_deps_asymmetry';
 
+// ── batch `layer-guidance-impl-20261208` · 层级指引通道面（设计 §2.3 / Q3=A）────────────────────
+// 发射位：`lib/engine/dispatch-core.js#dispatchLaneCore`（**每 lane 成功派发后各一条** selected；
+//   `system → prompt` 真降级时在选道途中先落 degraded）。载荷键纪律：`type` 键承载事件名，
+//   载荷**不得**占用它（同既有约定）。
+//   · `guidance.channel.selected`：`{ lane, layer, channel, bytes, version }`，`channel ∈ {system, prompt}`
+//     （Q3=A：`preset` 首版延后 ⇒ 不在闭集内）。
+//   · `guidance.degraded`：`{ lane, layer, from, to, reason, policy }`（首版只有 `system → prompt`）：
+//     `reason` = `system-attempt-failed: <本次真实异常首行>`（**不写死 provider 不承载 persona**，
+//     否则宿主 push 失败 / 句柄失效 / 网络错误都会被归成同一种成因）；`policy` =
+//     `config.dispatch.layerGuidancePolicy` 的**真读**（首版恒 `degrade`，`reject` 只留位置）。
+//     降级判据**来自真调用失败，不读能力位快照**（`host.*` 读数恒 unknown）。
+//   · `guidance.rejected`：**只留常量、无发射位**（首版策略恒 `degrade`；`reject` 留作后续策略）。
+export const EVT_GUIDANCE_CHANNEL_SELECTED = 'guidance.channel.selected';
+export const EVT_GUIDANCE_DEGRADED = 'guidance.degraded';
+export const EVT_GUIDANCE_REJECTED = 'guidance.rejected';
+
 export const EVT_PREFLIGHT_REPORT_MISSING = 'gate.preflight.report.missing';
 
 // ── batch `punky-checkpoint-enforce-20261112` · checkpoint 强制化（四码三码 + 一处建批告警）─────────

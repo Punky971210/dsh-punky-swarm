@@ -77,3 +77,13 @@ export {
 } from './dispatch-taskpack.js';
 export { mailboxRootOf } from '../mailbox-paths.js';
 export { SUITE_DENY_TOOLS, MODE_GATED_TOOLS } from './suite.js';
+// 【批 `layer-guidance-impl-20261208` · b2-corpus】层级指引单点（定义在 `lib/engine/guidance.js`）：
+//   本 barrel 只**再导出**（AC-6b 允许的三类落点之一），不做第二份实现；调用点仍唯一位于
+//   `dispatch-taskpack.js#composeWorkerPrompt`。
+export {
+  GUIDANCE_HEADING,
+  LAYERS,
+  LAYER_SECTION_TITLES,
+  collectGuidance,
+  layerGuidanceOf,
+} from './guidance.js';

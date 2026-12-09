@@ -23,19 +23,25 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { assertLaneId, laneSlug } from '../state/constants.js';
 
-const LANE_RE = /^[a-zA-Z0-9._-]+$/;
-
-function sanitizeLane(lane) {
-  if (!lane || !LANE_RE.test(lane)) throw new Error('invalid lane: ' + String(lane));
-  return lane;
+// 【D-1·P8】此处曾自带 `LANE_RE = /^[a-zA-Z0-9._-]+$/` —— 一份**比 `SAFE_ID` 更窄**（连 `:` 都禁）的
+//   lane 判据，与主口径分叉：同一条 `layer/name` lane 在 worktree 面被 `SAFE_ID` 拒、在 mailbox 面被
+//   另一套理由拒，两处都得改才通，正是本批要收掉的「同一 id 两口径」。
+//   现删掉自带正则，消费 `constants.js#assertLaneId` + `laneSlug`；`sanitizeLane` 名不副实
+//   （名为转义实为只校验）⇒ 改名 `laneDirName`，行为对齐为**真转义**（`/`→`@`，与 worktree 目录同名）。
+//   落盘影响：扁平 lane 的路径**逐字不变**（`laneSlug` 对无 `/` 输入是恒等），零迁移。
+//   冻结面：本文件属 docs/docs/frozen-surfaces.md §2.2（禁令：不加新功能 / 不扩测试 / 不修非阻断级缺陷）。
+//   本次改动只做「删第二份互异判据」这一件阻断级修复（不修即新 lane id 在本面全废），零新功能、零测试扩面。
+function laneDirName(lane) {
+  return laneSlug(assertLaneId(lane, 'lane'));
 }
 
 export function boxDir(root, box) {
   if (box.type === 'inbox') return path.join(root, 'supervisor', 'inbox');
   if (box.type === 'broadcast') return path.join(root, 'broadcast');
   if (box.type === 'outbox') {
-    return path.join(root, sanitizeLane(box.lane), 'outbox');
+    return path.join(root, laneDirName(box.lane), 'outbox');
   }
   throw new Error('unknown mailbox type: ' + String(box.type));
 }

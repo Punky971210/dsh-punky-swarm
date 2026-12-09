@@ -24,7 +24,9 @@ export function buildComplete(cx) {
         if (layers.exec.length === 0 && layers.audit.length === 0) {
             return {
                 ok: false, code: 'GATE_COMPLETE_NO_TIER', pending: [],
-                problems: ['batch has neither exec nor audit lane ⇒ 零执行零验收不得 complete（Q-6①，generic 豁免已废除）'],
+                problems: ['batch has neither exec nor audit lane ⇒ 零执行零验收不得 complete（Q-6①，generic 豁免已废除）',
+                    '【怎么做】三层批须含 exec 与 audit lane（`layer` 分别声 `exec` / `audit`）；缺层的批无法验收 ⇒ 重建批次补层，'
+                    + '或经 `batch_phase({ phase:"aborted" })` 收口（终态冻结后不可再改）。'],
             };
         }
         const laneState = (id) => batch.lanes[id];

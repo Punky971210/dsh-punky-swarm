@@ -2,6 +2,11 @@
 
 > **定位**：本文件是 `presets/punky-preset/agent.cordis.yml` persona 纪律块（`0` / `0a`–`0j` / `1`–`10`）的**细则下沉目标**——persona 保留「一句纪律 + 触发条件 + 指针」，**全部细节**（码表、语义、边界条件、操作序列）落在这里。
 > 引用约定（2026-09-24 二分，M-10）：交叉引用**分两类**——① **行为层指针**（纪律 / 角色 / 码表 / 手册）走**包内**相对路径（`presets/punky-preset/references/*`）；② **蓝图 / 规格真源**写在**工作区绝对路径**（本仓存在两处 `docs/` 树，蓝图真源在工作区树：`D:\AI_Workspace\DSH\DSH\docs\**`，引擎包内 `packages/dsh-punky-swarm/docs/**` 为包内视图）。§11 的运行模式读端即属第 ② 类。
+>
+> **两条指针（2026-12-08 · D-2 三面分离）**
+> ① **运行手册 → `references/runbook.md`**：被拒当场与非批任务先读它 —— 「码 → 一句话做法 → 运行时锚点」、建批期固定语义、结算 8 门门序、探针与核实纪律。
+> ② **历史口径 → `D:\AI_Workspace\DSH\DSH\docs\archive\discipline-pre-20261208.md`**（第 ② 类工作区绝对路径）：2026-12-08 迁出前的本文件全文备份（206,045 字节，与迁出源同 sha256 `1631e327901f9b55…`）；「某批裁决过程 / 日期史 / 已移除码族沿革」类整段叙述已迁去该件，本文件不再复述。
+> **冲突时以引擎 `lib/**` 实现为准**——本文件与 `runbook.md` 都是索引，都不是运行时真源。
 
 ---
 
@@ -52,8 +57,6 @@
 
 ## §0b 三层门禁（Tier3）与批次装配声明
 
-> **（小节编号历史跳号，D-4 订正 2026-09-27）**：本节小节序为「一 → 二 → **四**」，**从未存在「三」**——`### 四、`（`team` 参数）由提交 `836322c`（指引 v4 定稿）**直接插入于「二」之后**，并非「三」曾存在后被移出（`1b87e23` 起 §0b 逐版只有「一」「二」，已用 `git log` 逐版核对）。**编号保留、不重命名**：正文多处按「§0b 四」逐字引用它，改名会破既有引用与 §13 校验面。
-
 ### 一、Tier3 分层与契约时点
 
 - **终态冻结**：批次一旦进入 `complete` / `aborted`（终态），**任何成员迁移一律拒**（`GATE_BATCH_TERMINAL`）——不得再出现「成员又被改写成 running」这类自相矛盾状态。**返工边已去除（K3，2026-09-21）**：`lib/schema.js` 的 `MEMBER_TRANSITIONS` 现为 `review: ['merged','conflict','failed']`（**无 `running`**）⇒ 失败 / 冲突 lane 即**终态**，返工 = **gap-list + 新任务批次**，不是原地改状态。
@@ -82,12 +85,12 @@
 - **载体**：`plan/assembly-statement.md`，或 spec 内 `## 角色装配声明` 章节（推荐独立文件）。
 - **契约地位**：该声明文件是**人可读的载体**，引擎侧的强制点是**上面那条入参校验**，**不读** plan 产物内容（只交文档、不传 `assembly` 入参 → 建批被拒）⇒ 二者**同时**满足：入参给全 + 文档落盘（可选地把文档声明为 plan `produce` 与 exec `consume`，用 Tier3 契约把「文档齐备」变成门禁）。
 
-### 四、`team` 参数（2026-09-27：**可选自由标签**；团队资产面与链声明面已整体退役）
+### 四、`team` 参数（2026-09-27：**可选自由标签**；团队资产面与链声明面已移除）
 
 - **现语义 = 可选自由标签（`string | null`）**：`wave_plan` 的 `team` 不传 / `null` / 空白 / 非字符串 ⇒ 无标签，批次**照常落盘**（漏传不是错误、无宿主 schema 拒收）；标签可自取、不要求已注册、**仅作批次归类**。
 - **不解析、不校验、不参与装配**：不参与资产解析 / 装配 / `[skills=…]` 前缀 / `flows` / `roles` / 资产指纹，**不构成任何建批门禁**；原「尽力解析 + `warnings` 留痕」的中间形态已取消。
 - **选型（仅建议，非约束）**：可按任务领域就近自取语义化标签（软件改造 → `software-team`；方案/数据/UI 蓝图 → `design-team`；调研 → `research-team`；写作 → `writing-team`）——**选错 / 不选均零后果**。
-- **退役面（团队资产面 + `chain` 声明面）不在本节展开**：已整条删净（原防回生锁 `test/retired-codes-lock.test.js` 已于 `8b49a06` 删除 ⇒ 防回生现**无自动化承载，需人工核**）；装载器、`presets/*/team-asset.yml`、`TEAM_ASSET_*` / `GATE_TEAMS_ROOT_*` / `TEAMS_ROOT_IGNORED` 码族与读端细节**见 §0o**，逐条沿革见 `CHANGELOG.md`。
+- **退役面（团队资产面 + `chain` 声明面）**：细节与沿革见 §0o 与归档件；保留可 grep 码名锚点 `TEAM_ASSET_*` / `GATE_TEAMS_ROOT_*` / `TEAMS_ROOT_IGNORED`（`lib/**` 零发射点，防回生靠人工核）。
 
 ## §0c 职责分工
 
@@ -138,11 +141,10 @@
 
 ### 一、临时组队（无预置团队时）
 
-- **现役口径：临时组队已随团队资产面退役（2026-09-27 裁决 ＋ 批 `retire-team-chain-20260927`）**：`teamsRoot` 参数、`presets/<team>/team-asset.{json,yml}` 临时资产机制与「内置 / 临时团队并存」**整族已删净**（`lib/**` 零字面量命中 — 可复跑：`git grep -n 'teamsRoot' -- lib` 仅余注释里的历史叙述、无发射点）；「无预置团队时写临时团队资产再建批」的路径**不再存在**，「不回落包内 / 防静默降级」类判据**随之无对象**。
+- **现役口径**：`teamsRoot` 参数、`presets/<team>/team-asset.{json,yml}` 临时资产机制**已移除**（`lib/**` 零字面量命中，`git grep -n 'teamsRoot' -- lib` 仅余注释）⇒「写临时团队资产再建批」的路径不存在。
 - **今日怎么组临时团队**：用 `team` **自由标签**（仅作批次归类，**零解析、零校验、零拒态**）＋ **按成员槽位与指引装配**（团队层 skill ／ 本指引）——**不需要、也没有**资产文件或资产根。
 - **`assembly` 入参仍是装配的唯一真源**：`config.assembly` 整份存在时即生效；资产面退役后**不存在**「资产 vs `config.assembly` 优先级」问题。
-- **仍可达的建批拒态（一字未减）**：装配声明门（`GATE_ROLE_ASSEMBLY_MISSING` / `GATE_ASSEMBLY_INVALID`）、`GATE_CHANNEL_*`；**同族引擎默认面**（plan 判据源锚点、entry consume 强制）亦保留。**已随之删除的「声明驱动门」**：`GATE_AUDIT_CONTRACT_MISSING` / `GATE_AUDIT_CONTRACT_EXEMPT` / `GATE_EXEC_INPUT_MISSING`——判据全部取自团队声明 ⇒ 声明面不存在后**恒不触发**（空转面，删 = 零行为变更）。
-- **历史**：旧口径（资产声明面 / 链声明面 / 角色词法旧读端）已随退役面删净，本节只保留现役口径；逐条沿革与旧文见 `CHANGELOG.md` 与 `git log`。
+- **仍可达的建批拒态（一字未减）**：装配声明门（`GATE_ROLE_ASSEMBLY_MISSING` / `GATE_ASSEMBLY_INVALID`）、`GATE_CHANNEL_*`；**同族引擎默认面**（plan 判据源锚点、entry consume 强制）亦保留。**声明驱动门已无发射点**（保留码名锚点）：`GATE_AUDIT_CONTRACT_MISSING` / `GATE_AUDIT_CONTRACT_EXEMPT` / `GATE_EXEC_INPUT_MISSING`。
 
 ### 二、红线（不可绕过）
 
@@ -158,14 +160,12 @@
 ### 四、如实披露（硬要求，防「假契约」）
 
 - **如实披露（本条不变）**：报告「已生效」必须给**可核读数**——`team` 标签**不再是任何数据源**，故「装配面是否生效」**不能再以资产解析为证**；判据 = 建批返回值 ＋ `batch.assembly`（装配声明）＋ `gate_status`。
-- **flows 解析根**：资产面退役后 flows **只走引擎基线**（`ENGINE_BASELINE_*`）；批次级 **`teamsRoot` 键与参数已删净**，DI 缝 `flowsRoot` 保形保留但**不被消费**。
+- **flows 解析根**：资产面退役后 flows **只走引擎基线**（`ENGINE_BASELINE_*`）；批次级 **`teamsRoot` 键与参数已移除**，DI 缝 `flowsRoot` 保形保留但**不被消费**。
 
 ### 五、自定义团队的角色声明（实证口径，2026-09-14 订正）
 
-- **角色词法集 = 引擎基础集（2026-09-27 本批订正：资产声明面已整体退役）**：`task.role` 与 `assembly.roles` 按「引擎基础集（8）∪ 装配扩展（盲审三角色）」判定——**资产各层声明角色（`layers[*].roles`）与 `roles.extra` 两路读端已删净**（`resolveTeamRoles` / `unionRoleVocabulary` 随本批删除 ⇒ 建批 `extraRoles` **恒空**）；自定义角色名 ⇒ 只落 `GATE_ROLE_INVALID` **告警**（**非拒态**）。
+- **角色词法集 = 引擎基础集（2026-09-27 本批订正：资产声明面已移除）**：`task.role` 与 `assembly.roles` 按「引擎基础集（8）∪ 装配扩展（盲审三角色）」判定——**资产各层声明角色（`layers[*].roles`）与 `roles.extra` 两路读端已移除**（`resolveTeamRoles` / `unionRoleVocabulary` 随本批删除 ⇒ 建批 `extraRoles` **恒空**）；自定义角色名 ⇒ 只落 `GATE_ROLE_INVALID` **告警**（**非拒态**）。
 - **牵头集 = 引擎基础集**：`designer` / `coordinator`（plan）与 `supervisor`（audit）——**资产侧扩展牵头角色声明位早已不存在**（`roles.plan_leads` / `roles.audit_leads` 随 2026-09-26 裁决 Q-8=C 全链删除）。`doc-manager` 自 2026-11-23 起**已弃用**（团队面不再含该席位，记忆沉淀与复盘归档归 Leader）；引擎侧仍保留该名为**存量批兼容名**，不报 `GATE_ROLE_INVALID`。
-  - 2026-09-14 前的旧口径（**已作废**）：`extra` 只读 `roles.extra`，且「角色写进 layers 却没抄进 `roles.extra`」的团队每个自定义角色被判 `GATE_ROLE_INVALID`（实测 5 条非法告警 + 2 条缺牵头告警）。
-- **历史**：旧口径（资产声明面 / 链声明面 / 角色词法旧读端）已随退役面删净，本节只保留现役口径；逐条沿革与旧文见 `CHANGELOG.md` 与 `git log`。
 
 ### 六、已知踩坑与运行事实（如实记录）
 
@@ -180,7 +180,7 @@
   - **脚本落在 lane 工作树 / 产物根内 ⇒ 告警**（**不拒**）—— 这是「位置约束」的**降级处置**。
   - **位置约束本批不做（如实）**：全仓**无引擎强制的 lane 写域**（探针：`writeForbidden|写域|writeScope|forbiddenPaths|checkWriteScope` 命中**全为注释**）⇒ 「脚本必须在 X 之外」**没有可判的 X**；硬凑只会得到**可被绕过的假约束**。**真正的信任边界 = 谁能给出锚定值**。
   - **反例（可达）**：lane 在其 cwd 放 `scripts/check.sh`、产物声明 `gate: bash scripts/check.sh` ⇒ 旧行为下 lane **先改脚本使其恒 `exit 0`** ⇒ 命令门被**自我满足**；加锚定后 ⇒ 被堵。
-- **批次已无「Manager 拉起登记」面（2026-11-08 裁决）**：`batch_phase` 的 `manager` 载荷、批次字段 `managerSeat`、`batch.manager.raised` 事件随独立 Manager 角色整层删除；`batch_phase` 现只承载**相位推进**（`phase` 必填）。批次进度真源 = 任务黑板（`batch.lanes` / `handoffs`）与 `gate_status`。
+- **`batch_phase` 只承载相位推进**（`phase` 必填）；批次进度真源 = 任务黑板（`batch.lanes` / `handoffs`）与 `gate_status`。
 
 ## §0k audit 职责与收敛口径（用户裁决 A）
 
@@ -193,7 +193,7 @@
 | **输出** | `acceptance-report.md`（逐条结论 + 总 verdict）+ `gap-list.json`（**唯一**未决项载体）；verdict ∈ `{pass, fail, skip}` |
 | **收敛判据（满足即必须收口）** | a. 验收标准条目 **100% 逐条有结论**（不留「待定」）；b. 未决怀疑须落成 gap-list 条目并标 `blocking` / `followup`，**过程形式的追加不算载体**；c. `blocking` = 「不满足即无法判定某条验收标准」，其余一律 `followup` |
 | **长跑防治** | 每完成一个 subtask 即 `lane_checkpoint(subtaskId)`（**留痕真源**，禁攒批）；`<lane>/progress/NN-<slug>.md` 为**可选人读补充**、不作判据；「证据不足以判定」→ 记 gap-list **并给出结论**（fail 或 pass-with-gap），**不得以「继续调查」为默认终点**（`GATE_EXIT_PENDING_AUDIT` 卡整批 complete） |
-| **与机制面的关系** | 本节是**语义口径**；P1（**判据来源锚定**）**仍落地**（见后段 + 附录 A.4）；**P2（`audit_contract` 声明化）已随团队资产面退役删净**（声明驱动门 `GATE_AUDIT_CONTRACT_MISSING` / `GATE_AUDIT_CONTRACT_EXEMPT` 已无发射点） |
+| **与机制面的关系** | 本节是**语义口径**；P1（**判据来源锚定**）**仍落地**（见后段 + 附录 A.4）；**P2（`audit_contract` 声明化）已随团队资产面退役移除**（声明驱动门 `GATE_AUDIT_CONTRACT_MISSING` / `GATE_AUDIT_CONTRACT_EXEMPT` 已无发射点） |
 
 **P1 机制面（全局严格）**
 
@@ -201,12 +201,7 @@
 - **entry 期**：audit lane 派发前，其 `consume` 里的 plan 产物至少一份**正文含裸标题行 `## 验收标准`**（与 `GATE_PLAN_CONTRACT` 同判据）；否则**拒派** `GATE_AUDIT_CRITERIA_MISSING`（载荷 `problems`）——路径锚上而内容是空壳/跑题 ⇒ 仍无标准可依。
 - **语义依据**：audit 层对的是**总体任务验收**，判据只能来自 plan 的验收标准；exec 层的 `reviewer`（消费 tester 结果）是**初步 audit，不外延到总体验收**，**不构成替代**。
 
-**P2 机制面（`audit_contract` 声明化）——已退役（2026-09-27 批 `retire-team-chain-20260927`）**
-
-- **声明位已不存在**：`audit_contract` 原声明于团队资产 `flows.audit.audit_contract`（与同层 `contract` 分属不同键）；**资产装载器与 5 件资产已删净** ⇒ 该声明位**无载体**。
-- **声明驱动门已删净**：`GATE_AUDIT_CONTRACT_MISSING` / `GATE_AUDIT_CONTRACT_EXEMPT` 判据**全部取自团队声明** ⇒ 声明面不存在后**恒不触发**（空转面，删 = 零行为变更，与 §0j 一 同口径）。
-- **现役判据面（引擎基线，一字未减）**：① **entry 期** —— audit lane 的 `consume` 须命中**判据源锚点**（`plan/` 前缀产物任一）；命中产物**正文须含裸标题 `## 验收标准`** ⇒ 仍拒派 `GATE_AUDIT_INPUT_MISSING` / `GATE_AUDIT_CRITERIA_MISSING`；② **complete 期** —— audit 结论取值域按**引擎基线** `['pass','skip']`（legacy `flows.complete.require_audit_outcomes` 回落早已**完全清退**）。⇒ **判据源只能由建批 tasks 的 `consume`（Leader 侧）表达**，本节硬要求不变。
-- **历史**：旧口径（资产声明面 / 链声明面 / 角色词法旧读端）已随退役面删净，本节只保留现役口径；逐条沿革与旧文见 `CHANGELOG.md` 与 `git log`。
+**P2 面（`audit_contract` 声明化）——已无对象**：`GATE_AUDIT_CONTRACT_MISSING` / `GATE_AUDIT_CONTRACT_EXEMPT` / `GATE_EXEC_INPUT_MISSING` 的判据全部取自团队声明 ⇒ 声明面不存在后**恒不触发**（保留码名锚点可 grep，`lib/**` 零发射点）。**complete 期**的 audit 结论取值域按引擎基线 `['pass','skip']`；判据源只能由建批 tasks 的 `consume`（Leader 侧）表达。
 
 **自检问句（audit lane 开跑前）**：① 判据来自哪份 plan 产物的哪几条验收标准？② 本轮做的是「逐条核对」还是「重新设计」？③ 能否给结论？若否：缺哪条证据、进 gap-list 哪个字段？
 
@@ -260,7 +255,7 @@
 | ② 实机检索 | `grep` / `glob` 扫宿主安装面与引擎包源码；只读 `pwsh` 枚举包目录 | 「`<面>` 内**零文件命中**（随条写明检索词）」 |
 | ③ 实调验证 | **按名直接调用**一次，读回执形态 | 回执 `unknown global tools "X"` = **不存在**；返回**领域错误**（如 `agent "…" is not a member of an active Agent Team`）= **调用到达工具本体 ⇒ 工具存在** |
 
-**降级披露（本部署）**：旧版本节记载的「元工具检索」路径在本部署**无对象**——`tools_search` / `tools_schema` / `skill_search` 三件及其前提符号（`tool-folder` / `skill-folder` / `META_TOOLS`）在宿主安装面**零命中** ⇒ 本节按上表 ② / ③ 执行。若三件**日后再册**，即回到「检索到名字后按名调用、参数细节先展开 schema」的路径（本节结构不用改）。逐件的枚举与扫描面见 `CHANGELOG.md`。
+**降级披露（本部署）**：`tools_search` / `tools_schema` / `skill_search` 三件在宿主安装面**零命中**（前提符号 `tool-folder` / `skill-folder` / `META_TOOLS` 同为零命中）⇒ 本节按上表 ② / ③ 执行，**没有「按名检索元工具」这条路**。逐件枚举与扫描面见归档件。
 
 **技能面（现役）**：技能目录经 `skill` 工具自陈（会话技能清单）；任务明显需要某能力而清单无对应描述时，可用 `ask_user_question` 兜底确认，**不得**臆断「环境不支持」。**工具面（现役）**：`tools_schema` 不存在 ⇒ 参数细节以**实调回执**或源码为准（`lib/tools/*.js` 的 `parameters` 即 schema 真源）。
 
@@ -270,7 +265,7 @@
 
 ## §0p 官方 roster × 蟛蜞自建治理面（**A 方案**分工，2026-09-24 用户认可）
 
-> 来源：`D:\AI_Workspace\DSH\DSH\reports\onto-agentteam-vs-blackboard-followup-20260924.md`（§2.1 官方板 8 项缺陷 + §2.2 onto 自建面实测全通 + §2.3 roster 面官方优势 + §3 三方案）。
+> 来源（A 方案取证报告）：`D:\AI_Workspace\DSH\DSH\reports\onto-agentteam-vs-blackboard-followup-20260924.md`（过程与逐条实测读数在归档件，本节只留下现役口径）。
 
 **一句话口径**：**官方管「人」（roster 生命周期），蟛蜞管「活」（任务与交接）**。
 
@@ -283,28 +278,16 @@
 | 交接 | **蟛蜞自建** | `handoff_submit`（**逐件校验在场** + `assertions`）/ `handoff_view`（含 `readable` 回显） | 入边 `submitted` 是下游开工**硬前提**（`GATE_HANDOFF_MISSING`，§5 / §11 R-3；**仅当 `gates.handoff.entry` 开启（runtime `gates.handoff.*` 或 env `PSWARM_HANDOFF_GATE`）时拦截**） |
 | 结算 / 留痕 | **蟛蜞自建** | `member_settle` / `log_export` / `swarm_report`（**mailbox 三工具已于 G3 B1 删除**） | 事件流可导出（`log_export`），门禁与三契面在册 |
 
-### 二、官方 `team_task_*` 五件**不进治理真源**（理由，逐条实测）
+### 二、官方 `team_task_*` 五件**不进治理真源**
 
-| # | 缺项 | 实测证据（2026-09-24） |
-|---|---|---|
-| 1 | **无自动回调** | `list_agents` 显示成员 `inactive`，而板任务仍 `in_progress` ⇒ 成员回合结束**不推进**板状态 |
-| 2 | **CAS 手动推进** | 每次 `team_task_update` 递增 `revision`（1→2→3），Leader 必须**显式**收口 |
-| 3 | **无产物契约** | 板字段仅 `subject` / `description` / `write_scopes` / `blocked_by`——**无** `consume` / `produce` / `outputs` |
-| 4 | **无交接动作** | 没有「上游把产物交给下游」的显式动作，也没有逐件在场校验 |
-| 5 | **无事件流** | 板无审计序列、不可导出 |
-| 6 | **无终态冻结 / 门禁** | 无「批次终态拒写」「契约未过不得 `merged`」这类门 |
-| 7 | **无分层与角色** | 板无 `layer` / `role` 概念（只有自由文本 `subject`）⇒ 挂不上三层与角色装配 |
-| 8 | **写域限 workspace-relative** | 传工作区外的绝对路径被拒（`invalid workspace-relative write scope`）⇒ **工作区外的目标仓无法声明写域** |
-
+- **判据（四条，当下的机制事实）**：官方板无自动回调（成员回合结束不推进板状态）、无产物契约（板字段只有 `subject` / `description` / `write_scopes` / `blocked_by`）、无交接动作（无逐件在场校验）、无事件流与终态门（不可导出、无「终态拒写」「契约未过不得 `merged`」）。⇒ **治理真源仍是** `batch_status` / `gate_status` / `handoff_view`。
 - **实践后果（必读）**：A 方案下**成员完成 ⇒ Leader 必须显式 `member_settle` 收口**（或走 `auto-settle` 事件的自动结算判定），**不得**等官方板自己变状态。
-- **「官方 task 五件」的界限**：`team_task_create` / `team_task_list` / `team_task_get` / `team_task_update` / `team_task_delete` 属**host 面工具**，成员可自行调用，但**其状态不构成治理真源**（`batch_status` / `gate_status` / `handoff_view` 才是）。
-
-- **官方任务板双写未启用（`handoff_submit` / `handoff_view` 两处合并口径，防回生）**：本引擎**未接线**官方任务板——全仓**无** `team_task_create` 调用点；宿主工具面**有** `team_task_*` 五件（可实调），但引擎侧**无消费点、无校验、无判定** ⇒ **不构成治理真源**。`officialTaskId` 仅是按调用方自填的**原样回填位**（不填恒 `null`），引擎**不写、不校验、不据以判定**；`handoff_submit` 与 `handoff_view`（含逐边回显）的 `officialTaskId` **一律不得**读作「已双写」。
+- **官方任务板双写未启用（防回生）**：全仓**无** `team_task_create` 调用点；宿主工具面**有** `team_task_*` 五件（可实调），但引擎侧**无消费点、无校验、无判定**。`officialTaskId` 仅是按调用方自填的**原样回填位**（不填恒 `null`），引擎**不写、不校验、不据以判定**；`handoff_submit` 与 `handoff_view` 的 `officialTaskId` **一律不得**读作「已双写」。
 
 ### 三、派发面 `provider` 边界（只留现行口径）
 
 - **现役唯一实现 = 宿主 subagent seam**（`config.dispatch.provider`；`lib/engine/dispatch.js` 走 `rt.start`）。
-- **B 方案（`provider:'agent-team'` 分支）作废**、**C 方案（`member_settle` 镜像双写官方板）不做**——前者会把官方板 8 项缺陷引入治理链，后者会把实验性契约拖进治理面。
+- **其它 provider 方案不做**：`provider:'agent-team'` 分支与「`member_settle` 镜像双写官方板」均**不实施**（前者会把官方板同一批缺陷引入治理链，后者把实验性契约拖进治理面）。
 - 引擎与官方 Agent Teams 今日只有一处**读 / 登记面**：durable 会话控制面（`wait_agent` 等）的**成员 deny 登记**（`lib/engine/suite.js`）。
 - **口径纪律**：`officialTaskId` 一类「双写」字段在本引擎**未接线**——无消费点、无校验、无判定；任何回显**不得**读作「已双写」。
 
@@ -317,7 +300,7 @@
 | **裸 subagent**（B 档） | 简单 / 单步，**不进批** | Leader `subagent` | **无**（不进批次黑板） |
 
 - **硬口径**：**一个任务只走一条通道**；三通道**彼此不互通**（含与 B 档裸 subagent），不存在「同一 lane 既可由席位也可由 dispatch worker 执行」的混用形态。
-- **历史状态（2026-11-15 实测已恢复可用）**：引擎自派（`lane_dispatch`）经验证可用、`dispatch` 通道**可达**；本行保留沿革，不得再据此声称 dispatch 不可达。**原时效注记（2026-10-28 用户口径，仅作沿革保留，已于 2026-11-15 失效）**：届时该链路停摆 ⇒ `dispatch` 通道不可用，侧边任务改走 **team 或裸 subagent**，`member.dispatch` / 句柄面按历史读、恢复后启用。
+- **dispatch 通道可达**：引擎自派（`lane_dispatch`）在役可用，`member.dispatch` / 句柄面按现行口径读（旧「链路停摆」记载已失效，见归档件）。
 - **通道选取以两步判定树为准**（第一步难度轴判要不要建批，第二步通道轴判 dispatch/team）；**team 不是默认方向**；team 的判定为**两分支**：① 需 durable 席位（跨轮存活 / 可再唤起 / 名册对账）；**或** ② 角色与流程固定且可预见**且**有 roster 对应 ⇒ team。**判不准时取 dispatch**。**优先级**：若任务被判定为「一次性 / 无续跑 / 轻量」，即使满足第二分支也应优先走 dispatch；team 通道仅留给「需 durable 席位」或「第二分支 **且** 有 roster 对应 **且** 需跨轮续跑」的情形。**分层口径**：`fixedRole` **只**影响难度轴的机械推导（`derived`），**不参与通道轴判定**；**D 从不由 `derived` 产出**（`derived` 取值域 = A / B / C，D 只由 Leader 显式声明并体现在声明值与通道轴，同 §0p 十四）。**团队面缺失时**须走**显式降级**（回退 subagent 并留痕，**禁静默降级**）；选档口径见 §0p 十一 与 §0p 十四。
 
 ### 五、**team 通道语义**（席位怎么派、怎么接活、怎么回报）
@@ -348,7 +331,7 @@
 - **⚠ 时序硬性步骤：先 `handoff_submit`，后 `swarm_report`** —— 反序会触发 `GATE_HANDOFF_MISSING` 并**停轮**（已**三次**独立踩坑实证）——**但仅当 `gates.handoff.entry` 开启（runtime `gates.handoff.*` 或 env `PSWARM_HANDOFF_GATE`）时拦截**。
 - **回报可达性（2026-09-24 用户裁决 S-3）**：`send_message` **对成员已放开** ⇒ worker 可**直接推**给 Lead（`target='lead'`）；`interrupt_agent` / `list_agents` / `wait_agent` **维持 deny**。这是**判据边界修正**而非回退 S2——S2 原判据「one-shot **无唤醒对象**」对「**唤 Lead**」不成立（**Lead 是 durable 的，且正是要通知的对象**）。**成员不得互唤**（指引约束）。
   - **⚠ 范围口径（2026-10-01 补，A9）**：上文 `deny` **仅对席位面成立** —— **席位面 deny、Leader 面在册**（三者为 Leader 治理工具）。**成员侧清单**（与本节 §八 工具面对齐）：**可用** = `handoff_submit` / `handoff_view` / `task_pool` / `swarm_report` / `send_message` / `member_settle`；**不可用** = `spawn_teammate` / `interrupt_agent` / `list_agents` / `wait_agent` / `wave_plan` / `batch_phase` / `batch_control` / `lane_dispatch` / `lane_claim` / `assign_check`。
-- **未接线缺口（登记，待修）**：① `handoff_submit` **无写权校验**（非 owner 亦可写，Layer 2 缺失）；② 其语义为**覆盖式**（同边重交会**静默覆盖**既有 `assertions`）⇒ 建议改为"覆盖需显式声明 + 旧值留痕"；③ 原 `mailbox_read` 对**不存在的批次**返回成功态 `0 unacked`（假阴性）—— **该工具已于 G3 B1 删除，此缺口随之消失**；④ `batch_status` 面「不存在」与「不可见」**逐字相同**。
+- **未接线缺口（登记，待修）**：① `handoff_submit` 的写权校验以 `GATE_HANDOFF_UNAUTHORIZED` / `GATE_HANDOFF_IDENTITY_UNKNOWN` 为准（在役，判定见 `lib/state/store/handoff.js`）；② 同边重交须显式 `overwrite:true`（`GATE_HANDOFF_OVERWRITE_UNDECLARED`，在役）；③ `batch_status` 面「不存在」与「不可见」**逐字相同**（未接线）。
 
 ### 八、**roster 席位工具面**（只留交接必需，不给 Leader 治理工具）
 
@@ -358,11 +341,8 @@
 ### 九、**Leader 收口纪律**（audit 层 + 恢复面，2026-09-24 实测沉淀）
 
 - **audit 层 lane 完成后【不会】自动结算**：`auto-settle` 的第四处 skip 分支 `isAuditLayerLane` 明写"**职责转移，不是失败**"——**批保持 `running` 供 Leader 显式结算**。⇒ **audit 层 lane 须 Leader 显式 `member_set_status(review)` → `member_settle(merged)`**；**且结算前先 `handoff_submit` 到其下游**（audit 层 lane **也有下游**，同 plan/exec 规矩）。
-  - **⚠ 分工铁律（Q3=A，2026-10-01 补，A11）**：**官方工具管「人」（成员生命周期：拉起 / 唤醒 / 打断）｜引擎 `member_*` 管「lane」（lane 状态与相位）** —— 两账本**并列、不互替**。**本条保留引擎结算口径**（lane 状态与相位 = **引擎真源**），**team 通道不豁免**。**互指**：团队层 `skills/software-team/SKILL.md` 的 team 面两处铁律（`:176` / `:199`）与本条**同源**；其原「team 方案**不走** `member_*` 收口」与「`member_settle` 不用于 team 批」两条**已删**（改写归 `exec-skills-team-face`，B1/B2）。**全表见 §0p 十四**。
-  - **⚠ 跨副本互指（R 侧对应串）**：**本分工口径与团队层 `skills/software-team/SKILL.md`（§七）的同源条目互指** —— **同源、互指，勿单侧改**：**任一侧单独改写 ⇒ 跨副本口径分叉**。
-    - **三要素**：① **同源**（口径出处 = 本 `§0p 九`）② **互指**（R 侧点名该 skill；skill 侧点名 `§0p 九`）③ **勿单侧改**（改任一侧须同批改另一侧）。
-    - **反例**：只在 `SKILL.md` 写「源头 = `discipline.md` 的 §0p 九」、而**本侧不写对应串** ⇒ **单向引用** —— 读指引者**看不到该口径约束着两个 skill**，且**删改任一侧都无人察觉** ⇒ **跨副本口径仍会分叉**（本次 S 面已实测该风险：两 skill 侧已写，R 侧此前缺失）。
-    - **正解**：**两侧各写一条**（本条即 R 侧对应串），并**互报名**；判定 = 两处（本 `§0p 九` ＋ 该 skill）**均含「同源 / 互指 / 勿单侧改」三要素**（**肯定式**：逐处各命中 ≥1 ⇒ 互指成立）。
+  - **⚠ 分工铁律（Q3=A）**：**官方工具管「人」（成员生命周期：拉起 / 唤醒 / 打断）｜引擎 `member_*` 管「lane」（lane 状态与相位）** —— 两账本**并列、不互替**；**team 通道不豁免**引擎结算。**全表见 §0p 十四**。
+  - **⚠ 跨副本互指（R 侧对应串）**：本口径与团队层 `skills/software-team/SKILL.md`（§七）的同源条目**互指**——**同源 / 互指 / 勿单侧改**三要素两侧各写一条（判定：两处均含该三要素，逐处各命中 ≥1 即成立）；单侧改写 ⇒ 口径分叉。
 - **进程恢复会把 in-flight lane 打回 `idle`**（事件 `system.recovered`）⇒ 走恢复路径 **`idle → running → review → merged`**（`idle` 是**空闲态**，不是崩溃态）。
 - **例行巡查用「四查」**（全部只读）：① `batch_status`（相位与 lanes）② `log_export`（**看 `auto.settle.*` 的 `reason`**——`already-settled` / `lane-terminal` / `phase-*` / `audit-explicit-settle-required` **语义不同**）③ 产物根 glob ④ **`batch_status` / `log_export` 的事件面**（原 `lane_heartbeat` / `lane_longrun` 探针已于 G3 B1 删除）——看 `stalled` / `candidate` / `unconsumed`**。
 
@@ -397,33 +377,21 @@
 
 ### 十二、事件流口径（Q-1）
 
-**Q-1 三项，逐条落文字（不得扩写）**：
+**Q-1 三项（口径，不扩写）**：
 
 | 项 | 口径 |
 |---|---|
-| **事件流优先** | agent-team 方向的**交接真源 = 批事件流**：`handoff_submit` **一次原子写**（= 单次文件写的原子性；⚠ **并发写者之间无排队/重试语义** —— 见 §3）同时落 `batch.handoffs` 与 `lane.handoff` 事件；可审计导出走 `log_export`。下游开工**硬前提** = 该入边 `handoff_view` 报 `submitted`；缺失即 `GATE_HANDOFF_MISSING`（**引擎 entry 门，非纪律**；**仅当 `gates.handoff.entry` 开启（runtime `gates.handoff.*` 或 env `PSWARM_HANDOFF_GATE`）时拦截**） |
-| **mailbox 搁置** | **搁置范围仅限**「把官方 mailbox（`wait_agent` 等）或蟛蜞 `mailbox_*` 用作 agent-team 方向的**交接 / 唤醒通道**」。`mailbox_*` 工具面**维持现状不动**——存档件 §三 的 0f（longrun 候选）与 0i（消费留痕，**未 ack 即未消费**）的既有纪律**不因本裁决改变** |
-| **`send_message` 已落规格（2026-10-01 Q3=A 定案）** | **`send_message` = D 档派活 / 唤醒的唯一正式通道** —— **Leader→席位**（派活 / 唤醒 / 通知收工）与**席位→Lead**（回报）**双向**；席位**不得互唤**（指引约束）。**Leader 面在册 / 席位面 deny** 的工具：`interrupt_agent` / `list_agents` / `wait_agent`（**成员侧可用/不可用清单见本节 §七**）。已知事实：S-3 已对成员放开 `send_message`（可推 Lead） |
+| **事件流优先** | 交接真源 = 批事件流：`handoff_submit` **一次原子写**同时落 `batch.handoffs` 与 `lane.handoff` 事件（⚠ 并发写者之间**无排队 / 重试语义**，见 §3）；导出走 `log_export`；下游开工**硬前提** = 入边 `handoff_view` 报 `submitted`（缺失即 `GATE_HANDOFF_MISSING`，引擎 entry 门） |
+| **mailbox 搁置** | 搁置范围**仅限**「把 mailbox 当作交接 / 唤醒通道」这一用法；`mailbox_*` 工具面**已无工具入口**（三件已移除） |
+| **`send_message` = D 档派活 / 唤醒的唯一正式通道** | Leader→席位（派活 / 唤醒 / 通知收工）与席位→Lead（回报）**双向**；席位**不得互唤**。**Leader 面在册 / 席位面 deny** 的三件：`interrupt_agent` / `list_agents` / `wait_agent`（成员侧清单见 §0p 七） |
 
-- **边界**：本节只改 agent-team 方向的**交接 / 唤醒通道选型**，不触碰存档件 §三 的 0f / 0i 消费留痕纪律，也不改引擎工具面。
-
-### 十三、两方向规格（2026-09-25 用户 C1/C2 裁决；注入面条目 `0p` 的详情面）
+### 十三、两方向规格（注入面条目 `0p` 的详情面）
 
 **一句话口径**：**两方向语义与功能相互隔离，只共用 `wave_plan` 黑板的模式，不混用（一批一方向）。**
 
-| 面 | **dispatch 方向** | **agent-team 方向** |
-|---|---|---|
-| **成员从哪来** | **引擎自派 subagent**（`lane_dispatch` 一次性句柄 + 引擎 `ctx.subagents` 自派）；主 Agent 只在 B 档直调 `subagent` 工具 | **Leader 按团队指引（skill 成员槽位）`spawn_teammate` 拉起** |
-| **黑板谁写** | **Leader 写**黑板；**引擎执行自派**（派发决策在 Leader） | **Leader 拉起后写黑板通知成员**；**由事件队列进行交接** |
-| **黑板锚点字段** | `owner` + `member.dispatch{workerSessionId, lane}`（引擎写） | **`roster` 成员名**（Leader 拉起时写） |
-| **交接通道** | `handoff_submit` → `handoff_view`（入边 `submitted` 是硬前提） | 同左（事件流为真源） |
-| **选型判据（本行判通道，不判建批）** | **仅当命中「一次性 / 无 lane / 无交接 / 需上下文隔离」**（灵活分配、粒度细、较轻量、一次性执行即可）⇒ 才走 dispatch；**判不准时取 dispatch** | **需 durable 席位**（跨轮续跑 / 可再唤起 / 名册对账）**或**角色与流程固定且可预见且有 roster 对应（如 software 口径 6 角色 + leader）⇒ team |
-
-- **共用与不混用**：**共用 `wave_plan` 建批**，但**每批任务写各自的 `wave_plan` 给单独方向的成员使用**；**不做 provider 分离方案**（历史上 §11 已正式废弃 B1–B3 与 fork 方案；`tasks[].officialTaskId` 与 `dispatch.provider:'fork'` 为**永不实施**项）。
-- **选型归 Leader 自判**：按 §0p 十一 判定树两步走（**先判要不要建批，再判通道**）；两族工具当前**共存**、非互斥；**不设机械默认**，**判不准时取 dispatch**。
-- **Q-1 落点**（见本节 §三）：事件流优先｜mailbox 搁置｜`send_message` 视为**已开放的汇报通道**。
-- **团队装配口径（2026-09-27 裁决 ＋ 本批清尾）**：**`team-asset` 装配方案已整体退役（进退役锁）** ⇒ **只按成员槽位 + 指引（团队层 skill ／ 本指引）装配**；**不存在「校验资产合规」这一步**（资产面已删净，无对象可校验、亦无 `warnings` 出口）。
-- **`team` 参数现为可选自由标签**（2026-09-27 裁决；详见 **§0b 四** 与 **§0o**）：**不传 / 空白 ⇒ 无标签，批次照常落盘**（旧文「仍必填」**已作废**）；**不解析、不校验、不拒建批，不参与** flows / `criteria_from` / snapshot / `roles` 任何解析。**选型（仅建议）**：按任务领域就近自取语义化标签（`software-team` / `design-team` / `research-team` / `writing-team`）——**选错 / 不选均零后果**。
+- **逐维差异表只在 §0p 十**（唯一权威表）：本节原为同一内容的第二份副本，已收窄为指针，**禁**在此重写第二份（两处漂移是本节的成因）。
+- **共用与不混用**：**共用 `wave_plan` 建批**，每批写各自的 `wave_plan` 给单独方向的成员使用；**不做 provider 分离方案**（`tasks[].officialTaskId` 与 `dispatch.provider:'fork'` 为**永不实施**项）。
+- **团队装配口径**：`team-asset` 装配方案已移除 ⇒ **只按成员槽位 + 指引（团队层 skill ／ 本指引）装配**，**没有「校验资产合规」这一步**；`team` 参数现为可选自由标签（详见 §0b 四 与 §0o）。
 
 ### 十四、**D 档（team 通道档：建批 + team 通道 · 不是难度档）**（2026-10-01 用户 Q5=自定义 裁决；2026-11-15 两轴分离裁决订正）
 
@@ -499,23 +467,23 @@
 - **只写元数据，不复制正文**（**本条限通信载荷**：身份 / 坐标 / 产物路径；**结论与依据的实质必须写**——一句实质 ＋ 可核锚点，见 §0y。**本条不豁免实质**）。
 - **集群内部同步只有套件通道（防回生）**：成员→Leader 的**广播**通道用 `swarm_report`、**收件箱**通道用 `swarm_cc`，事件面落 `swarm.report` / `swarm.cc`；**禁**另起第二通道转述同一批集群内部同步（`mailbox_*` 三件已删、无工具入口；通用通信工具**不得**当第二通道用）。
 
-## §0m 派发套件（2026-09-16 落地：**派发收进引擎**）
+## §0m 派发套件（**派发收进引擎**）
 
-> **历史状态（2026-11-15 实测已恢复可用）**：引擎自派（`lane_dispatch`）经验证可用、dispatch 通道可达；本行保留沿革，不得再据此声称 dispatch 不可达。**原时效注记（2026-10-28 用户口径，仅作沿革保留，已于 2026-11-15 失效）**：届时本节的句柄与自派链路不可用；C/D 档派发走 team 通道或（C 档）人工直派——**描述保留，按现役实现读**。
+- **现役状态**：引擎自派（`lane_dispatch`）可用、dispatch 通道可达（旧「链路停摆」时效注记已失效，见归档件）。
 
 - **唯一凭证**：C 档派发须携 **lane 句柄**——`lane_dispatch({ batchId, lane })` 发放（**一次性 / TTL 30min**），返回 `firstLine`（形如 `[swarm-lane:<batchId>/<lane>#<token>]`），**原样写入子代理任务包首行**（引擎只读 `exec.arguments`、不注入参数）。
 - **引擎自派**：`lane_dispatch` 置 `running` 后由引擎在工具流水线内调 `ctx.subagents.startContinuable`（`exec.agent` 作 parent）⇒ ① **按次收窄成员工具面**（`toolFilter.deny` 套件外治理工具）——**准确表述 = 「按次收窄，收窄面以实测为准」**，**禁**写「deny 名单 ⇒ 成员会话里不出现」这类全称断言（2026-09-24 实测：治理与派发面已不见，但 `send_message` / `interrupt_agent` / `list_agents` / `wait_agent` 四件仍可见且可达）；② `label=punky-swarm:<batchId>:<lane>`（**第二绑定键**，可从子会话事件反解析）；③ 成功后**引擎直写** `member.dispatch`（**唯一写路径**，不依赖事后观察）。逐条实测读数见 `CHANGELOG.md`。
 - **能力位前置**：provider 不支持 `toolFilter`/`depthLimit`，或未配 `config.dispatch.provider` ⇒ **拒派**（不以弱换强）；宿主无 `ctx.subagents` ⇒ 降级为「**仅发句柄**」并显式说明（不静默）。
-- **门禁（软启用；M-03 订正：`enforce` 分支已无对象，2026-09-24）**：`config.dispatch.gate` 缺省 `'warn'`（C 档无句柄派发**只留痕不拦**，防自锁）；**`'enforce'` 不再可产拒态**——拒态码 `GATE_SUBAGENT_OUTSIDE_LANES（**已删，`lib/**` 零命中**）` **已退役**（`lib/**` 内**零命中**；退役事由原登记于退役码锁 `test/retired-codes-lock.test.js` — 该锁已于 `8b49a06` 删除 ⇒ 现需人工核，原表可取回：`git show 688aa51~1:packages/dsh-punky-swarm/test/retired-codes-lock.test.js`；事由「gate-lite 第二批 · B：官方 profile 已 disable 宿主派发工具」）⇒ 切 `enforce` 是**无判据的操作面**（历史注记，不构成现役约束）。**B 档单步子代理不受限**；A 档由既有门禁 3 拒。
-- **成员侧通信**：`swarm_report`（→Leader 广播）/`swarm_cc`（→Leader 收件箱）为**套件通信入口**；身份由 `member.dispatch` **best-effort 反查绑定**——**未绑定不再拒**（gate-lite Q-G2 · 2026-09-17 用户裁决「删除这一项」：官方 Team 成员天然无 lane 绑定属**常态**，原 `GATE_SWARM_UNBOUND_REPORT（**已删，`lib/**` 零命中**）` 硬门已删）；未绑定时消息照发（批次键 `(unbound)`）、事件按「批次可否解析」如实落/不落，回显 `unbound` / `eventWritten` / `notice`；参数只给「类型 + 摘要 + 产物路径」，**不复制正文**；但**参数最小化不含结论**——`summary` 须是「一句话实质（现象 ＋ 后果）＋ 可核锚点」，**本条不豁免实质**（§0y）。
+- **门禁（软启用）**：`config.dispatch.gate` 缺省 `'warn'`（C 档无句柄派发**只留痕不拦**，防自锁）；`'enforce'` **不再可产拒态**（原拒态码已无发射点，保留码名锚点 `GATE_SUBAGENT_OUTSIDE_LANES`）⇒ 切 `enforce` 是**无判据的操作面**。**B 档单步子代理不受限**；A 档由既有门禁 3 拒。
+- **成员侧通信**：`swarm_report`（→Leader 广播）/`swarm_cc`（→Leader 收件箱）为**套件通信入口**；身份由 `member.dispatch` **best-effort 反查绑定**——**未绑定不再拒**（官方 Team 成员天然无 lane 绑定属**常态**；原硬门码已无发射点，保留码名锚点 `GATE_SWARM_UNBOUND_REPORT`）；未绑定时消息照发（批次键 `(unbound)`）、事件按「批次可否解析」如实落/不落，回显 `unbound` / `eventWritten` / `notice`；参数只给「类型 + 摘要 + 产物路径」，**不复制正文**；但**参数最小化不含结论**——`summary` 须是「一句话实质（现象 ＋ 后果）＋ 可核锚点」，**本条不豁免实质**（§0y）。
 - **绑定缺口观测**：心跳档族新增 `lane.binding_gap`（running 无 dispatch / 句柄超 TTL 未消费），**只标记不处置**；**不新增 mailbox box**（三个既有 box 的计数契约不可挪用：inbox=追问、broadcast=长跑候选、outbox=lane 活动信号）。
 - **任务包书写规范（D-8，2026-09-16）**：**不要**在 lane 的 `cmd` 里手写 `[role=…]`/`[skills=…]` 前缀——**引擎会自动注入**；手写会出现重复前缀（实测已见 `"[role=designer] [role=designer] …"`），污染任务包与审计面。leader 补充要点走 `lane_dispatch` 的 `prompt`，不重复写契约（角色/层/consume/produce/outputs 由引擎从 wavePlan 注入）。
 - **成员侧口径（D-7 订正，2026-09-24）**：被收窄的工具在成员侧**准确表述 = 「按次收窄，收窄面以实测为准」**——① 旧文「`tools_search`/`tools_schema` 走**目录面**仍能查到全量定义」**不成立**：该两件在本部署**不存在**（宿主安装面零文件命中，见 §0l），故**无目录面**可走；② 验证某工具在成员侧是否可用，用 **实调回执形态**判（`unknown global tools` = 不可用；领域错误 = 可用，见 §0l 表第 ③ 行）；③ 验收断言**不得**写「工具不存在 / 不可见」这类全称命题（2026-09-24 实测已见 4 件 S2 家族工具仍在成员会话可见且可达）。
 - **成员侧只禁派发与治理（G-06）**：禁面 = `lib/engine/suite.js` 的 `entry()` 表里 `memberDeny:true` 那批（2026-10-24 实测 **17 项**；**以表为准，勿手抄计数**），覆盖治理套件（`assign_check` / `wave_plan` / `member_*` / `batch_phase` / `batch_control`）、派发与锁（`lane_dispatch` / `lane_*`）、宿主子代理（`subagent*`）、图变更写入口（`batch_tasks_add` / `task_update`）、连续控制与席位拉起（`interrupt_agent` / `list_agents` / `wait_agent` / `spawn_teammate`）。已放开且**不在**本面：`asset_claim`（2026-09-27）、`gate_status` / `artifact_types`（同批）、`send_message`（2026-09-24）。**红线不变**：成员**不得再行派发**（含 `subagent`/`subagent_fork`；且**不得**以「某件未列入 deny」为由自起嵌套派发——§0i D-1）；**MCP 等普通工具对成员全量开放**，不得扩列。
   - **未列入 deny 面的两件（如实登记）**：`workflow` / `ralph`（均可产子代理 / 并行代理）——二者**不在** `lib/engine/suite.js` 的 `SUITE_TOOLS` 表内 ⇒ **结构性不可能入 deny**。`spawn_teammate` 已于 2026-10-24 实测**在** `SUITE_DENY_TOOLS` 内（席位拉起面）⇒ 原「三件」清单已变形。「登记为有意放行，还是补入 deny 面」= 批 `onto-engine-v2-realign-20260924` **待裁项 Q-3**（现余 `workflow` / `ralph`）；**裁决前按「未列入 ≠ 已授权」执行**——成员侧仍受 D-1 红线约束。
-- **派发失败恢复（D-3；K3 改判 2026-09-21）**：`lane_dispatch` 失败时引擎把 lane 回滚到 **`failed`**（`lib/engine/dispatch.js` 失败路径；`running→failed` 在迁移表内、**零新增边**），并作废已发放句柄；报错文案自带恢复指引：**「不可原地重派」**（返工边 `review→running` 已去除，重派会被 `invalid member transition` 拒）⇒ 恢复 = **记入 gap-list + 开新任务批次**；人工核查用 `gate_status({ batchId, lane })`。**旧文「回滚到 `review`、按样例重派即可」已作废**（那会把 lane 卡在非终态且无法重派）。
+- **派发失败恢复（D-3）**：`lane_dispatch` 失败时引擎把 lane 回滚到 **`failed`**（`lib/engine/dispatch.js` 失败路径；`running→failed` 在迁移表内、**零新增边**），并作废已发放句柄；报错文案自带恢复指引：**「不可原地重派」**（返工边 `review→running` 已去除，重派会被 `invalid member transition` 拒）⇒ 恢复 = **记入 gap-list + 开新任务批次**；人工核查用 `gate_status({ batchId, lane })`。
 - **结算路径（D-4，2026-09-16）**：`running → merged/skipped` **不在迁移表内**（`running→skipped` 仅在 dispatch condition 不满足时由引擎自动走）⇒ 结算须先 `member_set_status({ batchId, lane, status: "review" })` 再 `member_settle`；非法迁移的报错现已自带该下一步样例。
-- **role 三段渲染色同源（防回生）**：`role_guide` 返回的三段（职责 / 授权 / 交付要求）与引擎自派（C-1）任务包内**同一 role 的三段逐字一致**——同一单点 `renderRoleGuide` 产出，`role_guide` 是**薄壳、不自带模板** ⇒ **禁**为它另建模板、**禁**容许两侧分叉（人工直派取件与 team 席位取件也走同一件）。
+- **role 三段渲染色同源（防回生）**：角色三段（职责 / 授权 / 交付要求）**只由任务包单点注入**（渲染单点 `renderRoleGuide`，消费点 `lib/engine/dispatch-taskpack.js#composeWorkerPrompt`），**已无被动取件口**（原被动取件工具已按 Q1=A 整件退役，见批 `layer-guidance-impl-20261208` 的 `exec/changes.md`）⇒ **禁**另建模板、**禁**容许两侧分叉；人工直派取件（`taskpack_for`）与引擎自派走同一件任务包，三段逐字一致。
 
 ## §0n 模式跟随（2026-09-16 裁决：**全局装载、不全局生效**）
 
@@ -528,16 +496,16 @@
 - **拒态码**：名单外模式调套件写面工具 → `GATE_MODE_INACTIVE`（先于 G1，报「本模式未启用蟛蜞治理」，不报蟛蜞内部档位语义）。
 - **零介入面 = 注册表 modeGate 集**（单点真源，不靠人肉同步）：受模式门约束的工具 = `lib/engine/suite.js` 的 `SUITE_TOOLS.filter(t => t.modeGate)`（再导出为 `MODE_GATED_TOOLS`，**现 11 件**：`assign_check` / `wave_plan` / `member_set_status` / `member_settle` / `batch_phase` / `batch_control` / `lane_dispatch` / `lane_claim` / `lane_release` / `batch_tasks_add` / `task_update`——**G-07 订正：由 9 件改为 12 件**，补入 `batch_control` / `batch_tasks_add` / `task_update`；**2026-10-24 按代码实测重算：`asset_claim` 已改 `modeGate:false` 并移出 ⇒ 12 → 11**；**条目数以 `lib/engine/suite.js` 的 `entry()` 表 `modeGate:true` 为准**）——各件 `execute` **首行**落 `assertModeActive`（或经 `assertMemberActionTierC` 链式覆盖），故名单外模式**零治理写入**（不计数、不落锁、不写 `lastAssign`）；覆盖面与实现面的双向一致由 `test/suite-consistency-and-hot.test.js` SC-1/SC-4 + `test/mode-gate.test.js` T3 锁定。
 - **别名过渡**：`jiufeng` 为**旧 preset id**，留在名单里只为既有会话（header 已记 `agentPreset: jiufeng`）续跑不中断；**新会话一律 `punky-preset`**。
-- **`dispatch.gate` 缺省 `warn`**（历史注记）：原「切 `enforce` 的前置」与拒态码均已退役（`lib/**` 零命中、退役码锁登记）⇒ 切 `enforce` 今日无判据对象。**B 档单步子代理不受限**；A 档由既有门禁 3 拒。
+- **`dispatch.gate` 缺省 `warn`**：`'enforce'` 今日无判据对象（拒态码无发射点）⇒ 只有 `warn` 面在役。**B 档单步子代理不受限**；A 档由既有门禁 3 拒。
 
-## §0o 团队标签、拓扑与建批拒态口径（`team` = 可选自由标签；团队资产面与 `chain` 声明面已整体退役）
+## §0o 团队标签、拓扑与建批拒态口径（`team` = 可选自由标签；团队资产面与 `chain` 声明面已移除）
 
-> **现役口径一句话**：`team` 只是批次归类标签；拓扑真源 = `lanes[].deps` + `handoffs`；团队资产面与 `chain` 声明面**已整条删净**（`lib/**` 零字面量命中、含注释；原防回生锁 `test/retired-codes-lock.test.js` 已于 `8b49a06` 删除 ⇒ 防回生现**无自动化承载，需人工核**）。
-> **历史沿革不在本节现役读面**：被折叠的旧口径（资产必填 / 资产内 skills 可解析 / 缺省链 / 链八条静态校验 / `teamsRoot` / `pair_with` / `rework`）需要追溯时看 `CHANGELOG.md` 与 `git log`——**本节不再逐条复述其原文**。
+> **现役口径一句话**：`team` 只是批次归类标签；拓扑真源 = `lanes[].deps` + `handoffs`；团队资产面与 `chain` 声明面**已整条移除**（`lib/**` 零字面量命中、含注释；原防回生锁 `test/retired-codes-lock.test.js` 已于 `8b49a06` 删除 ⇒ 防回生现**无自动化承载，需人工核**）。
+> **本节只写现役口径**：被折叠的旧口径原文（资产必填 / 资产内 skills 可解析 / 缺省链 / 链八条静态校验 / `teamsRoot` / `pair_with` / `rework`）一律见归档件，本节不复述。
 
 - **`team` = 可选自由标签**（`string | null`）：不传 / `null` / 空白 / 非字符串 ⇒ 无标签，批次照常落盘；标签可自取、不要求已注册、**仅作批次归类**。**零解析面**：不参与装配 / `[skills=…]` 前缀 / `flows` / `roles` / 资产指纹，**不构成任何建批门禁**。
-- **团队资产面已删净**：装载器、`presets/*/team-asset.yml`、`TEAM_ASSET_*` 码族、`teamsRoot` 参数与 `TEAMS_ROOT_IGNORED` 全部移除 ⇒ **不存在**「无资产即拒」「资产内 skills 不可解析即拒载」这类判态。`skills` 名可解析性 = **纯 recommend**（口径继续有效，载体已不存在）。
-- **`chain` 声明面已删净**：八条静态校验、投影与推进器、`batch_status.chain` 回显、`chain.step` 常量（含面板与 locales 键）全部移除 ⇒ **引擎今日既不合成、也不读取任何链声明**；历史 `chain.step` 事件仍在磁盘事件流（`log_export` 可读）。
+- **团队资产面已移除**：装载器、`presets/*/team-asset.yml`、`TEAM_ASSET_*` 码族、`teamsRoot` 参数与 `TEAMS_ROOT_IGNORED` 全部移除 ⇒ **不存在**「无资产即拒」「资产内 skills 不可解析即拒载」这类判态。`skills` 名可解析性 = **纯 recommend**（口径继续有效，载体已不存在）。
+- **`chain` 声明面已移除**：八条静态校验、投影与推进器、`batch_status.chain` 回显、`chain.step` 常量（含面板与 locales 键）全部移除 ⇒ **引擎今日既不合成、也不读取任何链声明**；历史 `chain.step` 事件仍在磁盘事件流（`log_export` 可读）。
 - **拓扑与失败面**：运行期/建批期 DAG 真源 = 批次 `lanes[].deps` + `handoffs`（逐边取件 `handoff_view`，入口门判定在 `lib/state/gates/`）。失败 / 冲突 lane 即**终态**，失败面用 **gap-list（`blocking` / `followup`）** 表达，重做 = **开新任务批次**；1:1 配对语义改由 **audit lane 的 `deps`** 表达。
 - **别把层集合当链**：引擎里的 `['plan','exec','audit']` 是**层集合**（`lib/wave-plan.js` 等），不是链。
 - **建批拒态两段式（排查必先分段）**：段一 = **宿主参数面**（进 `execute` 之前按 schema 拒；文案由宿主生成、**不带** `GATE_*`；今日可触发键只剩 `batchId` / `tasks`）；段二 = **业务构造期面**（`store.createBatch` 之前；**首行原样透出引擎码**，可照码自救：`GATE_ROLE_ASSEMBLY_MISSING` / `GATE_ASSEMBLY_INVALID` / `GATE_AUDIT_INPUT_MISSING`）。两段之后都是「**零批次 JSON 落盘** + `pendingBatch` 保留」，补声明可重试。
@@ -545,7 +513,7 @@
 - **产物类型注册表不绑定任何团队模板（防回生）**：`artifact_types` 是**引擎通用任务治理**的只读注册表（产物类型 → 层 / 目录前缀约定），**不绑定任何团队模板**、不读团队资产、不随某团队的层 / 角色定义变化 ⇒ 新增或改产物类型时**禁**把它挂回装配数据面。
 - **`handoff_accept` 只补入边声明，不改拓扑真源（防回生）**：它仅在下游**自己的入边表**（`batch.handoffs[to]`）补一条与建批期同形态的 `pending` 声明条，**不写 `deps`**、不动 `wavePlan` / `waves` / `orderOf`（拓扑真源**零变更**）；声明一旦存在，上游就**必须交**（缺交拒 `GATE_HANDOFF_MISSING` 并落 `lane.handoff.gap`；**仅当 `gates.handoff.entry` 开启（runtime `gates.handoff.*` 或 env `PSWARM_HANDOFF_GATE`）时拦截**）⇒ 该动作是**净收紧**，**不得**被读作「放宽校验」或「补边捷径」。
 - **技能名可解析性不参与建批判定（防回生）**：技能进任务包是 **recommend 式、非装配式**——技能名解析不到 ⇒ **建批照常落盘、无告警**；`skills` 面**不设门禁**，**禁**以「技能不可解析」拒建批 / 拒派，也**禁**为它新加告警级留痕。
-- **`chain` 声明面与回显面已全量退役（实现删除事实，防回生）**：`batch_status.chain`、建批期链静态校验、`chain.step` 常量与链推进器**已在实现中删净**（非仅文档标注）⇒ **禁**重新引入 `chain` 声明入参 / 回显字段 / 链校验码；运行期 DAG 真源**只有** `lanes[].deps` + `handoffs`。
+- **`chain` 声明面与回显面已无发射点（防回生）**：`batch_status.chain`、建批期链静态校验、`chain.step` 常量与链推进器**均不在实现中** ⇒ **禁**重新引入 `chain` 声明入参 / 回显字段 / 链校验码；运行期 DAG 真源**只有** `lanes[].deps` + `handoffs`。
 
 ## §0t 完成发现与结算
 
@@ -581,7 +549,6 @@
   - `batch_control(abort)` 把批推至 `aborted`（**终态冻结**：`GATE_BATCH_TERMINAL` ⇒ 此后任何成员迁移一律拒），而**未完成 lane 停在非终态** ⇒ 引擎在 `batch_status` 里**恒显** `danglingLanes`（批次已终态、成员非终态），并落一条 `batch.abort_dangling` 告警（含 `danglingLanes` 名单与 `count`）。
   - ⇒ **abort 时无须（也不能）把它们改写成终态** —— 这是**设计如此**（引擎侧 `danglingLanes` 不产候选、不受僵尸批过滤，**只为供人工核查收口遗漏**）。
   - ⇒ **audit / 复盘见到 `danglingLanes` 【不得判为缺陷】**；若其中某 lane 的成果仍要用 ⇒ **另开新批承接**（K3：失败 lane 为终态、**重做=重开新批**）。
-  - **实测规模参考**（2026-09-26 双轨评估）：本会话 4 批 abort 共留 **8 条**悬挂 lane（`p4-authz-fix` 4 / `team-prune-and-compat` 2 / `guidance-refactor` 1 / `skill-recommend` 1），**全部为预期残留**。
 
 ## §8 输出偏好
 
@@ -612,8 +579,8 @@
 - **R-1 结算即派**：任一 lane `merged` ⇒ **立即派其下游 lane**（本模式下 Leader 是唯一派发者），**不得**先做 Leader 复核、**不得**等整批。判据：上游 `member.settled` 与下游 `lane.dispatch` 的时间差 **≤ 1 个回合**，且上游交接已 `submitted`。与 §5「审计时点（完成即审，不等同批）」同源，是其在星型模式下的**动作化**。
 - **R-2 复核并行**：Leader 独立复核与 audit lane **并行**；默认**抽查**（关键指纹 / 冲突读数 / 抽样复算），**不重复全量重跑**（除自报与 audit 读数冲突）。复核服务于**终门禁综合**，**不构成派发前置闸门**。
 - **R-3 单点派发**：本模式下 **Leader 是唯一派发者**；lane 之间只以 **handoff** 传递产物，「入边交接 submitted」是下游开工的硬前提（缺口 = `GATE_HANDOFF_MISSING`；**仅当 `gates.handoff.entry` 开启（runtime `gates.handoff.*` 或 env `PSWARM_HANDOFF_GATE`）时拦截**）。
-- **R-4 星型 ≠ 无链（2026-09-24 订正；2026-09-27 本批补记）**：**`chain` 声明面已整体退役删净**（进退役锁：八条静态校验 / `lib/assembly/chain.js` 投影函数 / `chain.step` 回显 / `lib/engine/chain-runner.js` 全删）；**DAG 真源 = `lanes[].deps` + `handoffs`**（逐边取件用 `handoff_view`，判定单点 `lib/state/gates.js` 的 `handoffRecordVerdictOf`）。
-  - **lane 命名纪律：整条作废（2026-09-18 Q-A=C）**。原纪律「lane id **必须逐字等于**资产 `branches[].id`，否则落 `no-lane-for-step`」——① 链运行期推进早已退役（无消费方）；② **其载体（资产 `branches[]` 与 `chainStepForLane` / `chainLanesOfStep` / `chainNextOf` 等符号）亦已随本批删净** ⇒ **lane id 完全自由命名**（唯一硬约束：与 `deps` / `handoffs` 中引用的 id **逐字一致**）。
+- **R-4 星型 ≠ 无链**：`chain` 声明面已无发射点（八条静态校验 / `lib/assembly/chain.js` 投影函数 / `chain.step` 回显 / `lib/engine/chain-runner.js` 均已移除，保留符号名锚点 `chainStepForLane` / `chainLanesOfStep` / `chainNextOf`）；**DAG 真源 = `lanes[].deps` + `handoffs`**（逐边取件用 `handoff_view`，判定单点 `lib/state/gates.js` 的 `handoffRecordVerdictOf`）。
+  - **lane 命名完全自由**：唯一硬约束 = 与 `deps` / `handoffs` 中引用的 id **逐字一致**（原「必须逐字等于资产 `branches[].id`」纪律随资产面一并失去对象）。
 - **R-5 监管二源**：判 lane 停滞须**二源共振**（文件时效 + 官方/子会话活动）；`<lane>/progress/*` 与工作区文件 mtime 属**单源**，只报数**不动作**；**误报不得触发 interrupt / 重派**（重派会丢在制改动）。
 - **R-6 已撤销（2026-11-08）**：原「需真推进 / 代管调度时切 `raise` 并拉起 Manager」的退出路径随 Manager 层删除而失去对象；本模式即唯一模式，**无模式切换面**。**下游派发仍是 Leader 单点**（R-3）：`lane-worker-end` 时引擎只做**只读候选**（`poolViewOf` 按「deps 已结算 ＋ `owner===null` ＋ lane pending」投影出可派清单，见 `lib/index.js:975-978`）并据此**唤醒 Leader**，派发动作仍由 Leader 自行 `lane_dispatch` 发起 —— 代码侧证据 = `lib/**` 内 `autoDispatch` **零命中**（当前无自动派发路径）。
 - **已知缺口（登记，不阻塞）**：W-11 官方成员无 lane 绑定（watch 看不见）｜W-13 `<lane>/progress/*` **写端落点与读端契约错位（写端错位）**，**非读端缺失**——读端 `laneProgressDirOf` 早已按 **lane id** 拼接，历史误报 `longrun.candidate` 的成因是写端落在层域（`<layer>/progress/`）⇒ 快照不可见，须手工 ack｜成员会话工具面不含 `assign_check` / `gate_status`（成员侧难度无法落机位）｜**无自动派发 ⇒ 强依赖 Leader 在场**。
@@ -628,12 +595,12 @@
 
 - **用户口径**：「audit 审核 exec 层内容时**也要消费 plan 层产物做对照**，并不是盲审」。
 - **引擎侧已内建（逐 lane 硬门，不是批级放松）** —— 实现位 = `lib/state/gates.js` 的 **`checkEntryGate`**（audit 判据源锚点段；行号易漂，按符号定位）：
-  - audit lane **派发前**：其 `consume` 中若无**判据源锚点**的产物 ⇒ **拒派** `GATE_AUDIT_INPUT_MISSING`（**不吃 plan 产物根本派不出去 ⇒ 盲审在引擎上不可能**）。锚点取值**今日仅一态**（实现在 `lib/state/gates.js` 的 `checkEntryGate`，判据段 = `isPlanProduct`；**行号易漂，按符号定位**）：**引擎既有口径** `isPlanProduct`——`consume` 中以 `plan/` 前缀者，**或**他 lane `produce ∪ outputs` 中已声明的 plan 产物（`anchors = consume.filter(isPlanProduct)`），**任一带裸标题 `## 验收标准` 即放行**。**原「① 声明 `criteria_from` 的资产按其 glob 指名锚点」已随团队资产面退役删净**（`criteriaFrom` 读点与五资产该键一并消失，`lib/**` 对 `criteria_from` 零字面量）。⇒ **判据面唯一且同一**，不缩小验收强度；判据源仍在 `consume` 声明面（Leader 侧）强制；
+  - audit lane **派发前**：其 `consume` 中若无**判据源锚点**的产物 ⇒ **拒派** `GATE_AUDIT_INPUT_MISSING`（**不吃 plan 产物根本派不出去 ⇒ 盲审在引擎上不可能**）。锚点取值**今日仅一态**（实现在 `lib/state/gates.js` 的 `checkEntryGate`，判据段 = `isPlanProduct`；**行号易漂，按符号定位**）：**引擎既有口径** `isPlanProduct`——`consume` 中以 `plan/` 前缀者，**或**他 lane `produce ∪ outputs` 中已声明的 plan 产物（`anchors = consume.filter(isPlanProduct)`），**任一带裸标题 `## 验收标准` 即放行**。**原「① 声明 `criteria_from` 的资产按其 glob 指名锚点」已随团队资产面退役移除**（`criteriaFrom` 读点与五资产该键一并消失，`lib/**` 对 `criteria_from` 零字面量）。⇒ **判据面唯一且同一**，不缩小验收强度；判据源仍在 `consume` 声明面（Leader 侧）强制；
   - 命中的锚点产物**正文须含裸标题行 `## 验收标准`**，否则 `GATE_AUDIT_CRITERIA_MISSING`（路径对上、内容空壳/跑题仍拒）。
-  - 建批期另有引擎默认面：**判据源锚点覆盖**（`GATE_AUDIT_INPUT_MISSING`——判据取自 `plan/` 前缀与 `produce ∪ outputs` 的**引擎基线**，**非团队声明**）。**原「`GATE_AUDIT_CONTRACT_MISSING`（解析到团队资产且含 audit lane ⇒ 资产必须声明 `audit_contract`）＋ `consumes_required` 的批级前缀覆盖」两条声明驱动门已随资产面删净**（无载体 ⇒ 恒不触发）。
-- **资产表达面 → 已无对象（本批订正）**：原缺口为「`chain.steps[].template` **只解释 `id` / `cmd` / `produce`**、**不支持 `consume`**」——**模板声明面与 `chain` 建批期展开点均已删净**（`lib/assembly/chain.js` 本体删除）⇒ 该缺口**不再存在**。**不变的部分**：判据源只能由**建批 tasks 的 `consume`**（Leader 侧）表达（本节硬要求）。
+  - 建批期另有引擎默认面：**判据源锚点覆盖**（`GATE_AUDIT_INPUT_MISSING`——判据取自 `plan/` 前缀与 `produce ∪ outputs` 的**引擎基线**，**非团队声明**）。**原「`GATE_AUDIT_CONTRACT_MISSING`（解析到团队资产且含 audit lane ⇒ 资产必须声明 `audit_contract`）＋ `consumes_required` 的批级前缀覆盖」两条声明驱动门已随资产面移除**（无载体 ⇒ 恒不触发）。
+- **资产表达面 → 已无对象（本批订正）**：原缺口为「`chain.steps[].template` **只解释 `id` / `cmd` / `produce`**、**不支持 `consume`**」——**模板声明面与 `chain` 建批期展开点均已移除**（`lib/assembly/chain.js` 本体删除）⇒ 该缺口**不再存在**。**不变的部分**：判据源只能由**建批 tasks 的 `consume`**（Leader 侧）表达（本节硬要求）。
 - **建批规范（Leader 必做，即时生效）**：每条 audit lane 的 `consume` **必须**含 ① **plan 层判据源**（如 `plan/<…>spec.md`）② **本链上游 exec 产物**；聚合 lane（如 `accept`）还需含其**全部入边**的 audit 产物。**实测反例**：本会话示例批首次建批即被 `GATE_AUDIT_INPUT_MISSING` 拒（audit 只声明了 exec 产物），补 `plan/demo-spec.md` 后才建成。
-- **引擎候选：整条作废（本批订正）**：原候选「给 `template` 增 `consume` 字段（带 `${lane}`/`${branch}` 插值）⇒ 让「非盲审」成为**资产默认**」——`template` 与资产面**均已删净** ⇒ **无承载对象，登记作废**（不作本批外夹带）。
+- **引擎候选：整条作废（本批订正）**：原候选「给 `template` 增 `consume` 字段（带 `${lane}`/`${branch}` 插值）⇒ 让「非盲审」成为**资产默认**」——`template` 与资产面**均已移除** ⇒ **无承载对象，登记作废**（不作本批外夹带）。
 - **`consume` × `deps` 对称性必核（2026-10-04 新增；建批期硬门 ＋ 非拒观察面）**：`consume` = 产物**在场**、`deps` = **等待交接**，两者是两种关系 ⇒ 只在**真实等待语义**的面强制对齐。**单点判定** = `lib/wave-plan.ts#validateLayerContract`（口径：`consume` 项与**他 lane** 的 `produce ∪ outputs` **精确字符串相等**，与 `orphanPlanProductsOf` 同源，**不做** glob／目录语义／归一化）：对每条 lane `L` 的每个 `consume` 项 `c`，凡 `c` 由他 lane `T` 声明、而 `T.id ∉ L.deps` ⇒ 按 `T` 的层分流——① `T` **非 `plan` 层**（**强制域**：audit 面 ＋ 同层链）⇒ **拒建批** `GATE_CONSUME_DEPS_ASYMMETRY`（一次聚合抛，消息逐缺口回显；**零批次落盘**）；② `T` 为 `plan` 层且 `L` 非 audit（**观察面**）⇒ **不拒**、不改相位，落非拒事件 `gate.consume_deps_asymmetry` 并在 `wave_plan` 返回值回显 `consumeDepsAsymmetry: [{lane, from, artifact}]`；③ `T` 为 `plan` 层且 `L` 为 audit（**静默豁免**）⇒ 不拒、不落事件（上文「audit 消费 plan 判据源」是**批级**不变量，**非**逐 lane 交接）。`smoke: true` 批与产物契约类门**同键豁免**（行为安全门一字不减）。**Leader 侧纪律**：写 `consume` 时**逐条核对**每条来源 lane 是否已在 `deps` 里——上游一旦结算，缺边**永久不可补**（`task_update` 加边要求上游未结算，且引擎**不提供删边**）。
 
 
@@ -644,7 +611,7 @@
 - **同步口径（手工维护，2026-11-15 用户裁决）**：**`sync-guidance.mjs` 已弃用**（「手动维护足够」），**不要再跑**；改注入面后**手工同步两侧** —— 包根 `cordis.patch.yml` 为**生效面**（boot 期由 loader 组合进 profile）、`presets/punky-preset/agent.cordis.yml` 为**镜像面**，两者必须**逐字同文**。live 副本（`%USERPROFILE%\.dsh\.agent-presets\punky-preset\**`）**不参与装配**，改它不影响生效。**本仓不再有「必须 exit 0 才算收口」的指引门**（2026-10-28 用户裁决：指引维护不常做，不需要绑测试脚本锚定）——是否同步到位直接看两份文件。
 - **归属原则（2026-10-21 用户裁决；**人工自维护约定，不设机器门禁**）**：**工具能力归工具定义**（`lib/tools/*.js` 的 description：参数、取值域、拒码语义、状态机）；**引擎调度指引与主 Agent 操作规范归 preset**（persona 注入面：何时必须调、顺序、红线）。persona 里不复写工具能力细节，只留操作规范 ＋ `#§X` 指针。
 - **persona 有两份定义（**自维护**，靠人工保证同源）**：`cordis.patch.yml`（插件 patch，**boot 期由 loader 组合进 profile ⇒ 实际注入源**）与 `presets/punky-preset/agent.cordis.yml`（preset 分发面）是同一份 persona 的两份定义，**改一份即改另一份**。历史事实：两份曾长期分叉（patch 缺 `0i`、§0 为旧短版）而无人发现 ⇒ **改动时两份同时改是本条的落点**（不新增脚本判据）。
-- **反例（本规则的由来）**：2026-09-17 新增 §11/§12 时只写了正文、漏了注入面 ⇒ 新规则「写了但注入不到」，下一会话的 Leader 看不到。**该校验器已于 2026-10-28 退役** ⇒ 同类漂移现在只能靠人读，改注入面时请自行对照正文小节。
+- **反例（本规则的由来）**：只写正文、漏改注入面 ⇒ 新规则「写了但注入不到」，下一会话的 Leader 看不到；**该一致性校验器已不存在** ⇒ 同类漂移只能靠人读，改注入面时请自行对照正文小节。
 
 ---
 
@@ -723,10 +690,10 @@
 |---|---|---|
 | `lib/` 内零**调用** | 只有定义与注释命中不算违反 | 引擎基线迁移后 `CALL=0 / IMPORT=0` |
 | 零**代码引用** | 注释与冻结常量命中不算违反 | 并发闸族（10 处注释 + `event-types.js` 冻结常量） |
-| **运行期不可达** | 闭包内自调用存在但无外部调用方 ⇒ 不算可达 | 已删模块内的自调用（历史例：`chain.js` 内 2 处自调用）——**本批后该面已删净，仅作例示** |
-| 冻结符号**分两类** | 「定义本体仍在」与「读端仍在」分别声明，禁一句「已冻结」了事 | **本批反例**：`chain.js` 全族**已删净**（既非「定义在」、亦非「读端在」）⇒ **不得沿用「冻结面」表述** |
+| **运行期不可达** | 闭包内自调用存在但无外部调用方 ⇒ 不算可达 | 已删模块内的自调用（历史例：`chain.js` 内 2 处自调用）——**本批后该面已移除，仅作例示** |
+| 冻结符号**分两类** | 「定义本体仍在」与「读端仍在」分别声明，禁一句「已冻结」了事 | **本批反例**：`chain.js` 全族**已移除**（既非「定义在」、亦非「读端在」）⇒ **不得沿用「冻结面」表述** |
 
-**反例（本教训由来）**：规格写「grep `chainStepForLane|chainLanesOfStep|chainNextOf` 零命中」，实读 **17 命中** ⇒ 按字面判 fail、按语义判 pass，**同一批两种结论**。**2026-09-27 补记**：该三符号与 `chain.js` **整族已删净** ⇒ 此类判据今日应对**引擎基线面**表述，且**必须带限定量词**（本行即为「判据措辞先于实现状态」的教训留档）。
+**反例（本教训由来）**：规格写「grep `chainStepForLane|chainLanesOfStep|chainNextOf` 零命中」，实读 **17 命中** ⇒ 按字面判 fail、按语义判 pass，**同一批两种结论**。⇒ 此类判据今日应对**引擎基线面**表述，且**必须带限定量词**。
 
 ### 15.2 改前快照先落盘（G-04）
 
@@ -738,7 +705,7 @@
 
 - **测试面 lane 一律禁写** `baselines/test-baseline.json`、禁运行 `scripts/baseline-snapshot.mjs`；lane 只在自己的产物里**列出**造成的词法计数变化（逐文件 asserts/tests 增减）。
 - **收口期由 Leader 统一重生成一次**（`--reason` 留痕）**再派 audit**；否则 audit 复跑必然看到 `e2-1/e2-2` 红（护栏语义 = 低于基线即红；净增合法但需基线一致）。
-- **同类账目文件**（`baselines/test-baseline.json` 等「随本批改动即失效」的校验账目）**一律按本条处置**：lane 禁写、收口期 Leader 统一重生成。**⚠ 订正（2026-09-30）——原与本条并列的「哈希清单文件」已废**：该清单（生成器 `scripts/pkg-hashes.mjs` 的默认落盘产物）**已于 2026-09-30 废除 —— TD-02 关闭**：**不随仓维护**、`--check` 降为**诊断子命令（非门禁）**、需要时按需用 `--out` 生成到**仓外**（**不再回填仓库**）⇒ **本条对它不再适用**（「lane 禁写 / 收口期 Leader 重生成」只约束**仍在役的基线账目**）。注意 **`baseline-snapshot --check` exit 0 只证明「相对基线是纯增量」，不等于「测试树与基线一致」**（`e2-1/e2-2` 要求逐文件零漂移）——两者是不同判据，不得互相顶替。
+- **同类账目文件**（`baselines/test-baseline.json` 等「随本批改动即失效」的校验账目）**一律按本条处置**：lane 禁写、收口期 Leader 统一重生成。**哈希清单已不在役**（`scripts/pkg-hashes.mjs` 不再随仓维护、`--check` 降为**诊断子命令**、需要时 `--out` 生成到**仓外**）⇒ 本条只约束**仍在役的基线账目**。注意 **`baseline-snapshot --check` exit 0 只证明「相对基线是纯增量」，不等于「测试树与基线一致」**（`e2-1/e2-2` 要求逐文件零漂移）——两者是不同判据，不得互相顶替。
 - **写域表义务**：凡 lane 会动 `test/**`，其写域表**必须显式包含**该文件并注明「归 Leader 收口期重生成」。
 
 ### 15.4 并行窗口读数纪律（F-3）
@@ -770,7 +737,7 @@
 > **来源** = 批 8 audit 的 **G-2**：**同一条判据**在**语义读法**下成立、在**字面读法**下不成立 ⇒ **同一批两种结论**，只能靠**多一轮裁认**才收敛。
 > **定位** = §15.1 的**强制补充**：§15.1 管「**量词选哪个**」；本节管「**量词的口径怎么声明、例外怎么列**」——**两者缺一，判据视为未定义**。
 
-**规则（三件套；判据**与**产物读数同守）**：任一「零命中 / 已删净 / 已归零」类判据**必须**同时写清下列三件；**缺任一件 ⇒ 该判据未定义**，不得据以判 `pass` / `fail`。
+**规则（三件套；判据**与**产物读数同守）**：任一「零命中 / 已移除 / 已归零」类判据**必须**同时写清下列三件；**缺任一件 ⇒ 该判据未定义**，不得据以判 `pass` / `fail`。
 
 1. **扫描面显式**：写明**在哪个面内**（文件 / 目录 / 通配符 **＋** 排除项；例：`lib/**` 排除 `*.d.ts`；`test/**` 排除 `node_modules`）。**扫描面不写 = 读数不可复跑**。**必列排除项之一 = 批次产物根**（`sessions/*/artifacts|archive/*/plan|exec|audit`：探针把任意批的产物计入分子即「自污染」，见 #§0v 四）。
 2. **口径显式：肯定式计违规，否定式不计**：
@@ -787,11 +754,7 @@
 ⇒ **字面读法下二者不可能同时成立**；当时只能靠**语义读法**（按肯定式 / 否定式区分）解，**代价 = 多一轮裁认**。
 ⇒ **正解写法** = 「**`skills/**` ＋ `presets/**` 内该串的肯定式引用 = 0**」**＋** 豁免面**逐项列名**（该技能文件的退役行 ＋ 本文件内的退役台账行）⇒ 两条判据**同一读法**，**一轮即收敛**。
 
-**实证读数（批 8 audit 双跑，可复跑）**：
-
-- **语义读法（宽模式 = 子串匹配）**：`skills/**` ＋ `presets/**` 命中 **14** 处 —— **逐条定性全部为否定式退役登记**（例：上述技能文件的退役行、本文件的退役台账行），**肯定式 = 0**；
-- **判据字面（精确模式 = 整串匹配）**：仍 **8** 命中，**全部落在上述豁免面内**；
-- ⇒ **两种读法结论相反**（一为「合规」、一为「有 8 处违规」）—— 与 §15.1 既有反例（链三符号实读 **17** 命中）**同型**。
+**实证读数（可复跑）**：同一串在**语义读法（子串匹配）**下命中 **14** 处、逐条定性全部为否定式退役登记（肯定式 = 0）；在**判据字面（整串匹配）**下仍 **8** 命中、全部落在上述豁免面内 ⇒ **两种读法结论相反**（一为「合规」、一为「有 8 处违规」），与 §15.1 的「17 命中」反例**同型**。⇒ 判据必须写清读法，否则读数不可比。
 
 **配套：构造必须是该平台上「可表达」的（批 5 F-2 教训）**：§15.5 要求给「可达构造」，但**可达的前提是该构造真能表达出来** ——
 
@@ -846,10 +809,9 @@
 - **正解写法**：改为在**同类记录面**上取读数比对 —— 例：把「真去新增一节看 `§13` 变红」换成「**核 `^## §` 计数净增 = 0** ＋ **`§13` 同行 GREEN 读数**」⇒ **两侧都只读**（`audit` 可**独立复算**）；**判据形态 = 既有读数 ＋ 净增口径**。
 - **该降级的边界（必写）**：**同类记录面比对只能证明「未引入该违规」，不能证明「引入后一定变红」**（前者是**本次合规性**，后者是**规则有效性**）⇒ 要证后者须在**临时副本**上做（**不落仓库**、**零持久副作用**），且**执行主体 = `lane`**（**只读面不可执行** ⇒ 仍须另附 `audit` 侧等价形态）。
 
-**已撤判据的复归（撤-R1 反转 · 2026-09-30）** —— 原「**字节级比对**」判据曾因**脚本硬编码输出路径 ⇒ 只读面不可复现**而被**撤**（登记为技术债 T-1）；该**前提已由批 12 满足**（`assemble-panel` 已加 `--out`）⇒ **该判据复归为常备判据**，**执行主体 = `both`**（判据形态：`assemble-panel --out <临时目录>` 重生成 ＋ 与在役产物 **`byte_identical = true`** —— **不写仓内固定路径** ⇒ **审计可独立复跑**）。
+**撤项复归纪律** —— 判据一旦具备「只读面可复跑」的前提（如生成器加 `--out` 到临时目录），须**同批反转登记**：写明「复归为常备」＋ 前提 ＋ **执行主体 = `both`** ＋ 复跑命令形态（例：`assemble-panel --out <临时目录>` 重生成 ＋ 与在役产物 `byte_identical = true`），**原撤项不删**、降为历史沿革。
 
-- **反例**：继续沿用「**该判据已撤**」的旧结论 ⇒ **本可复跑的判据被永久搁置** —— 这是**规则-实现漂移**最省力的形态：**能力已到、登记未更新**（不改一行代码，只欠一行更新）。
-- **正解写法**：**同批反转登记** —— 写明「**复归为常备**」＋**前提**（`--out` 已落地，**批 12**）＋**执行主体 = `both`**＋**复跑命令形态**；**原撤项不删**，降为**历史沿革**（可读、可审计）。
+- **反例**：继续沿用「该判据已撤」的旧结论 ⇒ **本可复跑的判据被永久搁置** —— 这是**规则-实现漂移**最省力的形态：**能力已到、登记未更新**。
 
 ### 15.12 **批后追加 lane** ⇒ 同批纳管 audit 验收输入面
 
@@ -941,10 +903,7 @@
 **三维矩阵**：**装得上**（机读依赖声明）｜**起得来**（自检脚本 ＋ 冒烟配方）｜**派得出去**（本维新增）。
 
 - **判据（两条，缺一即不成立）**：① **不得只看派发回执** —— 回执只证「调用返回了」，不证「worker 真产出」；判据 = **引擎产物根存在该 lane 声明的产物文件且非空**。② **须核「方法名」而非只核「服务在不在」** —— 能力探测只探**服务存在性**；服务在而接口改名 ⇒ 探测通过、调用抛、归一到派发失败码 ⇒ 清单须显式核**启动方法是否可调用**（存在且为函数）。
-- **载体（2026-10-13 实测订正）**：宿主加载冒烟配方文件**已在版本控制内**（**入库提交 `a4a2779`**；`git cat-file -e HEAD:<路径>` exit 0；blob `db9db6cc…` / 14,473 B）⇒ **可就按「引用并依赖」写**。
-  ⚠ **引用语境边界（硬）**：该件**仍不在 `package.json#files`** ⇒ **不随 npm 包分发** ⇒ 引用语境**必须锚定「仓库内路径」**（如 `packages/dsh-punky-swarm/docs/engine-load-smoke-recipe.md`），**不得**写成「安装后可在包内找到」。
-  ⚠ **沿革**：首入 → 移出索引（忽略规则）→ 以强制纳入方式重入 ⇒ 它仍**受忽略规则约束**（走的是逐件强制纳入，**未改规则**）。
-  ⚠ **对盘点的订正**：`plan/guidance-survey.md` §174 的「尚未执行」「既不被版本控制」两处表述**已被实测推翻**（以 `exec/prereq-l6-carrier.md` 读数为准）；仅「**不在分发清单**」这一半仍成立。
+- **载体（引用语境边界，硬）**：宿主加载冒烟配方文件**在版本控制内**（`packages/dsh-punky-swarm/docs/engine-load-smoke-recipe.md`）⇒ 可「引用并依赖」，但**仍不在 `package.json#files`** ⇒ **不随 npm 包分发** ⇒ 引用语境**必须锚定「仓库内路径」**，**不得**写成「安装后可在包内找到」。
 - **不可达面（如实登记）**：本 checkout 依赖目录为空、且无宿主服务 ⇒ 「派发产出产物」的**真实读数只能在真宿主会话内取得**（需授权窗口）⇒ 本条交付面 = **清单 ＋ 判据 ＋ 已走通的替代路径登记**，**不承诺**在本 checkout 取得真实派发读数。
 
 ### 15.21 纪律条目形态：可勾选 ＋ 带真实反例
@@ -1076,18 +1035,13 @@ member_settle({ batchId, lane, status: "failed", note: "stalled:<诊断> · 取�
 | 2 | **对照组** | **同一条命令**在「修前版本 / 参照物 / 已知反面样本」上再跑一次，两次读数**并列**给出 | 只给修后读数：`grep -c X` 得 `1` ⇒ 读不出「修好了」还是「本来就 1」（与 §15.5「空转校验」同族） |
 | 3 | **禁推演充结论** | 未实跑就**明写「未复现」**、把该条推进 `gap-list`（标 `blocking` / `followup`），仍须给结论 | 「推演级：按代码逻辑必然 pass」⇒ 结论**没有命中构造**，读端无法复跑 |
 
-### 二、对照组不是形式主义（依据：本批审计重跑的 5 件阻断探针）
+### 二、对照组不是形式主义
 
-本批（`punky-engine-harden-20261110`）审计对 5 件 blocking 各重跑一次探针，**每件都靠对照才被采信**：
+**判据（一句）**：**对照组 = 排除竞争解释的手段**——只给实验组读数时，「修好了」与「本来就如此」、「没触发」与「压根没跑」在读数上同形；同一条命令在「修前版本 / 参照物 / 已知反面样本 / 同批其它入口」上再跑一次，两次读数**并列**给出，才能把结论压到排他。
 
-| 探针 | 实验组读数 | 对照组的作用 |
-|---|---|---|
-| `probes/recovery-abort.mjs`（B-02） | `RECOVER_THREW code=EPERM` / `SESS_B_RECOVERED=false` | 「B 会话没有事件」只有在**能证明 B 被跑过**时才成立；否则与「压根没跑 B」同形 |
-| `probes/lock-deadlock.mjs`（B-03） | `FORCED.reason=lock-unparseable` / `LOCK_STILL_ON_DISK=true` | `force` 与 `release` **两个入口同报同因** ⇒ 排除「单入口参数写错」 |
-| `probes/cmd-timeout-control.mjs`（B-04） | 实验 `SIGTERM/ETIMEDOUT/311ms` ＋ `EXP_MARKER_AFTER_2200MS=true`；**对照** `status=0` ＋ `CONTROL_MARKER_AFTER_2200MS=true` | **对照组证明「命令行形态本身是好的」** ⇒ 孙进程存活才能归因到 `lib/state/command-exec.js:202-211` 的树杀缺失，而非「命令写坏了」 |
-| `probes/gov-flush-retention.mjs`（B-05） | `flushFailures 1→2` / `OLD_ROOT_GOV_AFTER_UNLOAD={"execToolCount":1}` | `1→2` 是**增量**读数；单点 `1` 区分不了「瞬时抖动」与「被模块表持有」 |
+**正例（本仓可达的形态）**：命令门超时族须给「实验组 `SIGTERM/ETIMEDOUT` ＋ 对照组 `status=0`」两侧读数 —— 对照组证明「命令行形态本身是好的」，才能把失败归因到实现分支而不是「命令写坏了」。
 
-**反例（真实踩过，按未证成计）**：B-01 的初版读数只有「`punky-prerelease-scan` 有 **7 条** `auto.settle.paused`」——那只是**命中数**，仍留着「这 7 条另有原因」的竞争解释。补上 `lib/state/gates/presence.js:22-24` 与 `lib/state/gates.js:229-234` 的坐标、并给出**反向证据**（`lib/state/store/lifecycle.js:62-75` 早已把目录视作合格产物）之后，结论才排他 ⇒ **对照组 = 排除竞争解释的手段**。
+**反例（按未证成计）**：只报「命中数 `7 条`」而不给参照面的同形读数 ⇒ 仍留着「这 7 条另有原因」的竞争解释；补上坐标与**反向证据**（既有实现早已把该形态视作合格）之后结论才排他。完整取证过程见归档件。
 
 ### 三、自检（复制进检查表逐项打勾）
 
@@ -1107,7 +1061,7 @@ member_settle({ batchId, lane, status: "failed", note: "stalled:<诊断> · 取�
 | 2 | **剔 / 不剔两读数** | **同一条 needle** 在「剔除批次产物根」与「含批次产物根」两种扫描面上**并列**给命中数 `A` / `B` | 只给其中一侧 ⇒ 读不出「稳定」还是「还在长」 |
 | 3 | **对照判据** | `A ≤ B`，且 `A` 在**两次不同时点**复算相同（`B` 允许增长）；给出复算时点 | 拿 `B` 当结论：同一 needle 两次跑出 2 与 6，无法判断哪个是真值 |
 
-**真实反例（上游实测两读数 ＋ 本 lane 读源码核实扫描面）**：`F-3@hygiene` 的 `exec/probe/needle.mjs:29-47` 对 `sessions/<sid>/{artifacts,archive}/<batch>/{plan,exec,audit}` 全域递归扫 `.md|.json`，`:49` 再加仓内 `reports/`、`docs/` ⇒ 同一 needle `AA-4` 当时 **2**、复算 **6**（多出 4 条全在该批自己的 `exec/followup-chain.md`）；剔除批次产物面后仍 **2** 条，均在源批 `punky-assess-followup-20261128/audit/gap-list.md:15`／`:55` ⇒ 实质结论（该 followup 从未被下游消费）不变。
+**真实反例（形状记法）**：某探针对 `sessions/<sid>/{artifacts,archive}/<batch>/{plan,exec,audit}` 全域递归、并附加仓内 `reports/` `docs/` ⇒ 同一 needle 一次读 **2**、复算 **6**（多出的 4 条全在当批自己写出的产物里）；剔除批次产物面后仍 **2** 条，**实质结论不变**。⇒ 判据：**含产物根的分子不可作为跨人复算的读数**。逐条读数见归档件。
 
 ---
 
@@ -1122,26 +1076,26 @@ member_settle({ batchId, lane, status: "failed", note: "stalled:<诊断> · 取�
 - 同族脚本（已删的 `scripts/probe-assets-defer.mjs`，以及 `test/boot-assets-deferred.test.js`）**默认落点解析到真实 home 且无守卫** ⇒ **01:51 删掉了本机 `~/.agents/skills` 整棵树**。触发是人手一条命令，脚本自认走的是「正常路径」，**零提示、零备份**。
 - 后果口径：这类写入面**不可逆**，事后无法靠「重跑一次」复原 ⇒ 守卫必须**先于**任何 `mkdir` / `copyFile` / `rm` 执行。
 
-### 二、历史形态（**本仓已不在盘**，仅作范式参考，禁据此找文件）
+### 二、范式形态（**参考形态，禁据此找文件**）
 
-`scripts/_archive/scripts-cleanup-20261115/sync-guidance.mjs` 是本节的范式样本。⚠ **口径订正（2026-12-05 核实，审核批 `e9-F03`）**：本节原称「`scripts/sync-guidance.mjs:126-152` 是**现存实现**」——该路径**已不在盘**（`ls scripts/sync-guidance.mjs` ⇒ 不存在），只剩 `_archive` 副本；且归档副本里 opt-in 实为 `:141`、homedir 实为 `:143`，原引的 `:126-152` 区间与正文相差 ≥7 行。该脚本作为**动作**已弃用（2026-11-15 用户裁「手动维护足够」），**勿再调用、勿据本节去 import 或复跑**。
+本节样本脚本（`scripts/sync-guidance.mjs`，已弃用、只剩 `_archive` 副本）作为**动作**不再调用；它留下的只是**形态**，三件事按此写：
 
-| 面 | 实现 | 为什么这么写 |
+| 面 | 形态 | 为什么 |
 |---|---|---|
-| 判定源 | `os.userInfo().homedir`（`:136`） | **系统账户 API**，不受 `USERPROFILE` / `HOME` 改写影响；与 `test/helpers/isolated-home.preload.mjs:57-58` 同源 |
-| opt-in | `process.argv.includes('--allow-real-home')`（`:134`） | 显式开关；USAGE（`:47-54`）里**不列它** ⇒ 不引导人去加 |
-| 覆盖判定 | `underReal(p)` = `path.relative(realHome, path.resolve(p))` 为空或以 `..` 起头之外（`:138-141`） | **子目录同样算真实面**：`~/.dsh/.agent-presets/punky-preset` 与 `~/.agents/skills` 都是子目录 |
-| 拒跑形态 | stderr **点名**两个落点 ＋ **`return 2`**（`:143-151`） | `2` = 参数 / 环境错误（`:17` 的约定）；拒跑点在**所有复制动作之前** ⇒ 零写入 |
-| 例外形态 | 显式 `--live=` / `--skills-live=` 指向非真实目录 ⇒ 守卫不触发（`:133` 注释、`:142` 过滤面） | 测试 / 冒烟 / 探针**必须**走这条，否则等于在真机上做实验 |
+| 判定源 | `os.userInfo().homedir` | **系统账户 API**，不受 `USERPROFILE` / `HOME` 改写影响；与 `test/helpers/isolated-home.preload.mjs` 同源 |
+| opt-in | `process.argv.includes('--allow-real-home')` 且 USAGE **不列它** | 显式开关；不引导人去加 |
+| 覆盖判定 | `path.relative(realHome, path.resolve(p))` 为空或**不以 `..` 起头**即算真实面 | **子目录同样算真实面**：`~/.dsh/.agent-presets/punky-preset` 与 `~/.agents/skills` 都是子目录 |
+| 拒跑形态 | stderr **点名**两个落点 ＋ `return 2`，且**先于所有复制动作** | `2` = 参数 / 环境错误；拒跑点在前 ⇒ 零写入 |
+| 例外形态 | 显式 `--live=` / `--skills-live=` 指向非真实目录 ⇒ 守卫不触发 | 测试 / 冒烟 / 探针**必须**走这条，否则等于在真机上做实验 |
 
 ### 三、自检（复制进检查表逐项打勾）
 
-- [ ] ① 该脚本的默认落点是否可能落到真实 home？可能就补与 `:134-152` **同形态**的守卫
+- [ ] ① 该脚本的默认落点是否可能落到真实 home？可能就补与上表**同形态**的守卫
 - [ ] ② 拒跑发生在**第一个写动作之前**（守卫在前，`mkdir` / `copy` / `rm` 在后）
 - [ ] ③ 拒跑给**非 0 退出码**（参数 / 环境错误用 `2`），并在 stderr **点名具体路径**
 - [ ] ④ 我本次验证用的是**临时目录**（`--live=` / `--skills-live=`），命令记录里**没有** `--allow-real-home`
 
-**反例（真实踩过）**：同步动作若直接跑 `sync-guidance.mjs`，默认落 `<home>/.dsh/.agent-presets/punky-preset` 与 `<home>/.agents/skills` ⇒ 命中 `:143` 的拒跑分支，**exit 2、零写入**。**该脚本已弃用**（2026-11-15 用户裁「手动维护足够」）⇒ **不要再调用**；反例保留只为说明「默认落点解析到真实 home」这一 0w 风险的成因。
+**反例（真实踩过）**：同步动作若默认落 `<home>/.dsh/.agent-presets/punky-preset` 与 `<home>/.agents/skills` ⇒ 命中拒跑分支，**exit 2、零写入**——这正是 0w 要防的形态：**默认落点解析到真实 home 且守卫缺位时，一条普通命令即可不可逆删除整棵树**。
 
 ---
 
@@ -1201,87 +1155,81 @@ member_settle({ batchId, lane, status: "failed", note: "stalled:<诊断> · 取�
 
 ---
 
-## 附录 A 门禁码表（码 → 触发条件 → 载荷 / 处置）
+## 附录 A 门禁码表（码 → 触发条件 → 处置锚点）
 
-> 本表**不杜撰**语义，与引擎实现冲突时以引擎为准。载荷为抛出的 `Error.message` 单行形态（`<...>` 为占位）。**码面现状（2026-09-27 批 `retire-team-chain-20260927`）**：`TEAM_ASSET_*` 全族、`TEAMS_ROOT_IGNORED`、`teamsRoot` 两枚拒态码与链校验码**已随团队资产面 / 链声明面整体删净、并入退役锁**（`lib/**` 零字面量含注释）；本附录相关行只作**历史沿革**。
-
-> **⚠ 2026-09-27 判决：团队资产面与链声明面全量退役（用户裁决 ＋ 批 `retire-team-chain-20260927` 清尾）**——本附录的**两族码已整体删净**（`lib/**` 零字面量命中、**含注释**；原防回生锁 `test/retired-codes-lock.test.js` 已于 `8b49a06` 删除 ⇒ 防回生现**无自动化承载，需人工核**）：① `teamsRoot` 词法 / 防逃逸 / 资产查找族（`GATE_TEAMS_ROOT_INVALID` / `GATE_TEAMS_ROOT_ASSET_NOT_FOUND`，另有非门禁留痕码 `TEAMS_ROOT_IGNORED`）；② `TEAM_ASSET_*` 加载期不变量全族 ＋ 链校验码（**链码与资产码同值 ⇒ 一并覆盖**）。**`teamsRoot` 参数本身亦已从工具 schema 删除**。⇒ 本附录中凡涉上述码的行，其「处置」列**一律读作「已退役（无发射点、码已删净）」**；「留痕（不拒）」的中间形态**亦已作废**。
->
-> **不受影响（仍拒，一字未改）**：装配声明门 `GATE_ROLE_ASSEMBLY_MISSING` / `GATE_ASSEMBLY_INVALID`、`GATE_CHANNEL_*`、`GATE_ROSTER_INVALID`、**引擎默认判据源锚点门** `GATE_AUDIT_INPUT_MISSING` / `GATE_AUDIT_CRITERIA_MISSING`、单写者锁、终态冻结（`GATE_BATCH_TERMINAL`）。**已随声明面一并删除的声明驱动门**：`GATE_AUDIT_CONTRACT_MISSING` / `GATE_AUDIT_CONTRACT_EXEMPT` / `GATE_EXEC_INPUT_MISSING`（判据取自团队声明 ⇒ 无载体、恒不触发）。
->
+> **本表不杜撰语义，与引擎实现冲突时以引擎为准**；「处置」列一律是**指针式**（给落点锚点，**不抄** `problems` 文案）——做法全文在 `lib/**` 的 `problems` / `throw` 里，最短动作见 `runbook.md` A 节。载荷为抛出的 `Error.message` 单行形态（`<...>` 为占位）。
+> **已无发射点的码族**（保留码名锚点供 grep，`lib/**` 零命中）：`TEAM_ASSET_*` 全族 / `TEAMS_ROOT_IGNORED` / `GATE_TEAMS_ROOT_*` / `GATE_SUBAGENT_OUTSIDE_LANES` / `GATE_SWARM_UNBOUND_REPORT` / `GATE_AUDIT_CONTRACT_*` / `GATE_EXEC_INPUT_MISSING`。防回生**无自动化承载，需人工核**。
 > **档位归口纪律（不变）**：新增任何码/事件**必须同批**把档位写进本表；档位**只许收紧**（②→① / ③→① 可，**反向须用户裁决**）。
 
 **三档可判定性分级（D-1）** — 每枚码**必须**归入且仅归入一档（防「绿灯但无约束」的假安全感）：
 
 | 档 | 语义 | 判据 | 代表码（分组示例，非穷举） |
 |---|---|---|---|
-| **① 拒态（blocking）** | 拒绝该动作、**状态不前进**、必留痕 | 唯一写面 + 结构性拒绝（码 + 事件 + 载荷） | A.3/A.4/A.5 表中「拒 / 拒派 / 拒建批 / 拒 merged」类（含 `GATE_EXIT_*`）——**2026-09-27 订正**：`TEAM_ASSET_*` 拒载类与 A.1 的两枚 `teamsRoot` 码**均已整体退役、进退役锁**（`lib/**` 零字面量含注释）⇒ **本档今日不含任何资产 / `teamsRoot` 族码** |
-| **② 留痕放行（escape / warned pass）** | **放行但必留痕**（有意逃生阀） | 走 `escape` 载荷 + 事件（`gate.escape{kind:…}`） | G-1 空闲态放行（`idle-recovery-passthrough`）、`standalone`、`env-gate-disabled`（`GATE_ENABLED=false`）、`command-declared-off`/`targets-off`/`needhuman-off`、`empty-artifact-noted`、`GATE_ROLE_INVALID`——**2026-09-27 订正**：原列于本档的 `GATE_AUDIT_CONTRACT_EXEMPT` **已随声明面删净**（见 A.4） |
+| **① 拒态（blocking）** | 拒绝该动作、**状态不前进**、必留痕 | 唯一写面 + 结构性拒绝（码 + 事件 + 载荷） | A.3/A.4/A.5 表中「拒 / 拒派 / 拒建批 / 拒 merged」类（含 `GATE_EXIT_*`）；资产 / `teamsRoot` 族码已无发射点，**不入本档** |
+| **② 留痕放行（escape / warned pass）** | **放行但必留痕**（有意逃生阀） | 走 `escape` 载荷 + 事件（`gate.escape{kind:…}`） | G-1 空闲态放行（`idle-recovery-passthrough`）、`standalone`、`env-gate-disabled`（`GATE_ENABLED=false`）、`command-declared-off`/`targets-off`/`needhuman-off`、`empty-artifact-noted`、`GATE_ROLE_INVALID` |
 | **③ 观察（observe-only）** | **非拒态、只上报** | 事件落盘 + 计数，不改判定 | `gate.contract_missing`（首触）、`gate.degrade{kind:'produce-field-widened'}`、`lane.over-budget`、`lane.stalled`、`lane.longrun.candidate`、`governance.refusal` |
 
 - **归口纪律**：新增任何码/事件**必须同批**把档位写进本表（否则视为「未登记门禁面」）；档位**只许收紧**（②→① / ③→① 可，反向须用户裁决）。
 - **拒码面红线（C-6，防回生）**：**不新造 `GATE_*` 拒码**——参数 / 前置 / 终态类拒绝一律抛**无前缀普通 `Error`**（`handoff_accept` 即此形态的样本）；**唯一例外** = 批终态复用既有 `GATE_BATCH_TERMINAL`。「新造一枚码」**不**因「先落码、下次再补表」而获豁免，仍按上一条同批入表。
 - **判定「有牙」的检验**：① 能答「读什么、怎么判、拒哪一步、留什么痕」；② 能答「放行时以什么载荷证明**有意**放行」；③ 能答「这是给谁看的信号、谁消费它」。答不出者**降级为纪律**。
 
-### A.1 `teamsRoot` 参数面（2 枚）—— **已整体退役（进退役锁）**
+### A.1 `teamsRoot` 参数面（2 枚）
 
-- `teamsRoot` 参数与其码族随团队资产面一并删净；今日 `wave_plan` 无该参数 ⇒ 无触发条件。
-- **保留码名锚点（可 grep，取自已删退役码锁的历史码表：`git show 688aa51~1:packages/dsh-punky-swarm/test/retired-codes-lock.test.js` 该锁已于 `8b49a06` 删除）**：`TEAMS_ROOT_IGNORED` / `GATE_TEAMS_ROOT_INVALID` / `GATE_TEAMS_ROOT_ASSET_NOT_FOUND`
-- 逐条原表见 `git log` 与 `CHANGELOG.md`；退役事实原登记于退役码锁 `test/retired-codes-lock.test.js`（该锁已于 `8b49a06` 删除 ⇒ 现**无自动化承载，需人工核**）。
+- 已无发射点：`teamsRoot` 参数已从 `wave_plan` schema 移除 ⇒ 今日无触发条件。
+- **保留码名锚点（可 grep）**：`TEAMS_ROOT_IGNORED` / `GATE_TEAMS_ROOT_INVALID` / `GATE_TEAMS_ROOT_ASSET_NOT_FOUND`。
+- 原表与退役事实见归档件与 `git log`（防回生**无自动化承载，需人工核**）。
 
-### A.2 团队资产加载期不变量（`TEAM_ASSET_*` 13 枚复用）—— **已整体退役（进退役锁）**
+### A.2 团队资产加载期不变量（`TEAM_ASSET_*` 13 枚复用）
 
-- 装载器 `lib/assembly/team-asset.js` **本体已删除**，13 枚复用码随之进退役锁 ⇒ 今日无加载期不变量、无拒载出口。
-- **保留码名锚点（可 grep，取自已删退役码锁的历史码表：`git show 688aa51~1:packages/dsh-punky-swarm/test/retired-codes-lock.test.js` 该锁已于 `8b49a06` 删除）**：`TEAM_ASSET_MISSING_FIELD` / `TEAM_ASSET_FIELD_NOT_ALLOWED` / `TEAM_ASSET_BAD_TYPE` / `TEAM_ASSET_BAD_JSON` / `TEAM_ASSET_SKILLS_MISMATCH` / `TEAM_ASSET_LAYER_UNKNOWN` / `TEAM_ASSET_ROLE_LEXICAL` / `TEAM_ASSET_REWORK_INVALID` / `TEAM_ASSET_CONSUME_FIELD_NOT_ALLOWED` / `TEAM_ASSET_CONTRACT_EMPTY` / `TEAM_ASSET_CONTRACT_LEGACY` / `TEAM_ASSET_ENTRY_REQUIRE_UNKNOWN` / `TEAM_ASSET_NOT_FOUND`
-- 逐条原表见 `git log` 与 `CHANGELOG.md`；退役事实原登记于退役码锁 `test/retired-codes-lock.test.js`（该锁已于 `8b49a06` 删除 ⇒ 现**无自动化承载，需人工核**）。
+- 已无发射点：装载器 `lib/assembly/team-asset.js` 本体不存在 ⇒ 今日无加载期不变量、无拒载出口。
+- **保留码名锚点（可 grep）**：`TEAM_ASSET_MISSING_FIELD` / `TEAM_ASSET_FIELD_NOT_ALLOWED` / `TEAM_ASSET_BAD_TYPE` / `TEAM_ASSET_BAD_JSON` / `TEAM_ASSET_SKILLS_MISMATCH` / `TEAM_ASSET_LAYER_UNKNOWN` / `TEAM_ASSET_ROLE_LEXICAL` / `TEAM_ASSET_REWORK_INVALID` / `TEAM_ASSET_CONSUME_FIELD_NOT_ALLOWED` / `TEAM_ASSET_CONTRACT_EMPTY` / `TEAM_ASSET_CONTRACT_LEGACY` / `TEAM_ASSET_ENTRY_REQUIRE_UNKNOWN` / `TEAM_ASSET_NOT_FOUND`。
+- 原表与退役事实见归档件与 `git log`。
 
 ### A.3 装配声明面（三层批必填）与难度档 × 工具面（G1）
 
-| 码 | 触发条件 | 处置 |
+| 码 | 触发条件 | 处置 → 做法锚点 |
 |---|---|---|
-| `GATE_ROLE_ASSEMBLY_MISSING` | 三层批未携带批次级装配声明 `assembly`（缺 `auditLane`） | **拒建批** |
-| `GATE_ASSEMBLY_INVALID` | 装配声明**结构非法**，或 `coordinatorLane` / `auditLane` **悬空**（lane id 不存在），或层错配（`auditLane` 非 audit 层） | **拒建批** |
-| `GATE_ROLE_INVALID` | `roles` 词条**词法非法** | **告警，不阻断** |
-| `GATE_BATCH_REQUIRES_C` | 当前会话**未评估**或档位 A / B 时调用 `wave_plan`（内核 `core.js#assertMemberActionTierC`） | **拒**（不落批） |
-| `GATE_MEMBER_REQUIRES_C` | 当前会话**未评估**或档位 A / B 时调用 `member_set_status` / `member_settle` | **拒**（状态不变） |
+| `GATE_ROLE_ASSEMBLY_MISSING` | 三层批未携带批次级装配声明 `assembly`（缺 `auditLane`） | 拒建批 → `lib/wave-plan.js:297` |
+| `GATE_ASSEMBLY_INVALID` | 装配声明结构非法 / `coordinatorLane`·`auditLane` 悬空 / 层错配 | 拒建批 → `lib/wave-plan.js:159`、`:165` |
+| `GATE_ROLE_INVALID` | `roles` 词条词法非法 | 告警不阻断（批次照建）→ `lib/wave-plan.js` 角色词法段 |
+| `GATE_BATCH_REQUIRES_C` | 未评估或 A/B 档调用 `wave_plan` | 拒（不落批）→ `lib/tools/tier-gate.js:43`（两码共用同一 `throw`，做法全文在 `:48-51`） |
+| `GATE_MEMBER_REQUIRES_C` | 未评估或 A/B 档调用 `member_set_status` / `member_settle` | 拒（状态不变）→ `lib/tools/tier-gate.js:43`（同上） |
 
-- 详见 §0（G1）与 A.3.1（同一判据只留一处）。
+- 详见 §0（G1）；最短做法见 `runbook.md` A.1。
 
 ### A.4 派发 / 结算 / 完成面（Tier3 与命令 gate）
 
-| 码 | 触发条件 | 处置 |
+| 码 | 触发条件 | 处置 → 做法锚点 |
 |---|---|---|
-| `GATE_ENTRY_MISSING` | exec 派发前 lane 的 `consume` 产物缺失 | **拒派**（lane 留 pending） |
-| ~~`GATE_EXEC_INPUT_MISSING`~~ | **已删净（2026-09-27 批 `retire-team-chain-20260927`）**——原判据**全部取自团队资产声明**（`flows.exec.consumes_required` / `consumes_required_per_lane` 的层前缀覆盖）⇒ 随资产面删净（`lib/**` 零字面量含注释；**不在退役锁登记范围**内——锁只覆盖 `TEAM_ASSET_*` 全族 + `teamsRoot` 族） | **exec 输入面的一般纪律不变**：exec lane 的 `consume` 仍受 **entry 门 `GATE_ENTRY_MISSING`** 强制（引擎默认面） |
-| `GATE_HANDOFF_ARTIFACT_MISSING` | **缺产物**：`handoff_submit` 时声明的 `artifacts` 有不在场件（或逃逸产物根） | **拒提交**（缺口同时落 `lane.handoff.gap` 事件） |
-| `GATE_HANDOFF_MISSING` | **缺边**：下游 lane **入边交接未 `submitted`**（建批期 `deps` 已声明，但上游未 `handoff_submit`）｜结算时该交未交｜建批期 `deps` 无交接声明来源 | **拒派 / 拒结算 / 拒建批**（**仅当 `gates.handoff.entry` 开启（runtime `gates.handoff.*` 或 env `PSWARM_HANDOFF_GATE`）时拦截**；缺口同时落 `lane.handoff.gap` 事件；存量无 `batch.handoffs` 的历史批走 `legacy` 放行 + 留痕） |
-| `GATE_TARGET_MISSING` | lane 声明 `targets`，merged 前某 target **未落盘** | **拒 merged** |
-| `GATE_TARGET_UNCHANGED` | 声明的 target 已落盘但**未变更** | **拒 merged** |
-| `GATE_CHECKPOINTS_REQUIRED` | **派发期**：exec 层 lane（`layer==='exec'`）+ lane 级方言 = `subtasks` + 非 smoke，而 `subtasks` 声明项为空（键不在场 / 归一后 `items:[]`）。**建批期不校验**——建批不因缺 `subtasks` 拒，`lib/tools/wave-plan-tools.js:92-105` 只落一条告警事件 | **拒派**（lane 留 `pending`）；判据 `lib/state/gates/checkpoints.js:71`、发射点 `:89` |
-| `GATE_CHECKPOINTS_INCOMPLETE` | **结算期**：`member_settle(merged)` 前，lane 声明的 subtask **未被 `lane_checkpoint(subtaskId)` 逐项显式覆盖**（`declared ⊄ covered.ids`；单次报到末项不算覆盖——序贯覆盖通道已废除） | **拒 merged**（lane 留 `review`；载荷 `problems` 按**声明序**列出缺失项）；判据 `lib/state/gates/checkpoints.js:112`、发射点 `:137` |
-| `GATE_PLAN_CONTRACT` | plan 层 spec 缺必填裸标题（`## 验收标准` / `## 约束`，**逐字**匹配） | **拒 merged** |
-| `GATE_NEEDHUMAN_PENDING` | 产物含独立行 `needHuman: true`，而 merged 的 note **缺**人工裁决证据（`human:<裁决人>:<时间>:<结论>`） | **拒 merged**（转人工闸） |
-| `GATE_EXIT_PENDING_AUDIT` | 批次 `complete` 前 audit 层验收未完成 | **拒 complete** |
-| `GATE_AUDIT_INPUT_MISSING` | 三层批中有 audit lane 声明了 `consume`，但**无任何** audit lane 消费到 plan 层产物（判据来源缺失） | **拒建批**（P1-a） |
-| `GATE_AUDIT_CRITERIA_MISSING` | audit lane 派发前，其消费的 plan 产物**正文缺裸标题行 `## 验收标准`**（载荷 `problems`） | **拒派**（P1-b） |
-| ~~`GATE_AUDIT_CONTRACT_MISSING`~~ | **已删净（2026-09-27 批 `retire-team-chain-20260927`）**——原触发 = 「批次含 audit lane 且**解析到团队资产**，而该资产 `flows.audit.audit_contract` 缺失」⇒ 资产面删净后**无载体、恒不触发**（`lib/**` 零字面量含注释；**不在退役锁登记范围**内） | —（现役 audit 判据面改走**引擎基线**：`GATE_AUDIT_INPUT_MISSING` / `GATE_AUDIT_CRITERIA_MISSING`，见 §12） |
-| ~~`GATE_AUDIT_CONTRACT_EXEMPT`~~ | **已删净（2026-09-27 批 `retire-team-chain-20260927`）**——原触发 = 资产**显式**声明 `audit_contract: {}` 或 `{exempt:true}` ⇒ 声明面无载体后**恒不触发**（`lib/**` 零字面量含注释；**不在退役锁登记范围**内） | — |
-| `GATE_EXIT_*` | exec 产物声明 `gate: <命令>`，merged 前确定性执行**非 0** 退出 | **拒 merged**（lane 留 review；配 `needHuman: true` → 转人工闸） |
-| `GATE_EXIT_NO_COMMAND` | **已声明 `gate:` 行但命令解析为空**（空行/仅空白/尾随空格）（载荷 `path` 指向该产物）；完全未声明 `gate:` 行仍**零感知**；`gate: false` 走「显式关闭」留痕面（`command-declared-off`），**不拒** | **拒 merged**（lane 留 review + `gate.exit_blocked`）；**F-7 起真正可达**——此前被 `declared` 早退遮蔽而长期不可达，属修正而非新增语义 |
+| `GATE_ENTRY_MISSING` | exec 派发前 lane 的 `consume` 产物缺失 / `consume` 为空（零依赖拒派） | 拒派（lane 留 pending）→ `lib/state/gates/entry.js:122`（缺失）、`:102`（零依赖） |
+| `GATE_HANDOFF_ARTIFACT_MISSING` | `handoff_submit` 声明的 `artifacts` 有不在场件（或逃逸产物根） | 拒提交（缺口同时落 `lane.handoff.gap`）→ `lib/tools/handoff-tools.js:220` |
+| `GATE_HANDOFF_MISSING` | 入边未 `submitted`（建批期 `deps` 已声明但上游未交）｜结算时该交未交｜建批期 `deps` 无交接声明来源 | 拒派 / 拒结算 / 拒建批（`gates.handoff.entry` 关闭时不拦；存量批 `legacy` 放行 + 留痕）→ `lib/state/gates/entry.js:76`、结算侧 `lib/state/gates/handoff.js:70`（带【怎么做】）；边未声明 ⇒ 只能重建批，`handoff_accept` 只收「运行中追加的后置 lane → audit」 |
+| `GATE_TARGET_MISSING` / `GATE_TARGET_UNCHANGED` | target 未落盘 / 已落盘但未变更 | 拒 merged → `lib/state/gates/targets.js:91`、`:94` |
+| `GATE_CHECKPOINTS_REQUIRED` | 派发期：exec 层 lane（`layer==='exec'`）+ lane 方言 = `subtasks` + 非 smoke，而 `subtasks` 声明为空；**建批期不校验** | 拒派（lane 留 pending）→ `lib/state/gates/checkpoints.js:88` |
+| `GATE_CHECKPOINTS_INCOMPLETE` | 结算期：声明的 subtask 未被 `lane_checkpoint(subtaskId)` 逐项显式覆盖（`declared ⊄ covered.ids`） | 拒 merged（lane 留 `review`；载荷按声明序列缺项）→ `lib/state/gates/checkpoints.js:136` |
+| `GATE_PLAN_CONTRACT` | plan 产物缺六个必填裸标题之一（逐字匹配） | 拒 merged → `lib/state/gates/plan-contract.js:131` |
+| `GATE_NEEDHUMAN_PENDING` | 产物含独立行 `needHuman: true` 而 merged note 缺 `human:<裁决人>:<时间>:<结论>` | 拒 merged（转人工闸）→ `lib/state/gates/exit.js:119` |
+| `GATE_EXIT_MISSING_*` / `GATE_ARTIFACT_*` | 声明产物不在场 / 非文件 / 空件无理由 / 越出产物根 | 拒 merged → `lib/state/gates/exit.js:73`、`lib/state/gates.js:209` |
+| `GATE_EXIT_*`（`NONZERO` / `TIMEOUT` / `SPAWN_FAIL` / `FORBIDDEN` / `SCRIPT_CHANGED` / `NO_COMMAND`） | 命令门各族：非 0 退出 / 超时 / 起不来 / 黑名单 / 脚本内容与 `gate-script-sha256` 不符 / 命令解析为空 | 拒 merged（lane 留 review；配 `needHuman: true` 转人工闸）→ `lib/state/gates/command.js:120`–`:226` |
+| `GATE_EXIT_PENDING_AUDIT` | 批次 `complete` 前 audit 层验收未完成 | 拒 complete → `lib/state/gates/complete.js:37` |
+| `GATE_AUDIT_INPUT_MISSING` | 有 audit lane 声明 `consume`，但无任何 audit lane 消费到 plan 层产物 | 拒建批 → `lib/state/gates/entry.js:150` |
+| `GATE_AUDIT_CRITERIA_MISSING` | 消费的 plan 产物正文缺裸标题行 `## 验收标准` | 拒派 → `lib/state/gates/entry.js:188` |
+
+- **已无发射点的声明驱动码**（保留码名锚点，防回生）：`GATE_EXEC_INPUT_MISSING` / `GATE_AUDIT_CONTRACT_MISSING` / `GATE_AUDIT_CONTRACT_EXEMPT`——判据全部取自团队声明面，现役 audit 判据面走引擎基线（`GATE_AUDIT_INPUT_MISSING` / `GATE_AUDIT_CRITERIA_MISSING`，见 §12）。
 
 - 命令 gate 的 **cwd 契约（真源 `lib/state/gates.js` 的 `commandCwd()`）**：lane worktree 根 → env `GATE_REPO_ROOT` → **批次产物根兜底**（**不是包根**）；执行器 = `runCommand` → `spawnSync(command, { cwd, shell: true })`（Windows 即 `cmd.exe`）。
   - **两种合规范式**：① `gate:` 行内自带 `cd /d <包根> && <原命令>`（cmd 内置；路径含空格时**成对引号**）；② 命令内全部使用**绝对路径**。
-  - **反例（实测假红，2026-09-18）**：裸相对路径 `gate: node --import ./test/helpers/… --test test/…` 在产物根下**必然 exit 1** ⇒ `GATE_EXIT_NONZERO` ⇒ `auto.settle` **`pause`**（批 `panel-redesign-20260918` 首轮实测；lane 留 `review`）。
+  - **反例（实测假红）**：裸相对路径 `gate: node --import ./test/helpers/… --test test/…` 在产物根下**必然 exit 1** ⇒ `GATE_EXIT_NONZERO` ⇒ `auto.settle` **`pause`**（lane 留 `review`）。
   - **任务包义务**：见 **§0e D-9**（Leader 派发时必须写明该条）。
 
 ### A.5 长程豁免面（R-3，`member_set_status` 派发面）
 
-| 码 | 触发条件 | 处置 |
+| 码 | 触发条件 | 处置 → 做法锚点 |
 |---|---|---|
-| `GATE_EXEMPT_NOT_DISPATCH` | 非派发面（`to !== 'running'`）携带豁免参数；或带豁免但既非派发也非撤销（无 `status`） | **拒** |
-| `GATE_EXEMPT_TYPE_UNKNOWN` | `exempt.type` 不在 `ai-render` / `large-download` / `dep-install` / `none` 白名单内 | **拒** |
-| `GATE_EXEMPT_INVALID` | `multiplier` 非法（超出 `[1,100]`） | **拒** |
-| `GATE_EXEMPT_REVOKE_REQUIRED` | `revokeExempt: true` 而该 lane 无既有豁免 | **拒** |
+| `GATE_EXEMPT_NOT_DISPATCH` | 非派发面（`to !== 'running'`）携带豁免参数；或带豁免但既非派发也非撤销（无 `status`） | 拒 → `lib/state/lane-exempt.js:34` |
+| `GATE_EXEMPT_TYPE_UNKNOWN` | `exempt.type` 不在 `ai-render` / `large-download` / `dep-install` / `none` 白名单内 | 拒 → `lib/state/lane-exempt.js:36` |
+| `GATE_EXEMPT_INVALID` | `multiplier` 非法（超出 `[1,100]`） | 拒 → `lib/state/lane-exempt.js:35` |
+| `GATE_EXEMPT_REVOKE_REQUIRED` | `revokeExempt: true` 而该 lane 无既有豁免（**本码在 `lib/**` 零命中** ⇒ 以 lib 实现为准：撤销面只落 `lane.exempt.revoked` 事件） | 以 lib 实现为准 → `lib/state/lane-exempt.js` |
 
 ### A.6 消费面事件（非码，供审计）
 
@@ -1291,18 +1239,18 @@ member_settle({ batchId, lane, status: "failed", note: "stalled:<诊断> · 取�
 
 ### A.7 `auto.settle.skipped` 的 `reason` 取值（结算分流留痕，4 族）
 
-> 由批 `engine-debt-cleanup-3-20260918`（verdict↔lane 终态分叉修复）**补齐登记**——此前三族取值均未登记，新码会成为「已登记族里的唯一成员」。
+> 四族 `reason` 同属登记面（新增取值须同批登记档位）。实现位：`lib/engine/auto-settle.js`（判定函数 `isTransientSkip`）。
 
-| `reason` 取值 | 触发条件 | 载荷 | 档 | 处置 |
+| `reason` 取值 | 触发条件 | 载荷 | 档 | 处置 → 做法锚点 |
 |---|---|---|---|---|
-| `phase-<相位>` | 批次相位非 `running`（`planning` / `paused` / `aborted`） | `{lane, reason, phase, settleId, trigger}` | ③ 观察 | 不结算、不改成员态；**不进幂等链**（恢复入口不被毒化） |
-| `lane-terminal` | 命中 lane 已终态 | `{lane, reason, settleId, trigger}` | ③ 观察 | 不结算 |
-| `already-settled` | 同 `(lane, settleId)` 已有自动结算留痕 | `{lane, reason, settleId, trigger}` | ③ 观察 | 不重复结算（幂等自证；**只落一次**） |
-| **`audit-explicit-settle-required`**（2026-09-18 新增） | 命中 lane 的 `wavePlan.layer === 'audit'`（层缺失/非法**不命中**） | `{lane, reason, settleId, trigger}` | **③ 观察** | **audit 层 lane 的结算职责归 Leader**：本路不 `setMember`、不落 `paused`、不推相位、**不读产物正文**；失败须 Leader 显式 `member_settle(lane,'failed', <非空 note>)`；**不进幂等链** |
+| `phase-<相位>` | 批次相位非 `running`（`planning` / `paused` / `aborted`） | `{lane, reason, phase, settleId, trigger}` | ③ 观察 | 不结算、不改成员态；不进幂等链 → `lib/engine/auto-settle.js` |
+| `lane-terminal` | 命中 lane 已终态 | `{lane, reason, settleId, trigger}` | ③ 观察 | 不结算 → 同上 |
+| `already-settled` | 同 `(lane, settleId)` 已有自动结算留痕 | `{lane, reason, settleId, trigger}` | ③ 观察 | 不重复结算（幂等自证，只落一次）→ 同上 |
+| `audit-explicit-settle-required` | 命中 lane 的 `wavePlan.layer === 'audit'`（层缺失/非法**不命中**） | `{lane, reason, settleId, trigger}` | ③ 观察 | **audit 层 lane 的结算职责归 Leader**：本路不 `setMember`、不落 `paused`、不推相位、不读产物正文；失败须 Leader 显式 `member_settle(lane,'failed', <非空 note>)`；不进幂等链 → `lib/engine/auto-settle.js:53` |
 
-- **本条修的债**：此前 audit 层 lane 会被 auto-settle 自动结为 `merged`，而引擎 outcome 由 lane 终态推导（`merged ⇒ 'pass'`）⇒ **产物写 `verdict: fail` 也会被完成门读成 pass**（真源分叉，能骗过门禁）。修法 = 保持「lane 终态 = 单真源」，**audit 层一律不走 auto-settle**。
-- **归口纪律补句**：`auto.settle.skipped` 的 `reason` **新增取值同属登记面**（须同批登记档位）；**声明「不进幂等链」的取值必须在实现侧有单一判定函数**（本批 = `isTransientSkip`）。
-- **零新增**：无新 `GATE_*` 码（拒面由既有 `GATE_SETTLE_NOTE_MISSING` / `GATE_COMPLETE_AUDIT_FAILED` 承担）、无新事件类型（沿用既有 `auto.settle.skipped`）。
+- **口径（不变）**：lane 终态 = 单真源；**audit 层一律不走 auto-settle**（否则 `merged ⇒ 'pass'`，会把 `verdict: fail` 读成 pass）。
+- **归口纪律补句**：`auto.settle.skipped` 的 `reason` 新增取值同属登记面；声明「不进幂等链」的取值必须在实现侧有**单一判定函数**。
+- **零新增**：无新 `GATE_*` 码（拒面由既有 `GATE_SETTLE_NOTE_MISSING` / `GATE_COMPLETE_AUDIT_FAILED` 承担）、无新事件类型。
 
 ---
 
@@ -1317,3 +1265,29 @@ member_settle({ batchId, lane, status: "failed", note: "stalled:<诊断> · 取�
 | 3 | **主动补齐**（缺口 / 冲突 / 证据不足 → 要求补充分析） | §5 + §0j-三.2 | 并入终门禁综合句「不掩盖分歧、不以投票了事」 |
 | 4 | **假设显式化**（实质改变方案 → 问用户；可安全假设 → 写明后继续） | §0j-三.3（独立纪律） | 假设落盘可追溯 |
 | 5 | **终门禁综合**（不拼接成员输出：先消重、标冲突、核证据） | §5 + §0j-三.4 | 同 §5 与 §4 |
+
+---
+
+## 附录 C 本次瘦身留痕（2026-12-08 · D-2 三面分离）
+
+> 三态口径：**保留** = 正文仍在（可压缩）；**迁移** = 整段搬去归档件 `D:\AI_Workspace\DSH\DSH\docs\archive\discipline-pre-20261208.md`（本文件只留指针 / 码名锚点）；**删除** = 重复项或已无对象的叙述，不迁移。**所有节号与标题一律未改号**（`§0`–`§16` / 附录 A–C）。
+
+| 节 | 三态 | 本次动到哪里 |
+|---|---|---|
+| §0 / §0a / §0c / §0d / §0e / §0i / §0s / §1 / §2 / §3 / §4 / §5 / §6 / §8 / §9 / §10 / §12 / §13 / §14 / §16 / §0x / §0y / §0z / 附录 B | **保留** | 正文未动（仅替换词面：`删净` → `移除`） |
+| §0b | 保留 + 迁移 | 删「小节编号历史跳号」史 blockquote（迁移）；四、退役面长段 → 1 行 + 码名锚点 |
+| §0j | 保留 + 迁移 | 一、临时组队退役叙述压缩、`历史` bullet 删；五、旧口径/历史 bullet 删；六、「Manager 拉起登记面」段删（留 `batch_phase` 一句） |
+| §0k | 保留 + 迁移 | 「P2 机制面」4 条 → 1 段（含 complete 期取值域）；其余保留 |
+| §0l | 保留 | 「降级披露」压缩为 1 行（三件零命中事实保留） |
+| §0p | 保留 + 迁移 + 删除 | 二、8 行实测表 → 3 条；三、B/C 方案史 → 1 行；四、「历史状态」→ 1 行；七、未接线缺口去 mailbox 史；九、跨副本互指 4 段 → 2 行；十二、Q-1 表压缩；**十三、两方向规格表（与 §0p 十 重复）→ 指针（删除重复项）** |
+| §0m | 保留 + 删除 | 「历史状态」blockquote 删；门禁 / 成员侧通信的修订史压缩 |
+| §0n | 保留 | `dispatch.gate` 历史注记压缩 |
+| §0o | 保留 | 「历史沿革」blockquote → 1 行指针 |
+| §7 | 保留 + 删除 | 「实测规模参考（8 条悬挂 lane）」删 |
+| §11 | 保留 + 迁移 | R-4 lane 命名「整条作废」史 → 1 行现役口径 |
+| §15.1 / 15.3 / 15.8 / 15.11 / 15.20 | 保留 + 迁移 | 各自「教训史 / 订正史 / 撤项史 / 载体沿革」段压缩为判据本体；其余 15.x 未动 |
+| §0v | 保留 + 迁移 | 二、「5 件阻断探针」表 → 3 段判据形态；四、真实反例压缩为形状记法 |
+| §0w | 保留 + 迁移 | 二、「历史形态」表（含已删脚本行号）→ 「范式形态」表（去行号、去沿革） |
+| 附录 A 前言 | 迁移 | 「2026-09-27 判决」两段 → 2 行指针 + 已无发射点码族清单 |
+| A.1 / A.2 | 迁移 | 长锚点句 → 码名锚点行（可 grep） |
+| A.3 / A.4 / A.5 / A.7 | 保留 | 「处置」列改**指针式**（`拒 X → lib/...:行`）；A.4 两条删除线行并入 1 条「已无发射点」 |

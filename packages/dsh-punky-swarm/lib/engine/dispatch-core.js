@@ -22,7 +22,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import { createHash } from 'node:crypto';
 import { issueLaneHandle, consumeLaneHandle } from '../bridge/lane-handle.js';
 import { createAgentPort } from '../provider-dsh/agent.js';
-import { EVT_MEMBER_DISPATCH } from '../state/event-types.js';
+import { EVT_MEMBER_DISPATCH, EVT_GUIDANCE_CHANNEL_SELECTED, EVT_GUIDANCE_DEGRADED } from '../state/event-types.js';
 // 【批 title-live-20261121】身份表行构造单点（禁自写行形状，C-1）。
 import { recordWorkerIdentity } from '../bridge/identity-index.js';
 import { SUITE_DENY_TOOLS } from './suite.js';
@@ -33,6 +33,15 @@ import { expectedWorkerSessionOf } from '../state/dispatch-events.js';
 import { roleCorpusRoot, resolveRoleRef, deriveDenyTools, personaOfRole } from './dispatch-role.js';
 import { ownerOfExec, labelOf, ownerSessionIdOfExec, dispatchIndexEntryOf } from './dispatch-bind.js';
 import { composeWorkerPrompt, taskpackInputOf } from './dispatch-taskpack.js';
+// 【批 `layer-guidance-impl-20261208` · lane `impl` · b3-channel】通道选择与降级记录形状（**内核策略层**）。
+//   provider 侧只声明「能承载什么」（`PROVIDER_CAPS.optional` 的 `layerGuidance` 位），内核这里决定
+//   「先试 system、真失败降级 prompt、两步都留痕」；`preset` 态首版不做（Q3=A，见 `guidance.js` 头注）。
+import {
+  degradeGuidanceChannel,
+  guidanceStrategyOf,
+  personaCarrierOf,
+  selectGuidanceChannel,
+} from './guidance.js';
 // lane 级方言判决已随「任务包入参单点组装」移入 `taskpackInputOf`（与 G1/G2 门共用同一实现
 // `dialectOfLane`）；本文件**不得**再另写 `subtasks != null` 判据，也禁为方言再读一次批文件。
 
@@ -186,24 +195,22 @@ export async function dispatchLaneCore({ ctx, store, root, liveConfig, exec, ses
       spawnNote: note,
     });
     if (!presetConfigured) {
-      return rejectedOf('通道在，但本次 ask 的收窄不可核：未配置 `config.dispatch.agentPreset`（无收窄见证）⇒ 拒派，不以弱换强。'
-        + '功能面读数 = agent 端口 `available=true` 但 `canNarrow(本次 ask)` = false（收窄只能经 `agentPreset` 组 composition）；'
-        + ' ⚠ 但 **`maxDepth` 原生可用**（`request.maxDepth`，受 `capabilities.depthLimit` 约束）——不是「什么都做不了」。'
-        + ' 填 `config.dispatch.agentPreset`（指向已按 toolFace 收窄的 preset）后即可正常自派。'
-        + ' ｜ 拒派打在状态变更之前：lane=' + lane + ' 保持待派发（无句柄、无 `member.dispatch` 事件、批相位不变）。');
+      return rejectedOf('收窄不可核（**未配置** `config.dispatch.agentPreset` ⇒ 无收窄见证）⇒ 拒派，不以弱换强。'
+        + '【怎么做】填 `config.dispatch.agentPreset`（指向已按 toolFace 收窄的 preset）后重派；'
+        + '`maxDepth` 原生可用（受 capabilities.depthLimit 约束），不是「什么都做不了」。'
+        + ' ｜ lane=' + lane + ' 保持待派发（无句柄、无 `member.dispatch` 事件、批相位不变）。');
     }
-    return rejectedOf('通道在，但本次 ask 的收窄不可核：已配置 `config.dispatch.agentPreset`，'
-      + '但适配层**无法核对**它对**本次**请求的收窄（真读数口径，P0-6 D-2）：需要 '
-      + '`config.dispatch.presetCoverage[<preset 名>].tools` 声明该 preset **实际拿到**的工具面，'
-      + '且该声明必须**非空**、并与本次要禁的工具集**不相交**（「声明为空集」不算收窄 —— 空集与任何集的交集恒为空，'
-      + '那会让判据退化成恒真）。'
-      + ' ⚠ **这不是「配置问题」**：`a1-gate` 上批实测 —— 纯 D 宿主**已配** `agentPreset` + `presetCoverage` 仍被拒，'
-      + '成因是「**本次 ask** 的收窄不可核」，不是配置缺项、也不是通道不存在。'
-      + ' ⇒ 拒派（不宣称未核实的收窄）｜ lane=' + lane + ' 保持待派发（无句柄、无 `member.dispatch` 事件、批相位不变）。');
+    return rejectedOf('收窄不可核：已配 `config.dispatch.agentPreset`，但适配层无法核对它对**本次** ask 的收窄 ⇒ 拒派。'
+      + '【怎么做】在 `config.dispatch.presetCoverage[<preset 名>].tools` 声明该 preset **实际拿到**的工具面：须**非空**且与本次要禁的工具集**不相交**'
+      + '（空集不算收窄——交集恒为空会让判据退化成恒真）。'
+      + ' ⚠ 已配 preset+coverage 仍被拒时，成因是「本次 ask 的收窄不可核」，不是配置缺项、也不是通道不存在。'
+      + ' ｜ lane=' + lane + ' 保持待派发（无句柄、无 `member.dispatch` 事件、批相位不变）。');
   }
-  const artifactsRoot = root
-    ? String(root).replace(/[\\/]+$/, '') + '/sessions/' + sessionId + '/artifacts/' + batchId
-    : undefined;
+  // 【批 `layer-guidance-impl-20261208` · b2-corpus】产物根**单点**：原此处手拼
+  //   `<root>/sessions/<sid>/artifacts/<bid>`（`/` 分隔），而取件档 `query-tools.js#taskpack_for` 用
+  //   `store.artifactsDirOf(...)`（`path.join`，Windows 下为 `\`）⇒ 两入口任务包在同一行上逐字不等
+  //   （AC-6d 的「两入口逐字同源」当场不成立）。改为同一实现点，消除该分叉。
+  const artifactsRoot = root ? store.artifactsDirOf(sessionId, batchId) : undefined;
   const b = store.setMember(sessionId, batchId, lane, 'running', null, exempt, ownerOfExec(exec));
   const h = issueLaneHandle({ batchId, lane, sessionId });
   const base = { batchId, lane, status: b.lanes[lane], token: h.token, firstLine: h.firstLine, ttlMs: h.ttlMs };
@@ -216,13 +223,36 @@ export async function dispatchLaneCore({ ctx, store, root, liveConfig, exec, ses
     return { ...base, spawned: false, mode: 'degraded', spawnNote: '未配置 config.dispatch.provider ⇒ 仅发句柄（补配置后重派，或用 firstLine 直派）' };
   }
   const injectBudget = readCapability(liveConfig, 'injectBudget');
+  // 【b3-channel · 内核策略】通道选择：先把层级指引**带上 system 态**（persona）试派，真失败才降级 prompt。
+  //   `guidanceStrategy` 缺省 `degrade`（AC-8f）；`reject` 只留位置、本批不生效（**无 rejected 发射位**）。
+  const guidanceStrategy = guidanceStrategyOf(liveConfig);
+  let layerGuidance = null;
+  const collectLayerGuidance = (value) => { if (layerGuidance === null) layerGuidance = value; };
   // 任务包入参**单点组装**（见 `taskpackInputOf` 头注释）：本入口只提供四项入口特有值与已解析 role；
   //   lane 黑板 → 任务包的映射、方言判决、archContext 生成全部在单点内完成 ⇒ 与取件档逐字同源。
+  //   ⚠ 层级指引**恒内联**（不因 system 通道成功而省略）：这样「prompt 兜底永不失败」（R8）与
+  //     「两入口任务包逐字同源」（AC-6d）同时成立；代价是 system 成功时同一内容在 persona 与任务包
+  //     各出现一次（约 1.5KB），已作为 followup 登记（见批产物 `exec/changes.md`）。
   const prompt = composeWorkerPrompt(taskpackInputOf({
     batchId, lane, laneTask, batch, sessionId, roleData,
+    // 出边清单：**同一单点**（`store.downstreamLanesOf` = `state/gates/helpers.js#downstreamLanesOf`，
+    //   与结算门同实例）。与取件档 `query-tools.js#taskpack_for` 传的是同一函数、同一入参口径
+    //   ⇒ 同批同 lane 两档任务包的【交接】段逐字相同（V-13）。
+    outEdges: store.downstreamLanesOf(batch, lane),
     firstLine: h.firstLine, leaderPrompt, artifactsRoot, injectBudget,
+    onLayerGuidance: collectLayerGuidance,
     logger: ctx?.logger ?? null,
   }));
+  const selection = selectGuidanceChannel({ lane, layer: laneTask?.layer ?? null, guidance: layerGuidance });
+  let channel = selection.channel;
+  // system 态承载面 = 基 persona（`config.dispatch.persona` 优先，否则 role persona）＋ 层级块。
+  const personaFor = (targetChannel) => (targetChannel === 'system'
+    ? personaCarrierOf({
+      persona: liveConfig?.dispatch?.persona ?? personaOfRole(roleData),
+      guidance: layerGuidance,
+    })
+    : liveConfig?.dispatch?.persona);
+  let personaToSend = personaFor(channel);
   let start = null;
   try {
     if (!exec?.agent) throw new Error('缺少调用方 Agent —— 派发必须在工具流水线内调用（exec.agent 决定子会话挂载点）');
@@ -234,7 +264,7 @@ export async function dispatchLaneCore({ ctx, store, root, liveConfig, exec, ses
           batchId, lane, parent: exec.agent, prompt,
           denyTools: denyAll.filter((n) => !denyDropped.has(n)),
           extraDeny: [],
-          persona: liveConfig?.dispatch?.persona,
+          persona: personaToSend,
           role: roleData,
         });
         const boundSessionId = expectedWorkerSessionOf(store.readBatch(sessionId, batchId), lane);
@@ -278,6 +308,32 @@ export async function dispatchLaneCore({ ctx, store, root, liveConfig, exec, ses
             + '" ⇒ 从 deny 名单移除后重试（0.1.7 兼容自愈，第 ' + (attempt + 1) + ' 次）');
           continue;
         }
+        // 【b3-channel】`system` 通道**真调用失败**（provider 不承载 persona / 表单不接受该字段）⇒ 降级 `prompt`。
+        //   判据只认这次异常，**不读能力位快照**（AC-7e：`host.*` 读数恒 unknown，读它等于假判据）；
+        //   首版策略恒 `degrade`（Q3=A：只降级不拒派）⇒ 落 `guidance.degraded` 后重试一次，仍失败才走派发失败路径。
+        if (channel === 'system') {
+          channel = 'prompt';
+          // 【audit SHOULD-1/2 修复】`reason` 取**本次真实异常**（压空白后截 120 字符），不再套用
+          //   `provider-no-persona` 这个只覆盖一种成因的缺省；`policy` 让 `guidanceStrategy`
+          //   成为**真读**（原先赋值后无人引用 = 死绑定）。行为不变：首版无论 policy 取值都只降级不拒派。
+          const reasonLine = String(e?.message ?? e ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
+          try {
+            store.appendEvent(sessionId, batchId, EVT_GUIDANCE_DEGRADED,
+              degradeGuidanceChannel({
+                lane,
+                layer: laneTask?.layer ?? null,
+                reason: reasonLine === '' ? 'system-attempt-failed' : 'system-attempt-failed: ' + reasonLine,
+                policy: guidanceStrategy,
+              }));
+          } catch { /* 事件面零副作用 */ }
+          try {
+            ctx?.logger?.warn?.('[dsh-punky-swarm] lane_dispatch: system 通道承载 persona 失败 ⇒ 降级为 prompt 兜底'
+              + '（不拒派）：' + String(e?.message ?? e));
+          } catch { /* 告警面零副作用 */ }
+          // 任务包**不变**（层级段恒内联，兜底永不失败）；只把 persona 换回基值再重试一次。
+          personaToSend = personaFor('prompt');
+          continue;
+        }
         throw e;
       }
     }
@@ -294,11 +350,25 @@ export async function dispatchLaneCore({ ctx, store, root, liveConfig, exec, ses
   if (!workerSessionId) {
     throw new Error('GATE_DISPATCH_FAILED: rt.start 未返回 worker 会话 id（载荷=' + JSON.stringify(start)
       + '） —— 契约字段为 `id`（`SubagentRun.id` = 子会话 id；与 `subagent/end` 事件 `info.id` 同源）；'
-      + '宿主返回形态若变更请按本载荷适配。');
+      + '宿主返回形态若变更请按本载荷适配。'
+      + '【怎么做】lane=' + lane + ' 此刻已置 `running` 但无 worker 会话 ⇒ 不要再派（`running` 不能回 `pending`）：'
+      + '用 `member_settle({ status: "failed", note })` 收口并记 gap-list，重做须开新批次；人工核查：`gate_status({ batchId: "' + batchId + '", lane: "' + lane + '" })`。');
   }
   trackOneShotRun(workerSessionId, start, (msg) => ctx?.logger?.warn?.('[dsh-punky-swarm] ' + msg));
   const ownerSessionId = ownerSessionIdOfExec(exec);
   const budgetKey = injectBudget?.enabled === false ? { budgetEnabled: false } : {};
+  // 【b3-channel · AC-8b】`guidance.channel.selected`：**每 lane 恰一条**（成功派发后落），
+  //   载荷 `{ lane, layer, channel, bytes, version }`，`channel ∈ {system, prompt}` 闭集；
+  //   事件名走常量（AC-8a：调用点禁复制裸事件名）。旁挂失败不影响派发结果。
+  try {
+    store.appendEvent(sessionId, batchId, EVT_GUIDANCE_CHANNEL_SELECTED, {
+      lane,
+      layer: laneTask?.layer ?? null,
+      channel,
+      bytes: selection.bytes,
+      version: selection.version,
+    });
+  } catch { /* 事件面零副作用 */ }
   // 【FU-2 留档 · 2026-12-03 裁决：本字段缺口**有意搁置**，不补】`member.dispatch` 载荷不带 `name`。
   //   两条依据，均已在当次核实：
   //     ① 不影响交接：`handoff_submit` / `lane_*` 全按 `lane id` 走，`dispatchIndex` 按 `workerSessionId` 绑，

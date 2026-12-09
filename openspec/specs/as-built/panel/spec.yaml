@@ -1,0 +1,273 @@
+# SpecLang as-built 骨架 —— 自动生成，请勿手改
+# 生成器：openspec/tools/gen-speclang-skeleton.mjs
+# 重生成：node openspec/tools/gen-speclang-skeleton.mjs
+# 幂等校验：node openspec/tools/gen-speclang-skeleton.mjs --check
+# 手写位：behavioral_contracts（api_specs / use_case_specs）与 ui_layout —— 骨架期只留空标题
+# 覆盖：panel · 21 模块 / 35 条签名
+version: 0.5
+feature_context:
+  feature_id: FEATURE-AS-BUILT-PANEL
+  source_event_ids: []
+  feature_goal: ''
+  success_signals: []
+  out_of_scope: []
+modularity_design:
+  modules:
+    - module_id: panel-api
+      responsibility: ''
+      dependencies:
+        - comms-mailbox
+        - core-ports
+        - panel-json-response
+        - panel-stream
+        - panel-webui-config-trust
+        - provider-dsh-tools-http
+        - state-event-types
+      main_api_signatures:
+        - 'createApi(ctx, deps) @L55'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/panel/api.js
+    - module_id: panel-batch-detail
+      responsibility: ''
+      dependencies: []
+      main_api_signatures: []
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/panel/batch-detail.js
+    - module_id: panel-batch-list
+      responsibility: ''
+      dependencies: []
+      main_api_signatures: []
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/panel/batch-list.js
+    - module_id: panel-gov-config
+      responsibility: ''
+      dependencies: []
+      main_api_signatures: []
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/panel/gov-config.js
+    - module_id: panel-index
+      responsibility: ''
+      dependencies:
+        - core-ports
+        - panel-mcp-data-plane-server
+        - panel-mcp-loopback-listener
+        - panel-panel-id
+        - panel-surface
+        - panel-topic-assembly
+        - schema
+      main_api_signatures:
+        - 'name @L42'
+        - 'inject @L44'
+        - 'apply(ctx, config = {}) @L46'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/panel/index.js
+    - module_id: panel-json-response
+      responsibility: ''
+      dependencies: []
+      main_api_signatures:
+        - 'sendJson(res, status, data) @L22'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/panel/json-response.js
+    - module_id: panel-locales
+      responsibility: ''
+      dependencies: []
+      main_api_signatures: []
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/panel/locales.js
+    - module_id: panel-main
+      responsibility: ''
+      dependencies: []
+      main_api_signatures: []
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/panel/main.js
+    - module_id: panel-mcp-data-plane-server
+      responsibility: ''
+      dependencies:
+        - engine-suite
+        - governance-host-tools
+        - panel-json-response
+        - panel-webui-config-trust
+        - provider-dsh-tools-http
+      main_api_signatures:
+        - 'MCP_PROTOCOL_VERSION @L27'
+        - 'MCP_SERVER_INFO @L30'
+        - 'MCP_INSTRUCTIONS @L43'
+        - 'MCP_TOOL_TITLES @L55'
+        - 'MCP_TOOL_ANNOTATIONS @L75'
+        - 'MCP_PATH @L88'
+        - 'LOOPBACK_ADDRESSES @L91'
+        - 'callableToolNamesOf(ctx, declaredNames = RESIDENT_TOOL_NAMES) @L111'
+        - 'mcpInternalErrorFrame(message) @L196'
+        - 'createMcpHandler(ctx, deps = {}) @L215'
+        - 'installMcpDataPlane(ctx, deps = {}) @L395'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/panel/mcp/data-plane-server.js
+    - module_id: panel-mcp-loopback-listener
+      responsibility: ''
+      dependencies:
+        - panel-json-response
+        - panel-mcp-data-plane-server
+      main_api_signatures:
+        - 'MCP_LOOPBACK_HOST @L47'
+        - 'installMcpLoopback({ handler, path: routePath, config, logger } = {}) @L72'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/panel/mcp/loopback-listener.js
+    - module_id: panel-panel-id
+      responsibility: ''
+      dependencies: []
+      main_api_signatures:
+        - 'PANEL_ID @L27'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/panel/panel-id.js
+    - module_id: panel-panel-model
+      responsibility: ''
+      dependencies: []
+      main_api_signatures: []
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/panel/panel-model.js
+    - module_id: panel-stream
+      responsibility: ''
+      dependencies:
+        - panel-topic
+        - state-batch-feed
+      main_api_signatures:
+        - 'hasShortNameSegment(p) @L37'
+        - 'createStreamHub({ root, logger, heartbeatMs = HEARTBEAT_MS, debounceMs = DEBOUNCE_MS, maxConns = MAX_CONNS_PER_SESSION } = {}) @L69'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/panel/stream.js
+    - module_id: panel-surface
+      responsibility: ''
+      dependencies:
+        - core-ports
+        - panel-api
+        - panel-mcp-data-plane-server
+        - panel-panel-id
+        - panel-stream
+        - panel-webui-runtime-config
+      main_api_signatures:
+        - 'createConfigReader(ctx) @L46'
+        - 'createPanelSurfaceBuilder(ctx, panelTopic = null) @L68'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/panel/surface.js
+    - module_id: panel-theme
+      responsibility: ''
+      dependencies: []
+      main_api_signatures: []
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/panel/theme.js
+    - module_id: panel-topic-assembly
+      responsibility: ''
+      dependencies:
+        - core-ports
+        - panel-panel-id
+        - panel-topic-runtime
+      main_api_signatures:
+        - 'PANEL_TOPIC_DEFAULTS @L46'
+        - 'readPanelTopicConfig(config) @L57'
+        - 'installPanelTopic({ ctx, readConfig, ports = null, createRuntime = createTopicRuntime } = {}) @L82'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/panel/topic-assembly.js
+    - module_id: panel-topic-runtime
+      responsibility: ''
+      dependencies:
+        - panel-topic
+      main_api_signatures:
+        - 'createTopicRuntime(ctx, { root, logger } = {}) @L20'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/panel/topic-runtime.js
+    - module_id: panel-topic
+      responsibility: ''
+      dependencies:
+        - comms-mailbox
+        - comms-mailbox-paths
+      main_api_signatures:
+        - 'subscribeTopic(topic, handler) @L30'
+        - 'subscribeTopicPrefix(prefix, handler) @L48'
+        - 'emitTopic(topic, payload, ctx = {}) @L66'
+        - 'readTopic(root, { sessionId, batchId, topic, sinceTs = 0 } = {}) @L93'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/panel/topic.js
+    - module_id: panel-webui-config-trust
+      responsibility: ''
+      dependencies: []
+      main_api_signatures:
+        - 'isTrustedConfigRequest(req, trustedHosts = []) @L53'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/panel/webui/config-trust.js
+    - module_id: panel-webui-runtime-config
+      responsibility: ''
+      dependencies:
+        - governance-preset-loader
+        - hot-config-watch
+      main_api_signatures:
+        - 'validateGovernancePayload(payload, curHook) @L72'
+        - 'validateWatchPayload(payload, curWatch) @L254'
+        - 'createRuntimeConfigService({ root, logger } = {}) @L350'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/panel/webui/runtime-config.js
+    - module_id: panel-widgets
+      responsibility: ''
+      dependencies: []
+      main_api_signatures: []
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/panel/widgets.js
+  shared_data_types: []
+behavioral_contracts:
+  api_specs: []
+  use_case_specs: []
+ui_layout:
+  screens: []
+reuse_and_boundary:
+  related_code_artifacts: []
+  api_dependency: []
+  extended_modules_summary: []
+  impacted_files:
+    modified:
+      - packages/dsh-punky-swarm/lib/panel/api.js
+      - packages/dsh-punky-swarm/lib/panel/batch-detail.js
+      - packages/dsh-punky-swarm/lib/panel/batch-list.js
+      - packages/dsh-punky-swarm/lib/panel/gov-config.js
+      - packages/dsh-punky-swarm/lib/panel/index.js
+      - packages/dsh-punky-swarm/lib/panel/json-response.js
+      - packages/dsh-punky-swarm/lib/panel/locales.js
+      - packages/dsh-punky-swarm/lib/panel/main.js
+      - packages/dsh-punky-swarm/lib/panel/mcp/data-plane-server.js
+      - packages/dsh-punky-swarm/lib/panel/mcp/loopback-listener.js
+      - packages/dsh-punky-swarm/lib/panel/panel-id.js
+      - packages/dsh-punky-swarm/lib/panel/panel-model.js
+      - packages/dsh-punky-swarm/lib/panel/stream.js
+      - packages/dsh-punky-swarm/lib/panel/surface.js
+      - packages/dsh-punky-swarm/lib/panel/theme.js
+      - packages/dsh-punky-swarm/lib/panel/topic-assembly.js
+      - packages/dsh-punky-swarm/lib/panel/topic-runtime.js
+      - packages/dsh-punky-swarm/lib/panel/topic.js
+      - packages/dsh-punky-swarm/lib/panel/webui/config-trust.js
+      - packages/dsh-punky-swarm/lib/panel/webui/runtime-config.js
+      - packages/dsh-punky-swarm/lib/panel/widgets.js
+    created: []
+traceability_and_validation:
+  pm_to_spec_trace: []
+  nl_to_intent_trace: []
+  spec_to_code_trace: []
+  spec_to_test_trace: []

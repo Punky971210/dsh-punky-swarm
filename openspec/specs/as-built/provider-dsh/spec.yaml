@@ -1,0 +1,106 @@
+# SpecLang as-built 骨架 —— 自动生成，请勿手改
+# 生成器：openspec/tools/gen-speclang-skeleton.mjs
+# 重生成：node openspec/tools/gen-speclang-skeleton.mjs
+# 幂等校验：node openspec/tools/gen-speclang-skeleton.mjs --check
+# 手写位：behavioral_contracts（api_specs / use_case_specs）与 ui_layout —— 骨架期只留空标题
+# 覆盖：provider-dsh · 6 模块 / 16 条签名
+version: 0.5
+feature_context:
+  feature_id: FEATURE-AS-BUILT-PROVIDER-DSH
+  source_event_ids: []
+  feature_goal: ''
+  success_signals: []
+  out_of_scope: []
+modularity_design:
+  modules:
+    - module_id: provider-dsh-agent
+      responsibility: ''
+      dependencies:
+        - assembly-provider-caps
+        - provider-dsh-roster
+        - provider-dsh-tools-http
+      main_api_signatures:
+        - 'HOST_PORT_UNSUPPORTED @L27'
+        - 'agentChannelFactsOf(ctx) @L68'
+        - 'createAgentPort(ctx, opts = {}) @L84'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/provider-dsh/agent.js
+    - module_id: provider-dsh-host-bind
+      responsibility: ''
+      dependencies:
+        - provider-dsh-host-sdk
+      main_api_signatures:
+        - 'hostFace() @L81'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/provider-dsh/host-bind.js
+    - module_id: provider-dsh-host-sdk
+      responsibility: ''
+      dependencies:
+        - auditlog-sink-format
+      main_api_signatures:
+        - 'HOST_SDK_SPECIFIERS @L61'
+        - 'loadHostSdk() @L144'
+        - 'hostSdk() @L166'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/provider-dsh/host-sdk.js
+    - module_id: provider-dsh-index
+      responsibility: ''
+      dependencies:
+        - engine-suite
+        - provider-dsh-tools-http
+      main_api_signatures:
+        - 'name @L22'
+        - 'apply(ctx) @L30'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/provider-dsh/index.js
+    - module_id: provider-dsh-roster
+      responsibility: ''
+      dependencies:
+        - bridge-identity-index
+        - provider-dsh-tools-http
+      main_api_signatures:
+        - 'ROSTER_QUERY_FAILED @L30'
+        - 'createRosterPort(ctx, agent, deps = {}) @L46'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/provider-dsh/roster.js
+    - module_id: provider-dsh-tools-http
+      responsibility: ''
+      dependencies: []
+      main_api_signatures:
+        - 'HOST_PORT_INVALID @L19'
+        - 'serviceOf(ctx, name) @L21'
+        - 'HOST_PORT_QUERY_FAILED @L32'
+        - 'createToolsPort(ctx) @L42'
+        - 'createHttpPort(ctx) @L135'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/provider-dsh/tools-http.js
+  shared_data_types: []
+behavioral_contracts:
+  api_specs: []
+  use_case_specs: []
+ui_layout:
+  screens: []
+reuse_and_boundary:
+  related_code_artifacts: []
+  api_dependency: []
+  extended_modules_summary: []
+  impacted_files:
+    modified:
+      - packages/dsh-punky-swarm/lib/provider-dsh/agent.js
+      - packages/dsh-punky-swarm/lib/provider-dsh/host-bind.js
+      - packages/dsh-punky-swarm/lib/provider-dsh/host-sdk.js
+      - packages/dsh-punky-swarm/lib/provider-dsh/index.js
+      - packages/dsh-punky-swarm/lib/provider-dsh/roster.js
+      - packages/dsh-punky-swarm/lib/provider-dsh/tools-http.js
+    created: []
+traceability_and_validation:
+  pm_to_spec_trace: []
+  nl_to_intent_trace: []
+  spec_to_code_trace: []
+  spec_to_test_trace: []

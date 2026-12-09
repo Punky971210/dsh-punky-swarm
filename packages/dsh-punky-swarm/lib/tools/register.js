@@ -32,14 +32,11 @@ import { buildAgentCatalog } from '../aip/agent-descriptor.js';
 import { resolveAssembly, DEFAULT_ASSEMBLY } from '../assembly.js';
 import * as aipFormat from '../comms/aip-format.js';
 import { readCapability } from '../assembly/schema.js';
-// 【批 `punky-engine-pure-spec` · lane `e3-probe`】F-1 宿主内自检（`suite_selfcheck`）：
-//   四类事实（binding / registry / schema-compile / wake-path）+ `exitCode` 三值口径，宿主内可直调。
-import { buildSuiteSelfcheck } from './selfcheck.js';
 
 export function createTools(ctx, deps) {
   // 【本批语义变化（批 `punky-engine-pure-spec`，plan §S-4 变化 1）】`createTools` **不再** fail-fast：
   //   原先「构造即绑」⇒ 裸检出（无宿主闭包）连工具对象都造不出来；现在「**构造产 spec、使用才绑**」——
-  //   本函数全程不触碰宿主，`tools` 是 29 件纯 spec（数据），可直接读 catalog、可在无宿主进程里加载。
+  //   本函数全程不触碰宿主，`tools` 是 28 件纯 spec（数据），可直接读 catalog、可在无宿主进程里加载。
   //   `HOST_SDK_UNBOUND` **不消失**，只是把 fail-fast 点从「构造」搬到 `register()` / `adapt()`。
   installDifficultyGuard(ctx, deps);
   installWriteProvenanceGuard(ctx, deps);
@@ -54,10 +51,6 @@ export function createTools(ctx, deps) {
     ...createLaneTools(ctx, deps),
     ...createLogTools(ctx, deps),
     //   本处只保留**语义判据**：两次装载的工具名差集恒 = `['log_export']`，且裸配置里它必须缺席（证明该开关是真开关）。
-    // 【批 `punky-engine-pure-spec` · lane `e3-probe`】F-1 宿主内自检（第 30 件）：
-    //   它的 `registry` 检查要判「注册面是否完整」⇒ 必须看到**本数组的最终形态**（含自己）⇒ 传惰性取件
-    //   `() => tools`（箭头体在 execute 期求值，数组字面量求值时不会触碰 TDZ 里的 `tools`）。
-    buildSuiteSelfcheck({ ctx, deps, specs: () => tools }),
   ];
 
   // 生成器只读遍历 tools，不替换、不包装任何已注册工具对象（红线：既有工具契约不变）。

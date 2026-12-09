@@ -62,7 +62,6 @@ tags: ["team", "分工", "交付"]
 
 1. 改**共用约定** → 改本文件；子技能发现复写了共用段落 = 删。
 2. 改**某队角色** → 动 `skills/<team>/references/roles/`（一人一文件）＋同步该队子技能的角色表。
-3. 改完自检：`node scripts/check-skill-frontmatter.mjs`（`name`/`description` 非空、围栏合法）
-   ＋ `node --test test/engine-dispatch.test.js`（角色语料可解析、三段标题齐备）。
+3. 改完自检：`node --test test/engine-dispatch.test.js`（角色语料可解析、三段标题齐备）。
 4. **新技能要进宿主**：本技能落进资产清单（`presets/punky-preset/asset-manifest.json` 与 `lib/assets.js` 的
    `DEFAULT_ASSETS` 两处同形同序）之前，宿主看不到它。

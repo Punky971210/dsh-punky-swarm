@@ -18,7 +18,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 import fs from 'node:fs';
 import path from 'node:path';
 import * as lock from '../lock.js';
-import { SAFE_ID } from '../state/constants.js';
+import { SAFE_ID, assertLaneId, laneSlug } from '../state/constants.js';
 import { runGit } from './git-utils.js';
 const RESERVED_LANE = new Set(['_repo', 'orch']);
 export const ORCH_BRANCH = 'punky/orch';
@@ -34,9 +34,16 @@ const LEGACY_SEED_BRANCH = 'punky/main'; // 旧形态 `git init -b punky/main` �
 function batchWtRoot(root, sessionId, batchId) { return path.join(root, 'sessions', sessionId, 'worktrees', batchId); }
 function mainRepoDir(root, sessionId, batchId) { return path.join(batchWtRoot(root, sessionId, batchId), '_repo'); }
 export function orchDirOf(root, sessionId, batchId) { return path.join(batchWtRoot(root, sessionId, batchId), 'orch'); }
-export function laneDirOf(root, sessionId, batchId, laneId) { return path.join(batchWtRoot(root, sessionId, batchId), laneId); }
+// 【D-1·P4】目录名 / 分支名 / 锁文件名必须是**同一把**名字（`laneSlug`，单点在 constants.js）：
+//   原先 `path.join(..., laneId)` 对含 `/` 的 lane **不抛错**、把 `exec/impl-a` 静默嵌套成
+//   `…/<batch>/exec/impl-a` ⇒ 与 `RESERVED_LANE`（`_repo`/`orch`）以及名为 `exec` 的 lane 抢同一层
+//   命名空间（两层目录被当成一条 lane）。现扁平化为 `exec@impl-a`。
+//   入参合法性仍由 `validateIds`（工具层唯一入口）负责，本函数保持纯路径构造、不新增抛错面。
+export function laneDirOf(root, sessionId, batchId, laneId) { return path.join(batchWtRoot(root, sessionId, batchId), laneSlug(laneId)); }
 function mergeLockFile(root, sessionId, batchId) { return path.join(batchWtRoot(root, sessionId, batchId), '.merge.lock'); }
-export const laneBranch = (laneId) => 'punky/' + laneId;
+// 【D-1·P5】`punky/<laneId>` 本身对含 `/` 的 lane 是**合法 ref**（`git check-ref-format` VALID），
+//   但「目录/锁名/分支名同一把名字」优先：统一 slug ⇒ `punky/exec@impl-a`（亦 VALID）。
+export const laneBranch = (laneId) => 'punky/' + laneSlug(laneId);
 
 export function normPath(p) {
   let abs = path.resolve(p);
@@ -47,7 +54,11 @@ export function normPath(p) {
 export function validateIds(sessionId, batchId, laneId) {
   if (!SAFE_ID.test(String(sessionId))) throw new Error('invalid sessionId: ' + sessionId);
   if (!SAFE_ID.test(String(batchId))) throw new Error('invalid batchId: ' + batchId);
-  if (!SAFE_ID.test(String(laneId))) throw new Error('invalid laneId: ' + laneId);
+  // 【D-1】lane 走**独立**语法（允许两段式 `layer/name`，即本仓取 id / 分支 / 目录 / 锁名的现实命名法）：
+  //   sessionId / batchId 仍逐字走 `SAFE_ID`（路径组件不得含分隔符）。这是「同一 id 四入口两口径」
+  //   收成单一口径的那一刀 —— 此前 `SAFE_ID.test('exec/impl-a')` 为 false ⇒ `lane_checkpoint` 的
+  //   `laneDirOf` 链在开工前就抛 `invalid laneId`，结构性不可达。
+  assertLaneId(laneId);
   if (RESERVED_LANE.has(laneId)) throw new Error('laneId conflicts with engine layout: ' + laneId);
 }
 

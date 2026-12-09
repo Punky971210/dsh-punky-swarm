@@ -94,12 +94,11 @@ export function buildMember(cx) {
           // 【R-6 精度面】门数禁凭记忆写：`runMergedGateChain` 实装 **8 道有序门**（按门名锚、**不记行号**：
           //   checkExitGate → checkTargetsGate → checkCommandGate → checkNeedHumanGate → checkSettleOutputGate
           //   → checkCheckpointsSettleGate → checkAcceptanceCoverage → checkSettleHandoffGate）；门名门序逐项对齐，完整门集以实装为准。
-          + '注：`merged` **不**受 `GATE_SETTLE_NOTE_MISSING` 约束（本门只管 failed/skipped/conflict），'
-          + '但其 note 由**空产物门**（`GATE_SETTLE_EMPTY_OUTPUT` 的 `note` 轴）**单独判非空** —— '
-          + 'merged 同样必须带结论性 note，空 note 会被该门拒。'
-          + 'merged 链实装 **8 道有序门**：exit / targets / command / needHuman / 空产物 / '
-          + 'checkpoints（`GATE_CHECKPOINTS_INCOMPLETE`）/ 验收项覆盖反查（`GATE_ACCEPTANCE_UNCOVERED`）/ handoff —— '
-          + '完整门集以 `lib/state/store/member-gates.js#runMergedGateChain` 实装为准，勿据本文推断门数。');
+          //   【2026-12-08 收口】上段是 `test/p2-single-point.test.js` N-04 的**可解析锚**（注释块内门名有序序列 +
+          //   「实装 **N 道有序门**」自报门数），**不得**压缩或改写；用户可见文案里的门名枚举已删（信息在此留档）。
+          + '【怎么做】note 写一句话实质：改了什么 / 验了什么 / 结论是什么（零信息值如 ok / done 会被空产物门另拒）。'
+          + '注：`merged` 不归本门，但其 note 由**空产物门**（`GATE_SETTLE_EMPTY_OUTPUT` 的 note 轴）单独判非空；'
+          + 'merged 门链门名门序以 `lib/state/store/member-gates.js#runMergedGateChain` 实装为准，勿据本文案推断门数。');
       }
     }
     let exemptGrant = null;

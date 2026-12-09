@@ -76,6 +76,20 @@ export const PROVIDER_CAPS = Object.freeze({
       onUnavailable: 'reject',
       consumers: Object.freeze(['lib/engine/dispatch-core.js', 'lib/provider-dsh/agent.js']),
     }),
+    Object.freeze({
+      // 【批 `layer-guidance-impl-20261208` · lane `impl` · b3-channel】层级指引的**通道承载能力位**。
+      //   声明口径（设计 §2.3）：provider 只供通道 —— `system` 态靠 `persona` 字段承载，
+      //   承载点在 `lib/provider-dsh/agent.js` 的 `start` 表单（`persona` 直传宿主 `request`）；
+      //   `activation` 表单不承载 persona ⇒ 首版**不做** `preset` 态（Q3=A 延后）。
+      //   ⚠ 本项只做**注册期声明**（能力位契约表 + 机检 C-1/C-2/C-3），**不**充当运行期降级判据：
+      //     `host.*` 探针没有能力位快照可读（`readoutOf` 对它恒 `unknown`）⇒ 降级是否发生**只由真调用失败决定**
+      //     （`lib/engine/dispatch-core.js#dispatchLaneCore` 的 catch 分支），不得读快照推断。
+      key: 'layerGuidance',
+      probe: 'host.form.persona',
+      probeEvidence: { file: 'lib/provider-dsh/agent.js', symbol: 'persona' },
+      onUnavailable: 'degrade-with-hint',
+      consumers: Object.freeze(['lib/engine/guidance.js', 'lib/engine/dispatch-core.js', 'lib/provider-dsh/agent.js']),
+    }),
   ]),
 
   // 门禁回执单点：两码均**既有**（本表不新增任何码、不改文案）。字段名必须是 `code`

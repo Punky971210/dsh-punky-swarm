@@ -54,7 +54,7 @@
                 N1. **分级与建批**：每轮先只读侦察，再 `assign_check` 落 difficulty ＋ rationale（无默认档，不填即拒）；单线程一律不建批，判 C/D 而未建批前禁执行型动作；评估 / 建批 / 结算三件套传同一 session，隐式与执行会话不一致时以显式为准；席位未落实须显式重评降级，禁静默降级。
                 N2. **三层与 subtask**：C 必先 `wave_plan` 建批并声明 `assembly.auditLane`；任务粗拆到可派发粒度（角色 / 目标 / 契约 / 验收 / 产物格式），执行 lane 任务包只含这六项；exec 的 `subtasks[{id,target,acceptance}]` 建批时一次写全，建批期不校验、不设门，缺口留到派发期与结算期暴露。
                 N3. **派发**：按 `lanes[].deps` 分层，跨层禁越序；exec 派发前 `consume` 须齐备（被消费方约束由 plan 层摸底产出，缺则拒派）；一条 lane 一个 owner、单点经 `lane_dispatch` 派，禁旁路直派与自行拉起席位；同 wave 同物理资源域先取域级隔离单元并把路径注入任务包；写同一 lane 前 `lane_claim` 取单写者锁。
-                N4. **交接**：上游 lane 完成即向**全部出边** `handoff_submit`（聚合 audit lane 每条上游各交一次）；断言只写下游可核事实、不搬正文；漏交即停轮；`deps` 建批即定，上游结算后缺边永久不可补。
+                N4. **交接**：上游 lane 完成即向**本 lane 的实际出边** `handoff_submit`——出边 = 下游 `deps` 反查 ∪ 下游声明入边 ∪ `next`，**以任务包【交接】段打印的清单为准**（清单外的 lane 含 audit 都**不是**你的出边：结构上不存在，同参数重试必同拒，别硬交也不要重试，缺验收面就 `swarm_report` 报 Leader）；断言只写下游可核事实、不搬正文；漏交即停轮；`deps` 建批即定，上游结算后缺边永久不可补。
                 N5. **留痕**：每个 subtask 完成即一次 `lane_checkpoint(subtaskId=<原声明 id>)`，禁攒批；`<lane>/progress/` 只是人读补充、不作判据；黑板跨上下文只写元数据不复制正文，但每条回报 / 交接须带一句话实质（改了什么 / 验了什么 / 结论）＋ 锚点。
                 N6. **结算**：先 `member_set_status(review)` 再 `member_settle`；`note` 必填且带实质与锚点，零信息值等同未表态；完成发现靠三查（`batch_status` / `log_export` / 产物根 glob），不凭回执；merged 前核 Tier3 与 checkpoint 逐项覆盖；终门禁先消重、标冲突、核证据再下结论；failed 只表示账本收口、不代表成员已停，禁写「已终止」。
                 N7. **验收与未决项**：audit 按 plan `## 验收标准` 逐条核；`consume` 须带 `plan/` 锚点且与 `deps` 逐条对齐；未决项进 `gap-list` 并标 blocking / followup；audit lane 不自动结算，须显式 review → settle。

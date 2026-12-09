@@ -1,0 +1,202 @@
+# SpecLang as-built 骨架 —— 自动生成，请勿手改
+# 生成器：openspec/tools/gen-speclang-skeleton.mjs
+# 重生成：node openspec/tools/gen-speclang-skeleton.mjs
+# 幂等校验：node openspec/tools/gen-speclang-skeleton.mjs --check
+# 手写位：behavioral_contracts（api_specs / use_case_specs）与 ui_layout —— 骨架期只留空标题
+# 覆盖：guard · 11 模块 / 52 条签名
+version: 0.5
+feature_context:
+  feature_id: FEATURE-AS-BUILT-GUARD
+  source_event_ids: []
+  feature_goal: ''
+  success_signals: []
+  out_of_scope: []
+modularity_design:
+  modules:
+    - module_id: guard-allowlist
+      responsibility: ''
+      dependencies: []
+      main_api_signatures:
+        - 'ALLOWLIST_DENIED @L25'
+        - 'ASK_REQUIRED @L27'
+        - 'canonicalDigest(args) @L55'
+        - 'decide(input = {}) @L90'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/guard/allowlist.js
+    - module_id: guard-assembly-state
+      responsibility: ''
+      dependencies: []
+      main_api_signatures:
+        - 'recordGovernanceAssembly(handle, { configSource } = {}) @L112'
+        - 'configSourceOf(config, explicit) @L150'
+        - 'createAssemblyReadFace() @L167'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/guard/assembly-state.js
+    - module_id: guard-classify
+      responsibility: ''
+      dependencies: []
+      main_api_signatures:
+        - 'classifyViolation(input) @L23'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/guard/classify.js
+    - module_id: guard-index
+      responsibility: ''
+      dependencies:
+        - core-ports
+        - guard-assembly-state
+        - guard-wiring
+      main_api_signatures:
+        - 'name @L54'
+        - 'inject @L56'
+        - 'apply(ctx) @L61'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/guard/index.js
+    - module_id: guard-kernel
+      responsibility: ''
+      dependencies:
+        - guard-classify
+        - guard-narrow
+        - guard-tool-ban
+      main_api_signatures:
+        - 'createRefusalReceipt @L122'
+        - 'createGovernanceKernel(config) @L124'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/guard/kernel.js
+    - module_id: guard-narrow
+      responsibility: ''
+      dependencies: []
+      main_api_signatures:
+        - 'computeNarrowedParams(params, bounds) @L49'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/guard/narrow.js
+    - module_id: guard-state-store
+      responsibility: ''
+      dependencies:
+        - state-constants
+      main_api_signatures:
+        - 'DEFER_RETRY_MS @L24'
+        - 'PAUSE_WINDOW_MS @L25'
+        - 'stateFileOf(root, sessionId) @L27'
+        - 'readSessionState(root, sessionId) @L52'
+        - 'setDeferred(root, sessionId, { deferId, retryAfterMs } = {}) @L88'
+        - 'setPaused(root, sessionId, { pauseToken, windowMs } = {}) @L99'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/guard/state-store.js
+    - module_id: guard-tool-ban
+      responsibility: ''
+      dependencies:
+        - governance-config
+        - shell-text
+      main_api_signatures:
+        - 'judgeWaitSleepCommand(command) @L48'
+        - 'WRITE_CHANNEL_HINT @L72'
+        - 'UNIMPLEMENTED_BEHAVIOR_REASON_PREFIX @L73'
+        - 'UNKNOWN_VIOLATION_CODE @L74'
+        - 'SHELL_TOOL_FAMILY @L102'
+        - 'expandShellFamilyEntries(entries) @L120'
+        - 'COMMAND_ARG_KEYS @L165'
+        - 'commandArgsOf(toolName, args) @L188'
+        - 'INTERPRETER_HEADS @L216'
+        - 'INTERPRETER_EVAL_FLAGS @L219'
+        - 'INTERPRETER_CHECK_FLAGS @L222'
+        - 'SCRIPT_ALLOW_DIRS @L233'
+        - 'judgeInterpreterScript(segment) @L307'
+        - 'judgeFileWriteCommand(command) @L354'
+        - 'matchToolBan(entries, exec) @L406'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/guard/tool-ban.js
+    - module_id: guard-wiring
+      responsibility: ''
+      dependencies:
+        - core-ports
+        - governance-config
+        - governance-decisions
+        - governance-receipt-model
+        - governance-receipt-store
+        - guard-allowlist
+        - guard-assembly-state
+        - guard-kernel
+        - guard-state-store
+        - guard-tool-ban
+        - guard-write-path-guard
+      main_api_signatures:
+        - 'installGovernanceHook(ctx, { store, root, config, logger, onRefusal, presetTable, presetBanTable, allowlistScope, resolvedCfg } = {}) @L121'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/guard/wiring.js
+    - module_id: guard-write-path-guard
+      responsibility: ''
+      dependencies:
+        - core-ports
+        - dispatch-mode
+        - governance-receipt-model
+        - governance-receipt-store
+        - guard-write-path-policy
+        - state-batch-paths
+        - state-dispatch-events
+        - state-gates-presence
+      main_api_signatures:
+        - 'writePathSubjectOf(exec) @L87'
+        - 'hostSessionHeaderLookupOf(ctx) @L170'
+        - 'writePathScopeOf({ root, exec, parentSessionOf } = {}) @L219'
+        - 'judgeWriteTarget(absPath, scope) @L392'
+        - 'writePathPreDecision(exec, { root, log } = {}) @L444'
+        - 'installWritePathGuard({ ctx, root, log } = /** @type {any} */ ({})) @L474'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/guard/write-path-guard.js
+    - module_id: guard-write-path-policy
+      responsibility: ''
+      dependencies:
+        - engine-suite
+      main_api_signatures:
+        - 'WRITE_PATH_DENIED @L40'
+        - 'domainRefOf(domainId) @L71'
+        - 'writePathDeniedText(toolName) @L83'
+        - 'WRITE_PATH_POLICY @L316'
+        - 'writePathPolicyOf(toolName, subject, policy = WRITE_PATH_POLICY) @L341'
+        - 'isClassifiedTool(toolName, policy = WRITE_PATH_POLICY) @L355'
+        - 'writePathPolicyShapeViolations(policy = WRITE_PATH_POLICY) @L365'
+        - 'writePathCompletenessViolations({ census, policy = WRITE_PATH_POLICY } = /** @type {any} */ ({})) @L398'
+        - 'writePathReverseViolations({ census, policy = WRITE_PATH_POLICY } = /** @type {any} */ ({})) @L411'
+        - 'writePathMutationViolations(fakeTool, { census, policy = WRITE_PATH_POLICY } = /** @type {any} */ ({})) @L426'
+      internal_states: []
+      is_new: true
+      implementation_file: packages/dsh-punky-swarm/lib/guard/write-path-policy.js
+  shared_data_types: []
+behavioral_contracts:
+  api_specs: []
+  use_case_specs: []
+ui_layout:
+  screens: []
+reuse_and_boundary:
+  related_code_artifacts: []
+  api_dependency: []
+  extended_modules_summary: []
+  impacted_files:
+    modified:
+      - packages/dsh-punky-swarm/lib/guard/allowlist.js
+      - packages/dsh-punky-swarm/lib/guard/assembly-state.js
+      - packages/dsh-punky-swarm/lib/guard/classify.js
+      - packages/dsh-punky-swarm/lib/guard/index.js
+      - packages/dsh-punky-swarm/lib/guard/kernel.js
+      - packages/dsh-punky-swarm/lib/guard/narrow.js
+      - packages/dsh-punky-swarm/lib/guard/state-store.js
+      - packages/dsh-punky-swarm/lib/guard/tool-ban.js
+      - packages/dsh-punky-swarm/lib/guard/wiring.js
+      - packages/dsh-punky-swarm/lib/guard/write-path-guard.js
+      - packages/dsh-punky-swarm/lib/guard/write-path-policy.js
+    created: []
+traceability_and_validation:
+  pm_to_spec_trace: []
+  nl_to_intent_trace: []
+  spec_to_code_trace: []
+  spec_to_test_trace: []

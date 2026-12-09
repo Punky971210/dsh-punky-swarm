@@ -23,12 +23,17 @@ import fs from 'node:fs';
 import { SUITE_DENY_TOOLS } from './suite.js';
 import { applyInjectionBudget } from '../comms/inject-budget.js';
 import { resumeClauseFor } from '../wave-plan.js';
-import { ROLE_SECTION_TITLES, roleCorpusRoot, resolveRoleRef, listOf } from './dispatch-role.js';
+import { renderRoleText, roleCorpusRoot, resolveRoleRef, listOf } from './dispatch-role.js';
 import { labelOf } from './dispatch-bind.js';
 import { renderCheckpointsBlock, renderPreflightBlock, CP_SUPERSEDED_LINE } from './dispatch-preflight.js';
 import { renderArchContext } from './arch-context.js';
 import { dialectOfLane } from '../state/resume.js';
 import { SUBTASKS_DIALECT } from '../state/constants.js';
+// 【批 `layer-guidance-impl-20261208` · lane `impl` · b2-corpus】层级指引**单点**取件。
+//   为什么用 namespace import 而不是具名解构：AC-6b 要求本文件内该单点函数名**只出现一次**
+//   （`grep -c` ⇒ 1，禁同件内重复调用/二次实现）；namespace 形态让「import 行」不含该名字，
+//   于是那一次调用就是唯一一处，判据可机读。定义点恒在 `lib/engine/guidance.js`（AC-6a）。
+import * as layerGuidanceModule from './guidance.js';
 
 /**
  * 任务包入参**单点组装**（批 `punky-taskpack-cohesion-20261113`）。
@@ -58,6 +63,8 @@ import { SUBTASKS_DIALECT } from '../state/constants.js';
  * @param {string|undefined} [input.artifactsRoot]
  * @param {object|null} [input.injectBudget]
  * @param {object|null} [input.logger]
+ * @param {string[]|null} [input.outEdges] 本 lane 的**实际出边**（下游 lane id 清单，由两个生产入口
+ *   各自用同一单点 `store.downstreamLanesOf(batch, lane)` 取得后传入；缺省 `null` 仅供单测/直调老调用方）
  * @returns {object} 可直接展开进 `composeWorkerPrompt(...)` 的入参对象
  */
 export function taskpackInputOf({
@@ -65,6 +72,18 @@ export function taskpackInputOf({
   roleData = null, role = null,
   firstLine = undefined, leaderPrompt = '', artifactsRoot = undefined,
   injectBudget = null, logger = null,
+  // 【批 `layer-guidance-impl-20261208` · b2-corpus】层级指引的**结果回传位**：
+  //   · `onLayerGuidance`：内核侧要拿本次的版本/字节数写 `guidance.channel.selected`，但**只有一处**
+  //     可以调用单点（AC-6b）⇒ 用回调把结果交出去，而不是让 dispatch-core 自己再算一遍。
+  //   ⚠ 它不是第二真源：单点仍是 `lib/engine/guidance.js`；层级段**恒内联**进任务包（兜底永不失败，AC-6d 两入口逐字同源）。
+  onLayerGuidance = null,
+  // 【批 `gate-info-align-20261208` · lane `engine-fix` · D-1-②】出边清单**入参位**。
+  //   为什么放在入参而不是在本函数内自算：出边真源是 `lib/state/gates/helpers.js#downstreamLanesOf`
+  //   （经 `state/store.js` 透出），本文件在 engine 层、不持有 store；两个入口都持有同一实例 ⇒
+  //   它们各传一次是「同一实现、同一实例」，不是第二份判据。
+  //   ⚠ 缺省 `null` **只为单测 / 直调老调用方**零破坏（渲染为「本 lane 无出边」）；两个生产入口
+  //   必须显式传值 —— 由 `test/taskpack-single-source.test.js` 的入口结构锁与 V-13 两档同源用例守。
+  outEdges = null,
 } = {}) {
   const t = laneTask ?? {};
   return {
@@ -75,6 +94,7 @@ export function taskpackInputOf({
     consume: t.consume ?? [],
     produce: t.produce ?? [],
     outputs: t.outputs ?? [],
+    outEdges: Array.isArray(outEdges) ? outEdges : [],
     firstLine,
     leaderPrompt,
     artifactsRoot,
@@ -86,6 +106,9 @@ export function taskpackInputOf({
     context: t.context ?? null,
     checkpoints: t.checkpoints ?? null,
     subtasks: t.subtasks ?? null,
+    // 层级指引：团队追加源的 team 名 = lane 级 `team` → 批次 `team`（自由标签；目录不存在即无追加）。
+    layerTeam: t.team ?? batch?.team ?? null,
+    onLayerGuidance,
     //   方言：与门（G1/G2）同一份判决函数；batch 缺省 ⇒ null ⇒ composeWorkerPrompt 内兼容三元兜底。
     checkpointDialect: batch ? dialectOfLane(batch, lane) : null,
     resume: t.resume === true,
@@ -93,34 +116,20 @@ export function taskpackInputOf({
   };
 }
 
+/**
+ * 角色三段渲染（**单点导出面**；AC-1c 要求本文件存在该具名函数声明）。
+ *
+ * 【批 `layer-guidance-impl-20261208` · b2-corpus】**实现体**下沉到 `lib/engine/dispatch-role.js#renderRoleText`，
+ *   本函数只作一行委托。理由（不是风格）：层级指引单点 `guidance.js` 的 `collectGuidance` 需要复用**同一份**
+ *   角色渲染器（禁第二份实现），而那会与「taskpack → guidance」形成 **ESM 环**——仓内门禁
+ *   `A1-P2-01 / AC-8`（全仓 SCC 数 = 0）当场判红。下沉到零内部依赖的 `dispatch-role.js` 后：
+ *   `guidance → dispatch-role`、`taskpack → guidance + dispatch-role` ⇒ **无环**，且渲染仍只有一份实现。
+ *   本函数的**形态与签名**逐字保留（RO-16 的签名身份断言、RO-17 的行为断言均照旧）。
+ * @param {object|null} roleData 已解析的 role 对象
+ * @returns {string} 三段文本（不含前后空行）
+ */
 export function renderRoleGuide(roleData) {
-  const L = [];
-  L.push(ROLE_SECTION_TITLES.responsibilities);
-  const personaText = typeof roleData?.persona_text === 'string' ? roleData.persona_text.trim() : '';
-  if (personaText) L.push('- **角色定位**：' + personaText);
-  const mission = typeof roleData?.mission === 'string' ? roleData.mission.trim() : '';
-  if (mission) L.push('- **使命**：' + mission);
-  for (const r of listOf(roleData?.responsibilities)) L.push('- ' + r);
-  L.push('');
-  L.push(ROLE_SECTION_TITLES.authorities);
-  const authorities = listOf(roleData?.authorities);
-  if (authorities.length) for (const a of authorities) L.push('- ' + a);
-  else L.push('- （role 未声明）');
-  L.push('');
-  L.push(ROLE_SECTION_TITLES.deliverables);
-  const deliverables = listOf(roleData?.deliverables);
-  for (const d of deliverables) {
-    const form = (typeof d === 'string') ? d.trim() : String(d?.form ?? '').trim();
-    const must = (d && typeof d === 'object' && Array.isArray(d.must_contain)) ? d.must_contain : [];
-    L.push('- 交付件：' + (form || '（形态未声明）'));
-    if (must.length) L.push('  - 必含结构：' + must.map((x) => '`' + x + '`').join(' / '));
-  }
-  const skills = listOf(roleData?.skills);
-  if (skills.length) L.push('- 规格：见技能 ' + skills.map((s) => '`' + s + '`').join(' / '));
-  const hints = listOf(roleData?.acceptance_hints);
-  if (!deliverables.length && !skills.length && !hints.length) L.push('- （role 未声明）');
-  for (const h of hints) L.push('- 达标提示：' + h);
-  return L.join('\n');
+  return renderRoleText(roleData);
 }
 
 function appendRoleSections(L, roleData) {
@@ -150,6 +159,12 @@ export function composeWorkerPrompt({
   //     方言回落与「subtasks 优先」判据**只在本函数决定一次**（spec §R-4「单侧决定」）——
   //     否则同一 lane 在两档的任务包会不一致（V-13）。
   subtasks = null,
+  // 【批 `gate-info-align-20261208` · lane `engine-fix` · D-1-②】`outEdges` = 本 lane 的**实际出边**清单
+  //   （下游 lane id 数组）。与原「全部出边（含聚合 audit lane）」散文的根本区别：这里是**实算值**，
+  //   取值来自出边单点 `downstreamLanesOf`（与结算门 `checkSettleHandoffGate` 同一实现/同一实例）。
+  //   缺省 `[]` 仅供单测 / 直调老调用方（渲染「本 lane 无出边」）；两个生产入口经 `taskpackInputOf`
+  //   恒传显式值（`test/taskpack-single-source.test.js` ② 结构锁 + V-13 两档同源用例）。
+  outEdges = [],
   // 【批 `punky-ckpt-followup-20261112` · lane e1-impl · s1】lane 级方言（由两个生产入口各自
   //   用**已读到的** batch 调 `dialectOfLane(batch, lane)` 算好传入）。本函数**不再自判方言**：
   //   判据只剩 `lib/state/resume.js` 一份（门与渲染同源，G-04 分叉收口）。
@@ -162,9 +177,32 @@ export function composeWorkerPrompt({
   archContext = null,
   preflight = null,
   logger = null,
+  // 【批 `layer-guidance-impl-20261208` · b2-corpus】层级指引两入参（两个生产入口经 `taskpackInputOf` 透传）。
+  layerTeam = null,
+  onLayerGuidance = null,
 }) {
   const roleData = resolveRoleRef(role, { root: roleRoot ?? roleCorpusRoot(), team: roleTeam });
   const budgeted = injectBudget?.enabled === true;
+  // 【b2-corpus】层级指引：**本文件唯一一次**调用单点（AC-6b）。缺语料 / 层值非法 ⇒ `{ empty: true }`
+  //   且**不拒派**（AC-3f：指引是增强面）；告警只走 logger，不打断任务包组装。
+  const layerGuidance = layerGuidanceModule.layerGuidanceOf(layer, {
+    team: layerTeam,
+    root: roleRoot ?? roleCorpusRoot(),
+    warn: (message) => {
+      try { logger?.warn?.(message); } catch { /* 告警面零副作用 */ }
+    },
+  });
+  if (typeof onLayerGuidance === 'function') {
+    try { onLayerGuidance(layerGuidance); } catch { /* 回调面零副作用 */ }
+  }
+  // 预算（R7）：**只**在 `injectBudget.enabled === true` 时施 perBlock 层；关闭 ⇒ 原样全量（AC-9b）。
+  const layerGuidanceBudget = !budgeted || layerGuidance.empty
+    ? layerGuidance.text
+    : applyInjectionBudget(layerGuidance.text, {
+      surface: 'taskpack.layerGuidance',
+      thresholds: injectBudget,
+      kind: 'perBlock',
+    }).text;
   const cmdBudget = budgeted
     ? applyInjectionBudget(String(cmd ?? '（未声明 cmd）'), { surface: 'taskpack.cmd', thresholds: injectBudget, kind: 'perItem' }).text
     : cmd;
@@ -188,6 +226,13 @@ export function composeWorkerPrompt({
     L.push('- **批归属会话**：`' + batchSessionId + '`——**调用治理工具（`lane_checkpoint` / `handoff_submit` / `mailbox_*` / '
       + '`member_settle` / `asset_claim` / `log_export` 等）时必须显式传 `session:"' + batchSessionId + '"`**；'
       + '省略时引擎按 worker 绑定自动归属（重启重建窗口内可能解析不到 ⇒ 显式传参是唯一可靠路径）。');
+  }
+  // 【b2-corpus · R6】层级段**在角色段之前**（AC-3e：先「这一层怎么干」，再「我是谁」）。
+  //   恒内联：`system` 通道（persona）只是**额外**承载面，任务包这层兜底不因通道成功而省略。
+  if (!layerGuidance.empty && typeof layerGuidanceBudget === 'string' && layerGuidanceBudget.trim() !== '') {
+    L.push('');
+    L.push(layerGuidanceModule.GUIDANCE_HEADING);
+    L.push(layerGuidanceBudget);
   }
   if (roleData) appendRoleSections(L, roleData);
   if (typeof archContextBudget === 'string' && archContextBudget.length > 0) {
@@ -275,9 +320,23 @@ export function composeWorkerPrompt({
   rule('禁 `git` 写；禁重启宿主；只碰本 lane 文件域。');
   rule('断言「没有某工具/技能」前先实机核：`grep`/`glob` 扫宿主安装面与引擎源码，或按名直调看回执（折叠 ≠ 禁用），勿凭印象断言「没有」。');
   rule('完成/失败均**显式回报**（不给静默降级）；回报只给元数据与结论，不复制正文（不搬产物正文原文）——**实质必留**：改了什么 / 验了什么 / 结论 ＋ 锚点。');
-  rule('**【交接】完成时必须 `handoff_submit` 向【本 lane 的全部出边】交接**（含**聚合 audit lane**）——');
-  L.push('   若本批含 audit 层而本 lane 是 plan/exec 层，则该边**必须交**；漏交会被 `GATE_HANDOFF_MISSING` 拒（**仅当 `gates.handoff.entry` 开启（runtime `gates.handoff.*` 或 env `PSWARM_HANDOFF_GATE`）时拦截**），');
-  L.push('   批会被停轮。对 `a1-*` 这类**聚合 audit lane**（有多个入边），**每条上游线都要各自交一次**。');
+  // 【批 `gate-info-align-20261208` · lane `engine-fix` · D-1-②】交接规则由「散文泛称」改为「打印实算清单」。
+  //   修前（本批实证为事故根因）：文案写「向【本 lane 的全部出边】交接（含聚合 audit lane）」，
+  //   而引擎的出边集合 = 下游 `deps` 反查 ∪ 下游声明入边 ∪ `next`（`state/gates/helpers.js#downstreamLanesOf`），
+  //   写入面又只认建批期种下的条（`state/store/handoff.js:119-122`）⇒ 严格照模板向一个**不是出边**的
+  //   audit lane 交必被拒，worker 空转。现在只打印**实算清单**，并显式声明「清单外不是你的出边」。
+  const outEdgeList = (Array.isArray(outEdges) ? outEdges : [])
+    .filter((x) => typeof x === 'string' && x.trim().length > 0)
+    .map((x) => x.trim());
+  const outEdgeText = outEdgeList.length
+    ? outEdgeList.map((x) => '`' + x + '`').join('、')
+    : '**（无）—— 本 lane 无出边**';
+  rule('**【交接】完成时按本 lane 的「实际出边」清单交接**：' + outEdgeText + '。');
+  L.push('   清单判据 = 下游 `deps` 反查 ∪ 下游声明入边 ∪ `next` 指向（与 `GATE_HANDOFF_MISSING` 结算门**同一实现**）；'
+    + '**清单即全部**，清单外的 lane 一条都不交。');
+  L.push('   清单每一条各 `handoff_submit` 一次（`from`=本 lane、`to`=该条、`artifacts` 逐个在场、`assertions` 非空）；'
+    + '漏交会被 `GATE_HANDOFF_MISSING` 拒（**仅当 `gates.handoff.*` 开启（runtime `gates.handoff.*` 或 env `PSWARM_HANDOFF_GATE`）时拦截**），批会被停轮。');
+  L.push('   **未列出的 lane（含 audit）不是你的出边：不要 `handoff_submit`；缺验收面请 `swarm_report` 向 Leader 报缺口。**');
   if (layer === 'plan') {
     rule('**【plan 产物】正文必须含六个【裸标题】**（行首恰为该串，非 `###`、无缩进/前缀）：');
     L.push('   `## 概述` / `## 问题` / `## 方案` / `## 需求` / `## 验收标准` / `## 约束`；');

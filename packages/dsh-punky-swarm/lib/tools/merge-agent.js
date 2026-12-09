@@ -20,6 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { runGit } from './git-utils.js';
 import * as EVT from '../state/event-types.js';
+import { laneSlug } from '../state/constants.js';
 
 const VERDICT_RESOLVED = 'CONFLICT_RESOLVED';
 const VERDICT_SUCCESS = 'SUCCESS';
@@ -81,7 +82,10 @@ export async function resolveMergeConflict(deps, opts) {
   const { store, sessionId, batchId, laneId, orchDir, branch, conflictFiles } = opts;
   const base = path.dirname(orchDir);
   const repo = path.join(base, '_repo');
-  const lane = path.join(base, laneId);
+  // 【D-1·P6】这里是 worktree 目录的**第二处**拼接（与 `lane-worktree-ops.js#laneDirOf` 各算一次名字）：
+  //   两边若不一致，冲突收敛时 `fs.existsSync(lane/.git)` 恒 false ⇒ 残骸永远清不掉、`prune` 之后
+  //   目录仍在。故与 laneDirOf **同源**（同一 `laneSlug`，单点在 constants.js）。
+  const lane = path.join(base, laneSlug(laneId));
   const request = buildMergeAgentRequest({ batchId, laneId, orchDir, conflictFiles, branch });
   const timeoutMs = Number.isFinite(ma?.timeoutMs) && ma.timeoutMs > 0 ? ma.timeoutMs : DEFAULT_TIMEOUT_MS;
   let resp;

@@ -62,7 +62,8 @@ export function buildEntry(cx) {
             return reject({
                 code: 'GATE_TOKEN_UNKNOWN', source: 'reason', token: first.token, path: first.path, missing: [],
                 problems: vocabE1.unknown.map((u) => u.path + ' declares unregistered reason token "' + u.token
-                    + '"（词表未登记 ⇒ 拒：Q-3=B 只对**新增写点**强制注册）'),
+                    + '"（词表未登记 ⇒ 拒：Q-3=B 只对**新增写点**强制注册）'
+                    + '【怎么做】改用 `lib/state/vocabulary.json` 已登记的 token，或把该 token 登记进词表后再跑。'),
             });
         }
         const bAsm = batch;
@@ -77,8 +78,9 @@ export function buildEntry(cx) {
                 problems: [
                     ...hv.problems,
                     '【怎么做】用 `handoff_submit({ batchId, from: "<本 lane>", to: "<下游 lane>", '
-                        + 'artifacts: [<产物相对路径…>], assertions: [<下游可核断言…>] })` 向【本 lane 的全部出边】交接 —— '
-                        + '**含聚合 audit lane**（`a1-*` 这类多入边 lane，**每条上游线各自交一次**）。'
+                        + 'artifacts: [<产物相对路径…>], assertions: [<下游可核断言…>] })` 向**由 `deps` 反查出的出边**交接 —— '
+                        + '**可交的边以任务包【交接】段列出的实际清单为准**（本门判的是入边声明面；'
+                        + '清单外的 lane（含 audit）不是你的出边，缺验收面请 `swarm_report` 报 Leader）。'
                         + ' `artifacts` 里每个路径**必须已在场**（缺则仍拒）；`assertions` 不得为空。',
                 ],
             });
@@ -92,9 +94,19 @@ export function buildEntry(cx) {
             if (s.ok)
                 return { ok: true, lane, standalone: true, escape: { kind: 'standalone', lane, reason: s.reason }, ...teamNote, ...(cmEntry ?? {}), ...vocabNote };
             if (s.declared) {
-                return reject({ code: 'GATE_STANDALONE_UNJUSTIFIED', missing: [], problems: [lane + ': standalone 声明不成立（须布尔 true + 非空 standaloneReason + 批次内确实无可用上游）'] });
+                return reject({ code: 'GATE_STANDALONE_UNJUSTIFIED', missing: [], problems: [
+                    lane + ': standalone 声明不成立（须布尔 true + 非空 standaloneReason + 批次内确实无可用上游）',
+                    '【怎么做】① 批次内已有 plan 产物 ⇒ 本 lane 改 `consume` 它（`consume` 建批即固定 ⇒ 只能重建批次改声明，`task_update` 只加 deps）；'
+                        + '② 确无可用上游 ⇒ 重建时写 `standalone:true` 且 `standaloneReason` 非空，说明「为何无上游可消费」。',
+                ] });
             }
-            return reject({ code: 'GATE_ENTRY_MISSING', missing: [], problems: [lane + ': no consume declared（B1 零依赖拒派）'] });
+            return reject({ code: 'GATE_ENTRY_MISSING', missing: [], problems: [
+                lane + ': no consume declared（B1 零依赖拒派）',
+                '【怎么做】exec/audit lane 必须消费一件上游产物，二选一：① 常规 ⇒ **重建批次**并在本 lane 的 `consume` 写一件 plan 层产物'
+                    + '（`plan/spec.md` 由 Leader 预置或 plan lane 产出；audit lane 所消费的 plan 件正文须含裸标题 `## 验收标准`），文件须在派发前已落盘；'
+                    + '② 确无上游 ⇒ 重建时声明 `standalone:true` + 非空 `standaloneReason`。'
+                    + '`consume` 建批即固定 —— `task_update` 只能加 deps、改不了它，建批后再想改只能重建。',
+            ] });
         }
         const failed = [];
         const shapeProblems = [];
@@ -115,7 +127,7 @@ export function buildEntry(cx) {
                     '【怎么做】本 lane 的入口门要求**上游产物已在场**：'
                         + '① 先用 `handoff_view({ batchId, lane })` 看入边是否 `submitted` —— 未交则等上游交；'
                         + '② 若上游 lane 还没派 ⇒ 报 Leader 派（本 lane 不自行派发）；'
-                        + '③ 若 `consume` 的路径声明本身就写错 ⇒ 由 Leader 用 `task_update` 改声明。',
+                        + '③ 若 `consume` 的路径声明本身就写错 ⇒ `consume` 建批即固定：由 Leader **重建批次**改正（`task_update` 只能加 deps，改不了 `consume`）。',
                 ],
             });
         }
@@ -136,7 +148,12 @@ export function buildEntry(cx) {
                 ? consume.filter((p) => globMatchesPath(criteriaFrom, p))
                 : consume.filter((p) => isPlanProduct(p));
             if (anchors.length === 0) {
-                return reject({ code: 'GATE_AUDIT_INPUT_MISSING', problems: consume, ...(criteriaFrom ? { criteriaFrom } : {}) });
+                return reject({ code: 'GATE_AUDIT_INPUT_MISSING', missing: [], problems: [
+                    lane + ': `consume` 里没有 **plan 层判据源**（判据源 = `plan/` 前缀件，或由 `layer:"plan"` lane 在 produce/outputs 声明的件）；'
+                        + '本 lane 现声明：' + (consume.length ? consume.join(', ') : '(空)'),
+                    '【怎么做】重建批次，在该 audit lane 的 `consume` 里加一件 plan 产物（Leader 预置 `plan/<…>spec.md`，正文须含裸标题 `## 验收标准`，内容可空）；'
+                        + '审计 lane 不吃 plan 判据源就派不出去（盲审在引擎上不可能）。`consume` 建批即固定，建批后再改只能重建。',
+                ], ...(criteriaFrom ? { criteriaFrom } : {}) });
             }
             const criteriaSection = ac && typeof ac.criteria_section === 'string' && ac.criteria_section.trim()
                 ? ac.criteria_section.trim()

@@ -1,0 +1,189 @@
+# .punky/arch.yml — 架构政策真源（机读）
+#
+# 用途：给「执行期 Agent」读的架构**约束**，而非给人看的架构图。
+#   ① 约束面：新增的跨域依赖若不在 `rules.allowed` 白名单内 ⇒ 门拒（lane 拒绝 merged）
+#   ② 上下文面：按 lane 涉及的文件裁剪本文件的 domains/allowed，注入 worker 任务包
+#
+# ⚠ **不是架构图，也不承担「看清现状耦合」**：要看现状耦合/社区/桥/影响面，用代码索引
+#   （codegraph `explore`/`node`、code-review-graph 的 architecture overview / detect_changes）——
+#   它们算得比本文件的全 268 行扫描器更全。本文件只回答一件事：**这条依赖允许吗**。
+#
+# 口径 = **棘轮（ratchet）**：白名单**冻结当前实测现状**，只阻止「新增坏边」，不追溯历史。
+#   ⇒ 基线建成时 GREEN（零误报）；此后**新增越界边由 arch-check 判定拦截**（exit≠0）。
+#   ⚠ **「只许收紧」目前是纪律，不是机制**：`arch-check` 只比对「边是否在 allowed 内」，
+#     从不比对白名单自身是否变大（`allowedPairs` 仅出现在报表里）⇒ 往 allowed 加一条即放行，
+#     且逐次运行不留「比上次多了几条」的读数。**唯一的拦阻面是 git diff**——故本文件已入库
+#     （2026-12-08 用户裁决，见 `openspec/ledgers/arch-whitelist-20261208.md`）；改动须可 diff、可评审。
+#
+# 运行面（**现状如实**，勿再写「已进 CI」）：
+#   跑法 = 包根执行 `node scripts/arch-check.mjs`（自扫，不依赖任何索引的新鲜度）；
+#          自检 = `node scripts/arch-check.mjs --self-test`（6/6 GREEN）。
+#   它**不在** `npm test` 段表，**也不在** `.github/workflows/ci.yml`（该文件当前只有
+#   `npm ci` 与 `Publish-surface smoke` 两步）⇒ **没人跑就等于没有门**，须由 Leader/成员显式调用。
+#
+# ⚠ **注意与引擎的 `config.ratchet` 区分**（两者同名不同物，勿混）：
+#   本文件的 `mode: ratchet` = 架构依赖白名单的**检查模式**（只许收紧不许放宽）；
+#   引擎的 `config.ratchet`（`lib/state/machine-rules.js`）= **状态迁移规则表**，装配期 fail-closed，
+#   与本文件无关。改本文件**不会**影响引擎运行模式。
+#
+# 生成依据（★实测，可复跑）：探针 = 静态 import 扫描 `lib/**`（相对路径解析）→ 归并到域。
+#   生成时点（922b9e0 / v0.6.1）：195 文件 / 668 specifier / 247 条跨域边 / 72 个 allowed 域对。
+#   本文件当前实测（2026-12-08，`node scripts/arch-check.mjs`）：
+#     204 文件 / 758 specifier / 296 条跨域边 / **76 个 allowed 域对 / 18 个域**。
+#   两个读数**不可互换引用**：头部是生成时点，实测值随代码演进变化，读数以现跑为准。
+#
+# 维护纪律：新增白名单条目**必须**在提交信息里给出理由；本文件改动应由人/Leader 审核。
+#   已删的两个零读者段（2026-12-08）：`rules.debt`（不解析、不注入，仅人读快照）与 `exceptions`
+#   （零消费者）。历史双向对快照已迁 `openspec/ledgers/arch-whitelist-20261208.md`，此处不再复写。
+
+version: 2
+generated_at: "2026-11-16"
+generated_head: "922b9e0"
+last_edited: "2026-12-08"
+domain_root: "packages/dsh-punky-swarm/lib"
+mode: ratchet
+
+# ── 域注册（供上下文注入：告诉 Agent「你改的文件属于哪个域」）────────────────────
+domains:
+  "(lib-root)": "包级根文件（index / wave-plan / schema / api / assets / client / lock / service-probe / sig-fingerprint）"
+  state: "批次与成员状态机、门禁、存储、schema-v3"
+  tools: "治理工具面（注册与实现：core / member-tools / admin-tools 等）"
+  assembly: "装配（flows / roles / 团队资产解析与契约）"
+  engine: "派发引擎（dispatch / auto-settle / 引擎策略）"
+  comms: "通信（mailbox / 注入预算 inject-budget 等）"
+  watch: "监管探针（心跳 lane-heartbeat / 长跑 longrun）"
+  bridge: "桥接（lane-handle / dispatch-register / agent-teams seam）"
+  governance: "治理规则（hook-rules / preset-loader / tool-ban）"
+  panel: "Web UI 面板后端（gov-config 等；原 webui / discovery 两域已整体并入此处）"
+  guard: "工具护栏执行面（kernel / classify / narrow / tool-ban / wiring / allowlist / denial / state-store）"
+  aip: "AIP 身份与能力"
+  hot: "热更快照"
+  verify: "校验"
+  auditlog: "审计日志（sink 等）"
+  exec: "受限子进程执行（bounded）"
+  provider-dsh: "dsh 宿主适配 provider（工具 / HTTP / agent / roster）"
+  types: "类型契约（叶子域：只被依赖、不依赖他人）"
+
+# ── 规则 ───────────────────────────────────────────────────────────────────────
+rules:
+  mode: ratchet
+  # 允许的域→域依赖（= 实测现状基线，58 对；格式 "<from> -> <to>"）
+  allowed:
+    - "state -> (lib-root)"
+    - "state -> assembly"
+    - "state -> types"
+    - "tools -> state"
+    - "(lib-root) -> state"
+    - "tools -> (lib-root)"
+    - "watch -> state"
+    - "watch -> (lib-root)"
+    - "tools -> assembly"
+    - "tools -> comms"
+    - "tools -> engine"
+    - "(lib-root) -> comms"
+    - "(lib-root) -> tools"
+    - "(lib-root) -> governance"
+    - "engine -> state"
+    - "governance -> state"
+    - "governance -> (lib-root)"
+    - "(lib-root) -> engine"
+    - "(lib-root) -> assembly"
+    - "(lib-root) -> panel"
+    - "bridge -> state"
+    - "engine -> (lib-root)"
+    - "(lib-root) -> hot"
+    - "(lib-root) -> bridge"
+    - "(lib-root) -> aip"
+    - "(lib-root) -> types"
+    - "state -> hot"
+    - "tools -> watch"
+    - "tools -> aip"
+    - "assembly -> (lib-root)"
+    - "assembly -> auditlog"
+    - "bridge -> engine"
+    - "bridge -> tools"
+    - "bridge -> (lib-root)"
+    - "bridge -> assembly"
+    - "comms -> (lib-root)"
+    - "engine -> bridge"
+    - "engine -> assembly"
+    - "engine -> comms"
+    - "hot -> assembly"
+    - "hot -> state"
+    - "(lib-root) -> watch"
+    - "(lib-root) -> verify"
+    - "(lib-root) -> auditlog"
+    - "panel -> comms"
+    - "panel -> hot"
+    - "state -> governance"
+    - "tools -> bridge"
+    - "verify -> state"
+    - "verify -> assembly"
+    - "verify -> (lib-root)"
+    - "watch -> engine"
+    - "watch -> tools"
+    - "watch -> bridge"
+
+    # ── 0.6.1 重构后新增的 9 对（基线 c17c5e1 → 922b9e0）────────────────────────
+    # 背景：`lib/guard/` 从 `lib/governance/` 拆出成独立域（a44ef18）、
+    #   `lib/panel/` 吸收原 `webui` + `discovery`（05b3e79）、`lib/core-ports.js` 新增（d259385）、
+    #   `lib/provider-dsh/` 与 `lib/exec/` 从未登记为域。原白名单不含这些边 ⇒ 21 条误报。
+    # 判据：以下每一对都是**重构后真实存在且方向合理**的依赖，不是放宽：
+    #   · guard 是执行面，依赖策略/收据面（governance）与状态常量（state）是设计方向；
+    #   · guard / hot 都要读写 core-ports（端口注册表是全仓叶子）；
+    #   · engine 装配 worktree 工具与 bounded 执行、派发 provider-dsh 的 agent；
+    #   · bridge 读 provider-dsh 的 roster；lib-root 装配 provider-dsh。
+    - "guard -> (lib-root)"
+    - "guard -> governance"
+    - "guard -> state"
+    - "hot -> (lib-root)"
+    - "engine -> exec"
+    - "engine -> tools"
+    - "engine -> provider-dsh"
+    - "bridge -> provider-dsh"
+    - "(lib-root) -> provider-dsh"
+    # 第二批（域清单扩充后才可见的真实边）：`panel` 吸收了原 webui + discovery + mcp + api，
+    #   它本来就依赖 state / engine / governance / (lib-root) / provider-dsh；
+    #   `provider-dsh` 与 `exec` 首次登记为域，故 tools / panel 对它们的既有依赖也一并登记。
+    - "panel -> (lib-root)"
+    - "panel -> state"
+    - "panel -> engine"
+    - "panel -> governance"
+    - "panel -> provider-dsh"
+    - "provider-dsh -> engine"
+    - "tools -> verify"
+    - "tools -> provider-dsh"
+    - "tools -> governance"
+
+    # ── 2026-12 架构债批新增 4 对（基线 922b9e0 → 当前 HEAD）───────────────────────
+    # 背景：本批 `punky-arch-debt-20261203` 消红。`arch-check` 实测 4 个未授权域对 / 5 条边，全部在
+    #   922b9e0 冻结之后引入。其中 `guard -> engine` 的 `dispatch-mode` 那一半已按结构修法消失
+    #   （`lib/engine/dispatch-mode.js` 上移到 `lib/` 根，两端域对均已在册 ⇒ 本块不加该边），
+    #   剩 4 对是真实在役依赖。
+    # 判据：以下每一对都是**真实存在且方向可辩**的依赖，**不是放宽**：
+    #   · guard 是写通道执行面：`WRITE_PATH_POLICY` 的 engine 行必须派生自套件清单的 `write` 位
+    #     （`lib/guard/write-path-policy.js:37`，单源「禁手抄」），故 guard 读 engine 的 `SUITE_TOOLS`；
+    #   · provider-dsh 是宿主适配门面：按契约表取能力位读数（`lib/provider-dsh/agent.js:23`），
+    #     严格等于 `false` 的语义由契约表单点持有，**禁**为消边把读表上移（会与 `check-provider-caps` 的 `R-3` 相抵）；
+    #   · provider-dsh 把宿主 `Logger.format` 反注入 auditlog 渲染槽（`lib/provider-dsh/host-sdk.js:58`）——
+    #     方向由「auditlog 保持零 provider 依赖」（`89f15f8`）决定，反向即破设计目标；
+    #   · provider-dsh 读引擎身份表做「名字 → worker 会话 id」反查（`lib/provider-dsh/roster.js:27`）；
+    #     ⚠ 本对与既有的 `bridge -> provider-dsh`（`arch.yml:132`）构成**双向对**。`provider-dsh -> bridge -> engine`
+    #     此前是**传递三角**（`roster.js:27` → `identity-index.js` → `dispatch-bind.js`）。**2026-12-04 按 `N-2` 已拆**：
+    #     句柄格式对（`LABEL_PREFIX` / `labelOf` / `labelPartsOf`）下沉 `lib/label-format.js`（`(lib-root)` 域、零依赖），
+    #     `identity-index` 不再 import `engine/**` ⇒ `bridge -> engine` 由 **3 条降 2 条**，**传递三角已断**。
+    #     `provider-dsh -> bridge` 与 `bridge -> provider-dsh` 的**双向对保留且结构必需**（roster 读身份表 /
+    #     dispatch-register 建 roster port）⇒ 本批**不删**该条目。复算命令 = `V-12`（`plan/fix-spec.md` 的域对探针）；
+    #     审计原始报告见 `reports/arch-check-jump-audit-20261202.md:228-237`（`Q-1`）。
+    - "guard -> engine"
+    - "provider-dsh -> assembly"
+    - "provider-dsh -> auditlog"
+    - "provider-dsh -> bridge"
+
+# ── 上下文注入参数 ────────────────────────────────────────────────────────────
+#   ⚠ 实测：`lib/engine/arch-context.js` 只解析 `rules.allowed` / `domains`，本段两键**当前无读者**——
+#     域数上限硬编码 `DEFAULT_MAX_DOMAINS = 4`（`:4`）、域简述恒输出（`:106-109`）。
+#     保留为人读约定（记录「当初想要的形状」），不改行为；要让它真生效属另一批的口径题。
+context:
+  max_domains_per_lane: 4        # 单条 lane 最多注入几个域的约束，防上下文膨胀
+  include_domains_desc: true     # 是否注入域简述
