@@ -69,7 +69,7 @@ packages/dsh-punky-swarm/FINAL
 #     从不比对白名单自身是否变大），**唯一的拦阻面就是 git diff**；不入库 = 加一条白名单无人可见。
 #   `openspec/**` 曾于 2026-12-07 作为**第二处例外**入库（SpecLang as-built 骨架入库，使规格与实现
 #     同处一个可 `git log` 的载体）；**2026-12-12 用户裁决撤销该例外** —— 它是**非运行时内容**，
-#     与 `docs/` 同类：不入库、不进发布面。143 件自 `0cb6762` 起仅存本地盘与 git 历史
+#     与 `docs/` 同类：不入库、不进发布面。144 件自 `0cb6762` 起仅存本地盘与 git 历史
 #     （`git show 0cb6762:<path>`）；`openspec` CLI 在本地仍可直接使用。
 #   发布面**不变**：例外项一律不进 `package.json#files`，不进 tarball。
 #   其余仍一概不外扩：`reports/` `test/` `scripts/` `docs/` `baselines/` `plan/`。
@@ -83,7 +83,7 @@ packages/dsh-punky-swarm/FINAL
 #   旧 `.gitignore` 用 `docs/` + `!docs/` + `docs/*` 三行表达同一件事，此处收敛成一条。
 /docs/
 /CONTRIBUTING.md
-# 仓根规格与规划面：`openspec/`（143 件 —— specs / changes / ledgers / schemas / workflow）属
+# 仓根规格与规划面：`openspec/`（144 件 —— specs / changes / ledgers / schemas / workflow）属
 #   **非运行时内容**，与 `docs/` 同类，2026-12-12 用户裁决移出版本控制。不进 `package.json#files`
 #   亦不进 tarball（此前已如此）；本地盘保留，`openspec` CLI 仍可直接使用。
 /openspec/
