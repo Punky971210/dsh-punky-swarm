@@ -166,6 +166,8 @@ dsh plugin --profile web remove dsh-punky-swarm
 |---|---|
 | `references/discipline.md` | 治理纪律细则（码表 / 语义 / 边界 / 操作序列） |
 | `skills/software-team/references/engineering/spec-contract.md` | software-team 能力层：**规格契约细则**（机械规则 / 六态证据 / 机读行 / 需求编号；SpecLang `b3ee6ee` 提炼引用，recommend 语义非装配） |
+| `references/discipline.md` **§0b 五** | **完成的判据**：完成 = 引擎侧证据 ＋ 门链合取（8 硬门逐门 `throw` ＋ 1 软 preflight 仅 `log.warn`）；**agent 自报不作为完成凭据** |
+| `references/discipline.md` **§0aa** | **任务意图与写域声明**：`wave_plan` 的 task 新字段 `intent`（一句话意图）与 `scope`（`{writes, reads}` 声明写域）——建批期归一后恒落盘、成员任务包 `## 意图与写域` 段可见、**零门禁后果**；audit 层读 `scope.writes` 做越界核对（告警级，见 `references/layers/audit.md`） |
 
 ---
 

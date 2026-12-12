@@ -43,6 +43,12 @@ packages/dsh-punky-swarm/FINAL
 .code-review-graph/
 .openviking/
 
+# ── sdflow outside-voice fan-out 的 run 目录（不进版本控制） ─────────────────
+# `**/.outside-voice/` 是 sdflow outside-voice fan-out 的 run 目录，不进版本控制；缺失即按协议 fail-loud。
+#   必要性：`openspec/**` 是 2026-12-07 裁决的入库例外（见下节），故该目录下的 `.outside-voice/`
+#   必须显式排除，否则 run 目录会落进可跟踪面。
+**/.outside-voice/
+
 # ───────────────────────────────────────────────────────────────────────────────
 # 非运行时内容（2026-12-07 起移出版本控制，**本地盘保留**）
 #

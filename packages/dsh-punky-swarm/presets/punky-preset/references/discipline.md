@@ -92,6 +92,15 @@
 - **选型（仅建议，非约束）**：可按任务领域就近自取语义化标签（软件改造 → `software-team`；方案/数据/UI 蓝图 → `design-team`；调研 → `research-team`；写作 → `writing-team`）——**选错 / 不选均零后果**。
 - **退役面（团队资产面 + `chain` 声明面）**：细节与沿革见 §0o 与归档件；保留可 grep 码名锚点 `TEAM_ASSET_*` / `GATE_TEAMS_ROOT_*` / `TEAMS_ROOT_IGNORED`（`lib/**` 零发射点，防回生靠人工核）。
 
+### 五、完成的判据：引擎侧证据 ＋ 门链合取
+
+- **完成 = 引擎侧证据 ＋ 门链合取；agent 自报不作为完成凭据。** `member_settle` 的 `note` 只是留痕的**表态面**，不是判据本体——判据只由引擎侧可核事实与门链给出。
+- **引擎侧证据（可核事实，逐项独立可查）**：① `outputs` / `produce` 声明件在批次产物根在场；② `targets` 声明时逐件核对「存在 ＋ 内容变过」（`GATE_TARGET_MISSING` / `GATE_TARGET_UNCHANGED`）；③ 命令门（`gate:` 行）`exit 0`；④ `subtasks` 逐项有 `lane_checkpoint` 留痕（`GATE_CHECKPOINTS_INCOMPLETE`）；⑤ 每条验收项被断言接住（`GATE_ACCEPTANCE_UNCOVERED`）；⑥ 结算时产物非空且 `note` 有实质（`GATE_SETTLE_EMPTY_OUTPUT`）。
+- **门链 = 8 硬门逐门 `throw`（任一拒即停在 `review`）＋ 1 项软 preflight（`soft: true`，仅 `log.warn`，不参与合取）。** 锚：`packages/dsh-punky-swarm/lib/state/store/member-gates.js:184-360`。`runMergedGateChain` 内 8 次门调用按序为 exit＋degrade / targets / command（含 needHuman 两分支）/ needHuman / 空产物 / checkpoints / 验收覆盖 / 结算交接（`:185 :195 :210 :231 :249 :268 :291 :322`），每次拒法的形态一致：落拒载事件 → `commitBatch` → `throw new Error(<门码>: …)`；`:338-360` 段是 soft preflight，`soft: true` 标在 `:350`，整段只 `events.push` ＋ `log.warn`、零 `throw`。
+- **口径边界（勿把软检查计进合取面）**：软 preflight 判的是回报三字段齐不齐，缺了照放 merged（原文「软检查，不阻断；audit 验收会核」）⇒ 「8 硬门合取」与「把软检查也算一道硬拦」**不是同一件事**；前者是判定面，后者是对判定面的高估。
+- **「agent 自报完成」降级为触发信号**：worker 报 done 只**触发** Leader 去跑引擎侧核验（结算门 / 产物根核 / 命令门 / checkpoint 覆盖），不构成完成依据；自报与引擎侧证据冲突时以**引擎侧证据为准**，差异进 `gap-list` 并在结算 `note` 里写明。
+- **外部印证（设计声明，非待验证命题）**：TRON 的五阶段收敛、Agentao 的 fail-closed 三值、Qualixar 的 pre 阶段 fail-fast 三者同向——「没有可核证据就不许前进」是该问题域的通例，不是蟛蜞的局部取舍。本声明引用它们作**旁证**，不再作为待验证命题跟踪。
+
 ## §0c 职责分工
 
 - **Leader = 唯一指挥与写权默认方**（2026-11-08 裁决：独立 Manager 角色整层删除，不再有代劳指挥席）：派发 worker（depth-1 subagent 或 durable 席位 `send_message`）、读任务状态（`batch_status` / `gate_status`）、指派、结算写入，均由 Leader 直接承担。
@@ -1152,6 +1161,22 @@ member_settle({ batchId, lane, status: "failed", note: "stalled:<诊断> · 取�
 - **责任归引用方**：核实责任归引用方，不归提出方；核实不到即判**假需求**，不得进排期、不得被下游当「已存在缺口」引用。
 - **落点**：编号 → 载体的跨批解析面 = 仓库台账 `docs/label-ledger.md`；条目准入见本节、结论证据强度见 #§0v（两者不互替）。
 - **常驻面位置**：`cordis.patch.yml` 的 `0z.` 条（镜像同名条）——本节只给落点与口径，不复制条文正文。
+
+---
+
+## §0aa 任务意图与写域声明（`intent` / `scope`）
+
+> **编号定义面**：本节是 **`0aa`** 的唯一权威定义面；persona 注入面只留「一句纪律 ＋ 指针」。
+> **实现单点（本节只陈述口径，不另写实现副本）**：归一化与投影 = `lib/wave-plan.js` 的 `buildWavePlan` 建批期归一（与 `context` / `preflight` 同处）；正文读出 = `lib/engine/dispatch-taskpack.js` 的任务包 `## 意图与写域` 段；结构化读面 = `taskpack_for(...).fields`；工具签名 = `lib/tools/wave-plan-tools.js` 的 `tasks` 描述串。
+
+- **口径（一句一判）**：`wave_plan` 的每个 task 可声明两个**纯声明字段**——`intent`（一句话意图，自由文本 `string|null`）与 `scope`（写域声明 `{writes: string[], reads: string[]|null} | null`）；建批期归一后**恒写进** `wavePlan.tasks[*]`，成员任务包正文可见，**零门禁后果**。
+- **缺省值（三处一律 `null`，逐字照判）**：`intent` 缺省 `null`；`scope` 在**无有效 `writes`** 时**整体为 `null`**——不得写成 `{writes: [], reads: null}`（其整值与存量批的「无该键」不相等，会拒 `IMM-3`）；`scope.reads` 缺省 `null`（不是 `[]`，`[]` 是「声明为空」，`null` 是「未声明」）。禁 `undefined`、禁空数组占位。
+- **归一化（四档 ＋ 零 throw）**：① 精确文件原样保留（匹配按**整串全等**）；② 尾斜杠 ⇒ 去尾补 `/**`（判定前先做**连续斜杠折叠**：`a/b//` ⇒ `a/b/` —— 禁产出 `a/b//**` 这种按段比较永不命中且不告警的模式）；③ `/**` 原样；④ 单星 `*` / **含 `**` 但不以 `/**` 结尾**（`a/**/b`、`a/b/**/x`）/ 绝对路径 / 含 `..` 段 / 含反斜杠 / 空白条目 ⇒ **丢弃并计 `dropped`**。全程**不抛错**、去重保序（不排序）；`x/**` 的匹配按**逐段相等**做前缀比较（禁字符级 `startsWith`）。
+- **丢条只告警**：丢弃 ≥1 条 ⇒ 建批仍成功，`wave_plan` 返回体的 `warnings` 里带一条 `WARN_INTENT_SCOPE_DROPPED`（含 `dropped` 计数）。**可见性边界**：该告警仅**当次返回体**可见，引擎侧不持久化、不发事件 ⇒ 别据此写「可在事后审计面查到」或「作者一定能看到」。该码属告警闭集登记面（`WARN_SILENT_CODES`），**不新增码、不新增事件类型**；漏登记会兜底成 `gate.role_invalid` 事件，噪声把真告警埋掉。
+- **成员读出（三读端齐备）**：成员真正读的是任务包**正文**，故两字段须在三处同时可见——① 正文 `## 意图与写域` 段（仅当两字段非空时渲染，且该段过 `applyInjectionBudget` 的 `taskpack.intentScope` per-item 预算）；② `taskpack_for(...).fields` 两键（逐字等于落盘值，既有键只增不改）；③ 工具签名 `tasks` 描述串。只落 `fields` 不落正文 = 「有声明、无读者」。
+- **零门禁后果**：两字段不进任何门、不产任何 `GATE_*` 码、不进 `computeTaskSig` 的输入面 ⇒ 存量批与新建批的任务签名逐字相等；有值或无值均不改变建批 / 派发 / 结算判定。
+- **消费方（audit 层）**：audit lane 核对验收时读**本 lane 与其入边**的 `scope.writes`，对「实际改动是否落在声明写域内」出结论；该结论为**告警级**（落 `audit/report.md` 或 `gap-list`），`blocking` / `followup` 由 audit 层自行判、不预设分布。落点见 `references/layers/audit.md` 的「写域核对（`scope.writes`，告警级）」节。
+- **与门的关系**：本节只登记**声明面语义 ＋ 落点**，不是拒态；不得据此新增门或拒码（承 C-6 拒码面红线；归口纪律见附录 A 的档位归口段）。
 
 ---
 

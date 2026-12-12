@@ -104,6 +104,14 @@ export function taskpackInputOf({
     archContext: renderArchContext({ targets: t.targets ?? null }),
     preflight: t.preflight ?? null,
     context: t.context ?? null,
+    // 【批 `intent-scope-impl-20261212` · lane `e2-readends` · R-3 ①】声明面两键（`intent` / `scope`）。
+    //   为什么必须在这里加：本函数是「lane 黑板 → `composeWorkerPrompt` 入参」的**唯一**映射表，且它是
+    //   **固定键映射**（白名单，无 `...t` 展开）⇒ 漏加则正文永远拿不到这两个字段，而 `fields` 有值，
+    //   形成「有声明、无读者」的半真状态（正是本 change 要消灭的失败形态）。
+    //   取值口径 `?? null`：上游 `buildWavePlan` 归一化后**恒写**两键（未声明 ⇒ `null`），这里再兜一层
+    //   `undefined ⇒ null`，只为单测 / 直调老调用方（laneTask 里没这两键）不把 `undefined` 渲染进正文。
+    intent: t.intent ?? null,
+    scope: t.scope ?? null,
     checkpoints: t.checkpoints ?? null,
     subtasks: t.subtasks ?? null,
     // 层级指引：团队追加源的 team 名 = lane 级 `team` → 批次 `team`（自由标签；目录不存在即无追加）。
@@ -148,6 +156,48 @@ export function memberDispatchBudgetKeyOf(injectBudget) {
   return injectBudget?.enabled === false ? { budgetEnabled: false } : {};
 }
 
+/**
+ * 「意图与写域」段正文（批 `intent-scope-impl-20261212` · lane `e2-readends` · R-3 ②）。
+ *
+ * 为什么需要它：成员**真正读到**的是 `composeWorkerPrompt` 生成的正文（`text`），而 `taskpack_for` 的
+ *   `fields` 只是「结构化核对用」⇒ 只加 `fields` 等于成员看不到声明（「有声明、无读者」）。
+ *   本函数把 lane 黑板上**已落盘**的两字段（上游 `buildWavePlan` 归一化后恒写，未声明为 `null`）
+ *   渲染成成员可读的「要做什么 ＋ 可写哪」，正文段与 `fields` 因此同源同值。
+ *
+ * 渲染口径（逐条对应 spec §R-3）：
+ *   · `intent` 非空 ⇒ 一行「意图」，输出落盘值原文（禁改写、禁加前缀 —— 验收要「原文在场」）；
+ *   · `scope.writes` 非空 ⇒ 一行「写域」，逐条 `code span`（条目已是归一化形态，如 `a/b/**`）；
+ *   · 两者皆空 ⇒ 返回空串 ⇒ 调用方整段不渲染（spec：「仅当两字段至少一个非空时渲染」）。
+ *   为什么**不**渲染 `scope.reads`：R-3 的主判据只承诺「`intent` 原文 ＋ `scope.writes` 归一化条目」，
+ *   且 reads 在引擎内无消费方（R-7 的 audit 读端同样只读 `scope.writes`）⇒ 不扩面。
+ *
+ * @param {string|null} intent 落盘意图声明
+ * @param {{writes?: string[]}|null} scope 落盘写域对象
+ * @returns {string} 段正文（不含标题、不含前后空行；空串 ⇒ 不渲染）
+ */
+// 【批 `sdflow-review-intent-scope-20261212d` · C-3 / C-19】声明面是**作者自由文本**，渲染进正文前必须
+//   **单行化**：`intent` 若含换行后跟 `## 伪造段`，原样拼接会让该行成为与引擎注入的 `## 红线` / `## 纪律`
+//   **同层的顶层标题** ⇒ 成员可能被伪段落引导（代码审 CR-10 注入面；m1-base 探针 P3 实测正文标题行 10→11）。
+//   同一处补 `intent` 的**长度上限**（C-19 = proposal 的开放问题 Q-B 逾期项）：**存储层保留原文**（不丢信息），
+//   **渲染层截断**（防超长意图挤占 `cmd` / `context` 的 total 预算）。`scope.writes` 条目同法折叠换行 ——
+//   否则条目的换行会打断 `code span` 的反引号配对。
+const INTENT_RENDER_MAX = 300;
+const oneLineOf = (s) => s.replace(/\s*[\r\n]+\s*/g, ' ');
+function renderIntentScopeText(intent, scope) {
+  const raw = typeof intent === 'string' ? intent.trim() : '';
+  const intentText = oneLineOf(raw);
+  const writes = Array.isArray(scope?.writes)
+    ? scope.writes.filter((w) => typeof w === 'string' && w.trim() !== '')
+    : [];
+  const lines = [];
+  if (intentText !== '') {
+    const shown = intentText.length > INTENT_RENDER_MAX ? intentText.slice(0, INTENT_RENDER_MAX) + '…' : intentText;
+    lines.push('- **意图**：' + shown);
+  }
+  if (writes.length > 0) lines.push('- **写域**：' + writes.map((w) => '`' + oneLineOf(w.trim()) + '`').join('、'));
+  return lines.join('\n');
+}
+
 export function composeWorkerPrompt({
   batchId, lane, cmd, layer, role, consume = [], produce = [], outputs = [], firstLine, leaderPrompt = '', artifactsRoot,
   batchSessionId,
@@ -172,6 +222,10 @@ export function composeWorkerPrompt({
   //   生产两入口必须显式传值（`test/dispatch-prompt-compose` 与 V-4 的四行锁）。
   checkpointDialect = null,
   context = null,
+  // 【批 `intent-scope-impl-20261212` · lane `e2-readends` · R-3】声明面两入参（两个生产入口经
+  //   `taskpackInputOf` 透传；缺省 `null` 仅供单测 / 直调老调用方 ⇒ 两字段皆空 ⇒ 该段不渲染，零破坏）。
+  intent = null,
+  scope = null,
   resume = false,
   injectBudget = null,
   archContext = null,
@@ -238,6 +292,19 @@ export function composeWorkerPrompt({
   if (typeof archContextBudget === 'string' && archContextBudget.length > 0) {
     L.push('');
     L.push(archContextBudget);
+  }
+  // 【R-3 ②】「意图与写域」段：位置**在 `## 项目上下文` 之前**（声明先于背景），且**必须**过 per-item 预算。
+  //   为什么必须带预算：不带则本段只受末段 `taskpack.total` 上限约束 ⇒ 超长的 `scope.writes` 会挤占
+  //   `taskpack.cmd` / `context` / `preflight` 的 total 配额（后果 = 成员看到的开工指令被截断）。
+  //   `surface` 名只作省略标记标签（`…[omitted NB @ taskpack.intentScope]`），无需注册。
+  const intentScopeRaw = renderIntentScopeText(intent, scope);
+  const intentScopeBudget = budgeted
+    ? applyInjectionBudget(intentScopeRaw, { surface: 'taskpack.intentScope', thresholds: injectBudget, kind: 'perItem' }).text
+    : intentScopeRaw;
+  if (typeof intentScopeBudget === 'string' && intentScopeBudget.length > 0) {
+    L.push('');
+    L.push('## 意图与写域');
+    L.push(intentScopeBudget);
   }
   const contextBudget = budgeted && typeof context === 'string' && context.length > 0
     ? applyInjectionBudget(context, { surface: 'taskpack.context', thresholds: injectBudget, kind: 'perItem' }).text

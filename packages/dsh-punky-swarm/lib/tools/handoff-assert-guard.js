@@ -121,8 +121,14 @@ const REASON = Object.freeze({
  */
 const FILE_LINE_RE = /([^\s:]+):(\d+)/;
 
-/** 「命令」片段：须为独立词（防 `logistics` 命中 `git`、`nodejs` 命中 `node`）。 */
-const COMMAND_TOKEN_RE = /(?:^|[^A-Za-z0-9_-])(node|npm|Select-String|grep|git)(?=$|[^A-Za-z0-9_-])/;
+/**
+ * 「命令」片段：须为独立词（防 `logistics` 命中 `git`、`nodejs` 命中 `node`）。
+ * 词表 8 值 = 原 5 值（仓内可重跑）＋ 3 个**外部取证兜底**（`curl` / `gh` / `web_fetch`，批 `assertion-verifiability-forms`）。
+ * 【取向】交接物**优先锚定仓内可重跑对象**（`node --test …` / 仓内脚本 / `文件:行`）；外部命令只作兜底——
+ *   放行 ≠ 鼓励：外部证据的离线可复现性天然弱于仓内对象（网络/鉴权/限流都会漂）。
+ * 【为何只扩表不改否定式】否定式（`foo ⇒ bar` 也放行）会让判据退化成「文本里有个箭头」，见该批 design D1。
+ */
+const COMMAND_TOKEN_RE = /(?:^|[^A-Za-z0-9_-])(node|npm|Select-String|grep|git|curl|gh|web_fetch)(?=$|[^A-Za-z0-9_-])/;
 
 /** 「期望读数」标记（三种写法都算；`⇒` 仅是其中之一，不是唯一形态）。 */
 const READOUT_MARKERS = ['\u21d2', '=>', '->'];

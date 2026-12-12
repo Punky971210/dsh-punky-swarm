@@ -348,6 +348,12 @@ export function buildTaskpackTools(cx) {
             hasSubtasks: laneTask.subtasks != null,
             subtasks: laneTask.subtasks ?? null,
             context: laneTask.context ?? null,
+            // 【批 `intent-scope-impl-20261212` · lane `e2-readends` · R-3 ③】声明面两键（**键只增不改**，spec §R-3：
+            //   既有 13 键全部仍在场且语义不变）。口径：`intent` 逐字等于落盘值（字符串或 `null`），`scope` 为
+            //   归一化后的对象或 `null`。⚠ 本读面只供**结构化核对**；成员真正读到的是上面 `text`（渲染链在
+            //   `lib/engine/dispatch-taskpack.js`）⇒ 只加这里等于没做。`batch_status` 分支已透传两字段，不改。
+            intent: laneTask.intent ?? null,
+            scope: laneTask.scope ?? null,
             preflight: laneTask.preflight ?? null,
             resume: laneTask.resume === true,
             targets: laneTask.targets ?? null,

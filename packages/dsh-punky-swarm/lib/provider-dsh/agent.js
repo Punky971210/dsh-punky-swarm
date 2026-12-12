@@ -24,6 +24,15 @@ import { contractOf, readoutOf } from '../assembly/provider-caps.js';
 // 【ly-impl】D 通道成功判据的第二腿 = 名册反查（复用 provider 自己的名册面，禁第二套探测）。
 import { createRosterPort } from './roster.js';
 
+// 插件注入消息的来源标识（provider 边界的唯一盖章点）。
+//   `swarm_report` 的 Leader 唤醒消息以 user 角色投递，但语义是插件注入的成员回报、
+//   不是用户指令。DSH 把该值原样落为消息的 `source.kind`（`inject` 与本层 `followup`
+//   同走一条 inbox 通道；OpenViking 的 `plugin:openviking-memory` 即经此落盘）⇒ 压缩
+//   审计等下游消费者可按 kind 区分来源。Weave 侧须在 profile 的
+//   `compaction-weave-gate.engine.extraReferenceSourceKinds` 同步登记本值；
+//   变更本值 = 破坏既有配置，须同批更新 profile 与测试。
+export const SWARM_WAKE_SOURCE_KIND = 'plugin:punky-swarm';
+
 export const HOST_PORT_UNSUPPORTED = 'host-port-unsupported:';
 
 // 「宿主 spec 形态不符」的唯一识别判据：宿主取 `spec.parent` / `spec.request` 时读到 undefined。
@@ -339,7 +348,17 @@ export function createAgentPort(ctx, opts = {}) {
       let target = null;
       try { target = agents.get(sessionId) ?? null; } catch { return { delivered: false, reason: 'lookup-failed' }; }
       if (!target || typeof target.followup !== 'function') return { delivered: false, reason: 'leader-not-live' };
-      try { target.followup(message); } catch (e) {
+      // 统一在 provider 边界盖来源标识：其余字段原样透传（宿主契约 `followup(message)` 取 Message 原对象）。
+      // [impl-review-fix F-01] `message.source` 只接受**平凡对象**才展开：对字符串/数组做对象展开会产出
+      //   字符索引键（`{...'ab'}` ⇒ `{0:'a',1:'b'}`），等于把宿主传来的畸形 source 静默改写成伪结构。
+      const baseSource = (message && typeof message === 'object' && !Array.isArray(message)
+        && message.source && typeof message.source === 'object' && !Array.isArray(message.source))
+        ? message.source
+        : {};
+      const stamped = message && typeof message === 'object' && !Array.isArray(message)
+        ? { ...message, source: { ...baseSource, kind: SWARM_WAKE_SOURCE_KIND } }
+        : message;
+      try { target.followup(stamped); } catch (e) {
         return { delivered: false, reason: 'deliver-failed: ' + String(e?.message ?? e) };
       }
       return { delivered: true, reason: null };

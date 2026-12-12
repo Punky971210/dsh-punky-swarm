@@ -218,3 +218,14 @@ export const EVT_GATE_ACCEPTANCE_UNCOVERED = 'gate.acceptance.uncovered';
 export const EVT_GATE_OWNS_BLOCKED = 'gate.owns.blocked';
 export const EVT_OWNS_RECORDED = 'owns.recorded';
 export const EVT_OWNS_SCAN = 'owns.scan';
+
+// ── 事件 schema 版本（批 `ext-survey-fix-20261211b` · I-2）──────────────────────────────────────
+// **语义**：批次事件**载荷结构**的版本号，由 `state/store/events.js#newEvent` 统一写入每条事件的
+//   `schema` 字段（**纯追加键**，`ts` / `type` / `...fields` 的覆盖语义不变 —— `fields` 显式给
+//   `schema` 时仍以调用方为准）。读取侧单点 = `lib/engine/replay-projection.js#projectReplay()`
+//   的 `schemaVersion`（取批内事件 `schema` 的最大值；**无该字段的旧批 ⇒ 0，不抛错**）。
+// **命名避碰**：`scripts/dev/test-chain.mjs` 的 `READOUT` 里另有一个同名读面版本键，那是**测试链
+//   读面**版本，与本常量（事件载荷 schema）**语义无关**，勿互相引用；`lib/wave-plan.js` 的
+//   `SCHEMA_VERSION` 是 wavePlan 模块私有的计划结构版本，同样独立，不复用本常量。
+// **递增纪律**：仅当事件载荷键集发生**不向后兼容**变更时才 +1；新增可选键不需要升版。
+export const EVENT_SCHEMA_VERSION = 1;

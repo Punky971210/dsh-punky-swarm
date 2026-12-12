@@ -146,8 +146,12 @@ export function countConsecutiveFailedSettles(events) {
 export function buildEvents(cx) {
   const { onStateChange, log, resolveGateEventTypes } = cx;
 
+  // `schema` = 事件载荷结构版本（`EVT.EVENT_SCHEMA_VERSION`，批 `ext-survey-fix-20261211b` · I-2）：
+  //   **纯追加键**、位于 `type` 之后 `...fields` 之前 ⇒ `ts`/`type` 语义与字段覆盖次序均不变
+  //   （调用方显式传 `schema` 时仍以其为准，与既有 `...fields` 覆盖行为一致）。
+  //   全仓 `events.push(...)` 一律推本函数返回值 ⇒ 仅此一处即覆盖全部事件写入。
   function newEvent(type, fields = {}) {
-    return { ts: new Date().toISOString(), type, ...fields };
+    return { ts: new Date().toISOString(), type, schema: EVT.EVENT_SCHEMA_VERSION, ...fields };
   }
 
   function emitStateChange(ev) {

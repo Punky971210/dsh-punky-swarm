@@ -650,6 +650,132 @@ function normalizeFourSectionsOf(src) {
     }
     return { kb: stringsOf(src.kb), skills: stringsOf(src.skills), mcp, checklist: stringsOf(src.checklist) };
 }
+// ── 事前意图 / scope 声明面（批 `intent-scope-impl-20261212` · lane `e1-core`；R-1 / R-2）────────
+// 判据源：`openspec/changes/intent-scope-declaration/specs/plan-intent-scope/spec.md` 的 R-1 / R-2；
+//   实现语义见同 change 的 `design.md` D2（四档）/ D3（缺省 `null` 机理）/ D5（不新建模块）/ D6（告警）。
+// 定位：**纯声明面，零门禁后果** —— 不新增 `GATE_*` 码、不进门链、**不进 `sig`**。
+//
+// `normalizeIntentScope(task)` 返回 `{ intent, scope, dropped, total }`：
+//   · `intent`：`string | null` —— `trim()` 后空 / 非字符串 / 缺省 ⇒ `null`（**恒写**，禁落 `undefined`）；
+//   · `scope`：`{ writes: string[], reads: string[] | null } | null` —— **整体 `null`** 当且仅当
+//     `writes` 缺失 / 为空 / 全部条目被档④ 丢弃（**禁**落 `{writes: [], reads: null}` 这种「空但非 null」）；
+//     `reads` 缺省 / 全丢 ⇒ `null`（**禁** `[]`，与 `consume`/`produce`/`outputs` 的数组缺省同形）；
+//   · `dropped`：档④ 丢弃条目数（`writes` ＋ `reads` 合计；**去重不计入**——重复项不是非法条目）；
+//   · `total`：参与归一化的条目总数（`writes ∪ reads` 原始条数，供告警读者判丢弃比例）。
+//
+// ⚠ **`scope` 整体必须能落成 `null`**（本设计最贵的坑）：`assertWavePlanImmutable` 按**顶层任务键的
+//  并集**逐键做**整值**比较（`lib/state/store.js:359` 取 `Object.keys` 并集、`:361` 调 `same()` 的
+//  `JSON.stringify(a ?? null)`）；存量批任务盘上**无 `scope` 键** ⇒ 旧值 `"null"` ⇒ 归一出**任何**非 `null`
+//  的 `scope`（哪怕 `{writes: [], reads: null}`）都会得 `"{…}" !== "null"` ⇒ 误拒 `IMM-3`。
+// ⚠ **零 throw**（全软）：任何非法形态只降级 / 丢弃，不拒建批、不打任何门禁码。
+// ⚠ **不进 `sig`**：`computeTaskSig` 输入面 `{id,layer,role,deps,produce,outputs,cmd}` 逐字不含这两键
+//  ⇒ 声明面增删 / 改写不移动任务内容指纹（R-4 的「sig 零漂移」Scenario 由此成立）；故调用点
+//  （`buildWavePlan` 内的 `sig:` 字面量）**不动**——把两键塞进哈希输入会让既有批的 sig 集体漂移。
+/** 档④ 丢弃判定（`null` = 丢弃）/ 档①②③ 归一化 —— 单条，判定一律在**正斜杠**路径上做。 */
+function normalizeScopeEntry(raw) {
+    if (typeof raw !== 'string')
+        return null;
+    const trimmed = raw.trim();
+    if (!trimmed)
+        return null; // ④ trim 后空（空串 / 纯空白）
+    // 【R-2 增补 · 连续斜杠折叠】`a/b//` ⇒ `a/b/`、`a//b/` ⇒ `a/b/`。位置在逃逸判定**之前**：
+    //   `//abs` ⇒ `/abs` 仍被下方「`/` 开头 ⇒ 绝对路径」分支拒（结果不变）。
+    //   为什么必须先折：档② 只剥**一个**尾斜杠 ⇒ `a/b//` 得 `a/b//**`，段数组中间多一个空段
+    //   （`['a','b','','**']`）⇒ 逐段比较对 `a/b/c.js` **永不命中**，且不属档④ ⇒ **不告警** ——
+    //   与「dotfile 被补成 `x/**`」同一失败类（静默永不命中）。折叠纯语法、无例外。
+    const s = trimmed.replace(/\/{2,}/g, '/');
+    if (s.includes('\\'))
+        return null; // ④ 含反斜杠（跨平台逃逸面：Windows 分隔符不进声明面）
+    if (s.charAt(0) === '/')
+        return null; // ④ 绝对路径（POSIX）
+    if (/^[A-Za-z]:/.test(s))
+        return null; // ④ 绝对路径（盘符 `X:`，与 `isAbsPath` 同判据的路径面）
+    if (s.split('/').some((seg) => seg === '..'))
+        return null; // ④ 含 `..` 路径段（仓外逃逸）
+    // ③ / ② / ① 的判序：先剥**尾部** `/**`，再看残留有无 `*` ——
+    //   只认「`x/**`」这一种通配形态；`a/*.js`（单星）、`a/**/b`（中段 `**`）、`a/b/**/x`（尾段后又跟段）
+    //   都归 ④（不支持；判据源见 spec §R-2 档④ 的「含 `**` 但不以 `/**` 结尾」一条）。
+    const hasRecursiveSuffix = s.endsWith('/**');
+    const body = hasRecursiveSuffix ? s.slice(0, -3) : s;
+    if (body.includes('*'))
+        return null; // ④ 单星 / 非尾部通配
+    if (hasRecursiveSuffix)
+        return body + '/**'; // ③ 显式通配：原样（幂等：已归一化条目重归一化得同值）
+    // ② 目录递归：**尾斜杠显式**声明目录。禁「basename 是否像扩展名」类推断 ——
+    //   `.github`（目录）与 `.gitignore`（文件）在名字层面不可区分，任何推断都会把其中一类
+    //   **静默反向处置**（把文件补成 `x/**` ⇒ 该声明永不命中且不告警）。
+    if (s.endsWith('/')) {
+        const dir = s.slice(0, -1);
+        return dir ? dir + '/**' : null; // `'/'` 已在上方绝对路径分支被拒；此处兜 `'//'` 一类残留
+    }
+    // ① 精确文件：原样保留（匹配按**整串全等**，不做前缀扩展）
+    return s;
+}
+/** 列表级归一化：逐条过 `normalizeScopeEntry`，**去重保序**（不排序），返回 `{ kept, dropped }`。 */
+function normalizeScopeList(rawList) {
+    const kept = [];
+    const seen = new Set();
+    let dropped = 0;
+    for (const item of rawList) {
+        const normalized = normalizeScopeEntry(item);
+        if (normalized === null) {
+            dropped += 1;
+            continue;
+        }
+        if (seen.has(normalized))
+            continue; // 去重（同一条重复声明不算「被丢弃的非法条目」，故不计 dropped）
+        seen.add(normalized);
+        kept.push(normalized);
+    }
+    return { kept, dropped };
+}
+/** 建批期 `tasks[].intent` / `tasks[].scope` 归一化**单点**（R-1 / R-2；零 throw、恒写、非导出局部函数）。 */
+function normalizeIntentScope(task) {
+    try {
+        const intentRaw = task?.intent;
+        const intent = typeof intentRaw === 'string' && intentRaw.trim() ? intentRaw.trim() : null;
+        const scopeRaw = task?.scope;
+        if (!scopeRaw || typeof scopeRaw !== 'object' || Array.isArray(scopeRaw))
+            return { intent, scope: null, dropped: 0, total: 0 };
+        const writesRaw = Array.isArray(scopeRaw.writes) ? scopeRaw.writes : [];
+        const readsRaw = Array.isArray(scopeRaw.reads) ? scopeRaw.reads : [];
+        const writes = normalizeScopeList(writesRaw);
+        const reads = normalizeScopeList(readsRaw);
+        // 不变式①：无有效 `writes` ⇒ `scope` **整体** `null`（IMM-3 硬要求，见上方块注释）；
+        // 不变式②：`reads` 全丢 / 未声明 ⇒ `null`（**不是** `[]`）。
+        const scope = writes.kept.length === 0
+            ? null
+            : { writes: writes.kept, reads: reads.kept.length > 0 ? reads.kept : null };
+        return { intent, scope, dropped: writes.dropped + reads.dropped, total: writesRaw.length + readsRaw.length };
+    }
+    catch {
+        return { intent: null, scope: null, dropped: 0, total: 0 }; // 读值异常（getter 抛错）⇒ 视同未声明
+    }
+}
+/**
+ * 段边界匹配（R-2 的**匹配语义**，供审计 / 读端判定「某目标路径是否落在声明写域内」）。
+ *   · `pattern` 以 `/**` 结尾（档②③ 产物）⇒ 去掉尾缀后 `split('/')` 得段数组，与 `target` 的段数组做
+ *     **逐段 `===` 前缀比较**（禁 `String.prototype.startsWith`：`a/b/**` 对 `a/bz/c.js` 在字符串前缀上
+ *     成立、段边界上不成立 ⇒ 用字符串前缀会误判为命中）；
+ *   · 否则（档① 精确文件）⇒ **整串全等**（不复用前缀扩展：`a/b/c.js` 不命中 `a/b/c.js.bak`）。
+ * 入参口径：`pattern` 必须是**已归一化**条目（即 `scope.writes[i]` 落盘值）；`target` 为仓根相对、
+ *   正斜杠路径。纯函数、零 IO、零 throw（非字符串 ⇒ `false`）。
+ */
+export function scopeMatchesPath(pattern, target) {
+    if (typeof pattern !== 'string' || typeof target !== 'string')
+        return false;
+    if (!pattern.endsWith('/**'))
+        return pattern === target; // 档① 整串全等
+    const prefixSegs = pattern.slice(0, -3).split('/');
+    const targetSegs = target.split('/');
+    if (targetSegs.length < prefixSegs.length)
+        return false;
+    for (let i = 0; i < prefixSegs.length; i += 1) {
+        if (prefixSegs[i] !== targetSegs[i])
+            return false; // 逐段相等（段边界敏感）
+    }
+    return true;
+}
 // 任务包 resume 契约固定条款：resume: true 时注入 worker 派发提示词——
 //   新 worker 先查 checkpoint 历史（lane_checkpoint_status），从最后已 checkpoint 步骤之后继续，禁止重做；
 //   每完成一个子步骤立即 lane_checkpoint（携带 progress），禁止攒批。
@@ -1390,6 +1516,21 @@ export function buildWavePlan({ batchId, tasks, concurrency = 5, team, assembly,
                 return { id: cid, sha256: typeof sha === 'string' ? sha : null }; // typeof 收窄替代 string|null 断言
             })();
             const cmdAssembled = assembleCmd(role, skills, t.cmd ?? '');
+            // 【R-1/R-2 · 事前意图 / scope 声明面】归一化**单点**（与 `preflight` / `context` 同为
+            //   「可选字段 + 归一化恒写」族）；此处算一次、投影与告警共用，避免二次归一出现两个读面。
+            //   ⚠ 丢弃只**告警**、不拒建批（R-5）：码名 `WARN_INTENT_SCOPE_DROPPED` 必须同批登记进
+            //     `lib/tools/wave-plan-tools.js#WARN_SILENT_CODES`（否则该文件的兜底会把它落成
+            //     `gate.role_invalid` 错标签事件）——登记由 lane `e3-tools` 做，本 lane 只负责 push。
+            //   ⚠ 告警**只在当次 `wave_plan` 返回体**内可见（不落盘、不发事件）：`warnings` 仅是本函数
+            //     返回值（见函数尾 `warnings`），`lib/state/store/*.js` 不写该键。
+            const intentScope = normalizeIntentScope(t);
+            if (intentScope.dropped > 0) {
+                warnings.push({
+                    code: 'WARN_INTENT_SCOPE_DROPPED',
+                    dropped: intentScope.dropped,
+                    total: intentScope.total,
+                });
+            }
             return {
                 id: t.id,
                 cmd: cmdAssembled,
@@ -1464,6 +1605,15 @@ export function buildWavePlan({ batchId, tasks, concurrency = 5, team, assembly,
                     const s = raw.trim();
                     return s.length > 0 ? s : null;
                 })(),
+                // 【批 `intent-scope-impl-20261212` · lane `e1-core` · R-1】**事前意图 / scope 声明面**：
+                //   归一化**恒写**这两键（缺省/非法形态 ⇒ `null`，禁落 `undefined`）。
+                //   ⚠ 这里是**逐键白名单投影**（本 return 是字面量、无 `...t` 展开）⇒ 少了这两行，归一结果
+                //     会被持久化时静默丢弃（`additionalProperties:true` 不报错、无告警）⇒ 下游三读端读到
+                //     `undefined`。**漏改即静默失效**，是本 change 最贵的失败形态。
+                //   ⚠ **不进 `sig`**（下方 `sig:` 的哈希输入面逐字不含这两键 ⇒ 既有 sig 基线零漂移）。
+                //     `scope` 整体 `null` 亦是与 IMM-3 兼容的前提（存量批无该键 ⇒ `"null" === "null"`）。
+                intent: intentScope.intent,
+                scope: intentScope.scope,
                 // sig 任务内容指纹（N3-②）：**唯一计算入口**。两条分支（顺序即语义）：
                 //   ① **已派发即冻结**（`owner` 非空，K1 内容冻结的结构推论）：读旧值原样落盘，**不重算**
                 //      ——本分支只对「持久形态入参」（`addPoolTasks`/`addTaskEdges` 以落盘 wavePlan 重归一化）
