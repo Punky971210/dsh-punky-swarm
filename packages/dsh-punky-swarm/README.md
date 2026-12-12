@@ -50,10 +50,10 @@
 
 ## 三、安装
 
-通过 dsh 插件管理器以 **git 地址**安装 —— `dsh plugin add` 会把参数原样透传给 profile 内的 pnpm，故任何 pnpm 可接受的 spec 都可用：
+通过 dsh 插件管理器以 **git 地址**安装 —— `dsh plugin add` 会把参数原样透传给 profile 内的 pnpm，故任何 pnpm 可接受的 spec 都可用；**省略 `#<tag>` 即取 `main` 最新**，需要固定到某一版时再追加 release tag：
 
 ```bash
-dsh plugin add "git+https://github.com/Punky971210/dsh-punky-swarm.git#v0.6.0"
+dsh plugin add "git+https://github.com/Punky971210/dsh-punky-swarm.git"
 ```
 
 本包 `dependencies` 为空，**两件上游 bundle 需显式另装**（见 §四）。另有一条环境前提：profile 若无 `.npmrc`，建议先写 `auto-install-peers=false` —— 否则 pnpm 可能装出第二份 `@deepseek-ai/cordis`（两个 cordis 实例互不识别，插件挂不上）。

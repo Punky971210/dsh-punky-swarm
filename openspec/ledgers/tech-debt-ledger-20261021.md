@@ -938,3 +938,21 @@
 | 架构棘轮仍红（既有） | `cd packages/dsh-punky-swarm && node scripts/arch-check.mjs` | 头行 `allowedPairs=76`；违规仅 `comms -> state` 一条 |
 | 死绑定仍在 | `grep -rn 'collectGuidance(' packages/dsh-punky-swarm/lib \| grep -v 'guidance.js:225' \| wc -l` | **0** |
 | 轨二旧键仍在 | `node -e "console.log(Object.keys(require('./packages/dsh-punky-swarm/baselines/run-baseline.json').track2).join(','))"` | `checks,exitCode,ok,specCount,summary` |
+
+## 二十二、发布债：0.6.7 安装行去钉后仓侧 tarball 与线上不同形（2026-12-12 · **无批次**，Leader 直做）
+
+**债的形态**：用户裁决「README 三处去 tag 钉 + 只推 git、不 bump 版本号」，故 `main` 上出现 `packages/dsh-punky-swarm/README.md` 的改动，而该文件在发布面内（根 `package.json#files` 列 `packages/dsh-punky-swarm/README.md`；根 `README.md` / `README.en.md` 另由 npm 默认规则一并入包）⇒ **仓侧 `npm pack` 产物与线上 0.6.7 tarball 不同形**。
+
+**实测读数（可重跑，`cwd` = 仓根）**：
+
+| 判据 | 命令 | 读数 |
+| --- | --- | --- |
+| 文件数同形 | `npm pack --pack-destination <tmp>` → `tar -xzf *.tgz` → `find package -type f \| wc -l` | 仓侧 **323** ＝ 线上 0.6.7 **323** |
+| 内容差异面 | `diff -rq <仓侧解包> <线上 0.6.7 解包>` | **3 件**，且**全为 README**：`README.md` / `README.en.md` / `packages/dsh-punky-swarm/README.md`；其余 **320 件逐字相同** |
+| 线上发布源未变 | `npm view dsh-punky-swarm@0.6.7 dist.shasum` | `09a01a9e334b49c6e861051f2bf24d115bb5f766`（＝ 0.6.7 `npm publish` 输出） |
+
+**已知后果**：npm 页（registry 上的 README 渲染）在下次发版前仍显示装 `#v0.6.0` 的旧命令；GitHub 首页与英文页已更正。
+
+**清理路径**：下次发版（0.6.8 及以后）自然同形，无需专门动作。因安装行已去钉，此后 README 不再随版本过期，本类债不应再产生。
+
+**未采用的两条替代路径（备查）**：① 顺带发 0.6.8 —— 一次性把 npm 页修正，但要多一个版本号与一条 CHANGELOG；② 只改根两份 README、包内 README 不动 —— 无债，但 npm 页继续错误。

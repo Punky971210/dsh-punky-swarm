@@ -74,7 +74,7 @@ Few people satisfy all three. But if you do, there is no second option on the ma
 Requires DeepSeek Harness (dsh) and Node.js ≥ 22.
 
 ```sh
-dsh plugin add "git+https://github.com/Punky971210/dsh-punky-swarm.git#v0.6.0"
+dsh plugin add "git+https://github.com/Punky971210/dsh-punky-swarm.git"
 dsh web restart
 ```
 
