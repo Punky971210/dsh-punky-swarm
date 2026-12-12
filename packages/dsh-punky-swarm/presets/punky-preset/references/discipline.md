@@ -1166,14 +1166,14 @@ member_settle({ batchId, lane, status: "failed", note: "stalled:<诊断> · 取�
 
 ## §0aa 任务意图与写域声明（`intent` / `scope`）
 
-> **编号定义面**：本节是 **`0aa`** 的唯一权威定义面；persona 注入面只留「一句纪律 ＋ 指针」。
+> **编号定义面**：本节是 **`0aa`** 的唯一权威定义面。** persona 常驻注入面尚未接入本节指针**——实测 `presets/punky-preset/agent.cordis.yml` 对 `0aa` 零命中 ⇒ 本节的生效面 = 读 discipline 全文，**不含**常驻强制；要让它常驻须在 persona 侧补一行指针（属独立改动）。勿把「本节存在」读成「已注入」。
 > **实现单点（本节只陈述口径，不另写实现副本）**：归一化与投影 = `lib/wave-plan.js` 的 `buildWavePlan` 建批期归一（与 `context` / `preflight` 同处）；正文读出 = `lib/engine/dispatch-taskpack.js` 的任务包 `## 意图与写域` 段；结构化读面 = `taskpack_for(...).fields`；工具签名 = `lib/tools/wave-plan-tools.js` 的 `tasks` 描述串。
 
 - **口径（一句一判）**：`wave_plan` 的每个 task 可声明两个**纯声明字段**——`intent`（一句话意图，自由文本 `string|null`）与 `scope`（写域声明 `{writes: string[], reads: string[]|null} | null`）；建批期归一后**恒写进** `wavePlan.tasks[*]`，成员任务包正文可见，**零门禁后果**。
-- **缺省值（三处一律 `null`，逐字照判）**：`intent` 缺省 `null`；`scope` 在**无有效 `writes`** 时**整体为 `null`**——不得写成 `{writes: [], reads: null}`（其整值与存量批的「无该键」不相等，会拒 `IMM-3`）；`scope.reads` 缺省 `null`（不是 `[]`，`[]` 是「声明为空」，`null` 是「未声明」）。禁 `undefined`、禁空数组占位。
+- **缺省值（三处一律 `null`，逐字照判）**：`intent` 缺省 `null`；`scope` 在**无有效 `writes`** 时**整体为 `null`**——不得写成 `{writes: [], reads: null}`（其整值与存量批的「无该键」不相等，会拒 `IMM-3`；**已派发 lane（`owner` 非空）同形比较的拒码是 `IMM-2`**）；`scope.reads` 缺省 `null`（不是 `[]`，`[]` 是「声明为空」，`null` 是「未声明」）。禁 `undefined`、禁空数组占位。
 - **归一化（四档 ＋ 零 throw）**：① 精确文件原样保留（匹配按**整串全等**）；② 尾斜杠 ⇒ 去尾补 `/**`（判定前先做**连续斜杠折叠**：`a/b//` ⇒ `a/b/` —— 禁产出 `a/b//**` 这种按段比较永不命中且不告警的模式）；③ `/**` 原样；④ 单星 `*` / **含 `**` 但不以 `/**` 结尾**（`a/**/b`、`a/b/**/x`）/ 绝对路径 / 含 `..` 段 / 含反斜杠 / 空白条目 ⇒ **丢弃并计 `dropped`**。全程**不抛错**、去重保序（不排序）；`x/**` 的匹配按**逐段相等**做前缀比较（禁字符级 `startsWith`）。
 - **丢条只告警**：丢弃 ≥1 条 ⇒ 建批仍成功，`wave_plan` 返回体的 `warnings` 里带一条 `WARN_INTENT_SCOPE_DROPPED`（含 `dropped` 计数）。**可见性边界**：该告警仅**当次返回体**可见，引擎侧不持久化、不发事件 ⇒ 别据此写「可在事后审计面查到」或「作者一定能看到」。该码属告警闭集登记面（`WARN_SILENT_CODES`），**不新增码、不新增事件类型**；漏登记会兜底成 `gate.role_invalid` 事件，噪声把真告警埋掉。
-- **成员读出（三读端齐备）**：成员真正读的是任务包**正文**，故两字段须在三处同时可见——① 正文 `## 意图与写域` 段（仅当两字段非空时渲染，且该段过 `applyInjectionBudget` 的 `taskpack.intentScope` per-item 预算）；② `taskpack_for(...).fields` 两键（逐字等于落盘值，既有键只增不改）；③ 工具签名 `tasks` 描述串。只落 `fields` 不落正文 = 「有声明、无读者」。
+- **成员读出（三读端齐备）**：成员真正读的是任务包**正文**，故两字段须在三处同时可见——① 正文 `## 意图与写域` 段（仅当两字段非空时渲染，且该段过 `applyInjectionBudget` 的 `taskpack.intentScope` per-item 预算）；② `taskpack_for(...).fields` 两键（逐字等于落盘值，既有键只增不改）；③ `batch_status` 单批返回的 `wavePlan[*].tasks[*]`（透传，无需改码）。只落 `fields` 不落正文 = 「有声明、无读者」。**工具签名 `tasks` 描述串不是读端**，它属文档同步面，勿与三读端混计。
 - **零门禁后果**：两字段不进任何门、不产任何 `GATE_*` 码、不进 `computeTaskSig` 的输入面 ⇒ 存量批与新建批的任务签名逐字相等；有值或无值均不改变建批 / 派发 / 结算判定。
 - **消费方（audit 层）**：audit lane 核对验收时读**本 lane 与其入边**的 `scope.writes`，对「实际改动是否落在声明写域内」出结论；该结论为**告警级**（落 `audit/report.md` 或 `gap-list`），`blocking` / `followup` 由 audit 层自行判、不预设分布。落点见 `references/layers/audit.md` 的「写域核对（`scope.writes`，告警级）」节。
 - **与门的关系**：本节只登记**声明面语义 ＋ 落点**，不是拒态；不得据此新增门或拒码（承 C-6 拒码面红线；归口纪律见附录 A 的档位归口段）。

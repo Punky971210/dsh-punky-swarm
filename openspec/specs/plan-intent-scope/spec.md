@@ -27,7 +27,8 @@ SHALL NOT 令 `undefined` 落盘。
 - **WHEN** 一条**存量批**的任务（盘上无 `scope` 键）被重归一化，且入参未给出有效 `writes`
 - **THEN** 归一化结果 SHALL 为 `scope: null`
 - **AND** `assertWavePlanImmutable` 的顶层键整值比较（`lib/state/store.js:359`／`:361` 对 `scope` 整值做
-  `JSON.stringify(a ?? null)`）SHALL 得 `"null" === "null"` ⇒ **不触发** `IMM-3`
+  `JSON.stringify(a ?? null)`）SHALL 得 `"null" === "null"` ⇒ **不触发** `IMM-3`（未派发 lane）；
+  已派发 lane（`owner` 非空）同形比较对应的拒码是 **`IMM-2`**，不是 `IMM-3`（见 `store.js` 的 `reject(dispatched ? 'IMM-2' : 'IMM-3')`）
 - **AND** 反例对照：若归一化对该任务写出**任何非 `null` 的 `scope`**（即使 `{writes: [], reads: null}`），比较 SHALL 得
   `"{…}" !== "null"` ⇒ **拒 `IMM-3`**。本 Scenario 守的是 `scope` 这一层的「无键 ⇒ null」，与 `reads` 的取值无关
 
@@ -57,7 +58,7 @@ SHALL NOT 令 `undefined` 落盘。
 - **WHEN** 条目分别形如下列各档
   - ① 精确文件：**不以 `/` 结尾**，且不含 `*`
   - ② 目录递归：**以 `/` 结尾**（如 `a/b/`、`.github/`）；判定前 SHALL 先做**连续斜杠折叠**（`a/b//` ⇒ `a/b/`、`a//b/` ⇒ `a/b/`）
-  - ③ 显式通配：以 `/**` 结尾
+  - ③ 显式通配：以 `/**` 结尾，且**剥离该尾缀后不含 `*`**（`a/**`、`a/b/**` 属此档；`a/**/**` 剥离后仍含 `**` ⇒ 归 ④）
   - ④ 丢弃：含单星 `*`（非 `**`）／ 含 `**` 但**不以 `/**` 结尾**（中段或尾段后又跟段，如 `a/**/b`、`a/b/**/x`）／ 绝对路径（`/` 开头或盘符 `\w:`）／ 含 `..` 路径段／ 含反斜杠 `\`／ `trim` 后空
 - **THEN** ①②③④ SHALL 分别得到「原样保留」「去尾斜杠后补 `/**`」「原样保留」「丢弃并计入 `dropped`」
 - **AND** 匹配语义 SHALL 为段边界敏感：档②③ 产出的 `x/**` 模式按「**逐段相等**前缀比较」判定（SHALL NOT 使用 `startsWith`）；
@@ -103,9 +104,11 @@ SHALL NOT 令 `undefined` 落盘。
 
 ### Requirement: 成员任务包正文可见（R-3）
 
-`intent` / `scope` SHALL 在下列三处读面可读，**缺一即视为未满足本 Requirement**：
+`intent` 与 `scope.writes` SHALL 在下列三处读面可读，**缺一即视为未满足本 Requirement**：
 ① 任务包正文（成员实际读到的文本，含 `## 意图与写域` 段）；② `taskpack_for` 返回体 `fields` 的两个新键；
 ③ `batch_status` 单批返回的 `wavePlan[*].tasks[*]`（透传，无需新增代码）。
+
+`scope.reads` 的承诺面**比上面窄一档**：仅 ② `fields` 与落盘值可见，**任务包正文不渲染**（引擎内无消费方，扩面会引入无读者的新读面）。
 `gate_status` 不在承诺面内；三处的实现落点与预算约束见各自 Scenario。
 
 #### Scenario: 成员正文可见（主判据）
@@ -160,7 +163,7 @@ SHALL NOT 参与 `computeTaskSig` 的输入面、SHALL NOT 改变 `GATE_HANDOFF_
 建批 SHALL 仍然成功（SHALL NOT 抛错、SHALL NOT 打 `GATE_*` 码）。
 
 **可见性边界（必须明写，不得夸大）**：该告警**只在当次 `wave_plan` 返回体内可见**。
-引擎侧不持久化：`buildWavePlan` 只把 `warnings` 作为返回值（`lib/wave-plan.js:1500`），
+引擎侧不持久化：`buildWavePlan` 只把 `warnings` 作为其返回对象的键（不写进批次文档），
 批次文档**不写** `warnings` 键；且该码在 `WARN_SILENT_CODES` 内 ⇒ **不发事件**。
 故 SHALL NOT 把本告警描述为「可在事后审计面查到」。
 
@@ -191,13 +194,15 @@ SHALL NOT 参与 `computeTaskSig` 的输入面、SHALL NOT 改变 `GATE_HANDOFF_
 2. `packages/dsh-punky-swarm/README.md` 的文档表（加一行指针）；
 3. `presets/punky-preset/references/discipline.md` 的字段说明（**只加说明；SHALL NOT 动附录 A 码表、SHALL NOT 新增码**）。
 
-#### Scenario: 工具签名自述与实际能力一致（定序双字段，不得用下界断言）
+#### Scenario: 工具签名枚举了新增字段名（定序双字段，不得用下界断言）
 
 - **WHEN** 读 `lib/tools/wave-plan-tools.js` 的 `tasks` 描述串所在行
 - **THEN** 该行 SHALL **同时**出现 `intent` 与 `scope` 两个字段名（两者在同一行、顺序不限，各计一次）
 - **AND** 判据 SHALL NOT 用 `grep -c 'intent\|scope' 文件 ≥ 1` 这类**下界断言** —— 实测该文件在改动前对
-  `intent\|scope` 已命中 **1** 次（`:85` 的 `assign_check({ … scope:"full" })` 示例串），下界断言恒真、任何实现都过
+  `intent\|scope` 已命中 **1** 次（`assign_check({ … scope:"full" })` 示例串），下界断言恒真、任何实现都过
 - **AND** 因此判据 SHALL 锚定在 `tasks` 描述串的**所在行**（而非整文件计数），或给出「改动前 / 改动后」两列读数
+- **AND** 本 Scenario **只承诺字段名在场**：描述串声称的四档语义是否与 `normalizeScopeEntry` 的判序一致，
+  属**文档面**，靠代码评审人工核对，不设机械断言（同名 Scenario 曾因自称「自述与能力一致」而被误读为覆盖了语义一致性）
 
 #### Scenario: 不动码表（按文本，不按行号）
 
