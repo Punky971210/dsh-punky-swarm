@@ -2,7 +2,7 @@
 
 > **DeepSeek Harness（dsh）的集群治理插件 + 引擎** —— 把「大型模块开发」拆成 **plan → exec → audit** 三层 DAG，配 **门禁 / 状态机 / 黑板 / 结算**，让多成员协作**可派发、可审计、可恢复**。
 > **版本基线：`0.6.0`** —— 团队资产（`team-asset`）与 `chain` 声明面**已整体退役**；`team` 为**可选自由标签**（不解析、不校验、不拒建批）。
-> **适用宿主**：`@deepseek-ai/dsh` **`0.2.x`**（宽声明；不钉具体 rc）。prerelease 宿主需在插件管理器里豁免。
+> **适用宿主**：`@deepseek-ai/dsh` **`0.2.x || 0.3.x`**（宽声明；不钉具体 rc）。prerelease 宿主需在插件管理器里豁免。
 
 ---
 
@@ -69,9 +69,9 @@ dsh plugin add "git+https://github.com/Punky971210/dsh-punky-swarm.git"
 
 - **只要宿主装有 dsh 官方包即可用** —— 上游包只由安装命令的显式 spec 提供。
 - **版本策略：声明面与安装面分离**
-  - `peerDependencies` = `@deepseek-ai/cordis` **`>=4.0.1`** ＋ `@deepseek-ai/dsh-tools` **`0.2.x`**，两条均标 `peerDependenciesMeta.optional` —— 否则 npm 7+ 会把它当安装闸；且 pnpm 的 `autoInstallPeers` 会在 git 安装时装入**第二份** cordis（实测：非 optional 时 lockfile 出现 `(@deepseek-ai/cordis@4.1.0)` 后缀）。
-  - `devDependencies` = **`^0.2.2-rc.1`**（`dsh-tools` / `dsh-scope` / `dsh-app-boot`）：registry 上零稳定版，实测 `npm view '@deepseek-ai/dsh-tools@0.2.x' version` ⇒ `could not be found` ⇒ 安装面必须给可解析的 rc 下界，否则 `npm ci` 必失败。
-  - 标准 semver 下 `0.2.x` **不匹配** prerelease 宿主（如 `0.2.x-rc.y`）⇒ prerelease 宿主请在插件管理器里允许/豁免。
+  - `peerDependencies` = `@deepseek-ai/cordis` **`>=4.0.1`** ＋ `@deepseek-ai/dsh-tools` **`0.2.x || 0.3.x`**，两条均标 `peerDependenciesMeta.optional` —— 否则 npm 7+ 会把它当安装闸；且 pnpm 的 `autoInstallPeers` 会在 git 安装时装入**第二份** cordis（实测：非 optional 时 lockfile 出现 `(@deepseek-ai/cordis@4.1.0)` 后缀）。
+  - `devDependencies` = **`^0.2.2-rc.0 || ^0.3.0-rc.0`**（`dsh-tools` / `dsh-scope` / `dsh-app-boot` / `dsh-system-prompt` / `dsh-tool-executor-native`）：registry 上两线皆为 prerelease ⇒ 用覆盖两线的预发布感知区间（不钉某一个版本），否则 `npm ci` 解析不到。
+  - 标准 semver 下 `0.2.x || 0.3.x` **不匹配** prerelease 宿主（如 `0.3.0-rc.y`）⇒ prerelease 宿主请在插件管理器里允许/豁免。
 - **`workflow-ptc` 由内核提供**（`@deepseek-ai/dsh-base` 依赖它）⇒ 无需额外安装；**禁**自行回加旧推进器行（见 §九）。
 - **本包对团队服务的依赖声明**：引擎消费宿主服务 `agentTeams`，声明落在装配面（`cordis.patch.yml` 的探针行 `inject: [agentTeams]`），不进 `dependencies`。缺该服务时该行进入 pending（启动审计响亮），同级引擎行与模式行照常存活。
 

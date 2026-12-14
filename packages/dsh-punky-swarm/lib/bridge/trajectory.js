@@ -173,7 +173,7 @@ export function createTrajectoryBridge(ctx, deps) {
       try { detach(); } catch {}
     }
     if (subscribed) {
-      // cordis 4.1 起 Context 经 Proxy 拦截属性读取：未 inject 的键取值即抛
+      // 宿主 Context 经 Proxy 拦截属性读取：未 inject 的键取值即抛
       // `cannot get property "off" without inject`，`typeof` 无法免疫 ——
       // 故探测本身必须包在 try 内，否则 stop() 会抛穿宿主。
       try {

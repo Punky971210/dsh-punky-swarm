@@ -113,14 +113,12 @@ export function createToolsPort(ctx) {
       const callId = typeof correlation === 'string' && correlation.length > 0
         ? correlation
         : 'port-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
-      // 【宿主契约 · 0.2.2-rc.1 起 execute 为**批式**（本仓必须照此调用）】
-      //   入参：`{ calls: [{ id, name, arguments }], signal, agent?, log?, toolSet? }`
+      // 【宿主契约 · execute 为**批式**（本仓必须照此调用）】
+      //   入参：`{ calls: [{ id, name, arguments }], signal }`
       //   返回：`{ results: [{ callId, result }], additionalContexts, concluded }`
-      //   单条 call 的 `result` 形状 = `{ content, isError }`（pipeline.js:29/33/55，BatchSettlement.result :236-253）。
-      //   ⚠ 旧单 exec 形态（`{callId,name,arguments,signal}`）在新宿主里取 `calls === undefined` ⇒
-      //     `toolCalls.map` 原生 TypeError（发生在任何 name 解析之前）⇒ 本方法此前在全宿主不可用。
-      //   ⚠ 不保留旧形态回退：旧宿主对批式输入会静默按 unknown tool 返回，无可靠异常可判 ⇒
-      //     双形态探测不可信（会把真错误误读为版本差异）。运行时下限随宿主 0.2.2-rc.1。
+      //   单条 call 的 `result` 形状 = `{ content, isError }`。
+      //   ⚠ 单 exec 形态取 `calls === undefined` ⇒ `toolCalls.map` 原生 TypeError（发生在任何 name 解析之前）。
+      //   ⚠ 不保留旧形态回退：对批式输入会静默按 unknown tool 返回，无可靠异常可判 ⇒ 双形态探测不可信。
       const batch = { calls: [{ id: callId, name, arguments: args }], signal };
       const out = await tools.execute(batch);
       if (out && Array.isArray(out.results)) {

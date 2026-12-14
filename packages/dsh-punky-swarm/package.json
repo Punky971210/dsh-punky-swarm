@@ -1,6 +1,6 @@
 {
   "name": "dsh-punky-swarm",
-  "version": "0.6.7",
+  "version": "0.6.8",
   "type": "module",
   "description": "dsh-punky-swarm — dsh 插件（DeepSeek Harness）· punky 署名 · 集群治理（swarm governance）引擎：单机多子 agent 治理，wavePlan 三层 DAG + 引擎级门禁（Entry / Plan Contract / Exit / Complete）+ 状态机 + 单写者锁 + 会话隔离 + 国标 AIP 兼容 + 全能力治理增强。附蟛蜞模式预设与 software-team 角色指引。",
   "license": "AGPL-3.0-only",
@@ -29,7 +29,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "node scripts/dev/test-chain.mjs --segments=tests,scripts/evidence-guard.mjs,scripts/check-memory-caliber.mjs,scripts/check-memory-caliber.mjs@--selftest,scripts/check-provider-caps.mjs",
+    "test": "node scripts/dev/test-chain.mjs --segments=tests,scripts/evidence-guard.mjs,scripts/check-memory-caliber.mjs,scripts/check-memory-caliber.mjs@--selftest",
     "fragility": "node scripts/audit/fragility.mjs",
     "fragility:check": "node scripts/audit/fragility.mjs --check",
     "fragility:selftest": "node scripts/audit/fragility.mjs --selftest"
@@ -48,7 +48,7 @@
   ],
   "peerDependencies": {
     "@deepseek-ai/cordis": ">=4.0.1",
-    "@deepseek-ai/dsh-tools": "0.2.x"
+    "@deepseek-ai/dsh-tools": "0.2.x || 0.3.x"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/cordis": {
@@ -68,7 +68,6 @@
     "client": {
       "inject": [
         "@deepseek-ai/dsh-client-locale",
-        "@deepseek-ai/dsh-client-runtime",
         "@deepseek-ai/dsh-client-ui-conversation"
       ],
       "platform": "web"
@@ -79,12 +78,12 @@
     "url": "git+https://github.com/Punky971210/dsh-punky-swarm.git"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "^4.0.1",
-    "@deepseek-ai/dsh-app-boot": "^0.2.2-rc.1",
-    "@deepseek-ai/dsh-scope": "^0.2.2-rc.1",
-    "@deepseek-ai/dsh-system-prompt": "^0.2.2-rc.1",
-    "@deepseek-ai/dsh-tool-executor-native": "^0.2.2-rc.1",
-    "@deepseek-ai/dsh-tools": "^0.2.2-rc.1",
+    "@deepseek-ai/cordis": ">=4.0.1",
+    "@deepseek-ai/dsh-app-boot": "^0.2.2-rc.0 || ^0.3.0-rc.0",
+    "@deepseek-ai/dsh-scope": "^0.2.2-rc.0 || ^0.3.0-rc.0",
+    "@deepseek-ai/dsh-system-prompt": "^0.2.2-rc.0 || ^0.3.0-rc.0",
+    "@deepseek-ai/dsh-tool-executor-native": "^0.2.2-rc.0 || ^0.3.0-rc.0",
+    "@deepseek-ai/dsh-tools": "^0.2.2-rc.0 || ^0.3.0-rc.0",
     "@types/node": "^26.4.0",
     "typescript": "^5.9.3",
     "yaml": "^2.9.1"

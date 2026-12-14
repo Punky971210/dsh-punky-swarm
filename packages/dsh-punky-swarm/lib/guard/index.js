@@ -44,7 +44,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //   经 `mount()` 入参（`config` / `resolvedCfg` / `root` / `allowlistScope` / `onRefusal`）交给本行。
 //   写第二份 = 两个真源 ⇒ 热更只命中引擎行 ⇒ 运行期静默分叉（护栏侧表现为空表 ⇒ 恒 ALLOW）。
 //
-// inject 面（契约 §S-2.3）：**空**。宿主 cordis 4.0.5 的 `inject` 无 optional 位 ⇒ 硬注入会让本行 pending；
+// inject 面（契约 §S-2.3）：**空**。宿主 `inject` 无 optional 位 ⇒ 硬注入会让本行 pending；
 //   本行对宿主能力的全部需求经 `corePort` 端口层取得（与 engine / panel 两行同法）。
 
 import { corePort, hasCorePort, registerCorePort, unregisterCorePort } from '../core-ports.js';

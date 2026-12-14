@@ -129,7 +129,11 @@ export function mountAuditLog(ctx, opts = {}) {
   // F9 幂等守卫：单实例单挂载（防多 session 级 apply 重复挂）
   if (state.mounted) return { mounted: false, reason: 'duplicate' };
 
-  const logger = ctx?.root?.logger ?? ctx?.logger;
+  // 宿主 Context 对未 inject 的根属性裸读会抛（`cannot get property "root" without inject`）；
+  // 安全取根 logger，取不到回落 ctx.logger。
+  let rootLogger = null;
+  try { rootLogger = ctx?.root?.logger ?? null; } catch { rootLogger = null; }
+  const logger = rootLogger ?? ctx?.logger;
   // 防御式身份判定：不用 instanceof（实测 ctx.logger instanceof LoggerService === false）
   if (!logger || typeof logger.exporter !== 'function') return { mounted: false, reason: 'no-logger' };
 

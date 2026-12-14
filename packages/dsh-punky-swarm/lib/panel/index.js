@@ -28,7 +28,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //   ③ 催挂：`corePort('httpSurface').ensure()` —— engine 行装配时 webServer 可能还没到（延迟态），
 //      本行 apply 完成后已经没有「晚登记的 builder 看不见」的问题了（core 每次 mount 重新取件）。
 //
-// inject 面（契约 C-6）：**空**。宿主 cordis 4.0.5 的 `inject` 无 optional 位 ⇒ 硬注入会让 headless 宿主
+// inject 面（契约 C-6）：**空**。宿主 `inject` 无 optional 位 ⇒ 硬注入会让 headless 宿主
 // 整块 pending；本行对宿主能力的全部需求经 `corePort` / `createHttpPort(ctx)` 端口层取得（与 engine 行同法）。
 
 import { createPanelSurfaceBuilder, createConfigReader } from './surface.js';

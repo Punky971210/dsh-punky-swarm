@@ -27,7 +27,7 @@ import { corePort, hasCorePort } from '../core-ports.js';
 // 只收「可复核产物」四类：命令输出 / 文件存在 / 定位引用 / 文件改动。
 //   未列入者（控制面、治理面、纯查询）不产证据 —— 本表就是唯一判据，不另设排除名单。
 const KIND_BY_TOOL = {
-  pwsh: 'command_output', bash: 'command_output', run_code: 'command_output',
+  pwsh: 'command_output', bash: 'command_output', win_bash: 'command_output', run_code: 'command_output',
   ssh_exec: 'command_output', ssh_cluster: 'command_output',
   glob: 'file_exists',
   read: 'quote_with_location', grep: 'quote_with_location',

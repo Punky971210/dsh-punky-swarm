@@ -16,13 +16,18 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 */
 
 // 设计纲（用户裁定）：引擎只管问适配器要功能；宿主差异全部关在适配层内。
-//   ⇒ 本文件是 `ctx.subagents` 的**唯一**合法消费面（引擎侧不得再 `typeof rt.startActivation === 'function'` 自己判形态）。
+//   ⇒ 本文件是 `ctx.subagents` 的**唯一**合法消费面（引擎侧不得自己判宿主形态）。
+//   通道形态按宿主对象**实际提供的方法**做形状适配（不读版本号、不读能力位快照）：
+//     · `startActivation` 在场 → 主路径：扁平 spec 的 startActivation（新宿主派发方式）；
+//     · 仅 `start` 在场 → 旧通道：`rt.start(provider, request)` 信封（见 `subagent-compat.js`，向后兼容）。
 
 import { serviceOf, HOST_PORT_QUERY_FAILED, createToolsPort } from './tools-http.js';
-// 深度通道的判据 = 契约表读数（严格等于 `false` 语义由 `readoutOf` 单点持有，禁在本文件写真值判断）。
-import { contractOf, readoutOf } from '../assembly/provider-caps.js';
-// 【ly-impl】D 通道成功判据的第二腿 = 名册反查（复用 provider 自己的名册面，禁第二套探测）。
 import { createRosterPort } from './roster.js';
+import {
+  isLegacySpecShapeError,
+  startViaLegacyNestedActivation,
+  startViaLegacyRequest,
+} from './subagent-compat.js';
 
 // 插件注入消息的来源标识（provider 边界的唯一盖章点）。
 //   `swarm_report` 的 Leader 唤醒消息以 user 角色投递，但语义是插件注入的成员回报、
@@ -35,19 +40,14 @@ export const SWARM_WAKE_SOURCE_KIND = 'plugin:punky-swarm';
 
 export const HOST_PORT_UNSUPPORTED = 'host-port-unsupported:';
 
-// 「宿主 spec 形态不符」的唯一识别判据：宿主取 `spec.parent` / `spec.request` 时读到 undefined。
-//   实测取值（2026-11-16，`dsh-subagent@0.2.2-rc.3`）：`Cannot read properties of undefined (reading 'id')`
-//   —— 宿主 `startActivation` 在 `:3024` 直接访问 `spec.parent.id`。
-//   只在这一类错误上做**形态回落**；其他错误必须原样上抛（不吞、不改写）。
-const SPEC_SHAPE_MISMATCH = /Cannot read properties of undefined \(reading '(?:id|parent|request)'\)/;
-
-// 宿主对成员名的两类拒因（`NameRegistry.reserve`，`app.asar` 实测）：
+// 宿主对成员名的两类拒因（`NameRegistry.reserve`）：
 //   `INVALID_AGENT_NAME` → "agent name <x> is invalid; use 1-32 lower-case letters, …"
 //   `DUPLICATE_AGENT_NAME` → "agent name <x> is already used by another subagent you created; choose another name"
 //   ⇒ 命中只做「剥 name 重试一次」：**派发不许因成员名失败**（留痕不静默；成员回落到宿主默认 `agent-<序数>`）。
 const NAME_REJECTED = /agent name .*(is invalid|is already used)/;
 
-function formOf(rt) {
+/** 形状适配：按宿主对象实际提供的方法判定启动通道（不读版本号/能力位快照）。 */
+function hostChannelOf(rt) {
   if (!rt || typeof rt !== 'object') return null;
   if (typeof rt.startActivation === 'function') return 'activation';
   if (typeof rt.start === 'function') return 'start';
@@ -55,8 +55,8 @@ function formOf(rt) {
 }
 
 function subagentChannelOf(rt) {
-  const form = formOf(rt);
-  if (form !== null) return { available: true, reason: null };
+  const channel = hostChannelOf(rt);
+  if (channel !== null) return { available: true, reason: null };
   return { available: false, reason: rt ? 'no-start-entry' : 'runtime-unavailable' };
 }
 
@@ -83,7 +83,6 @@ export function agentChannelFactsOf(ctx) {
 /**
  * @param {object} ctx      宿主上下文（只读 `ctx.subagents`）
  * @param {object} [opts]
- * @param {object} [opts.capabilities] 宿主能力位快照（缺省尝试 `ctx.subagents.capabilities`；取不到按「未知」处理）
  * @param {(args: object) => string|null} [opts.presetFor]
  *        **activation 形态的收窄解析器**：给定 `{ role, toolFace, persona }` 返回 `agentPreset` 名（或 null）。
  *        这是「toolFace/persona 经 preset 生效」的**唯一来源**；解析不到 ⇒ 端口**拒**（`host-port-unsupported:`），
@@ -93,12 +92,10 @@ export function agentChannelFactsOf(ctx) {
 export function createAgentPort(ctx, opts = {}) {
   const rt = serviceOf(ctx, 'subagents');
   const subagentChannel = subagentChannelOf(rt);
-  const form = formOf(rt);
+  const form = hostChannelOf(rt);
   const agentTeamChannel = agentTeamChannelOf(ctx);
   const available = subagentChannel.available === true || agentTeamChannel.available === true;
   const reason = available === true ? null : subagentChannel.reason;
-  const caps = opts.capabilities ?? (rt && typeof rt === 'object' ? rt.capabilities : undefined) ?? null;
-  const capsKnown = caps !== null && typeof caps === 'object' && Object.keys(caps).length > 0;
   const presetFor = typeof opts.presetFor === 'function' ? opts.presetFor : () => null;
   const delivery = opts.delivery === 'caller' ? 'caller' : 'parent';
 
@@ -123,24 +120,19 @@ export function createAgentPort(ctx, opts = {}) {
     return denyLen > 0 || allowLen > 0 || hasPersona;
   };
 
+  // 收窄通道读数：旧 start 信道本身按次承载请求级收窄 (request)；activation 信道的收窄只能经 preset 见证，
+  //   无见证 ⇒ 'none'（实测结果，不是形态派生值）。
   const narrowVia = !subagentChannel.available ? 'none'
     : form === 'start' ? 'request'
       : (witnessOf(undefined)?.hasWitness ? 'preset' : 'none');
-  // 深度通道读数：`'unavailable'` 只由「快照已知且 `depthLimit` 严格等于 `false`」产出（判据在契约表内）；
-  //   快照缺失 ⇒ `'unknown'` ⇒ 仍走 `request`（宁可用不到，也不要静默丢能力）。`capsKnown` 语义不变。
-  const depthVia = subagentChannel.available
-    ? (readoutOf(contractOf('depthLimit'), caps) === 'unavailable' ? 'none' : 'request')
-    : 'none';
+  // 深度通道读数：可用即按请求携带 maxDepth（能力位快照已不再读取——宿主副作用由真实调用失败兜底）。
+  const depthVia = subagentChannel.available ? 'request' : 'none';
 
   // 「本次 ask 的收窄是否可核」的**唯一判据实现**：`canNarrow`（写前拒）与 `spawn`（边界兜底）都调它，
   //   两处调用是同一判定的两个时点（写前给可读拒因；边界再核，防调用方绕过 canNarrow）。
-  //   ⚠ **见证 ≠ 白名单**（2026-11-10 工具面开放批，S-3 改法②）：`witness = {preset, covers}` 的 `covers`
+  //   ⚠ **见证 ≠ 白名单**：`witness = {preset, covers}` 的 `covers`
   //     只表示「该 preset 实际拿到过这些工具」，用于判定「本次 deny 是否与既有覆盖面相交」（相交 ⇒ 拒派，
   //     因为那样的收窄不可核）；它**不构造** `toolFilter`，也**不限制**成员可见的工具面。
-  //     实际可见面 = 组合面产出（`cordis.patch.yml` / preset 的 plugins 行）− deny 单据（`SUITE_DENY_TOOLS`
-  //     ∪ `config.dispatch.denyTools` ∪ 角色 `deny_derived` 位为 true 时的反推）。
-  //     配置项 `config.dispatch.presetCoverage[<id>].tools` 同样只是该见证的**声明位**，不是工具白名单；
-  //     `docs/install.md` 里的填法示例值取自 coordinator 的 roleAllow，**不可**当作成员实际工具面读。
   const narrowingDecisionOf = (ask = {}) => {
     if (!available) return { narrowable: false, preset: null, reason: 'ctx.subagents 无可用启动入口' };
     if (!needNarrowOf(ask)) return { narrowable: true, preset: witnessOf(ask)?.preset ?? null, reason: null };
@@ -211,10 +203,8 @@ export function createAgentPort(ctx, opts = {}) {
     };
     let r = null;
     try {
-      // 【宿主契约 · 批式 execute（0.2.2-rc.1 起）】与 `tools-http.js` 的 `invokeTool` 同源：
-      //   单 exec 形态在新宿主取 `calls === undefined` ⇒ `toolCalls.map` 原生 TypeError（派发永不成立）。
-      //   `signal` 必填（宿主直接读 `signal.aborted`）：优先取调用方 signal，缺省给永不 abort 的控制信号
-      //   （team 推送是「发出去即完成」的短动作，无连接级取消面可接）。
+      // 宿主工具执行面是批式 `execute({ calls, signal })`：`signal` 必填（宿主直接读 `signal.aborted`）；
+      //   优先取调用方 signal，缺省给永不 abort 的控制信号（team 推送是「发出去即完成」的短动作）。
       const signal = options?.signal ?? new AbortController().signal;
       const out = await toolFace.execute({
         calls: [{
@@ -234,8 +224,6 @@ export function createAgentPort(ctx, opts = {}) {
     }
     let sid = null;
     try {
-      // 【本批 roster-selfhold-20261121 · S3 接线】身份表随 `opts` 透传 ⇒ 无宿主名册时仍可反查到 worker 会话 id。
-      //   两参调用形态零行为变化：`identityIndex` 缺席 ⇒ `available` 仍只看宿主 `listMembers`（C-5）。
       sid = createRosterPort(ctx, options?.agent ?? null, { identityIndex: opts.identityIndex }).sessionOf(targetName);
     } catch { sid = null; }
     if (!sid) {
@@ -249,7 +237,6 @@ export function createAgentPort(ctx, opts = {}) {
     available,
     reason,
     form,
-    capsKnown,
     narrowVia,
     toolFaceVia: narrowVia,
     personaVia: narrowVia,
@@ -266,16 +253,16 @@ export function createAgentPort(ctx, opts = {}) {
       const promptBlocks = typeof prompt === 'string' ? [{ type: 'text', text: prompt }] : prompt;
 
       if (form === 'start') {
-        const request = {
+        // 旧通道（向后兼容）：按次收窄信封。
+        const run = await startViaLegacyRequest(rt, provider, {
           label,
           signal: effectiveSignal,
           parent,
           prompt: promptBlocks,
-          ...(toolFace !== undefined ? { toolFilter: toolFace } : {}),
-          ...(persona !== undefined ? { persona } : {}),
-          ...(maxDepth !== undefined && depthVia === 'request' ? { maxDepth } : {}),
-        };
-        const run = await rt.start(provider, request);
+          toolFace,
+          persona,
+          maxDepth,
+        });
         return { run, form, narrowVia, depthVia, preset: null };
       }
 
@@ -293,28 +280,23 @@ export function createAgentPort(ctx, opts = {}) {
         prompt: promptBlocks,
         agentPreset: preset,
         ...(cwd !== undefined ? { cwd } : {}),
-        ...(maxDepth !== undefined && depthVia === 'request' ? { maxDepth } : {}),
+        ...(maxDepth !== undefined ? { maxDepth } : {}),
       };
-      // 【宿主契约 · 2026-11-16 实测订正】`dsh-subagent@0.2.2-rc.3` 的 `startActivation(spec)` 是**扁平** spec：
-      //   宿主自己读顶层 `spec.parent.id`（rc.3 `lib/index.js:3024`）、`spec.maxDepth`（`:3021`），
-      //   只把 `{provider, delivery, childId, name}` 之外的键收进 `request`（`:1597`）。
-      //   rc.1 时代本适配层传的是**嵌套** `{ provider, label, request, signal, delivery }` ⇒
-      //   `spec.parent` 为 undefined ⇒ 宿主读 `.id` 原生抛 TypeError（线上表现：`GATE_DISPATCH_FAILED: …reading 'id'`）。
-      //   ⇒ 以**扁平**为主形态；仅当宿主报「形态不符」的读空错时才回落到嵌套（兼容旧 rc）。
-      //   注意：扁平化同时修好了 `maxDepth` 被吞的问题（原嵌在 request 内 ⇒ 宿主读到 undefined ⇒ 深度限制静默失效）。
-      // 成员名（宿主顶层 `name`，可选）：无 name 时整键不出现 ⇒ 宿主保持默认 `agent-<序数>`（旧行为，零回归）。
+      // 主路径 = 宿主 `startActivation(spec)` 的扁平 spec（顶层携带 provider/parent/prompt/agentPreset/maxDepth…，
+      //   `name` 可选；旧嵌套形状由 `subagent-compat.js` 回退承接）。
       const withName = (spec) => (typeof name === 'string' && name.length > 0 ? { ...spec, name } : spec);
       const flatSpec = withName({ ...request, provider, label, signal: effectiveSignal, delivery });
-      const nestedSpec = withName({ provider, label, request, signal: effectiveSignal, delivery });
       let run;
       try {
         run = await rt.startActivation(flatSpec);
       } catch (e) {
         const msg = String(e?.message ?? e);
-        if (SPEC_SHAPE_MISMATCH.test(msg)) {
-          ctx?.logger?.warn?.('[dsh-punky-swarm] startActivation: 扁平 spec 被拒（'
-            + msg + '）⇒ 回落 rc.1 嵌套形态重试一次');
-          run = await rt.startActivation(nestedSpec);
+        if (isLegacySpecShapeError(msg)) {
+          ctx?.logger?.warn?.('[dsh-punky-swarm] startActivation: 扁平 spec 未被识别（'
+            + msg + '）⇒ 回落旧嵌套 spec 重试一次');
+          run = await startViaLegacyNestedActivation(rt, {
+            provider, label, request, signal: effectiveSignal, delivery, name,
+          });
         } else if (typeof name === 'string' && name.length > 0 && NAME_REJECTED.test(msg)) {
           // 成员名被宿主拒（非法 / 同父会话重名）⇒ 剥掉 name 重试一次：**派发不许因命名失败**。
           //   留痕不静默；成员回落到宿主默认 `agent-<序数>`（旧行为），不影响任何门禁。
@@ -349,8 +331,7 @@ export function createAgentPort(ctx, opts = {}) {
       try { target = agents.get(sessionId) ?? null; } catch { return { delivered: false, reason: 'lookup-failed' }; }
       if (!target || typeof target.followup !== 'function') return { delivered: false, reason: 'leader-not-live' };
       // 统一在 provider 边界盖来源标识：其余字段原样透传（宿主契约 `followup(message)` 取 Message 原对象）。
-      // [impl-review-fix F-01] `message.source` 只接受**平凡对象**才展开：对字符串/数组做对象展开会产出
-      //   字符索引键（`{...'ab'}` ⇒ `{0:'a',1:'b'}`），等于把宿主传来的畸形 source 静默改写成伪结构。
+      // `message.source` 只接受**平凡对象**才展开：对字符串/数组做对象展开会产出字符索引键。
       const baseSource = (message && typeof message === 'object' && !Array.isArray(message)
         && message.source && typeof message.source === 'object' && !Array.isArray(message.source))
         ? message.source

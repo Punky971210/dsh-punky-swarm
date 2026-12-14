@@ -83,5 +83,9 @@ export function installWriteProvenanceGuard(ctx, deps = {}) {
   });
   if (!installed) return false; // 工具面不可用 / 宿主无 guard 面 ⇒ 静默不注册（原语义逐字保留）
   installedOn.add(ctx);
+  // fiber 卸载（tools 服务换代触发 `ctx.inject` 回调重跑）时复位幂等标记 ⇒ 重跑能重新注册到新 tools 面。
+  if (typeof ctx?.effect === 'function') {
+    ctx.effect(() => () => { installedOn.delete(ctx); }, 'punky-swarm: write-provenance-guard idempotence reset');
+  }
   return true;
 }

@@ -119,7 +119,7 @@ export const name = 'dsh-punky-swarm';
 // ── `inject` 声明面：**W4 起为空**（J4'-a：引擎插件行 `inject` ∩ 宿主服务名 = ∅）──────────────────
 //
 // 宿主契约（可核，勿凭记忆）：
-//   宿主 `@deepseek-ai/cordis` 4.0.5 的 `inject` **归一化为 name→config 映射、逐名 required，没有 optional 位**
+//   宿主 `inject` **归一化为 name→config 映射、逐名 required，没有 optional 位**
 //   （契约在 `Inject.resolve()` 把数组/对象统一成同名映射 + `Fiber` 构造时对每个键调 `_checkImpl(name)`）。
 //   因此**只要 inject 里有一个宿主服务，该服务缺失时就没有「可选」写法可用**。
 //
@@ -1485,9 +1485,27 @@ export const apply = (ctx, config = {}) => {
       return dispose;
     },
   });
-  const disposeResident = corePort('toolFace').registerResident(ctx);
-  if (typeof disposeResident === 'function' && typeof ctx.effect === 'function') {
-    ctx.effect(() => disposeResident, 'dsh-punky-swarm: resident tool face (MCP)');
+  const installResidentFace = (hostCtx) => {
+    const disposeResident = corePort('toolFace').registerResident(hostCtx);
+    if (typeof disposeResident === 'function' && typeof hostCtx?.effect === 'function') {
+      hostCtx.effect(() => () => {
+        try { disposeResident(); } catch {  }
+        // fiber 卸载（tools 服务换代触发 `ctx.inject` 回调重跑）时复位单槽，使重跑能重新注册。
+        if (residentFace && residentFace.dispose === disposeResident) residentFace = null;
+      }, 'dsh-punky-swarm: resident tool face (MCP)');
+    }
+    return disposeResident;
+  };
+  // `tools` 服务在本插件 `apply` 期**可能尚未 ACTIVE**（该服务自身有延迟激活依赖链；
+  //   引擎行 inject=[] 先跑）⇒ `createToolsPort(ctx).available === false` ⇒ `registerTool()` 内
+  //   `!available || typeof tools.register !== 'function'` 直接 return false（**静默**）⇒ 6 件常驻黑板
+  //   （RESIDENT_TOOL_NAMES）从未注册。
+  //   修法：`tools` 未就绪时用 cordis `ctx.inject(['tools'], …)` 延迟到服务就绪再注册；
+  //   工具面已就绪 / 无 inject API 的测试夹具仍走同步路径，行为逐字不变。
+  if (typeof ctx.inject === 'function' && createToolsPort(ctx).available !== true) {
+    ctx.inject(['tools'], (hostCtx) => { installResidentFace(hostCtx); });
+  } else {
+    installResidentFace(ctx);
   }
   try {
     ctx.provide?.('punkySwarmTools', {

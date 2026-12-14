@@ -508,5 +508,9 @@ export function installInterventionThrottle(ctx, deps = {}) {
   ensurePostExecute();
 
   installedOn.add(ctx);
+  // fiber 卸载（tools 服务换代触发 `ctx.inject` 回调重跑）时复位幂等标记 ⇒ 重跑能重新注册到新 tools 面。
+  if (typeof ctx?.effect === 'function') {
+    ctx.effect(() => () => { installedOn.delete(ctx); }, 'punky-swarm: intervention-throttle-guard idempotence reset');
+  }
   return true;
 }

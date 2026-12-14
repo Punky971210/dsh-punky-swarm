@@ -14,7 +14,7 @@
     #   core 只能走「端口缺席 ⇒ 零拦截」降级路 = **漏拦**，而写反不报错、只多一条 warn（契约 C-1 / §S-2.4）。
     # 本行**不写 config:**（配置唯一源 = engine 行的静态快照，经 `mount()` 入参取得；C-4 / N-12 单源）——
     #   写第二份 ⇒ 引擎行快照缺 governance ⇒ `resolveGovernanceConfig({})` ⇒ rules/toolBan 空表 ⇒ 恒 ALLOW。
-    # 本行**不写 inject**（宿主 cordis 4.0.5 无 optional 位；本行对宿主能力的全部需求经 `corePort` 端口层取得）。
+    # 本行**不写 inject**（宿主 inject 无 optional 位；本行对宿主能力的全部需求经 `corePort` 端口层取得）。
     # 本行**不写 disabled**（默认全开；要关就整行删/注释，不留「看起来在跑」的半开态）。
     - id: dsh-punky-guard
       name: 'dsh-punky-swarm/guard'
@@ -170,7 +170,7 @@
     #      loader 按 exports 解析：`package.json` `exports['./provider-dsh']` → `./lib/provider-dsh/index.js`。
     #   ② 依赖声明的**唯一落点在那行**：`lib/provider-dsh/index.js` 刻意**不导出**同名数组（同一声明写两处 = 两个真源）。
     #   ③ **可选服务不进 `inject`**：`webServer` 在 headless 缺席（写进去必 pending）；`agentTeams` 仍走
-    #      provider 加载期一次性 `info` 探测，不占装配面任何一行。cordis 4.0.5 的 inject 无 optional 位
+    #      provider 加载期一次性 `info` 探测，不占装配面任何一行。宿主 inject 无 optional 位
     #      （`Inject.resolve()` 归一化 + `Fiber` 逐键 `_checkImpl`）。
     # ── 面板 L1 行：面板服务器侧（HTTP 12 路由 / MCP 入口 A+B / 发现服务 / `/config` 写通道 / SSE hub）──
     # 层位 = **宿主层**（与上面 engine 行同列表 ⇒ 同一 global scope），不是 preset 层。
@@ -446,7 +446,7 @@
                   enableRunInBackground: false
                   maxDepth: provider-managed
 
-              # ── workflow 行依据（宽声明 0.2.x 单轨）──
+              # ── workflow 行依据（宽声明 0.2.x || 0.3.x 两线）──
               # `@deepseek-ai/dsh-base` 依赖本包
               #   ⇒ 本行**不需要**按宿主版本分支（内核**无**宿主版本变量 ⇒ 条件行不可达；见批 6 取证 §二/§四）。
               # **禁**回加旧推进器行：那会在两线之一新增**必失败行**，且旧线存在同服务**双挂载**风险。

@@ -18,7 +18,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 // 治理门禁底层单点（自 `lib/tools/core.js` **原样搬移**，行为零变更）：难度 guard 注册 / 模式门（E 阶段）/
 import { join } from 'node:path';
 import { createToolsPort } from '../provider-dsh/tools-http.js';
-import { isReadOnlyShellCall, SHELL_TOOLS } from './readonly.js';
+import { isReadOnlyShellCall, SHELL_TOOLS, judgeShellCommand, commandOf } from './readonly.js';
 import { assertSafeId, laneLockFileName } from '../state/constants.js';
 import * as schema from '../schema.js';
 import {
@@ -32,7 +32,7 @@ export const ownerOfExec = (exec) => exec?.agent?.id ?? exec?.agent?.agentId ?? 
 
 
 export const EXEC_TOOLS = [
-  'pwsh', 'bash', 'write', 'edit', 'run_code', 'workflow', 'ralph',
+  'pwsh', 'bash', 'win_bash', 'write', 'edit', 'run_code', 'workflow', 'ralph',
   'ssh_exec', 'ssh_cluster', 'ssh_upload', 'ssh_download', 'subagent', 'subagent_fork',
 ];
 
@@ -108,6 +108,15 @@ export function lockPath(root, sessionId, batchId, lane) {
 }
 
 
+/** 只读判定未通过时的可解释明细（仅 shell 工具；进拒绝文案，让模型知道该改什么）。 */
+function readonlyDetailOf(execution) {
+  if (!SHELL_TOOLS.includes(execution?.name)) return '';
+  const judged = judgeShellCommand(commandOf(execution?.arguments));
+  if (judged.readonly) return '';
+  const seg = judged.segment ? '；违规段: ' + String(judged.segment).trim() : '';
+  return '（只读判定未通过：' + String(judged.reason || '非只读') + seg + '）';
+}
+
 export function installDifficultyGuard(ctx, deps) {
   const { store, config = {}, root } = deps;
   const port = createToolsPort(ctx);
@@ -153,7 +162,10 @@ export function installDifficultyGuard(ctx, deps) {
       if (!g?.lastAssign?.form || !g?.lastAssign?.difficulty || store.stale(sessionId)) {
         reason = '[task-difficulty-gate] 本回合尚未进行任务难度评估（A/B/C/D）。**先用只读侦察摸清任务**'
           + '（read/glob/grep 与只读 shell 命令已开放），再 assign_check({ difficulty, rationale, scope: "full" })'
-          + ' 写入难度与判据（判据必填，供审计），之后才能执行 ' + execution.name;
+          + ' 写入难度与判据（判据必填，供审计），之后才能执行 ' + execution.name
+          + readonlyDetailOf(execution)
+          + '。替代：目录枚举用 Glob（如 glob({pattern:"**/*"})）、查内容用 Read/Grep；'
+          + '或先 assign_check 后执行；只读 shell 请用可静态判定的单段/常规管道形态';
       } else if ((g.lastAssign.form === 'C' || g.lastAssign.form === 'D') && g.pendingBatch) {
         reason = '[task-difficulty-gate] 任务难度=' + g.lastAssign.form + '（集群方案），必须先 wave_plan 建批。已直做产物用 asset_claim 归位，然后建批派发。（口径：C 判据是**多线并行或多依赖**；**单线程任务**应重评为 A/B 带上下文直做，不必建批；D = team 方案（建批档 + team 通道），同受本门 —— 通道面未落实（derivedChannel=dispatch）时，须先重评 durableSeats:true 或显式降级为 C，再建批。）';
       } else if ((execution.name === 'subagent' || execution.name === 'subagent_fork') && g.lastAssign.form === 'A') {

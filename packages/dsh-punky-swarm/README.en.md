@@ -2,7 +2,7 @@
 
 > **A cluster-governance plugin + engine for DeepSeek Harness (dsh)** — it decomposes "large module development" into a three-layer **plan → exec → audit** DAG, with **gates / state machine / blackboard / settlement**, so multi-member work is **dispatchable, auditable and recoverable**.
 > **Version baseline: `0.5.0` = the new baseline** — the team-asset (`team-asset`) and `chain` declaration faces have been **fully retired**; `team` is now an **optional free-form label** (never parsed, never validated, never blocks batch creation).
-> **Supported host**: `@deepseek-ai/dsh` **`0.2.x`** (wide declaration; no pinned rc). Prerelease hosts need an exemption in the plugin manager.
+> **Supported host**: `@deepseek-ai/dsh` **`0.2.x || 0.3.x`** (wide declaration; no pinned rc). Prerelease hosts need an exemption in the plugin manager.
 
 ---
 
@@ -69,9 +69,9 @@ dsh plugin --profile web add <ABSOLUTE_PATH>/dsh-punky-swarm-$VERSION.tgz \
 
 - **Works as long as the host ships the official dsh packages** — upstream packages are provided only by the install command.
 - **Version policy: declaration face vs install face**
-  - `peerDependencies` = **wide declaration `0.2.x`** (the claim "host must be on the 0.2 line"), paired with `peerDependenciesMeta.optional` — otherwise npm 7+ treats it as an install gate.
-  - `devDependencies` = **`^0.2.2-rc.1`** (`dsh-tools` / `dsh-scope` / `dsh-app-boot`): no stable release exists, measured `npm view '@deepseek-ai/dsh-tools@0.2.x' version` ⇒ `could not be found` (`>=0.2.0-0 <0.3.0-0` only matches `0.2.0-rc.x`) ⇒ the install face needs a resolvable rc lower bound or `npm ci` always fails.
-  - Under standard semver `0.2.x` does **not** match prerelease hosts (e.g. `0.2.x-rc.y`) ⇒ allow/exempt them in the plugin manager.
+  - `peerDependencies` = **wide declaration `0.2.x || 0.3.x`** (the claim "host on the 0.2 or 0.3 line"), paired with `peerDependenciesMeta.optional` — otherwise npm 7+ treats it as an install gate.
+  - `devDependencies` = **`^0.2.2-rc.0 || ^0.3.0-rc.0`** (`dsh-tools` / `dsh-scope` / `dsh-app-boot` / `dsh-system-prompt` / `dsh-tool-executor-native`): both lines are prerelease-only on the registry ⇒ a prerelease-aware two-line range (no single-version pin) is required or `npm ci` cannot resolve.
+  - Under standard semver `0.2.x || 0.3.x` does **not** match prerelease hosts (e.g. `0.3.0-rc.y`) ⇒ allow/exempt them in the plugin manager.
 - **`workflow-ptc` is provided by the kernel** (`@deepseek-ai/dsh-base` depends on it) ⇒ no extra install; **do not** re-add the legacy workflow row (see §9).
 - **`engines.dsh` is not written**: the compatibility gate reads only `peerDependencies` (the `@deepseek-ai/dsh*` prefix); that field has zero effect.
 - **Team-service dependency**: the engine consumes the host `agentTeams` service; the declaration lives on the assembly face (`cordis.patch.yml` probe row `inject: [agentTeams]`), not in `dependencies`. When missing, that row goes pending (loud at boot) while the engine and preset rows survive.
@@ -164,6 +164,6 @@ Alternatively drop the package from the profile's `dsh.profile.bundles` and rest
 
 - Install failure **only lands as a stderr warning** (per-entry fail-soft: neither plugin row is on the required boot list) ⇒ the preset may be **silently unmounted**. **Use the self-check script in §5 to verify** proactively.
 - Preset sub-items mount **at session-assembly time** (not at boot audit) ⇒ a broken sub-item only affects that preset's agent composition, again leaving only stderr.
-- **Version policy**: `peerDependencies` wide declaration `0.2.x` (**declaration face**) + `devDependencies` `^0.2.2-rc.1` (**install face**, no stable release exists); prerelease hosts (`0.2.x-rc.y`) do not match under standard semver — grant an exemption in the plugin manager.
+- **Version policy**: `peerDependencies` wide declaration `0.2.x || 0.3.x` (**declaration face**) + `devDependencies` `^0.2.2-rc.0 || ^0.3.0-rc.0` (**install face**, prerelease-aware two-line range); prerelease hosts (`0.3.0-rc.y`) do not match under standard semver — grant an exemption in the plugin manager.
 - **workflow face**: `@deepseek-ai/dsh-workflow-ptc` is provided by the kernel, one row is enough. **Forbidden**: ① re-adding the legacy worker-thread workflow row (adds a guaranteed-failing row); ② adding `!!js` version-conditional rows (the kernel exposes no host-version variable ⇒ unreachable).
 - **After a host upgrade**: if the plugin row is skipped by the compatibility gate (stderr: `skipping profile bundle`), check whether the `peerDependencies` wide declaration still covers the host major line, or explicitly allow that version in the plugin manager.

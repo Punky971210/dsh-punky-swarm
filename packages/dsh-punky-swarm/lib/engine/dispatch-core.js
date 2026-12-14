@@ -27,14 +27,24 @@ import { EVT_MEMBER_DISPATCH, EVT_GUIDANCE_CHANNEL_SELECTED, EVT_GUIDANCE_DEGRAD
 import { recordWorkerIdentity } from '../bridge/identity-index.js';
 import { SUITE_DENY_TOOLS } from './suite.js';
 import { readCapability } from '../assembly/schema.js';
-// 能力位判定依据单点 = `lib/assembly/provider-caps.js` 的契约表（禁在本文件留正则/字面量承载判定）。
-import { capabilityGateOf, PROVIDER_CAPS } from '../assembly/provider-caps.js';
+// 能力位门禁的判定与拒码（原契约表模块已删：表项绑定旧宿主能力位形状，按用户裁决移除；
+//   「子串包含、大小写不敏感」的判定口径逐字保留，禁在本文件另写第二套正则）。
+const CAPABILITY_GATE = Object.freeze({
+  code: 'GATE_DISPATCH_CAPABILITY_UNAVAILABLE',
+  receiptPrefix: 'provider 能力位不足（toolFilter/depthLimit）⇒ 拒派，不以弱换强：',
+  hints: Object.freeze(['capabilit', 'toolFilter', 'depthLimit', 'agent preset']),
+});
+function capabilityGateOf(raw) {
+  if (typeof raw !== 'string' || raw.length === 0) return undefined;
+  const haystack = raw.toLowerCase();
+  return CAPABILITY_GATE.hints.some((h) => haystack.includes(h.toLowerCase())) ? CAPABILITY_GATE : undefined;
+}
 import { expectedWorkerSessionOf } from '../state/dispatch-events.js';
 import { roleCorpusRoot, resolveRoleRef, deriveDenyTools, personaOfRole } from './dispatch-role.js';
 import { ownerOfExec, labelOf, ownerSessionIdOfExec, dispatchIndexEntryOf } from './dispatch-bind.js';
 import { composeWorkerPrompt, taskpackInputOf } from './dispatch-taskpack.js';
 // 【批 `layer-guidance-impl-20261208` · lane `impl` · b3-channel】通道选择与降级记录形状（**内核策略层**）。
-//   provider 侧只声明「能承载什么」（`PROVIDER_CAPS.optional` 的 `layerGuidance` 位），内核这里决定
+//   provider 侧只声明「能承载什么」，内核这里决定
 //   「先试 system、真失败降级 prompt、两步都留痕」；`preset` 态首版不做（Q3=A，见 `guidance.js` 头注）。
 import {
   degradeGuidanceChannel,
@@ -190,8 +200,8 @@ export async function dispatchLaneCore({ ctx, store, root, liveConfig, exec, ses
       status: 'pending',
       spawned: false,
       mode: 'rejected',
-      // 码从契约表单点取（本文件不得再持能力位码字面量）；拒派仍打在 setMember / issueLaneHandle 之前。
-      code: PROVIDER_CAPS.gates.capabilityUnavailable.code,
+      // 码从本文件单点 CAPABILITY_GATE 取；拒派仍打在 setMember / issueLaneHandle 之前。
+      code: CAPABILITY_GATE.code,
       spawnNote: note,
     });
     if (!presetConfigured) {

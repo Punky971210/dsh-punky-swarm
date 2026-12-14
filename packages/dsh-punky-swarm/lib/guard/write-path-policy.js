@@ -135,6 +135,11 @@ const EXPLICIT_ROWS = Object.freeze([
     reason: '同上；bash 侧的表内条目历史缺口由 tool-ban 的 shell 工具名族归一补上（非本表职责）',
     evidence: 'lib/guard/tool-ban.js#SHELL_TOOL_FAMILY；p1 §④ G-3（bash 旁路实测）',
   },
+  {
+    tool: 'win_bash', face: 'shell-text', pathParams: [], verdict: 'defer',
+    reason: '持久 bash 工具（载荷键 command）；与 pwsh/bash 同栏委托既有 shell 文本判定面（L3-W01 + readonly 判定）',
+    evidence: 'lib/guard/tool-ban.js#SHELL_TOOL_FAMILY + #COMMAND_ARG_KEYS（win_bash → command）；lib/tools/readonly.js#SHELL_TOOLS',
+  },
   // 【洞 A 修复 · 批 punky-r1-and-holes-20261129 · lane e1-holes】本行的 `defer` 此前是**空头委托**：
   //   委托对象在「名字侧」（`SHELL_TOOL_FAMILY` 不含 `terminal_send`）与「取参侧」（只读 `args.command`，
   //   而本工具载荷键是 `text`）两处都不接 ⇒ 这条写通道实际无人管（p0 P-3 实测 A1/A2 双发 0 违例）。
@@ -188,10 +193,12 @@ const EXPLICIT_ROWS = Object.freeze([
     reason: 'GAP-WP-01：本面运行期无接管挂点 —— sftp 直传本地（node:fs createWriteStream / sftp.fastGet），不派发 fs/*-intent，插件内无 ctx.fs 与路径域判据 ⇒ 标未接管，不表示已拦',
     evidence: 'dsh-ssh/lib/index.js:2888(name) → :1301(fastGet) → :1445/:1436(sftp.fastGet)；:2 顶部 node:fs；实测 fs-intent 串 0 处 / .waterfall( 0 处 / ctx.fs.* 0 处',
   },
+  // 宿主工作树工具已改名：旧名 `create_worktree` 不在当前宿主工具表，现名 `enter_worktree`
+  //   （仅改名、判定口径不变：仍由宿主 git 子进程创建，不经参数面写本地）。
   {
-    tool: 'create_worktree', face: 'none', pathParams: [], verdict: 'engine',
-    reason: '工作树由宿主 git 侧创建（子进程），不经工具参数面写本地文件',
-    evidence: 'host:registry（create_worktree）',
+    tool: 'enter_worktree', face: 'none', pathParams: [], verdict: 'engine',
+    reason: '工作树由宿主 enter_worktree 创建（git 子进程），不经工具参数面写本地文件',
+    evidence: 'host:registry（enter_worktree）',
   },
   // ⑤ 宿主办公件 / 媒体落盘工具（本地写，路径参数名取自各自 schema）。
   //
@@ -322,7 +329,7 @@ export const WRITE_PATH_POLICY = Object.freeze([...EXPLICIT_ROWS, ...engineRows(
 const WRITE_PATH_HOST_CENSUS = Object.freeze([
   'apply_patch', 'str_replace_editor',
   'excel_create', 'excel_update', 'word_create', 'word_update', 'ppt_create',
-  'ssh_download', 'comfyui_fetch_output', 'terminal_send', 'create_worktree',
+  'ssh_download', 'comfyui_fetch_output', 'terminal_send', 'enter_worktree',
 ]);
 
 /**

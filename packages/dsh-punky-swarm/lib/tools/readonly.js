@@ -19,7 +19,7 @@ import { stripStreamMerges, segmentCommands, ASSIGN_RE, maskQuoted, headToken } 
 
 //       作用域收窄的理由 = 只读检索里的同名文本（`grep -rn "-delete" lib`）不得被误拒；
 
-export const SHELL_TOOLS = ['pwsh', 'bash'];
+export const SHELL_TOOLS = ['pwsh', 'bash', 'win_bash'];
 
 const GIT_PREFIX_RE = /^(?:-C\s+(?:__Q__|\S+)|--no-pager|-P|--paginate)\s+/i;
 
@@ -29,8 +29,10 @@ const GLOBAL_DENY = [
   [/>/, '含重定向（> / >>）'],
   [/\$\(/, '含命令替换 $()，无法静态判定'],
   [/`/, '含命令替换（反引号），无法静态判定'],
-  // PowerShell 危险动词前缀（Set-Content/New-Item/Remove-Item/Out-File/Tee-Object/…）
-  [/\b(?:Set|New|Remove|Add|Clear|Move|Copy|Rename|Start|Stop|Restart|Install|Uninstall|Enable|Disable|Import|Export|Mount|Dismount|Register|Unregister|Compress|Expand|Grant|Revoke|Block|Lock|Update|Out|Tee)-\w+/i, '含写动词 cmdlet'],
+  // PowerShell 危险动词前缀（Set-Content/New-Item/Remove-Item/Tee-Object/…）
+  //   `Out` 动词从本正则移除：`Out-String` 是纯输出格式化（也在下方只读白名单内），曾被本正则误判为
+  //   「含写动词 cmdlet」；写盘的 `Out-File` 仍由 HEAD_DENY_EXACT 的 `out-file` 段首规则拦住（管道段逐段判定）。
+  [/\b(?:Set|New|Remove|Add|Clear|Move|Copy|Rename|Start|Stop|Restart|Install|Uninstall|Enable|Disable|Import|Export|Mount|Dismount|Register|Unregister|Compress|Expand|Grant|Revoke|Block|Lock|Update|Tee)-\w+/i, '含写动词 cmdlet'],
   [/--output(?:=|\s)|-OutFile\b/i, '含落盘输出参数'],
   [FIND_WRITE_FLAG_RE, '含 find 的写侧动作'],
 ];
@@ -66,7 +68,7 @@ const READ_ONLY_TOKENS = new Set([
   'select-string', 'sls', 'findstr', 'grep', 'rg', 'where', 'where.exe', 'which', 'command',
   'select-object', 'select', 'where-object', 'measure-object', 'measure', 'sort-object', 'sort', 'uniq',
   'group-object', 'group', 'compare-object', 'compare', 'format-table', 'ft', 'format-list', 'fl', 'format-wide',
-  'out-string', 'convertfrom-json', 'convertfrom-csv', 'convertfrom-stringdata', 'jq', 'cut', 'tr', 'diff', 'cmp',
+  'out-string', 'convertfrom-json', 'convertto-json', 'convertfrom-csv', 'convertfrom-stringdata', 'jq', 'cut', 'tr', 'diff', 'cmp',
   // 无副作用输出 / 环境只读
   'write-output', 'write-host', 'echo', 'printenv', 'env', 'pwd', 'get-location', 'gl',
   // 定位类（只改当前目录，不落盘；多语句仍逐段判定，`cd x && rm y` 的第二段照样拦）

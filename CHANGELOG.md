@@ -3,6 +3,18 @@
 
 按版本倒序记录变更。变更日志允许描述技术细节（模块、字段、事件、拒码、脚本）；内部批次编号、裁决过程与验证读数不入本文件。
 
+## 0.6.8（2026-12-14）
+
+### 宿主 0.3.x 适配；难度门禁与工具护栏调整
+
+- **subagent 派发对齐新宿主入口**：provider 的 subagent 通道按宿主对象实际提供的方法做形状适配——`startActivation` 在场走扁平 spec 主路径（`provider` / `parent` / `prompt` / `agentPreset` / `maxDepth` 等顶层键）；仅 `start` 在场时走旧信封 `rt.start(provider, request)`（`toolFilter` / `persona` / `maxDepth`）；扁平 spec 读空错时回退旧嵌套 spec。旧两线收进独立兼容层（`lib/provider-dsh/subagent-compat.js`），不按版本号分支。
+- **删除宿主能力位契约表与旧解析面**：移除 `lib/assembly/provider-caps.js` 及其机检脚本；`dispatch-core` 保留子串判定与拒码 `GATE_DISPATCH_CAPABILITY_UNAVAILABLE`（提示词补 `agent preset`）；provider 不再读取宿主 `capabilities` 快照，深度通道读数由「可用即按请求携带 maxDepth」得出。
+- **tools 晚激活延迟注册**：`tools` 服务未就绪时，6 件常驻黑板工具与三守卫改由 `ctx.inject(['tools'], …)` 延迟到服务就绪再注册；`ctx.effect` 卸载时复位常驻单槽与守卫幂等标记，服务换代重跑可重新注册。
+- **宿主 0.3 兼容修正**：`auditlog` 安全取根 logger（`ctx.root` 裸读在新 cordis 抛错，回落 `ctx.logger`）；写路径策略表跟随宿主工具改名 `create_worktree` → `enter_worktree`；`client.inject` 不再声明 `@deepseek-ai/dsh-client-runtime`。
+- **声明面改区间**：`peerDependencies` 的 `@deepseek-ai/dsh-tools` 改为 `0.2.x || 0.3.x`；`devDependencies` 五条 `@deepseek-ai/*` 改为 `^0.2.2-rc.0 || ^0.3.0-rc.0`，cordis 改为 `>=4.0.1`；清掉注释与文档中的具体版本断言。
+- **难度门禁调整**：只读判定放行 `Out-String`（写动词正则移除 `Out`，`Out-File` 仍由段首规则拦截）与 `ConvertTo-Json`；未评估态拒绝文案带出只读判定失败原因、违规段与 `glob`/`read`/`grep` 替代提示（宿主无 `list` 工具）。
+- **`win_bash` 补齐护栏覆盖**：`tool-ban` 的 shell 工具名族与取参键表纳入 `win_bash`（L5 等待禁用 / L3 写禁令生效）；只读判定、难度门禁可执行工具表、写路径策略表与 `verify` 证据归类同步计入；`tool-ban` 的写通道提示只挂 L3 写规则。
+
 ## 0.6.7（2026-12-12）
 
 ### 声明面规格与工具说明对齐（无运行时行为变更）

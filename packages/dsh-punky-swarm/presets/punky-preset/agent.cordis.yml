@@ -291,7 +291,7 @@
         enableRunInBackground: false
         maxDepth: provider-managed
 
-    # ── workflow 行依据（宽声明 0.2.x 单轨）──
+    # ── workflow 行依据（宽声明 0.2.x || 0.3.x 两线）──
     # `@deepseek-ai/dsh-base` 依赖本包
     #   ⇒ 本行**不需要**按宿主版本分支（内核**无**宿主版本变量 ⇒ 条件行不可达；见批 6 取证 §二/§四）。
     # **禁**回加旧推进器行：那会在两线之一新增**必失败行**，且旧线存在同服务**双挂载**风险。

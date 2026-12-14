@@ -38,12 +38,25 @@ export function createTools(ctx, deps) {
   //   原先「构造即绑」⇒ 裸检出（无宿主闭包）连工具对象都造不出来；现在「**构造产 spec、使用才绑**」——
   //   本函数全程不触碰宿主，`tools` 是 28 件纯 spec（数据），可直接读 catalog、可在无宿主进程里加载。
   //   `HOST_SDK_UNBOUND` **不消失**，只是把 fail-fast 点从「构造」搬到 `register()` / `adapt()`。
-  installDifficultyGuard(ctx, deps);
-  installWriteProvenanceGuard(ctx, deps);
-  // 【N-2】干预节流守卫（约束兼增强）：`send_message` 前算目标 lane 状态，
-  //   observe 缺省开（落 `intervention.observed` 快照，零行为变更）/ enforce 缺省关（真拒须显式开启）。
-  //   解析不到 lane ⇒ fail-open 放行（只对本批 dispatch 出去的成员生效）。
-  installInterventionThrottle(ctx, deps);
+  // ── 三守卫的安装依赖宿主 `tools` 服务 ────────────────────────────────────────────────
+  //   缺陷：`tools` 服务在本插件 `apply` 期**可能尚未 ACTIVE**（该服务自身有延迟激活依赖链；
+  //   引擎行 inject=[] 先跑）⇒ `createToolsPort(ctx).available === false` ⇒
+  //   `installGuard()` 返回 false、三守卫静默全不装。
+  //   修法：`tools` 未就绪时用 cordis `ctx.inject(['tools'], …)` 延迟到服务就绪再装；
+  //   旧宿主 / 测试夹具（工具面已就绪或无 inject API）仍走同步路径，行为逐字不变。
+  const installGuards = (hostCtx) => {
+    installDifficultyGuard(hostCtx, deps);
+    installWriteProvenanceGuard(hostCtx, deps);
+    // 【N-2】干预节流守卫（约束兼增强）：`send_message` 前算目标 lane 状态，
+    //   observe 缺省开（落 `intervention.observed` 快照，零行为变更）/ enforce 缺省关（真拒须显式开启）。
+    //   解析不到 lane ⇒ fail-open 放行（只对本批 dispatch 出去的成员生效）。
+    installInterventionThrottle(hostCtx, deps);
+  };
+  if (typeof ctx.inject === 'function' && createToolsPort(ctx).available !== true) {
+    ctx.inject(['tools'], (hostCtx) => { installGuards(hostCtx); });
+  } else {
+    installGuards(ctx);
+  }
   //   ⚠ `deps.dispatchIndex` 不可序列化（Map 实例）⇒ 只走 JS 侧装配（`lib/index.js` 直传），yml 静态块不适用。
   //   【本批】不再向三族工厂注入宿主符号（`hostDeps` / `deps.host` 已成孤儿并删除）：引擎不持宿主编译产物。
   const tools = [

@@ -163,8 +163,8 @@ rules:
     # 判据：以下每一对都是**真实存在且方向可辩**的依赖，**不是放宽**：
     #   · guard 是写通道执行面：`WRITE_PATH_POLICY` 的 engine 行必须派生自套件清单的 `write` 位
     #     （`lib/guard/write-path-policy.js:37`，单源「禁手抄」），故 guard 读 engine 的 `SUITE_TOOLS`；
-    #   · provider-dsh 是宿主适配门面：按契约表取能力位读数（`lib/provider-dsh/agent.js:23`），
-    #     严格等于 `false` 的语义由契约表单点持有，**禁**为消边把读表上移（会与 `check-provider-caps` 的 `R-3` 相抵）；
+    #   · provider-dsh 是宿主适配门面：从引擎套件清单取受治理工具名（`lib/provider-dsh/index.js`
+    #     的 `governedToolNames`，单源）；原能力位契约表与 `check-provider-caps` 已删，不再引；
     #   · provider-dsh 把宿主 `Logger.format` 反注入 auditlog 渲染槽（`lib/provider-dsh/host-sdk.js:58`）——
     #     方向由「auditlog 保持零 provider 依赖」（`89f15f8`）决定，反向即破设计目标；
     #   · provider-dsh 读引擎身份表做「名字 → worker 会话 id」反查（`lib/provider-dsh/roster.js:27`）；

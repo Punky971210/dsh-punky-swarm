@@ -60,7 +60,7 @@ export function createApi(ctx, deps) {
   //   两者皆缺 ⇒ `corePort` 按端口纪律 fail-closed 抛 `PORT_NOT_READY`（禁静默走空分支）。
   const projectOf = () => deps.project ?? corePort('store').project;
   const disposers = [];
-  // 裸取 `ctx.webServer`：`webServer` 是插件 `inject` 的**硬依赖**（宿主 cordis 4.0.5 的 inject 无 optional 位）
+  // 裸取 `ctx.webServer`：`webServer` 是插件 `inject` 的**硬依赖**（宿主 inject 无 optional 位）
   //   ⇒ 该服务必然在场，本行不会拿到 `undefined`；缺服务的真实形态是插件整块 pending（本文件不被加载）。
   //   事实化理由与真降级路径见 `lib/index.js` 顶部 `inject` 上方注释（A1-P2-02）——此处**不复制**全文，防第二真源。
   const register = (route) => { const m = createHttpPort(ctx).mountRoute({ method: route.method, path: route.path, match: route.match, handler: route.handler }); if (m.mounted) disposers.push(m.dispose); };

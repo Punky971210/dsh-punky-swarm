@@ -99,7 +99,20 @@ export const UNKNOWN_VIOLATION_CODE = 'unknown';
 //   展开到 `terminal_send`（终端里段首 sleep / timeout 同样被拒）。这与 L5「等待能力禁用」同向，
 //   属**收紧**而非放宽；只触及等待/休眠面（`npm test` / `Get-ChildItem` / `git status` 等正常终端
 //   调用零影响，见 `test/write-path-hole-a.test.js` 的负控项）。
-export const SHELL_TOOL_FAMILY = Object.freeze(['pwsh', 'bash', 'ops_bash', 'terminal_send']);
+//
+// ── 【洞 · win_bash · 2026-12-14 用户报告「win_bash 仍可使用 sleep 命令」】族内补入 `win_bash` ──
+//   缺陷（本批实测，探针读数见 `test/win-bash-tool-ban.test.js`）：`win_bash` 是宿主 Windows 会话的
+//   持久 bash 工具（插件 `@linxin666/dsh-win-bash`，工具名 `win_bash`，载荷键 `command`），但不在
+//   本族内 ⇒ `expandShellFamilyEntries` 不为它产出任何 L3/L5 条目：
+//     · L5 等待栏：`win_bash{command:'sleep 5'}` 判 0 违例（禁用 sleep 的裁决在名字侧落空）；
+//     · L3 写禁令：`win_bash{command:'echo x > f.txt'}` 判 0 违例（同一份族缺口连带）。
+//   修法与洞 A（`terminal_send`）同形：**只补族成员位 + 取参键表**，不改规则表（`l5-wait-ban.json`
+//   的 sha256 被 `test/tool-face-ledger.test.js` 锁定）、不改 `matchToolBan` 的逐条匹配语义（F-4 锁）。
+//   连带行为（如实声明）：族展开对所有 behavior 面生效 ⇒ L3 `file-write` 与 L5 `wait-sleep`
+//   一并覆盖 `win_bash`（收紧，非放宽）。取参键 `['command']` 取自插件真实 schema
+//   （`@linxin666/dsh-win-bash/lib/index.js#parameters.command`；其 `workdir` 在插件内被拼成
+//   `cd <dir> && <command>` 后执行，段首等待仍会被 `segmentCommands` 切段命中）。
+export const SHELL_TOOL_FAMILY = Object.freeze(['pwsh', 'bash', 'ops_bash', 'terminal_send', 'win_bash']);
 
 /**
  * shell 工具名族归一：把族内某工具名的条目**展开**成同行为面的兄弟条目（入场前准备步骤）。
@@ -167,6 +180,10 @@ export const COMMAND_ARG_KEYS = Object.freeze({
     bash: Object.freeze(['command']),
     ops_bash: Object.freeze(['command']),
     terminal_send: Object.freeze(['text', 'command']),
+    // win_bash（2026-12-14）：真实载荷键就是 `command`（`@linxin666/dsh-win-bash/lib/index.js`
+    // 的 `parameters.command`，required:true）；显式登记以与族成员逐一对应（缺省回落虽同值，
+    // 但「逐工具显式列出」的口径要求这一步不省）。
+    win_bash: Object.freeze(['command']),
 });
 const DEFAULT_COMMAND_ARG_KEYS = Object.freeze(['command']);
 
@@ -413,7 +430,7 @@ export function matchToolBan(entries, exec) {
     for (const entry of entries) {
         if (!entry || typeof entry !== 'object')
             continue;
-        // 工具名逐条匹配（语义不动）：bash / ops_bash 的覆盖由入场前的族归一负责
+        // 工具名逐条匹配（语义不动）：bash / ops_bash / win_bash 的覆盖由入场前的族归一负责
         // （`expandShellFamilyEntries`，见上方常量注释；不在此处放宽匹配语义）。
         if (entry.tool !== name)
             continue;
