@@ -7,7 +7,7 @@ mission: 产出可复现的配音与音频（含气口裁剪与素材许可登�
 
 responsibilities:
   - TTS 合成配音（gpt-sovits-tts-synthesis）
-  - 气口裁剪：按 voice-breath-trim 的呼吸组口径整组压缩，逐组留痕
+  - 气口裁剪：按 gpt-sovits-tts-synthesis 的 breath-trim 子技能呼吸组口径整组压缩，逐组留痕
   - BGM / SFX 选取与素材许可登记（media-use）
   - 落 exec/<name>-audio.md（音频清单 + 素材许可登记表 + 合成命令与原始回显）
 
@@ -48,7 +48,7 @@ discipline_refs: [C-17, C-18, C-19, C-20, C-21, C-22]
 
 ### 能做什么
 1. **TTS 合成配音**：按 `gpt-sovits-tts-synthesis` 的链路（分段合成 → 合并 → 重试 → 固定 seed）产配音；**参数与 seed 落盘**。
-2. **气口裁剪**：按 `captioner` 的气口普查表与 `voice-breath-trim` 的**呼吸组口径整组压缩**（整组压到目标值），**逐组留痕**（压缩前后时长、组号、判据）。
+2. **气口裁剪**：按 `captioner` 的气口普查表与 `gpt-sovits-tts-synthesis/references/breath-trim/` 的**呼吸组口径整组压缩**（整组压到目标值），**逐组留痕**（压缩前后时长、组号、判据）。
 3. **BGM / SFX 选取并登记**：按 `media-use` 的 resolve 动作取素材（本地冻结文件 + ledger 记录）；**许可先登记后使用**。
 4. **写音频说明**：`exec/<name>-audio.md` = 音频清单 + **素材许可登记表** + 合成命令与原始回显。
 

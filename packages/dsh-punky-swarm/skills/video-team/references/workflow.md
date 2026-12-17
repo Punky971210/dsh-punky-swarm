@@ -1,6 +1,6 @@
 # video-team 工作流蓝图（蟛蜞模式）
 
-> 说明：**Leader 为批 owner**（负责任务派发、指派与结算写入），本团队满配 **8 席**。**exec 层 lane 数≥3 的三层批**由 Leader 统一派发。
+> 说明：**Leader 为批 owner**（负责任务派发、指派与结算写入）。本团队席位：plan 层 `style-designer` / `coordinator` / `designer`，exec 层 `producer` / `captioner` / `motion-designer` / `audio-engineer`，audit 层 `supervisor`；**不在此记数量，以 `roles/` 清单为准**。**exec 层 lane 数≥3 的三层批**由 Leader 统一派发。
 > 粗拆由 Leader 人工对接；`coordinator` 按触发装配（exec 层 lane 数≥3 或需细拆产物时 plan 层建 role=coordinator lane）。
 
 ## 一、角色 DAG（谁产出 → 谁消费 → 谁验证）
@@ -8,18 +8,18 @@
 ```mermaid
 graph TD
     L[Leader 组织层]
-    subgraph 任务层🎯（本团队 3 角色）
+    subgraph 任务层🎯（plan 层角色：coordinator · style-designer · designer）
         CO[coordinator]
         SD[style-designer]
         DE[designer]
     end
-    subgraph 执行层⚡（本团队 4 角色）
+    subgraph 执行层⚡（exec 层角色：producer · captioner · motion-designer · audio-engineer）
         PR[producer池]
         CA[captioner池]
         MO[motion-designer池]
         AU[audio-engineer池]
     end
-    subgraph 审计层🛡️（本团队 1 角色）
+    subgraph 审计层🛡️（audit 层角色：supervisor）
         SV[supervisor]
     end
     L -->|人工对接 + 决策包| CO
@@ -38,7 +38,7 @@ graph TD
     SV -->|acceptance-report + gap-list.json + 复盘归档| L
 ```
 
-> **节点归属（D-1 口径）**：DAG 中 `L`（Leader）为**组织层节点**，**不属本团队角色集**；**任务层 / 执行层 / 审计层三个 subgraph 内的 8 个节点才是本团队角色**（3 + 4 + 1 = 8）。
+> **节点归属（D-1 口径）**：DAG 中 `L`（Leader）为**组织层节点**，**不属本团队角色集**；**任务层 / 执行层 / 审计层各 subgraph 内的节点才是本团队角色**（逐节点见上图，不另记数量）。
 > 「**池**」：**仅 Agent-team 方案使用**；「池」是**声明面**（可多实例并行），引擎无校验，**不承载分配语义**——席位不足时须**登记复用**，不得把「池」当成已存在的席位。
 
 ## 二、核心流转（10 步）
@@ -63,7 +63,8 @@ graph TD
 ### 两段式 wave 示例
 
 ```
-wave1: [plan-出包：coordinator 摸底 → designer 逐线出包]
+wave1a: [plan-摸底：coordinator 拆场次线 + 写域矩阵] ∥ [plan-风格：style-designer 出风格票]
+wave1b: [plan-出包：designer 逐线出包]   ← 依赖 wave1a 两条都齐（风格未定=猜，场次不清=切错）
 wave2: [exec-work：producer ∥ captioner ∥ motion-designer ∥ audio-engineer]   ← 同 wave 并行（deps 均为空）
 wave3: [audit：supervisor 逐条对账 + 独立复现 + gap-list + 复盘归档]
 ```

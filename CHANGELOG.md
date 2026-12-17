@@ -3,6 +3,14 @@
 
 按版本倒序记录变更。变更日志允许描述技术细节（模块、字段、事件、拒码、脚本）；内部批次编号、裁决过程与验证读数不入本文件。
 
+## 0.6.9（2026-12-16）
+
+### 只读命令误拦修正；video-team 指引对齐 video-workflows
+
+- **只读判定修正**：赋值前缀只认真赋值（`echo ===` 不再被误当赋值）；段首词剥掉尾部 `)`（`(ls)` 等分组形态不再误拒）；只读白名单补 `Out-Null`。
+- **空设备丢流不算写动作**：流合并剥离一并覆盖 `2>/dev/null`、`> /dev/null`、`2>NUL` 等空设备丢流重定向（只认真空设备字面量，普通文件路径不豁免）；只读判定、L3 写通道与命令 gate 同步生效。
+- **video-team 指引对齐**：字幕边界来源、四条时间轴（音频层逐句素材条 / 段帧窗 / 字幕时间轴 / 演示动画时刻）、设计优先级与对轴粒度口径对齐 `video-workflows` 真源；气口子技能落点更新为 `gpt-sovits-tts-synthesis/references/breath-trim/`；渲染统一走 HyperFrames 套件；角色清单不再写死数量，删除 `skills/video-team/scripts/check-video-team-density.mjs`。
+
 ## 0.6.8（2026-12-14）
 
 ### 宿主 0.3.x 适配；难度门禁与工具护栏调整
@@ -390,5 +398,4 @@
 - API lanesGate、client GateBadge / AttemptBadge；
 - 开源材料：LICENSE（Apache-2.0）、CI、CHANGELOG、CONTRIBUTING、三件套入包（presets/jiufeng + skills/jiufeng-team）；
 - 修复：test script（node --test test/ → node --test，兼容 Windows/Node24）、peerDependencies 补 @deepseek-ai/dsh-tools。
-
 

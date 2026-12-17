@@ -7,7 +7,7 @@ mission: 产出与配音时间轴对齐的字幕，并按呼吸组口径把气�
 
 responsibilities:
   - 产字幕（embedded-captions 的字幕形态与安全区口径）
-  - 按 voice-breath-trim 的呼吸组口径标注气口
+  - 按 gpt-sovits-tts-synthesis 的 breath-trim 子技能呼吸组口径标注气口
   - 产逐段人工审核包（连播带 / 单件 / manifest）
   - 落 exec/<name>-captions.md（字幕清单 + 气口普查表 + 可疑段标注）
 
@@ -48,7 +48,7 @@ discipline_refs: [C-21, C-22]
 
 ### 能做什么
 1. **产字幕**：按 `embedded-captions` 的字幕形态与安全区口径产字幕（断句、换行、逐句时间轴、说话人）；**对齐配音时间轴**。
-2. **标气口**：按 `voice-breath-trim` 的**呼吸组**口径（多个吸气/呼气峰 + 峰间短间隙合并成组、按组跨度判长）定位气口；**标注**每组的起止与建议压缩目标。
+2. **标气口**：按 `gpt-sovits-tts-synthesis/references/breath-trim/` 的**呼吸组**口径（多个吸气/呼气峰 + 峰间短间隙合并成组、按组跨度判长）定位气口；**标注**每组的起止与建议压缩目标。
 3. **产逐段人工审核包**：连播带 + 单件 + manifest —— 让审核者**逐组复听**，而不是只看一张表。
 4. **标可疑段**：ASR 异常、拖音、伪影等**判据未成立的段**，单独列「可疑段」清单（**只报**）。
 

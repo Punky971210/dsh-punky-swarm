@@ -22,8 +22,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 //      命令 gate 黑名单 `lib/state/command-exec.js`、护栏第三类 `lib/governance/tool-ban.ts`）原先各持一份
 //      逐字同体的分隔正则 ⇒ 收敛于此，分隔符集合与顺序**冻结**（改分隔符 = 改全仓判定语义）。
 //      护栏侧改走本中立件而**不再自抄第三份**（口径同步：`docs/governance-boundaries.md` §5）。
+//   【2026-12-16 补 · 用户裁决「只读命令误拦」】丢流到空设备的写法同样不算写动作、也不算落盘重定向：
+//     `/dev/null`（POSIX bash / win_bash）、`NUL`（cmd / PowerShell）与 `$null` 同义 —— 目标是设备不是文件。
+//     只认真空设备字面量（目标后必须是段尾 / 空白 / 分隔符），普通文件路径（如 `> nul.txt`）不豁免。
 export function stripStreamMerges(text) {
-  return text.replace(/2>&1/g, ' ').replace(/2>\$null/gi, ' ');
+  return text
+    .replace(/2>&1/g, ' ')
+    .replace(/2>\$null/gi, ' ')
+    .replace(/&?\d?>>?\s*(?:\/dev\/null|NUL)(?=$|[\s;|&)])/gi, ' ');
 }
 
 /** 命令分段单点：按 `;` / `&&` / `||` / `|` / 裸 `&` / 换行 切段（非字符串 ⇒ 空数组）。 */
@@ -42,7 +48,9 @@ export function segmentCommands(text) {
 //     2026-11-11 起两处共用本件的同一 `maskQuoted` ⇒ 未闭合引号在**判定期**即 fail-closed 拒绝
 //     （拒绝码 `GATE_EXIT_FORBIDDEN`，零执行零重试），命令 gate 面与工具面同源同向。
 export const QUOTE_MASK = '__Q__';
-export const ASSIGN_RE = /^\s*(?:\$[A-Za-z_][\w]*|[A-Za-z_][\w]*)\s*=\s*/;
+//   【2026-12-16 补】只认真赋值前缀：`$name = …`（PowerShell）或 `name=…`（POSIX 无空格）。
+//     原式把 `echo ===` 当赋值（`echo =`）剥掉后余 `==` 成段首，被只读白名单误拒（用户实测）。
+export const ASSIGN_RE = /^\s*(?:\$[A-Za-z_][\w]*\s*=[ \t]*|[A-Za-z_][\w]*=[ \t]*)/;
 
 /** 引号掩码：把 `"…"` / `'…'` 字面量替成一个掩码 token。引号未闭合 ⇒ `ok:false`（fail-closed）。 */
 export function maskQuoted(text) {
@@ -61,10 +69,10 @@ export function maskQuoted(text) {
   return { ok: true, masked: out };
 }
 
-/** 段首 token（跳过 `(` `&` `.` 包裹；掩码后引号字面量已成 token）——小写。 */
+/** 段首 token（跳过 `(` `&` `.` 包裹；掩码后引号字面量已成 token）——小写；尾部 `)` 一并剥掉（`(ls)` 的段首 = `ls`）。 */
 export function headToken(seg) {
   const m = seg.match(/^[&.(]*\s*["']?([^\s"']+)/);
-  return (m?.[1] ?? '').toLowerCase();
+  return (m?.[1] ?? '').toLowerCase().replace(/\)+$/, '');
 }
 
 // ── ④ 写告示表（宽/窄两套值面，各自独立、**禁合并**）· 2026-11-11 ─────────────────────────────

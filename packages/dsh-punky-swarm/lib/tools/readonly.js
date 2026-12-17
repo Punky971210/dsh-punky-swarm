@@ -68,7 +68,7 @@ const READ_ONLY_TOKENS = new Set([
   'select-string', 'sls', 'findstr', 'grep', 'rg', 'where', 'where.exe', 'which', 'command',
   'select-object', 'select', 'where-object', 'measure-object', 'measure', 'sort-object', 'sort', 'uniq',
   'group-object', 'group', 'compare-object', 'compare', 'format-table', 'ft', 'format-list', 'fl', 'format-wide',
-  'out-string', 'convertfrom-json', 'convertto-json', 'convertfrom-csv', 'convertfrom-stringdata', 'jq', 'cut', 'tr', 'diff', 'cmp',
+  'out-null', 'out-string', 'convertfrom-json', 'convertto-json', 'convertfrom-csv', 'convertfrom-stringdata', 'jq', 'cut', 'tr', 'diff', 'cmp',
   // 无副作用输出 / 环境只读
   'write-output', 'write-host', 'echo', 'printenv', 'env', 'pwd', 'get-location', 'gl',
   // 定位类（只改当前目录，不落盘；多语句仍逐段判定，`cd x && rm y` 的第二段照样拦）
